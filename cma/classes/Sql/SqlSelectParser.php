@@ -7,8 +7,10 @@
  * left-deep joins, comma joins, derived tables, WHERE / HAVING expressions (AND, OR, NOT, comparisons, LIKE, IN, BETWEEN, IS NULL,
  * functions, CASE, parameters), GROUP BY, ORDER BY and LIMIT / OFFSET.
  *
- * What it does not do (it throws SqlParseException with the reason): UNION / INTERSECT / EXCEPT, WITH, SELECT ... INTO, EXISTS,
- * and anything that is not a single SELECT.
+ * Also: joins with a group of tables on the right (a LEFT JOIN (b INNER JOIN c ON ..) ON ..), EXISTS / NOT EXISTS and UNION [ALL].
+ *
+ * What it does not do (it throws SqlParseException with the reason): INTERSECT / EXCEPT, WITH, SELECT ... INTO, and anything that is not
+ * a SELECT.
  *
  * @package Cma\Sql
  */
@@ -21,7 +23,7 @@ final class SqlSelectParser
     private const RESERVED = [
         'FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'UNION', 'INTERSECT', 'EXCEPT', 'INTO',
         'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'CROSS', 'OUTER', 'ON', 'AND', 'OR', 'NOT', 'AS', 'SELECT',
-        'ASC', 'DESC', 'BETWEEN', 'LIKE', 'IN', 'IS', 'WITH', 'FETCH', 'FOR',
+        'ASC', 'DESC', 'BETWEEN', 'LIKE', 'ILIKE', 'IN', 'IS', 'WITH', 'FETCH', 'FOR',
     ];
 
     /** @var SqlToken[] */
@@ -46,7 +48,7 @@ final class SqlSelectParser
         }
         if ($p->peek()->type !== SqlToken::EOF) {
             $v = $p->peek()->value;
-            throw new SqlParseException(in_array(strtoupper($v), ['UNION', 'INTERSECT', 'EXCEPT'], true)
+            throw new SqlParseException(in_array(strtoupper($v), ['INTERSECT', 'EXCEPT'], true)
                 ? strtoupper($v) . ' wordt niet ondersteund' : "Onverwachte tekst '" . $v . "' na de query");
         }
         return $select;
@@ -112,7 +114,21 @@ final class SqlSelectParser
 
     // ---------- SELECT ----------
 
+    /** A SELECT with the statements UNIONed to it. */
     private function parseSelect(): SqlSelect
+    {
+        $s = $this->parseSelectCore();
+        while ($this->acceptWord('UNION')) {
+            $all = $this->acceptWord('ALL');
+            if (!$all) {
+                $this->acceptWord('DISTINCT');
+            }
+            $s->unions[] = [$all, $this->parseSelectCore()];
+        }
+        return $s;
+    }
+
+    private function parseSelectCore(): SqlSelect
     {
         $this->expectWord('SELECT');
         $s = new SqlSelect();
@@ -240,7 +256,10 @@ final class SqlSelectParser
             }
             [$tbl, $inner] = $this->parseFromPrimary();
             if ($inner) {
-                throw new SqlParseException('Een join met een tabelgroep aan de rechterkant (a JOIN (b JOIN c ...) ON ...) wordt niet ondersteund');
+                // a LEFT JOIN (b INNER JOIN c ON ...) ON ...: the group stays one operand of this join
+                $group = new SqlTable();
+                $group->group = new SqlJoinGroup($tbl, $inner);
+                $tbl = $group;
             }
             $on = null;
             if ($type !== SqlJoin::CROSS) {
@@ -349,7 +368,7 @@ final class SqlSelectParser
 
     private function parseNot(): SqlExpr
     {
-        if ($this->isWord('NOT') && !$this->isWord('LIKE', 1) && !$this->isWord('IN', 1) && !$this->isWord('BETWEEN', 1)) {
+        if ($this->isWord('NOT') && !$this->isWord('LIKE', 1) && !$this->isWord('ILIKE', 1) && !$this->isWord('IN', 1) && !$this->isWord('BETWEEN', 1)) {
             $this->i++;
             $e = new SqlExpr(SqlExpr::NOT);
             $e->left = $this->parseNot();
@@ -376,11 +395,11 @@ final class SqlSelectParser
             return $e;
         }
         $not = false;
-        if ($this->isWord('NOT') && ($this->isWord('LIKE', 1) || $this->isWord('IN', 1) || $this->isWord('BETWEEN', 1))) {
+        if ($this->isWord('NOT') && ($this->isWord('LIKE', 1) || $this->isWord('ILIKE', 1) || $this->isWord('IN', 1) || $this->isWord('BETWEEN', 1))) {
             $this->i++;
             $not = true;
         }
-        if ($this->acceptWord('LIKE')) {
+        if ($this->acceptWord('LIKE') || $this->acceptWord('ILIKE')) {
             return SqlExpr::binary($not ? 'NOT LIKE' : 'LIKE', $l, $this->parseAdditive());
         }
         if ($this->acceptWord('BETWEEN')) {
@@ -520,19 +539,70 @@ final class SqlSelectParser
         if ($up === 'CASE') {
             return $this->parseCase();
         }
-        if ($up === 'EXISTS') {
-            throw new SqlParseException('EXISTS wordt niet ondersteund');
+        // typed literals: INTERVAL '1 day', TIMESTAMP '2026-01-01 10:00', DATE '2026-01-01' (kept as written)
+        if (in_array($up, ['INTERVAL', 'TIMESTAMP', 'DATE', 'TIME'], true) && $this->peek(1)->type === SqlToken::STRING) {
+            $this->i++;
+            $lit = $this->next();
+            return SqlExpr::raw(strtoupper($tok->value) . " '" . str_replace("'", "''", $lit->value) . "'");
         }
-        if ($this->isReserved($tok)) {
+        // CURRENT_DATE / CURRENT_TIMESTAMP are written without brackets
+        if (in_array($up, ['CURRENT_DATE', 'CURRENT_TIMESTAMP', 'CURRENT_TIME', 'LOCALTIMESTAMP', 'LOCALTIME'], true) && !$this->peek(1)->is(SqlToken::PUNCT, '(')) {
+            $this->i++;
+            return SqlExpr::func($up);
+        }
+        if ($up === 'EXISTS') {
+            $this->i++;
+            $this->expectPunct('(');
+            $e = new SqlExpr(SqlExpr::EXISTS);
+            $e->select = $this->parseSelect();
+            $this->expectPunct(')');
+            return $e;
+        }
+        // Left( and Right( are functions (Access); Left JOIN / Right JOIN are joins, which is told apart by the bracket
+        $isFunctionCall = $this->peek(1)->is(SqlToken::PUNCT, '(');
+        if ($this->isReserved($tok) && !($isFunctionCall && in_array($up, ['LEFT', 'RIGHT'], true))) {
             throw new SqlParseException("Onverwacht '" . $tok->value . "' in een uitdrukking");
         }
-        if ($this->peek(1)->is(SqlToken::PUNCT, '(')) {
+        if ($isFunctionCall && $up === 'CAST') {
+            // CAST(expr AS type): the type is kept as written (VARCHAR(10), DOUBLE PRECISION, ...)
+            $this->i += 2;
+            $f = SqlExpr::func($tok->value);
+            $f->args[] = $this->parseExpr();
+            $this->expectWord('AS');
+            $type = '';
+            $depth = 0;
+            while (!($depth === 0 && $this->peek()->is(SqlToken::PUNCT, ')')) && $this->peek()->type !== SqlToken::EOF) {
+                $x = $this->next();
+                $depth += $x->is(SqlToken::PUNCT, '(') ? 1 : ($x->is(SqlToken::PUNCT, ')') ? -1 : 0);
+                $type .= ($type !== '' && $x->type === SqlToken::WORD ? ' ' : '') . $x->value;
+            }
+            $this->expectPunct(')');
+            $f->args[] = SqlExpr::raw($type);
+            return $f;
+        }
+        if ($isFunctionCall && $up === 'EXTRACT') {
+            // EXTRACT(YEAR FROM expr)
+            $this->i += 2;
+            $f = SqlExpr::func($tok->value);
+            $f->args[] = SqlExpr::raw(strtoupper($this->next()->value));
+            $this->expectWord('FROM');
+            $f->args[] = $this->parseExpr();
+            $this->expectPunct(')');
+            return $f;
+        }
+        if ($isFunctionCall) {
             $this->i += 2;
             $f = SqlExpr::func($tok->value);
             if ($this->peek()->is(SqlToken::OP, '*')) {
                 $this->i++;
                 $f->args[] = SqlExpr::column(null, '*');
             } elseif (!$this->peek()->is(SqlToken::PUNCT, ')')) {
+                // DATEADD(day, 7, x) (SQL Server): the first argument is a date part, not a column
+                if (in_array($up, ['DATEADD', 'DATEDIFF', 'DATEPART', 'DATENAME', 'DATETRUNC'], true)
+                    && $this->peek()->type === SqlToken::WORD && $this->peek(1)->is(SqlToken::PUNCT, ',')) {
+                    $f->args[] = SqlExpr::raw($this->next()->value);
+                    $this->i++;
+                }
                 $f->distinct = $this->acceptWord('DISTINCT');
                 do {
                     $f->args[] = $this->parseExpr();

@@ -179,9 +179,9 @@ class SqlProcessorTest extends TestCase
 
     public function testNietOndersteundeConstructiesGevenEenDuidelijkeFout(): void
     {
-        $gevallen = ['SELECT a FROM t UNION SELECT b FROM u' => 'UNION', 'SELECT a INTO n FROM t' => 'INTO', 'SELECT a FROM t WHERE EXISTS (SELECT 1)' => 'EXISTS',
+        $gevallen = ['SELECT a FROM t INTERSECT SELECT b FROM u' => 'INTERSECT', 'SELECT a FROM t EXCEPT SELECT b FROM u' => 'EXCEPT', 'SELECT a INTO n FROM t' => 'INTO',
             'WITH x AS (SELECT 1) SELECT * FROM x' => 'SELECT', 'DELETE FROM t' => 'SELECT', '' => 'SELECT', 'SELECT a FROM' => 'naam', 'SELECT a FROM t WHERE' => 'uitdrukking',
-            'SELECT a FROM t a JOIN (b JOIN c ON b.i=c.i) ON a.i=b.i' => 'tabelgroep'];
+            'SELECT a FROM t WHERE a = )' => 'uitdrukking', 'SELECT a FROM t WHERE a = 1 EXTRA' => 'Onverwachte tekst'];
         foreach ($gevallen as $sql => $woord) {
             $msg = null;
             try { SqlProcessor::parse($sql); } catch (SqlParseException $e) { $msg = $e->getMessage(); }
@@ -189,6 +189,29 @@ class SqlProcessorTest extends TestCase
             $this->assertTrue(stripos($msg, $woord) !== false, $sql . ' -> ' . $msg);
             $this->assertNull(SqlProcessor::tryParse($sql), 'tryParse geeft null: ' . $sql);
         }
+    }
+
+    public function testJoinMetEenTabelgroepAanDeRechterkantWordtGelezen(): void
+    {
+        $s = SqlProcessor::parse('SELECT a.x FROM a LEFT JOIN (b INNER JOIN c ON b.i = c.i) ON a.i = b.i');
+        $this->assertSame('a', $s->from->name);
+        $this->assertNotNull($s->joins[0]->table->group);
+        $this->assertSame(['a', 'b', 'c'], $s->tableNames());
+    }
+
+    public function testExistsEnUnionWordenGelezen(): void
+    {
+        $s = SqlProcessor::parse('SELECT a FROM t WHERE EXISTS (SELECT 1 FROM u WHERE u.i = t.i) UNION ALL SELECT b FROM v');
+        $this->assertSame(SqlExpr::EXISTS, $s->where->type);
+        $this->assertCount(1, $s->unions);
+        $this->assertTrue($s->unions[0][0], 'UNION ALL');
+    }
+
+    public function testLeftEnRightZijnOokFuncties(): void
+    {
+        $s = SqlProcessor::parse("SELECT Left(Naam, 3) AS k, Right(Naam, 2) AS r FROM a LEFT JOIN b ON a.i = b.i");
+        $this->assertSame(['Left', 'Right'], array_map(fn($c) => $c->expr->name, $s->columns));
+        $this->assertSame('LEFT', $s->joins[0]->type);
     }
 
     // ---------- renderer per dialect ----------
@@ -208,7 +231,7 @@ class SqlProcessorTest extends TestCase
         $sql = SqlProcessor::render(SqlProcessor::parse(self::ACCESS_SQL), 'sqlserver');
         $this->assertStringContainsString('SELECT DISTINCT TOP 3 ', $sql);
         $this->assertStringContainsString("FROM [tblKlant]\nINNER JOIN [tblOrder] ON", $sql);
-        $this->assertStringContainsString("'2026-01-01'", $sql);
+        $this->assertStringContainsString("CAST('2026-01-01' AS DATETIME)", $sql);
         $this->assertStringNotContainsString('#', $sql);
     }
 
@@ -216,10 +239,11 @@ class SqlProcessorTest extends TestCase
     {
         foreach (['sqlite', 'postgres'] as $d) {
             $sql = SqlProcessor::render(SqlProcessor::parse(self::ACCESS_SQL), $d);
-            $this->assertStringContainsString('"tblKlant"."Naam"', $sql, $d);
-            $this->assertStringContainsString("ORDER BY \"tblOrder\".\"Totaal\" DESC\nLIMIT 3", $sql, $d);
+            // SQLite: [namen] (een "naam" die niet bestaat wordt daar stil een tekst); PostgreSQL: "namen" in kleine letters, zoals SQL::processSQL() ze schrijft
+            $naam = $d === 'postgres' ? '"tblklant"."naam"' : '[tblKlant].[Naam]';
+            $this->assertStringContainsString($naam, $sql, $d);
+            $this->assertStringContainsString($d === 'postgres' ? "ORDER BY \"tblorder\".\"totaal\" DESC\nLIMIT 3" : "ORDER BY [tblOrder].[Totaal] DESC\nLIMIT 3", $sql, $d);
             $this->assertStringNotContainsString('TOP', $sql, $d);
-            $this->assertStringNotContainsString('[', $sql, $d);
         }
     }
 
@@ -252,7 +276,8 @@ class SqlProcessorTest extends TestCase
         $s = SqlProcessor::parse("SELECT a & b AS x FROM t");
         $this->assertStringContainsString('[a] & [b]', SqlProcessor::render($s, 'access'));
         $this->assertStringContainsString('[a] + [b]', SqlProcessor::render($s, 'sqlserver'));
-        $this->assertStringContainsString('"a" || "b"', SqlProcessor::render($s, 'sqlite'));
+        $this->assertStringContainsString('[a] || [b]', SqlProcessor::render($s, 'sqlite'));
+        $this->assertStringContainsString('"a" || "b"', SqlProcessor::render($s, 'postgres'));
     }
 
     public function testFullJoinInAccessWordtLeftMetWaarschuwing(): void
@@ -303,6 +328,42 @@ class SqlProcessorTest extends TestCase
                 $this->assertSame($een, $twee, $d . ': parseren van de eigen uitvoer verandert niets');
             }
         }
+    }
+
+    public function testAccessFunctiesWordenVertaaldPerDialect(): void
+    {
+        $s = SqlProcessor::parse("SELECT Year(Datum) AS j, Nz(Totaal, 0) AS z, UCase(Datum) AS u, Left(Datum, 4) AS l, Right(Datum, 2) AS r, Date() AS t FROM tblOrder");
+        $verwacht = [
+            'access' => ['Year([Datum])', 'Nz([Totaal], 0)', 'UCase([Datum])', 'Left([Datum], 4)', 'Right([Datum], 2)', 'Date() AS'],
+            'sqlserver' => ['YEAR([Datum])', 'COALESCE([Totaal], 0)', 'UPPER([Datum])', 'LEFT([Datum], 4)', 'RIGHT([Datum], 2)', 'CAST(GETDATE() AS date)'],
+            'sqlite' => ["CAST(strftime('%Y', [Datum]) AS INTEGER)", 'COALESCE([Totaal], 0)', 'UPPER([Datum])', 'SUBSTR([Datum], 1, 4)', 'SUBSTR([Datum], -(2))', "date('now', 'localtime')"],
+            'postgres' => ['CAST(EXTRACT(YEAR FROM', 'COALESCE("totaal", 0)', 'UPPER("datum")', 'LEFT("datum", 4)', 'RIGHT("datum", 2)', 'CURRENT_DATE'],
+        ];
+        foreach ($verwacht as $d => $delen) {
+            $sql = SqlProcessor::render($s, $d);
+            foreach ($delen as $deel) {
+                $this->assertStringContainsString($deel, $sql, $d);
+            }
+        }
+        $rij = $this->pdo->query(SqlProcessor::render($s, 'sqlite') . ' LIMIT 1')->fetch(\PDO::FETCH_ASSOC);
+        $this->assertSame(['2026', '100', '2026-01-02', '2026', '02', date('Y-m-d')], [(string) $rij['j'], (string) (int) $rij['z'], $rij['u'], $rij['l'], $rij['r'], $rij['t']], 'de SQLite-vertaling rekent echt');
+    }
+
+    public function testFunctiesVanAndereDialectenKomenInAccessTerug(): void
+    {
+        $s = SqlProcessor::parse('SELECT COALESCE(a, 1), UPPER(b), LOWER(c), SUBSTRING(d, 2, 3), LENGTH(e), CHAR(65), CURRENT_DATE, CURRENT_TIMESTAMP, EXTRACT(MONTH FROM f), CAST(g AS VARCHAR(10)), CAST(h AS DOUBLE PRECISION) FROM t', 'postgres');
+        $a = SqlProcessor::render($s, 'access');
+        foreach (['Nz([a], 1)', 'UCase([b])', 'LCase([c])', 'Mid([d], 2, 3)', 'Len([e])', 'Chr(65)', 'Date()', 'Now()', 'Month([f])', 'CAST([g] AS VARCHAR(10))', 'CAST([h] AS DOUBLE PRECISION)'] as $deel) {
+            $this->assertStringContainsString($deel, $a);
+        }
+    }
+
+    public function testFunctiesZonderVasteVertalingBlijvenStaan(): void
+    {
+        $s = SqlProcessor::parse("SELECT Format(Datum, 'dd-mm') AS f, DateAdd('d', -7, Now()) AS x FROM tblOrder");
+        $sqlite = SqlProcessor::render($s, 'sqlite');
+        $this->assertStringContainsString("strftime('%d-%m'", $sqlite, 'Format() en DateAdd() gaan door de regels van SQL::processSQL()');
+        $this->assertStringContainsString("datetime(datetime('now', 'localtime'), ", $sqlite);
     }
 
     // ---------- koppeling met de rapportontwerper ----------

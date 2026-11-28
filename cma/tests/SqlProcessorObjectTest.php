@@ -97,7 +97,7 @@ class SqlProcessorObjectTest extends TestCase
     {
         $s = SqlSelect::from('tblOrder')->column('tblOrder.fkKlant')->distinct()->top(2)->orderByColumn('tblOrder.fkKlant');
         $this->begint('SELECT DISTINCT TOP 2 ', SqlProcessor::render($s, 'access'));
-        $this->assertStringContainsString("ORDER BY \"tblOrder\".\"fkKlant\" ASC\nLIMIT 2", $this->sqlite($s));
+        $this->assertStringContainsString("ORDER BY [tblOrder].[fkKlant] ASC\nLIMIT 2", $this->sqlite($s));
         $this->assertSame(['1', '2'], array_map('strval', $this->rijen($s, 'fkKlant')));
         $s->distinct(false)->top(null)->limit(3, 1);
         $this->assertStringContainsString('LIMIT 3 OFFSET 1', $this->sqlite($s));
@@ -171,7 +171,7 @@ class SqlProcessorObjectTest extends TestCase
         $iif = SqlExpr::func('IIf', [SqlExpr::eq('tblKlant.Actief', 1), SqlExpr::value('ja'), SqlExpr::value('nee')]);
         $s = SqlSelect::from('tblKlant')->column($iif, 'a')->orderByColumn('tblKlant.ID');
         $this->assertStringContainsString("IIf([tblKlant].[Actief] = 1, 'ja', 'nee')", SqlProcessor::render($s, 'access'));
-        $this->assertStringContainsString('CASE WHEN "tblKlant"."Actief" = 1 THEN', $this->sqlite($s));
+        $this->assertStringContainsString('CASE WHEN [tblKlant].[Actief] = 1 THEN', $this->sqlite($s));
         $this->assertSame(['ja', 'nee', 'ja', 'ja'], $this->rijen($s, 'a'));
         $case = new SqlExpr(SqlExpr::CASE);
         $case->whens = [[SqlExpr::eq('tblKlant.ID', 1), SqlExpr::value('een')], [SqlExpr::eq('tblKlant.ID', 2), SqlExpr::value('twee')]];
@@ -280,7 +280,7 @@ class SqlProcessorObjectTest extends TestCase
     {
         $s = SqlSelect::from('tblKlant', 'k')->column('k.Naam')->column('o.Totaal')->joinTable('INNER', 'tblOrder', 'k.ID', 'o.fkKlant', 'o')->orderByColumn('o.Totaal');
         $this->assertSame(['tblKlant', 'tblOrder'], $s->tableNames());
-        $this->assertStringContainsString('FROM "tblKlant" AS "k"', $this->sqlite($s));
+        $this->assertStringContainsString('FROM [tblKlant] AS [k]', $this->sqlite($s));
         $this->assertSame(['20', '50', '75', '100'], array_map(fn($v) => (string) (int) $v, array_slice($this->rijen($s, 'Totaal'), 0, 4)));
         $s->from->alias = 'klant';
         foreach ($s->columns as $c) {
@@ -289,7 +289,7 @@ class SqlProcessorObjectTest extends TestCase
             }
         }
         $s->joins[0]->on = SqlExpr::binary('=', SqlExpr::col('klant.ID'), SqlExpr::col('o.fkKlant'));
-        $this->assertStringContainsString('"klant"."Naam"', $this->sqlite($s));
+        $this->assertStringContainsString('[klant].[Naam]', $this->sqlite($s));
         $this->assertCount(4, $this->rijen($s, 'Naam'), 'vier orders');
     }
 
@@ -316,7 +316,8 @@ class SqlProcessorObjectTest extends TestCase
         $s->columns[0]->expr = SqlExpr::func('UPPER', [SqlExpr::col('tblKlant.Naam')]);
         $s->columns[0]->alias = 'NAAM';
         $this->assertSame('DE VRIES', $this->rijen($s, 'NAAM')[0], 'gesorteerd op naam: De Vries eerst');
-        $this->assertStringContainsString('UPPER([tblKlant].[Naam]) AS [NAAM]', SqlProcessor::render($s, 'access'));
+        $this->assertStringContainsString('UCase([tblKlant].[Naam]) AS [NAAM]', SqlProcessor::render($s, 'access'), 'UPPER heet in Access UCase');
+        $this->assertStringContainsString('UPPER([tblKlant].[Naam]) AS [NAAM]', SqlProcessor::render($s, 'sqlite'));
     }
 
     // ---------- object -> SQL -> object ----------
@@ -328,7 +329,7 @@ class SqlProcessorObjectTest extends TestCase
             $sql = SqlProcessor::render($s, $d);
             $terug = SqlProcessor::parse($sql, $d);
             $this->assertSame($sql, SqlProcessor::render($terug, $d), $d . ': object -> SQL -> object -> SQL is gelijk');
-            $this->assertSame($s->tableNames(), $terug->tableNames(), $d);
+            $this->assertSame(array_map('strtolower', $s->tableNames()), array_map('strtolower', $terug->tableNames()), $d . ' (PostgreSQL schrijft namen in kleine letters)');
             $this->assertCount(3, $terug->columns, $d);
         }
     }
@@ -375,9 +376,9 @@ class SqlProcessorObjectTest extends TestCase
             ->where(SqlExpr::compare('tblOrder.Datum', '>=', new \DateTime('2026-02-01')))->top(3);
         $verwacht = [
             'access' => ['SELECT TOP 3 [tblKlant].[Naam]', 'FROM ([tblKlant]', '>= #02/01/2026#'],
-            'sqlserver' => ['SELECT TOP 3 [tblKlant].[Naam]', "FROM [tblKlant]\nINNER JOIN", ">= '2026-02-01'"],
-            'sqlite' => ['SELECT "tblKlant"."Naam"', 'FROM "tblKlant"', "LIMIT 3"],
-            'postgres' => ['SELECT "tblKlant"."Naam"', 'FROM "tblKlant"', "LIMIT 3"],
+            'sqlserver' => ['SELECT TOP 3 [tblKlant].[Naam]', "FROM [tblKlant]\nINNER JOIN", ">= CAST('2026-02-01' AS DATETIME)"],
+            'sqlite' => ['SELECT [tblKlant].[Naam]', 'FROM [tblKlant]', "LIMIT 3"],
+            'postgres' => ['SELECT "tblklant"."naam"', 'FROM "tblklant"', "LIMIT 3"],
         ];
         foreach ($verwacht as $d => $delen) {
             $sql = SqlProcessor::render($s, $d);
@@ -404,6 +405,6 @@ class SqlProcessorObjectTest extends TestCase
     {
         $s = SqlSelect::from('tblKlant')->column('tblKlant.Naam')->where(SqlExpr::raw("[tblKlant].[Plaats] = 'a [b]' AND [tblKlant].[Actief] = 1"));
         $this->assertStringContainsString('WHERE [tblKlant].[Plaats] = \'a [b]\' AND [tblKlant].[Actief] = 1', SqlProcessor::render($s, 'access'));
-        $this->assertStringContainsString('WHERE "tblKlant"."Plaats" = \'a [b]\' AND "tblKlant"."Actief" = 1', SqlProcessor::render($s, 'sqlite'), 'tekst tussen apostrofs blijft staan');
+        $this->assertStringContainsString('WHERE "tblklant"."plaats" = \'a [b]\' AND "tblklant"."actief" = 1', SqlProcessor::render($s, 'postgres'), 'PostgreSQL: [namen] worden "namen" in kleine letters; tekst tussen apostrofs blijft staan');
     }
 }

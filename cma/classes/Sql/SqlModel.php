@@ -31,6 +31,7 @@ final class SqlExpr
     public const ISNULL = 'isnull';     // left, not
     public const CASE = 'case';         // left (operand?), whens[[cond, result]], else
     public const SUBQUERY = 'subquery'; // select
+    public const EXISTS = 'exists';     // select, not (NOT EXISTS is NOT around an EXISTS)
     public const RAW = 'raw';           // value: SQL text that is written out as it is (already in the target dialect)
 
     public string $type;
@@ -309,11 +310,27 @@ final class SqlTable
     public ?string $alias = null;
     /** a derived table: FROM (SELECT ...) */
     public ?SqlSelect $subquery = null;
+    /** a group of joined tables on the right of a join: a LEFT JOIN (b INNER JOIN c ON ...) ON ... (what the Access query designer writes) */
+    public ?SqlJoinGroup $group = null;
 
     public function __construct(string $name = '', ?string $alias = null)
     {
         $this->name = $name;
         $this->alias = $alias;
+    }
+}
+
+/** A base table with its joins, used as one operand of a join. */
+final class SqlJoinGroup
+{
+    public SqlTable $base;
+    /** @var SqlJoin[] */
+    public array $joins = [];
+
+    public function __construct(SqlTable $base, array $joins = [])
+    {
+        $this->base = $base;
+        $this->joins = $joins;
     }
 }
 
@@ -360,6 +377,8 @@ final class SqlSelect
     public array $orderBy = [];
     public ?int $limit = null;
     public ?int $offset = null;
+    /** @var array<int, array{0:bool,1:SqlSelect}> UNION / UNION ALL with the next statements: [all, select] */
+    public array $unions = [];
 
     // ---------- building and changing without SQL text ----------
 
@@ -512,13 +531,26 @@ final class SqlSelect
         return unserialize(serialize($this));
     }
 
-    /** All tables of the FROM clause: the base table and the joined tables, in order. */
+    /** All tables of the FROM clause: the base table and the joined tables (also those inside a join group), in order. */
     public function tables(): array
     {
-        $t = $this->from ? [$this->from] : [];
-        foreach ($this->joins as $j) {
-            $t[] = $j->table;
+        $out = [];
+        $add = function (SqlTable $t) use (&$out, &$add): void {
+            if ($t->group !== null) {
+                $add($t->group->base);
+                foreach ($t->group->joins as $j) {
+                    $add($j->table);
+                }
+                return;
+            }
+            $out[] = $t;
+        };
+        if ($this->from) {
+            $add($this->from);
         }
-        return $t;
+        foreach ($this->joins as $j) {
+            $add($j->table);
+        }
+        return $out;
     }
 }

@@ -150,9 +150,12 @@ class PerformanceLogger
     {
         self::init();
 
-        // Truncate long SQL for logging
-        $sqlTrunc = strlen($sql) > 500 ? substr($sql, 0, 500) . '...' : $sql;
-        $sqlTrunc = preg_replace('/\s+/', ' ', trim($sqlTrunc));
+        // Long SQL is cut only when PERF_SQL_MAX_LENGTH asks for it (0 = never): a cut-off query cannot be analysed or replayed
+        $max = (int) \App\Library\Settings::get('perf_sql_max_length');
+        $sqlTrunc = preg_replace('/\s+/', ' ', trim($sql));
+        if ($max > 0 && strlen($sqlTrunc) > $max) {
+            $sqlTrunc = substr($sqlTrunc, 0, $max) . '...';
+        }
 
         $context['sql'] = $sqlTrunc;
         $context['sql_length'] = strlen($sql);

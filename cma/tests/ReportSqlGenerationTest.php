@@ -704,7 +704,7 @@ class ReportSqlGenerationTest extends TestCase
     {
         $r = $this->draaiNatief(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam'), $this->veld('tblKlant', 'Plaats', 'Woonplaats')],
             'distinct' => true, 'topN' => 2, 'sorting' => [['table' => 'tblKlant', 'field' => 'Naam', 'direction' => 'ASC']]]);
-        $this->assertStringContainsString('"tblKlant"."Naam"', $r['sql']);
+        $this->assertStringContainsString('[tblKlant].[Naam]', $r['sql'], 'SQLite: namen in [blokhaken] (een "naam" die niet bestaat wordt daar stil een tekst)');
         $this->assertStringContainsString('LIMIT 2', $r['sql']);
         $this->assertStringNotContainsString('TOP', $r['sql']);
         $this->assertSame(['Bakker', 'De Vries'], $this->kolom($r['rijen'], 'Naam'));
@@ -715,7 +715,7 @@ class ReportSqlGenerationTest extends TestCase
     {
         $r = $this->draaiNatief(['tables' => $this->keten(), 'fields' => [$this->veld('tblKlant', 'Naam'), $this->veld('tblCategorie', 'Code')],
             'sorting' => [['table' => 'tblKlant', 'field' => 'Naam', 'direction' => 'ASC']]]);
-        $this->assertStringContainsString('FROM "tblKlant"', $r['sql']);
+        $this->assertStringContainsString('FROM [tblKlant]', $r['sql']);
         $this->assertStringNotContainsString('FROM ((', $r['sql']);
         $this->assertSame(['De Vries', 'Jansen', 'Jansen', 'Jansen'], $this->kolom($r['rijen'], 'Naam'));
     }

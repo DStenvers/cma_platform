@@ -7,6 +7,7 @@
  *   sqlserver  [names], SELECT TOP n, 'Y-m-d' dates, plain joins, CASE, + for text, OFFSET ... FETCH
  *   sqlite     "names", LIMIT n OFFSET m, 'Y-m-d' dates, plain joins, CASE, || for text
  *   postgres   "names", LIMIT n OFFSET m, TRUE/FALSE, plain joins, CASE, || for text
+ * The common Access functions (Date(), Now(), Year(), Nz(), UCase(), Left(), IIf(), ...) are translated too (see func()).
  * What a dialect cannot express is not silently written wrongly: it is written in the nearest valid form and reported in warnings()
  * (a FULL JOIN in Access becomes a LEFT JOIN, an OFFSET in Access is dropped).
  *
@@ -61,14 +62,38 @@ final class SqlDialect
         return $d === self::ACCESS || $d === self::SQLSERVER;
     }
 
+    /** Quote a name. PostgreSQL gets it in lower case: it folds unquoted names that way and the platform creates its tables like that. */
     public static function quote(string $d, string $name): string
     {
-        return self::bracketNames($d) ? '[' . str_replace(']', ']]', $name) . ']' : '"' . str_replace('"', '""', $name) . '"';
+        if ($d === self::POSTGRES) {
+            $name = strtolower($name);
+        }
+        return self::bracketQuoting($d) ? '[' . str_replace(']', ']]', $name) . ']' : '"' . str_replace('"', '""', $name) . '"';
+    }
+
+    /**
+     * Names in [brackets]: Access and SQL Server, and SQLite too. SQLite also reads "name", but silently as a TEXT when no such column
+     * exists (a misspelled column returns the name as a value instead of failing); [name] never does that.
+     */
+    public static function bracketQuoting(string $d): bool
+    {
+        return $d === self::ACCESS || $d === self::SQLSERVER || $d === self::SQLITE;
     }
 }
 
 final class SqlRenderer
 {
+    /**
+     * Functions whose translation SQL::processSQL() already has (SQL::translateFragment()): the renderer hands them over so there is one
+     * rule set, not two. Lower-case names.
+     */
+    private const LEGACY_FUNCTIONS = [
+        SqlDialect::SQLITE => ['dateadd', 'datediff', 'format'],
+        SqlDialect::POSTGRES => ['dateadd', 'datediff', 'format', 'instr', 'year', 'month', 'day', 'hour', 'minute', 'second', 'weekday', 'int',
+            'cint', 'clng', 'cdbl', 'csng', 'cstr', 'cdate', 'ccur', 'cbool', 'isnull'],
+        SqlDialect::SQLSERVER => ['dateadd', 'datediff', 'instr'],
+    ];
+
     private string $d;
     /** @var string[] */
     private array $warnings = [];
@@ -91,6 +116,15 @@ final class SqlRenderer
     }
 
     public function render(SqlSelect $s): string
+    {
+        $sql = $this->renderCore($s);
+        foreach ($s->unions as [$all, $next]) {
+            $sql .= "\nUNION" . ($all ? ' ALL' : '') . "\n" . $this->renderCore($next);
+        }
+        return $sql;
+    }
+
+    private function renderCore(SqlSelect $s): string
     {
         $d = $this->d;
         $top = $s->top;
@@ -171,19 +205,24 @@ final class SqlRenderer
 
     private function from(SqlSelect $s): string
     {
+        return 'FROM ' . $this->joinBlock($s->from, $s->joins, "\n");
+    }
+
+    /**
+     * A base table with its joins. Access wants one pair of brackets per join around everything before it:
+     * ((a INNER JOIN b ON ..) INNER JOIN c ON ..). The other dialects write the joins one after the other.
+     * Inside a join group ($sep = ' ') the same text sits between its own brackets.
+     */
+    private function joinBlock(SqlTable $base, array $joins, string $sep): string
+    {
         $d = $this->d;
-        $joins = $s->joins;
         $real = array_values(array_filter($joins, fn(SqlJoin $j) => !$j->comma && $j->type !== SqlJoin::CROSS));
         $nested = $d === SqlDialect::ACCESS ? count($real) : 0;
-        $out = 'FROM ' . str_repeat('(', $nested) . $this->table($s->from);
+        $out = str_repeat('(', $nested) . $this->table($base);
 
         foreach ($joins as $j) {
             if ($j->comma || $j->type === SqlJoin::CROSS) {
-                if ($d === SqlDialect::ACCESS || $j->comma) {
-                    $out .= ', ' . $this->table($j->table);
-                } else {
-                    $out .= "\nCROSS JOIN " . $this->table($j->table);
-                }
+                $out .= ($d === SqlDialect::ACCESS || $j->comma) ? ', ' . $this->table($j->table) : $sep . 'CROSS JOIN ' . $this->table($j->table);
                 continue;
             }
             $type = $j->type;
@@ -191,7 +230,7 @@ final class SqlRenderer
                 $this->warnings[] = "FULL JOIN met '" . $j->table->name . "' bestaat niet in Access en is een LEFT JOIN geworden.";
                 $type = SqlJoin::LEFT;
             }
-            $out .= "\n" . $type . ' JOIN ' . $this->table($j->table) . ' ON ' . ($j->on !== null ? $this->expr($j->on) : '1=1') . ($nested ? ')' : '');
+            $out .= $sep . $type . ' JOIN ' . $this->table($j->table) . ' ON ' . ($j->on !== null ? $this->expr($j->on) : '1=1') . ($nested ? ')' : '');
         }
         return $out;
     }
@@ -199,6 +238,12 @@ final class SqlRenderer
     private function table(SqlTable $t): string
     {
         $d = $this->d;
+        if ($t->group !== null) {
+            $inner = $this->joinBlock($t->group->base, $t->group->joins, ' ');
+            // Access already put brackets around a group with joins; a group in the other dialects, or a group without joins, needs its own
+            $hasBrackets = $d === SqlDialect::ACCESS && array_filter($t->group->joins, fn(SqlJoin $j) => !$j->comma && $j->type !== SqlJoin::CROSS);
+            return ($hasBrackets ? $inner : '(' . $inner . ')') . ($t->alias ? ' AS ' . SqlDialect::quote($d, $t->alias) : '');
+        }
         if ($t->subquery !== null) {
             $sql = '(' . (new self($d))->render($t->subquery) . ')';
         } else {
@@ -235,7 +280,7 @@ final class SqlRenderer
             case SqlExpr::FUNC:
                 return $this->func($e);
             case SqlExpr::BINARY:
-                return $this->expr($e->left) . ' ' . $this->operator((string) $e->op) . ' ' . $this->expr($e->right);
+                return $this->expr($e->left) . ' ' . $this->operator((string) $e->op) . ' ' . $this->operandRight($e);
             case SqlExpr::NOT:
                 return 'NOT ' . $this->expr($e->left);
             case SqlExpr::NEG:
@@ -251,16 +296,36 @@ final class SqlRenderer
                 return $this->expr($e->left) . ' IS ' . ($e->not ? 'NOT ' : '') . 'NULL';
             case SqlExpr::SUBQUERY:
                 return '(' . (new self($d))->render($e->select) . ')';
+            case SqlExpr::EXISTS:
+                return 'EXISTS (' . (new self($d))->render($e->select) . ')';
             case SqlExpr::CASE:
                 return $this->caseExpr($e);
         }
         return '';
     }
 
+    /**
+     * The right side of a comparison. Access stores True as -1; the other databases have 1 (SQL Server, SQLite) or a real boolean
+     * (PostgreSQL), so `x = -1` and `x <> -1` become `= 1` / `= TRUE` there, as processSQL() does.
+     */
+    private function operandRight(SqlExpr $e): string
+    {
+        $r = $e->right;
+        if ($this->d !== SqlDialect::ACCESS && in_array($e->op, ['=', '<>'], true) && $r->type === SqlExpr::NEG
+            && $r->left->type === SqlExpr::NUMBER && $r->left->value === '1') {
+            return $this->d === SqlDialect::POSTGRES ? 'TRUE' : '1';
+        }
+        return $this->expr($r);
+    }
+
     private function operator(string $op): string
     {
         $d = $this->d;
         switch ($op) {
+            case 'LIKE':
+            case 'NOT LIKE':
+                // Access LIKE ignores case; PostgreSQL's does not
+                return $d === SqlDialect::POSTGRES ? str_replace('LIKE', 'ILIKE', $op) : $op;
             case '&':
             case '||':
                 return $d === SqlDialect::ACCESS ? '&' : ($d === SqlDialect::SQLSERVER ? '+' : '||');
@@ -277,28 +342,88 @@ final class SqlRenderer
             $dt = \DateTime::createFromFormat(strlen($iso) > 10 ? 'Y-m-d H:i:s' : 'Y-m-d', $iso);
             return '#' . ($dt ? $dt->format(strlen($iso) > 10 ? 'm/d/Y H:i:s' : 'm/d/Y') : $iso) . '#';
         }
-        return "'" . $iso . "'";
+        // SQL Server reads 'yyyy-mm-dd' depending on the language of the login; CAST(.. AS DATETIME) is what processSQL() writes too
+        return $this->d === SqlDialect::SQLSERVER ? "CAST('" . $iso . "' AS DATETIME)" : "'" . $iso . "'";
     }
 
+    /**
+     * A function call, in the spelling of the dialect. The Access functions every Access application uses are translated for the other
+     * databases (and the other way round): IIf, Now(), Date(), Year/Month/Day, Nz / COALESCE, UCase / UPPER, LCase / LOWER, Left / Right,
+     * Len / LENGTH, Mid / SUBSTRING / SUBSTR, Chr / CHAR. Anything else is written as it came (Format(), DateAdd() and the like have no
+     * single equivalent, so they stay and the statement has to be checked for that dialect).
+     */
     private function func(SqlExpr $e): string
     {
         $d = $this->d;
         $name = (string) $e->name;
-        $up = strtoupper($name);
+        $low = strtolower($name);
         $args = array_map(fn($a) => $this->expr($a), $e->args);
+        $n = count($args);
+        $access = $d === SqlDialect::ACCESS;
+        $brackets = SqlDialect::bracketNames($d); // access and sqlserver
 
-        if ($up === 'IIF' && count($e->args) === 3 && $d !== SqlDialect::ACCESS) {
+        // functions whose translation processSQL() already has: one rule set
+        if (!$access && in_array($low, self::LEGACY_FUNCTIONS[$d] ?? [], true) && class_exists('\\App\\Library\\SQL')) {
+            $accessText = new self(SqlDialect::ACCESS);
+            $snippet = $name . '(' . implode(', ', array_map(fn($a) => $accessText->expr($a), $e->args)) . ')';
+            $out = \App\Library\SQL::translateFragment($d, $snippet);
+            if ($out !== $snippet) {
+                return $this->spaceCommas($this->requote($out));
+            }
+        }
+        // Access domain aggregates with one argument are the plain aggregates elsewhere (as processSQL() does)
+        if (!$access && $n === 1 && preg_match('/^d(avg|sum|count|max|min)$/', $low, $m)) {
+            return strtoupper($m[1]) . '(' . $args[0] . ')';
+        }
+
+        if ($low === 'cast' && $n === 2) {
+            return 'CAST(' . $args[0] . ' AS ' . $args[1] . ')';
+        }
+        if ($low === 'extract' && $n === 2) {
+            // EXTRACT(YEAR FROM x) is PostgreSQL / ANSI; the other dialects have their own year/month/day functions
+            $field = strtolower($args[0]);
+            if (in_array($field, ['year', 'month', 'day'], true) && $d !== SqlDialect::POSTGRES) {
+                return $this->func(SqlExpr::func($field, [$e->args[1]]));
+            }
+            return 'EXTRACT(' . $args[0] . ' FROM ' . $args[1] . ')';
+        }
+
+        if ($low === 'iif' && $n === 3 && !$access) {
             return 'CASE WHEN ' . $args[0] . ' THEN ' . $args[1] . ' ELSE ' . $args[2] . ' END';
         }
-        if ($up === 'NOW' && !$args) {
-            return ['access' => 'Now()', 'sqlserver' => 'GETDATE()', 'sqlite' => "datetime('now')", 'postgres' => 'NOW()'][$d];
+        if (in_array($low, ['now', 'current_timestamp', 'getdate', 'localtimestamp'], true) && $n === 0) {
+            return ['access' => 'Now()', 'sqlserver' => 'GETDATE()', 'sqlite' => "datetime('now', 'localtime')", 'postgres' => 'LOCALTIMESTAMP'][$d];
         }
-        if (in_array($up, ['LEN', 'LENGTH'], true)) {
-            $name = SqlDialect::bracketNames($d) ? 'Len' : 'LENGTH';
-        } elseif (in_array($up, ['MID', 'SUBSTRING', 'SUBSTR'], true)) {
-            $name = $d === SqlDialect::ACCESS ? 'Mid' : ($d === SqlDialect::SQLITE ? 'SUBSTR' : 'SUBSTRING');
-        } elseif (in_array($up, ['CHR', 'CHAR'], true)) {
-            $name = $d === SqlDialect::ACCESS ? 'Chr' : ($d === SqlDialect::POSTGRES ? 'CHR' : 'CHAR');
+        if (($low === 'date' || $low === 'current_date' || $low === 'curdate') && $n === 0) {
+            return ['access' => 'Date()', 'sqlserver' => 'CAST(GETDATE() AS date)', 'sqlite' => "date('now', 'localtime')", 'postgres' => 'CURRENT_DATE'][$d];
+        }
+        if (in_array($low, ['year', 'month', 'day'], true) && $n === 1) {
+            if ($d === SqlDialect::SQLITE) {
+                return "CAST(strftime('" . ['year' => '%Y', 'month' => '%m', 'day' => '%d'][$low] . "', " . $args[0] . ') AS INTEGER)';
+            }
+            return $d === SqlDialect::POSTGRES ? 'EXTRACT(' . strtoupper($low) . ' FROM ' . $args[0] . ')' : ($access ? ucfirst($low) : strtoupper($low)) . '(' . $args[0] . ')';
+        }
+        if (in_array($low, ['nz', 'coalesce', 'ifnull'], true) && $n === 2) {
+            return $access ? 'Nz(' . $args[0] . ', ' . $args[1] . ')' : 'COALESCE(' . $args[0] . ', ' . $args[1] . ')';
+        }
+        if (in_array($low, ['ucase', 'upper'], true) && $n === 1) {
+            return ($access ? 'UCase' : 'UPPER') . '(' . $args[0] . ')';
+        }
+        if (in_array($low, ['lcase', 'lower'], true) && $n === 1) {
+            return ($access ? 'LCase' : 'LOWER') . '(' . $args[0] . ')';
+        }
+        if (($low === 'left' || $low === 'right') && $n === 2) {
+            if ($d === SqlDialect::SQLITE) {
+                return $low === 'left' ? 'SUBSTR(' . $args[0] . ', 1, ' . $args[1] . ')' : 'SUBSTR(' . $args[0] . ', -(' . $args[1] . '))';
+            }
+            return ($access ? ucfirst($low) : strtoupper($low)) . '(' . $args[0] . ', ' . $args[1] . ')';
+        }
+        if (in_array($low, ['len', 'length'], true)) {
+            $name = $brackets ? 'Len' : 'LENGTH';
+        } elseif (in_array($low, ['mid', 'substring', 'substr'], true)) {
+            $name = $access ? 'Mid' : ($d === SqlDialect::SQLITE ? 'SUBSTR' : 'SUBSTRING');
+        } elseif (in_array($low, ['chr', 'char'], true)) {
+            $name = $access ? 'Chr' : ($d === SqlDialect::POSTGRES ? 'CHR' : 'CHAR');
         }
         return $name . '(' . ($e->distinct ? 'DISTINCT ' : '') . implode(', ', $args) . ')';
     }
@@ -321,10 +446,16 @@ final class SqlRenderer
         return $out . ($e->else !== null ? ' ELSE ' . $this->expr($e->else) : '') . ' END';
     }
 
+    /** A space after every comma outside a 'string', so text from processSQL() reads the same as the renderer's own output. */
+    private function spaceCommas(string $sql): string
+    {
+        return (string) preg_replace_callback("/'(?:[^']|'')*'|,(?=\\S)/", static fn($m) => $m[0] === ',' ? ', ' : $m[0], $sql);
+    }
+
     /** SQL text written with [brackets] (what the platform builds) in the quoting of this dialect; text inside '...' is left alone. */
     private function requote(string $sql): string
     {
-        if (SqlDialect::bracketNames($this->d) || strpos($sql, '[') === false) {
+        if (SqlDialect::bracketQuoting($this->d) || strpos($sql, '[') === false) {
             return $sql;
         }
         $out = '';
@@ -339,7 +470,7 @@ final class SqlRenderer
                 $out .= substr($sql, $i, $j - $i + 1);
                 $i = $j;
             } elseif ($c === '[' && ($e = strpos($sql, ']', $i)) !== false) {
-                $out .= '"' . str_replace('"', '""', substr($sql, $i + 1, $e - $i - 1)) . '"';
+                $out .= '"' . str_replace('"', '""', $this->d === SqlDialect::POSTGRES ? strtolower(substr($sql, $i + 1, $e - $i - 1)) : substr($sql, $i + 1, $e - $i - 1)) . '"';
                 $i = $e;
             } else {
                 $out .= $c;

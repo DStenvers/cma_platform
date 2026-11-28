@@ -17,8 +17,13 @@ final class SqlDesignerMapper
     /** @return array<string,mixed>|null null = cannot be shown in the designer without losing something */
     public static function map(SqlSelect $s): ?array
     {
-        if ($s->from === null || $s->from->subquery !== null || $s->having !== null || $s->topPercent) {
+        if ($s->from === null || $s->from->subquery !== null || $s->from->group !== null || $s->having !== null || $s->topPercent || $s->unions) {
             return null;
+        }
+        foreach ($s->joins as $j) {
+            if ($j->table->group !== null) {
+                return null; // a join group: the designer joins one table at a time
+            }
         }
         // The designer knows tables by their real name, without aliases. A table alias (`FROM users u ... u.id`) is resolved to the real
         // name, which is the same query as long as every table appears once: a self-join (the same table twice) needs its aliases.

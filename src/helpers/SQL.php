@@ -526,6 +526,16 @@ class SQL
         $dialect = self::dialect($connection);
         $isSQLServer = $dialect === self::DIALECT_SQLSERVER;
 
+        // Optional: the SQL processor reads a SELECT and writes it in the dialect (SQL_PROCESSOR=processor). It falls back to the rules
+        // below when it cannot read the statement, so a statement it does not understand is translated as it always was.
+        if ($dialect !== self::DIALECT_ACCESS && self::sqlProcessorEnabled() && preg_match('/^\s*SELECT\b/i', $sql)) {
+            try {
+                return \Cma\SqlProcessor::render(\Cma\SqlProcessor::parse($sql), $dialect);
+            } catch (\Throwable $e) {
+                // fall through to the rules
+            }
+        }
+
         // Access ODBC only: Replication-ID (GUID) columns return NO rows when
         // compared with '=' through the Jet/ACE ODBC driver — rewrite
         // `guid = '<guid>'` to `guid LIKE '%<guid>%'`. This breaks raw
@@ -546,56 +556,7 @@ class SQL
         }
 
         if ($isSQLServer) {
-            // SQL Server fixes for Access commands
-            $sql = str_replace('&#39;', "''", $sql);
-
-            // Date and time functions
-            $sql = str_ireplace('FIRST( ', 'FIRST_VALUE( ', $sql);
-            $sql = str_ireplace(' distinctrow ', ' DISTINCT ', $sql);
-            $sql = str_ireplace('date()', 'getdate()', $sql);
-            $sql = str_ireplace('ucase(', 'upper(', $sql);
-            $sql = str_ireplace('lcase(', 'lower(', $sql);
-            $sql = str_ireplace('now()', 'getdate()', $sql);
-
-            // Domain Aggregate functions
-            $sql = str_ireplace('DAvg(', 'AVG(', $sql);
-            $sql = str_ireplace('DSum(', 'SUM(', $sql);
-            $sql = str_ireplace('DCount(', 'COUNT(', $sql);
-            $sql = str_ireplace('DMax(', 'MAX(', $sql);
-            $sql = str_ireplace('DMin(', 'MIN(', $sql);
-
-            // Boolean values
-            $sql = str_ireplace('delete * ', 'delete ', $sql);
-            $sql = str_replace('= -1', '=1', $sql);
-            $sql = str_replace('=-1', '=1', $sql);
-            $sql = str_ireplace('= True', '=1', $sql);
-            $sql = str_ireplace('=True', '=1', $sql);
-            $sql = str_ireplace('= False', '=0', $sql);
-            $sql = str_ireplace('=False', '=0', $sql);
-
-            // String concatenation - & to +
-            $sql = str_replace('&', '+', $sql);
-            $sql = str_replace('+nbsp;', '&nbsp;', $sql);
-
-            // Date literal conversions
-            $sql = preg_replace('/#(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})#/', "CAST('$3-$1-$2' as DATETIME)", $sql);
-
-            // Date functions
-            $sql = str_ireplace("DateDiff('d'", 'DATEDIFF(day', $sql);
-            $sql = str_ireplace("DateDiff('m'", 'DATEDIFF(month', $sql);
-            $sql = str_ireplace("DateDiff('y'", 'DATEDIFF(year', $sql);
-            $sql = str_ireplace("DateAdd('d'", 'DATEADD(day', $sql);
-            $sql = str_ireplace("DateAdd('m'", 'DATEADD(month', $sql);
-            $sql = str_ireplace("DateAdd('y'", 'DATEADD(year', $sql);
-
-            // String functions
-            $sql = str_ireplace('chr(', 'CHAR(', $sql);
-            $sql = str_ireplace('instr(', 'dbo.instr(', $sql);
-            $sql = str_ireplace('mid(', 'SUBSTRING(', $sql);
-
-            // Convert IIF to CASE WHEN
-            $sql = preg_replace('/iif\(([^,]+),([^,]+),([^\)]+)\)/i', 'CASE WHEN $1 THEN $2 ELSE $3 END', $sql);
-
+            $sql = self::toSqlServer($sql);
         } elseif ($dialect === self::DIALECT_SQLITE) {
             $sql = self::toSqlite($sql);
         } elseif ($dialect === self::DIALECT_POSTGRES) {
@@ -1350,6 +1311,102 @@ class SQL
                 return "'" . date($hasTime ? 'Y-m-d H:i:s' : 'Y-m-d', $ts) . "'";
             }, $s) ?? $s;
         });
+    }
+
+    /** Is the SQL processor switched on for the dialect translation (Settings sql_processor = processor), and is it available? */
+    private static function sqlProcessorEnabled(): bool
+    {
+        if (Settings::get('sql_processor') !== 'processor') {
+            return false;
+        }
+        if (!class_exists('\\Cma\\SqlProcessor', false)) {
+            $file = dirname(__DIR__, 2) . '/cma/classes/SqlProcessor.php';
+            if (!is_file($file)) {
+                return false;
+            }
+            require_once $file;
+        }
+        return true;
+    }
+
+    /**
+     * The SQL Server translation of Access SQL (what processSQL() does for that dialect), as a function of its own so a fragment of SQL
+     * (one expression) can be translated by the SQL processor (Cma\SqlProcessor) with the same rules.
+     */
+    private static function toSqlServer(string $sql): string
+    {
+        // SQL Server fixes for Access commands
+        $sql = str_replace('&#39;', "''", $sql);
+
+        // Date and time functions
+        $sql = str_ireplace('FIRST( ', 'FIRST_VALUE( ', $sql);
+        $sql = str_ireplace(' distinctrow ', ' DISTINCT ', $sql);
+        $sql = str_ireplace('date()', 'getdate()', $sql);
+        $sql = str_ireplace('ucase(', 'upper(', $sql);
+        $sql = str_ireplace('lcase(', 'lower(', $sql);
+        $sql = str_ireplace('now()', 'getdate()', $sql);
+
+        // Domain Aggregate functions
+        $sql = str_ireplace('DAvg(', 'AVG(', $sql);
+        $sql = str_ireplace('DSum(', 'SUM(', $sql);
+        $sql = str_ireplace('DCount(', 'COUNT(', $sql);
+        $sql = str_ireplace('DMax(', 'MAX(', $sql);
+        $sql = str_ireplace('DMin(', 'MIN(', $sql);
+
+        // Boolean values
+        $sql = str_ireplace('delete * ', 'delete ', $sql);
+        $sql = str_replace('= -1', '=1', $sql);
+        $sql = str_replace('=-1', '=1', $sql);
+        $sql = str_ireplace('= True', '=1', $sql);
+        $sql = str_ireplace('=True', '=1', $sql);
+        $sql = str_ireplace('= False', '=0', $sql);
+        $sql = str_ireplace('=False', '=0', $sql);
+
+        // String concatenation - & to +
+        $sql = str_replace('&', '+', $sql);
+        $sql = str_replace('+nbsp;', '&nbsp;', $sql);
+
+        // Date literal conversions
+        $sql = preg_replace('/#(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})#/', "CAST('$3-$1-$2' as DATETIME)", $sql);
+
+        // Date functions
+        $sql = str_ireplace("DateDiff('d'", 'DATEDIFF(day', $sql);
+        $sql = str_ireplace("DateDiff('m'", 'DATEDIFF(month', $sql);
+        $sql = str_ireplace("DateDiff('y'", 'DATEDIFF(year', $sql);
+        $sql = str_ireplace("DateAdd('d'", 'DATEADD(day', $sql);
+        $sql = str_ireplace("DateAdd('m'", 'DATEADD(month', $sql);
+        $sql = str_ireplace("DateAdd('y'", 'DATEADD(year', $sql);
+
+        // String functions
+        $sql = str_ireplace('chr(', 'CHAR(', $sql);
+        $sql = str_ireplace('instr(', 'dbo.instr(', $sql);
+        $sql = str_ireplace('mid(', 'SUBSTRING(', $sql);
+
+        // Convert IIF to CASE WHEN
+        $sql = preg_replace('/iif\(([^,]+),([^,]+),([^\)]+)\)/i', 'CASE WHEN $1 THEN $2 ELSE $3 END', $sql);
+
+
+        return $sql;
+    }
+
+    /**
+     * Translate a fragment of Access SQL (an expression such as DateAdd('d', 7, [Datum]) or Year([Datum])) with the rules processSQL() has
+     * for a dialect. The SQL processor's renderer calls this for the functions whose translation lives here (DateAdd, DateDiff, Format,
+     * InStr, Year, ...), so there is one rule set. Access: unchanged.
+     *
+     * @param string $dialect one of the DIALECT_* constants
+     */
+    public static function translateFragment(string $dialect, string $sql): string
+    {
+        switch ($dialect) {
+            case self::DIALECT_SQLITE:
+                return self::toSqlite($sql);
+            case self::DIALECT_POSTGRES:
+                return self::toPostgres($sql);
+            case self::DIALECT_SQLSERVER:
+                return self::toSqlServer($sql);
+        }
+        return $sql;
     }
 
     /**
