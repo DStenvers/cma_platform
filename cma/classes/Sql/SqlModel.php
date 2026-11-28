@@ -120,6 +120,145 @@ final class SqlExpr
         return $e;
     }
 
+    // ---------- building without SQL text ----------
+
+    /** A column from "name" or "table.name" (use the two-argument column() for a name that contains a dot). */
+    public static function col(string $ref): self
+    {
+        $pos = strrpos($ref, '.');
+        return $pos === false ? self::column(null, $ref) : self::column(substr($ref, 0, $pos), substr($ref, $pos + 1));
+    }
+
+    /** A PHP value as a literal: int/float -> number, string -> text, bool, null, DateTimeInterface -> date (with a time when it has one). */
+    public static function value($v): self
+    {
+        if ($v instanceof self) {
+            return $v;
+        }
+        if ($v === null) {
+            return new self(self::NULL);
+        }
+        if (is_bool($v)) {
+            $e = new self(self::BOOL);
+            $e->value = $v ? 'true' : 'false';
+            return $e;
+        }
+        if (is_int($v) || is_float($v)) {
+            return self::number(rtrim(rtrim(number_format((float) $v, 10, '.', ''), '0'), '.') ?: '0');
+        }
+        if ($v instanceof \DateTimeInterface) {
+            return self::date($v->format($v->format('H:i:s') === '00:00:00' ? 'Y-m-d' : 'Y-m-d H:i:s'));
+        }
+        return self::string((string) $v);
+    }
+
+    /** column <op> value, e.g. compare('tblKlant.Plaats', '=', 'Utrecht'). $left may be an SqlExpr or a "table.column" text. */
+    public static function compare($left, string $op, $right): self
+    {
+        return self::binary($op, is_string($left) ? self::col($left) : $left, self::value($right));
+    }
+
+    public static function eq($left, $right): self
+    {
+        return self::compare($left, '=', $right);
+    }
+
+    public static function like($left, string $pattern, bool $not = false): self
+    {
+        return self::binary($not ? 'NOT LIKE' : 'LIKE', is_string($left) ? self::col($left) : $left, self::string($pattern));
+    }
+
+    public static function between($left, $low, $high, bool $not = false): self
+    {
+        $e = new self(self::BETWEEN);
+        $e->left = is_string($left) ? self::col($left) : $left;
+        $e->low = self::value($low);
+        $e->high = self::value($high);
+        $e->not = $not;
+        return $e;
+    }
+
+    /** column IN (v1, v2, ...) */
+    public static function in($left, array $values, bool $not = false): self
+    {
+        $e = new self(self::IN);
+        $e->left = is_string($left) ? self::col($left) : $left;
+        $e->args = array_map(fn($v) => self::value($v), $values);
+        $e->not = $not;
+        return $e;
+    }
+
+    public static function isNull($left, bool $not = false): self
+    {
+        $e = new self(self::ISNULL);
+        $e->left = is_string($left) ? self::col($left) : $left;
+        $e->not = $not;
+        return $e;
+    }
+
+    /** a AND b AND c ... (null parts are skipped; an OR inside is wrapped in brackets). Null when nothing is left. */
+    public static function all(?self ...$parts): ?self
+    {
+        return self::chain('AND', $parts);
+    }
+
+    /** a OR b OR c ... (null parts are skipped). Null when nothing is left. */
+    public static function any(?self ...$parts): ?self
+    {
+        return self::chain('OR', $parts);
+    }
+
+    private static function chain(string $op, array $parts): ?self
+    {
+        $out = null;
+        foreach ($parts as $p) {
+            if ($p === null) {
+                continue;
+            }
+            if ($op === 'AND' && $p->type === self::BINARY && $p->op === 'OR') {
+                $p = self::paren($p);
+            }
+            $out = $out === null ? $p : self::binary($op, $out, $p);
+        }
+        return $out;
+    }
+
+    /** Wrap this expression in brackets. */
+    public function bracketed(): self
+    {
+        return self::paren($this);
+    }
+
+    /** Call $fn for this expression and every expression below it (not into subqueries). */
+    public function walk(callable $fn): void
+    {
+        $fn($this);
+        foreach ([$this->left, $this->right, $this->low, $this->high, $this->else] as $c) {
+            if ($c !== null) {
+                $c->walk($fn);
+            }
+        }
+        foreach ($this->args as $a) {
+            $a->walk($fn);
+        }
+        foreach ($this->whens as [$w, $r]) {
+            $w->walk($fn);
+            $r->walk($fn);
+        }
+    }
+
+    /** Names (lower case) of the tables this expression refers to through a qualified column. */
+    public function tableRefs(): array
+    {
+        $out = [];
+        $this->walk(function (SqlExpr $e) use (&$out) {
+            if ($e->type === self::COLUMN && $e->table !== null && $e->table !== '') {
+                $out[strtolower($e->table)] = true;
+            }
+        });
+        return array_keys($out);
+    }
+
     /** True for an aggregate function call (COUNT, SUM, AVG, MIN, MAX, FIRST, LAST). */
     public function isAggregate(): bool
     {
@@ -221,6 +360,157 @@ final class SqlSelect
     public array $orderBy = [];
     public ?int $limit = null;
     public ?int $offset = null;
+
+    // ---------- building and changing without SQL text ----------
+
+    /** A new statement on a base table: SqlSelect::from('tblKlant')->column('tblKlant.Naam')->... */
+    public static function from(string $table, ?string $alias = null): self
+    {
+        $s = new self();
+        $s->from = new SqlTable($table, $alias);
+        return $s;
+    }
+
+    /** Add a column: "table.column" or "column" text, or any SqlExpr (a function, a CASE, ...). */
+    public function column($expr, ?string $alias = null): self
+    {
+        $this->star = false;
+        $this->columns[] = new SqlColumn(is_string($expr) ? SqlExpr::col($expr) : $expr, $alias);
+        return $this;
+    }
+
+    /** Add several columns: ['tblKlant.Naam', 'tblKlant.Plaats' => 'Woonplaats'] (a string key is the alias of the column). */
+    public function columnsFrom(array $list): self
+    {
+        foreach ($list as $k => $v) {
+            is_int($k) ? $this->column($v) : $this->column($k, (string) $v);
+        }
+        return $this;
+    }
+
+    /** Remove the column with this alias or, without an alias, this column name ("table.column" or "column"). Returns how many went. */
+    public function removeColumn(string $aliasOrName): int
+    {
+        $before = count($this->columns);
+        $this->columns = array_values(array_filter($this->columns, function (SqlColumn $c) use ($aliasOrName) {
+            if ($c->alias !== null && strcasecmp($c->alias, $aliasOrName) === 0) {
+                return false;
+            }
+            if ($c->expr->type === SqlExpr::COLUMN) {
+                $full = ($c->expr->table !== null && $c->expr->table !== '' ? $c->expr->table . '.' : '') . $c->expr->name;
+                return strcasecmp($full, $aliasOrName) !== 0 && ($c->alias !== null || strcasecmp((string) $c->expr->name, $aliasOrName) !== 0);
+            }
+            return true;
+        }));
+        return $before - count($this->columns);
+    }
+
+    public function clearColumns(): self
+    {
+        $this->columns = [];
+        $this->star = false;
+        return $this;
+    }
+
+    /** $distinct: true / 'DISTINCT', 'DISTINCTROW', or false / '' to switch it off. */
+    public function distinct($distinct = true): self
+    {
+        $this->distinct = $distinct === true ? 'DISTINCT' : ($distinct ? strtoupper((string) $distinct) : '');
+        return $this;
+    }
+
+    public function top(?int $n, bool $percent = false): self
+    {
+        $this->top = $n;
+        $this->topPercent = $n !== null && $percent;
+        return $this;
+    }
+
+    public function limit(?int $n, ?int $offset = null): self
+    {
+        $this->limit = $n;
+        $this->offset = $offset;
+        return $this;
+    }
+
+    /**
+     * Join a table. $on is an SqlExpr, or the two column references to compare: joinTable('LEFT', 'tblOrder', 'tblKlant.ID', 'tblOrder.fkKlant').
+     *
+     * @param string|SqlExpr $left  "table.column" or the whole ON expression when $right is null
+     */
+    public function joinTable(string $type, string $table, $left, ?string $right = null, ?string $alias = null): self
+    {
+        $on = $right === null ? $left : SqlExpr::binary('=', SqlExpr::col($left), SqlExpr::col($right));
+        $this->joins[] = new SqlJoin(strtoupper($type), new SqlTable($table, $alias), $on);
+        return $this;
+    }
+
+    /** Remove the join(s) with this table (and nothing else). Returns how many went. */
+    public function removeJoin(string $table): int
+    {
+        $before = count($this->joins);
+        $this->joins = array_values(array_filter($this->joins, fn(SqlJoin $j) => strcasecmp($j->table->name, $table) !== 0));
+        return $before - count($this->joins);
+    }
+
+    /** Replace the whole WHERE clause. */
+    public function where(?SqlExpr $e): self
+    {
+        $this->where = $e;
+        return $this;
+    }
+
+    /** Add a condition with AND (an OR already in the WHERE is put in brackets first). */
+    public function andWhere(SqlExpr $e): self
+    {
+        $this->where = SqlExpr::all($this->where, $e);
+        return $this;
+    }
+
+    /** Add a condition with OR. */
+    public function orWhere(SqlExpr $e): self
+    {
+        $this->where = $this->where === null ? $e : SqlExpr::binary('OR', $this->where, $e);
+        return $this;
+    }
+
+    /** @param string|SqlExpr $e */
+    public function groupByColumn($e): self
+    {
+        $this->groupBy[] = is_string($e) ? SqlExpr::col($e) : $e;
+        return $this;
+    }
+
+    public function having(?SqlExpr $e): self
+    {
+        $this->having = $e;
+        return $this;
+    }
+
+    /** @param string|SqlExpr $e */
+    public function orderByColumn($e, string $direction = 'ASC'): self
+    {
+        $this->orderBy[] = [is_string($e) ? SqlExpr::col($e) : $e, strtoupper($direction) === 'DESC' ? 'DESC' : 'ASC'];
+        return $this;
+    }
+
+    public function clearOrderBy(): self
+    {
+        $this->orderBy = [];
+        return $this;
+    }
+
+    /** The names of the tables in the FROM clause, in order. */
+    public function tableNames(): array
+    {
+        return array_map(fn(SqlTable $t) => $t->name, $this->tables());
+    }
+
+    /** A deep copy: changing the copy never changes this statement. */
+    public function copy(): self
+    {
+        return unserialize(serialize($this));
+    }
 
     /** All tables of the FROM clause: the base table and the joined tables, in order. */
     public function tables(): array
