@@ -2181,6 +2181,24 @@ ToolbarHelper::end(true);
                     updateFieldConfig();
                 }
 
+                // Update conditions: the WHERE clause comes back as conditions (the SQL processor reads it; it used to be dropped here, so
+                // the designer built a different query than the one that was typed). The parser's typeCategory is kept: it is what makes
+                // the designer write the condition exactly as it was typed (e.g. IS NULL on a number, not "IS NULL OR = ''").
+                state.conditions = (parsed.conditions || []).map((c, i) => ({
+                    id: 'cond_' + Date.now() + '_' + i + '_' + Math.random().toString(36).substr(2, 5),
+                    table: c.table,
+                    field: c.field,
+                    alias: c.field,
+                    typeCategory: c.typeCategory || 'text',
+                    operator: c.operator || '',
+                    value: c.value || '',
+                    value2: c.value2 || '',
+                    logic: i === 0 ? '' : (c.logic || 'AND'),
+                    prefix: c.prefix || '',
+                    suffix: c.suffix || ''
+                }));
+                updateConditionsPanel();
+
                 // Update sorting
                 if (parsed.sorting && parsed.sorting.length > 0 && elements.sortConfigComponent) {
                     state.sorting = parsed.sorting;

@@ -923,6 +923,8 @@ class CmaConditionsPanel extends HTMLElement {
                 { value: '<>', label: 'is niet gelijk aan' },
                 { value: 'before', label: 'voor' },
                 { value: 'after', label: 'na' },
+                { value: '<=', label: 'op of voor' },
+                { value: '>=', label: 'op of na' },
                 { value: 'between', label: 'tussen' },
                 { value: 'today', label: 'vandaag' },
                 { value: 'thisweek', label: 'deze week' },

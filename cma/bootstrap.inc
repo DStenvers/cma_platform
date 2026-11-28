@@ -132,6 +132,7 @@ require_once __DIR__ . '/classes/ToolbarHelper.php';
 require_once __DIR__ . '/classes/FormControlHelper.php';
 require_once __DIR__ . '/classes/SqlHelper.php';
 require_once __DIR__ . '/classes/SchemaHelper.php';
+require_once __DIR__ . '/classes/SqlProcessor.php';
 require_once __DIR__ . '/classes/SqlParser.php';
 require_once __DIR__ . '/classes/FormDefinition.php';
 require_once __DIR__ . '/classes/FormRenderer.php';

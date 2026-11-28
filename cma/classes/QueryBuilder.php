@@ -2,6 +2,8 @@
 
 namespace Cma;
 
+require_once __DIR__ . '/SqlProcessor.php';
+
 use App\Library\Arr;
 use App\Library\Database;
 use App\Library\SQL;
@@ -61,6 +63,8 @@ class QueryBuilder
             '<>' => '<> ?',
             'before' => '< ?',
             'after' => '> ?',
+            '<=' => '<= ?',
+            '>=' => '>= ?',
             'between' => 'BETWEEN ? AND ?',
             'today' => '= ?',
             'thisweek' => 'BETWEEN ? AND ?',
@@ -867,7 +871,30 @@ class QueryBuilder
             $parts[] = $orderBy;
         }
 
-        return implode("\n", $parts);
+        return $this->forTargetDialect(implode("\n", $parts));
+    }
+
+    /**
+     * The builder writes Access SQL (the platform default). For a connection to another database (SQL Server, SQLite, PostgreSQL) the
+     * SQL processor reads that text and writes it out again in the syntax of that database: names, TOP / LIMIT, dates, nested join
+     * parentheses. Not translatable (it cannot be parsed): the Access text stays and the error is reported.
+     */
+    private function forTargetDialect(string $sql): string
+    {
+        $dialect = \Cma\Sql\SqlDialect::forConnection($this->connection);
+        if ($dialect === \Cma\Sql\SqlDialect::ACCESS || $sql === '') {
+            return $sql;
+        }
+        try {
+            [$out, $warnings] = SqlProcessor::renderWithWarnings(SqlProcessor::parse($sql), $dialect);
+            foreach ($warnings as $w) {
+                $this->errors[] = $w;
+            }
+            return $out;
+        } catch (\Cma\Sql\SqlParseException $e) {
+            $this->errors[] = 'De SQL kon niet voor ' . $dialect . ' worden omgezet: ' . $e->getMessage();
+            return $sql;
+        }
     }
 
     /**
@@ -1164,6 +1191,8 @@ class QueryBuilder
                 ['value' => '<>', 'label' => 'is niet gelijk aan'],
                 ['value' => 'before', 'label' => 'voor'],
                 ['value' => 'after', 'label' => 'na'],
+                ['value' => '<=', 'label' => 'op of voor'],
+                ['value' => '>=', 'label' => 'op of na'],
                 ['value' => 'between', 'label' => 'tussen'],
                 ['value' => 'today', 'label' => 'vandaag'],
                 ['value' => 'thisweek', 'label' => 'deze week'],

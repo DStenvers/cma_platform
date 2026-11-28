@@ -170,6 +170,30 @@ describe('Report Designer: robuustheid en veiligheid', () => {
             });
         });
 
+        it('de SQL-processor geeft de WHERE terug als voorwaarden (met haakjes en AND/OR)', () => {
+            cy.loginAsAdmin();
+            cy.request({ method: 'POST', url: 'api/report-query.php?action=parseSql', failOnStatusCode: false, body: {
+                database: DB,
+                sql: "SELECT tblA.x FROM tblA WHERE (tblA.n = 'a' OR tblA.n LIKE '%b%') AND tblA.d >= #01/01/2020# AND tblA.k IN (1, 2)",
+            } }).then((r) => {
+                expect(r.body.success).to.equal(true);
+                const c = r.body.parsed.conditions;
+                expect(c.map((x) => x.operator)).to.deep.equal(['=', 'contains', 'after'.replace('after', '>='), '=', '=']);
+                expect(c.map((x) => x.logic)).to.deep.equal(['AND', 'OR', 'AND', 'AND', 'OR']);
+                expect(c[0].prefix).to.equal('(');
+                expect(c[1].suffix).to.equal(')');
+            });
+        });
+
+        it('wat het ontwerp niet kan tonen (HAVING, functie in WHERE) blijft SQL-modus', () => {
+            cy.loginAsAdmin();
+            cy.request({ method: 'POST', url: 'api/report-query.php?action=parseSql', failOnStatusCode: false, body: {
+                database: DB, sql: "SELECT tblA.x FROM tblA WHERE UPPER(tblA.n) = 'X'",
+            } }).then((r) => {
+                expect(r.body.success).to.equal(false);
+            });
+        });
+
         it('de parser weigert een komma-join (SQL-modus) in plaats van een tabel te verliezen', () => {
             cy.loginAsAdmin();
             cy.request({ method: 'POST', url: 'api/report-query.php?action=parseSql', failOnStatusCode: false, body: {

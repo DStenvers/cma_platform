@@ -10,6 +10,8 @@
 
 namespace Cma;
 
+require_once __DIR__ . '/SqlProcessor.php';
+
 class SqlParser
 {
     /**
@@ -19,6 +21,19 @@ class SqlParser
      * @return array|null Parsed structure or null if unparseable
      */
     public static function parse(string $sql): ?array
+    {
+        // The SQL processor (Cma\SqlProcessor: tokenizer + parser + model) reads the statement; the designer structure comes from its
+        // SqlDesignerMapper. null = not a SELECT the designer can show without losing something (the caller then keeps it as SQL).
+        $select = SqlProcessor::tryParse($sql);
+        return $select === null ? null : SqlProcessor::toDesigner($select);
+    }
+
+    /**
+     * The previous regular-expression parser. Kept for comparison and for the helper functions below; parse() no longer uses it.
+     *
+     * @deprecated use parse()
+     */
+    public static function parseLegacy(string $sql): ?array
     {
         // Remove comments BEFORE normalizing whitespace
         // Line comments: -- until end of line

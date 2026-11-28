@@ -596,16 +596,20 @@ class ReportSqlGenerationTest extends TestCase
         $this->assertSame($sql, (new QueryBuilder($terug))->toSql(), 'definitie -> SQL -> parser -> definitie -> SQL is stabiel');
     }
 
-    public function testNogNietOndersteundVoorwaardenWordenNietTeruggelezen(): void
+    public function testVoorwaardenWordenTeruggelezenEnGevenDezelfdeSql(): void
     {
-        // Wat de parser niet teruglas, valt weg zodra de gebruiker van SQL-modus terug naar het ontwerp gaat. Dit legt dat vast; wie
-        // WHERE-parsing bouwt, mag deze test omdraaien.
-        $sql = (new QueryBuilder(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam')],
-            'conditions' => [$this->cond('tblKlant', 'Naam', '=', 'x')]]))->toSql();
-        $this->assertStringContainsString('WHERE', $sql);
-        $this->assertFalse(array_key_exists('conditions', SqlParser::parse($sql)));
+        $def = ['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam')], 'conditions' => [
+            $this->cond('tblKlant', 'Naam', 'contains', 'a', '', 'text', 'AND', ['prefix' => '(']),
+            $this->cond('tblKlant', 'Plaats', '=', 'Utrecht', '', 'text', 'OR', ['suffix' => ')']),
+            $this->cond('tblKlant', 'Korting', '>=', '2', '', 'number', 'AND'),
+        ]];
+        $sql = (new QueryBuilder($def))->toSql();
+        $p = SqlParser::parse($sql);
+        $this->assertNotNull($p);
+        $this->assertCount(3, $p['conditions'], 'WHERE komt terug als voorwaarden (vroeger: weggevallen)');
+        $terug = ['tables' => [['name' => 'tblKlant']], 'fields' => $p['fields'], 'conditions' => $p['conditions']];
+        $this->assertSame($sql, (new QueryBuilder($terug))->toSql(), 'SQL -> ontwerp -> SQL is gelijk');
     }
-
     public function testParserWeigertWatHijNietKan(): void
     {
         $this->assertNull(SqlParser::parse('SELECT a FROM t UNION SELECT b FROM u'));
@@ -672,8 +676,8 @@ class ReportSqlGenerationTest extends TestCase
 
     public function testEnkeleHaakjesEnGeenHaakjesGevenDezelfdeTabellen(): void
     {
-        $zonder = SqlParser::parse('SELECT a.x FROM tblA INNER JOIN tblB ON tblA.id = tblB.fk INNER JOIN tblC ON tblB.id = tblC.fk');
-        $met = SqlParser::parse('SELECT a.x FROM (tblA INNER JOIN tblB ON tblA.id = tblB.fk) INNER JOIN tblC ON tblB.id = tblC.fk');
+        $zonder = SqlParser::parse('SELECT tblA.x FROM tblA INNER JOIN tblB ON tblA.id = tblB.fk INNER JOIN tblC ON tblB.id = tblC.fk');
+        $met = SqlParser::parse('SELECT tblA.x FROM (tblA INNER JOIN tblB ON tblA.id = tblB.fk) INNER JOIN tblC ON tblB.id = tblC.fk');
         $this->assertSame(['tblA', 'tblB', 'tblC'], array_map(fn($t) => $t['name'] ?? $t, $zonder['tables']));
         $this->assertSame(array_map(fn($t) => $t['name'] ?? $t, $zonder['tables']), array_map(fn($t) => $t['name'] ?? $t, $met['tables']));
     }
@@ -684,5 +688,69 @@ class ReportSqlGenerationTest extends TestCase
         $this->assertNull(SqlParser::parse('SELECT x FROM (SELECT y FROM t) AS d'), 'een afgeleide tabel kan het ontwerp niet tonen');
         $p = SqlParser::parse('SELECT tblA.n FROM tblA INNER JOIN tblB ON tblA.id = tblB.fk AND tblB.x = 1 WHERE tblA.n = 1');
         $this->assertNotNull($p, 'een komma in de WHERE of een AND in de ON is geen komma-join');
+    }
+
+    // ---------- 12. de builder schrijft SQL in het dialect van de verbinding (via de SQL-processor) ----------
+
+    /** Rijen van een definitie met een echte SQLite-verbinding: de SQL komt rechtstreeks uit de builder, zonder vertaalstap in de test. */
+    private function draaiNatief(array $definitie, ?int $limiet = null): array
+    {
+        $b = new QueryBuilder($definitie, $this->pdo);
+        $sql = $b->toSql($limiet);
+        return ['sql' => $sql, 'rijen' => $this->pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC), 'fouten' => $b->getErrors()];
+    }
+
+    public function testBuilderMaaktSqliteSqlBijEenSqliteVerbinding(): void
+    {
+        $r = $this->draaiNatief(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam'), $this->veld('tblKlant', 'Plaats', 'Woonplaats')],
+            'distinct' => true, 'topN' => 2, 'sorting' => [['table' => 'tblKlant', 'field' => 'Naam', 'direction' => 'ASC']]]);
+        $this->assertStringContainsString('"tblKlant"."Naam"', $r['sql']);
+        $this->assertStringContainsString('LIMIT 2', $r['sql']);
+        $this->assertStringNotContainsString('TOP', $r['sql']);
+        $this->assertSame(['Bakker', 'De Vries'], $this->kolom($r['rijen'], 'Naam'));
+        $this->assertEmpty($r['fouten']);
+    }
+
+    public function testBuilderKetenVanVijfTabellenOpSqliteZonderGenesteHaakjes(): void
+    {
+        $r = $this->draaiNatief(['tables' => $this->keten(), 'fields' => [$this->veld('tblKlant', 'Naam'), $this->veld('tblCategorie', 'Code')],
+            'sorting' => [['table' => 'tblKlant', 'field' => 'Naam', 'direction' => 'ASC']]]);
+        $this->assertStringContainsString('FROM "tblKlant"', $r['sql']);
+        $this->assertStringNotContainsString('FROM ((', $r['sql']);
+        $this->assertSame(['De Vries', 'Jansen', 'Jansen', 'Jansen'], $this->kolom($r['rijen'], 'Naam'));
+    }
+
+    public function testBuilderVoorwaardenOpSqliteDatumsApostrofEnPeriodes(): void
+    {
+        $naam = fn(array $c) => $this->kolom($this->draaiNatief(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam')], 'conditions' => [$c]])['rijen'], 'Naam');
+        $this->assertSame(["O'Brien"], $naam($this->cond('tblKlant', 'Naam', '=', "O'Brien")), 'apostrof: & chr(39) & wordt || CHAR(39)');
+        $this->assertSame(['Jansen'], $naam($this->cond('tblKlant', 'Naam', 'starts', 'Jan')));
+        $this->assertSame(['De Vries'], $naam($this->cond('tblKlant', 'Korting', 'empty', '', '', 'number')));
+        $this->assertSame(['Jansen', 'De Vries', 'Bakker'], $naam($this->cond('tblKlant', 'Actief', 'yes', '', '', 'boolean')));
+        $orders = fn(string $op) => $this->kolom($this->draaiNatief(['tables' => [['name' => 'tblOrder']], 'fields' => [$this->veld('tblOrder', 'ID')],
+            'conditions' => [$this->cond('tblOrder', 'Datum', $op, '', '', 'date')]])['rijen'], 'ID');
+        $this->assertSame(['1'], array_map('strval', $orders('today')), 'vandaag: de datum staat als \'Y-m-d\' in SQLite');
+        $this->assertTrue(in_array(1, array_map('intval', $orders('thismonth')), true));
+        $b = new QueryBuilder(['tables' => [['name' => 'tblOrder']], 'fields' => [$this->veld('tblOrder', 'ID')],
+            'conditions' => [$this->cond('tblOrder', 'Datum', 'before', '2021-01-01', '', 'date')]], $this->pdo);
+        $this->assertStringContainsString("< '2021-01-01'", $b->toSql());
+    }
+
+    public function testBuilderGroeperenEnTelOpSqlite(): void
+    {
+        $r = $this->draaiNatief(['tables' => [$this->klantOrder()], 'fields' => [$this->veld('tblKlant', 'Naam')], 'grouping' => [['table' => 'tblKlant', 'field' => 'Naam']]]);
+        $this->assertCount(3, $r['rijen']);
+    }
+
+    public function testBuilderZonderVerbindingBlijftAccessSql(): void
+    {
+        $sql = (new QueryBuilder(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam')], 'topN' => 3]))->toSql();
+        $this->assertSame("SELECT TOP 3 [tblKlant].[Naam]\nFROM [tblKlant]", $sql);
+    }
+
+    public function testSqlModusBlijftPreciesZoalsGetypt(): void
+    {
+        $eigen = 'SELECT "Naam" FROM "tblKlant" LIMIT 2';
+        $this->assertSame($eigen, (new QueryBuilder(['mode' => 'sql', 'rawSql' => $eigen], $this->pdo))->toSql());
     }
 }

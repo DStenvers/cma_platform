@@ -375,9 +375,9 @@ echo "\n";
 echo "Test: CROSS JOIN\n";
 $sql = "SELECT a.id, b.name FROM tableA a CROSS JOIN tableB b";
 $result = parseSqlQuery($sql);
-assertNotNull($result, "Should parse CROSS JOIN");
-assertContains('tableA', $result['tables'], "Should contain 'tableA'");
-assertContains('tableB', $result['tables'], "Should contain 'tableB'");
+// A join without an ON condition (CROSS JOIN, comma join) cannot be shown in the designer: its joins need a condition, and a table
+// that is dropped changes the query. The SQL processor reads it, the designer mapper refuses it, so the query stays SQL.
+assertNull($result, "CROSS JOIN stays SQL (the designer cannot show a join without a condition)");
 echo "\n";
 
 // Test 27: RIGHT JOIN
@@ -445,8 +445,8 @@ echo "\n";
 echo "Test: HAVING clause doesn't affect parsing\n";
 $sql = "SELECT department, COUNT(*) AS cnt FROM users GROUP BY department HAVING COUNT(*) > 5";
 $result = parseSqlQuery($sql);
-assertNotNull($result, "Should parse query with HAVING");
-assertEqual('users', $result['tables'][0], "Table should be 'users'");
+// HAVING has no place in the designer: dropping it would change the rows, so the query stays SQL (the old parser dropped it silently)
+assertNull($result, "HAVING cannot be shown in the designer: stays SQL");
 echo "\n";
 
 // Test 35: Newlines in original SQL are handled
@@ -615,7 +615,7 @@ assertNotNull($result, "Should parse compound ON with AND");
 assertContains('users', $result['tables'], "Should contain users");
 assertContains('roles', $result['tables'], "Should contain roles");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertStringContains('u.active = 1', $result['joins'][0]['on'], "ON condition should include AND part");
+assertStringContains('[users].[active] = 1', $result['joins'][0]['on'], "ON condition should include AND part (table alias resolved to the real table name)");
 echo "\n";
 
 // Test 48: Compound ON with multiple AND
@@ -624,7 +624,7 @@ $sql = "SELECT [a].[id] FROM [tblA] a INNER JOIN [tblB] b ON a.b_id = b.id AND a
 $result = parseSqlQuery($sql);
 assertNotNull($result, "Should parse compound ON with multiple AND");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertStringContains('a.type = b.type', $result['joins'][0]['on'], "ON should include second AND condition");
+assertStringContains('[tblA].[type] = [tblB].[type]', $result['joins'][0]['on'], "ON should include second AND condition (aliases resolved)");
 echo "\n";
 
 // Test 49: LEFT OUTER JOIN type preservation
@@ -633,7 +633,7 @@ $sql = "SELECT u.id FROM users u LEFT OUTER JOIN roles r ON u.role_id = r.id";
 $result = parseSqlQuery($sql);
 assertNotNull($result, "Should parse LEFT OUTER JOIN");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertEqual('LEFT OUTER', $result['joins'][0]['type'], "Join type should be 'LEFT OUTER'");
+assertEqual('LEFT', $result['joins'][0]['type'], "LEFT OUTER JOIN is a LEFT join (the designer's join types are INNER, LEFT, RIGHT, FULL; 'LEFT OUTER' used to fall back to INNER)");
 echo "\n";
 
 // Test 50: RIGHT OUTER JOIN type preservation
@@ -642,7 +642,7 @@ $sql = "SELECT u.id FROM users u RIGHT OUTER JOIN roles r ON u.role_id = r.id";
 $result = parseSqlQuery($sql);
 assertNotNull($result, "Should parse RIGHT OUTER JOIN");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertEqual('RIGHT OUTER', $result['joins'][0]['type'], "Join type should be 'RIGHT OUTER'");
+assertEqual('RIGHT', $result['joins'][0]['type'], "RIGHT OUTER JOIN is a RIGHT join");
 echo "\n";
 
 // Test 51: FULL OUTER JOIN type preservation
@@ -651,7 +651,7 @@ $sql = "SELECT u.id FROM users u FULL OUTER JOIN roles r ON u.role_id = r.id";
 $result = parseSqlQuery($sql);
 assertNotNull($result, "Should parse FULL OUTER JOIN");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertEqual('FULL OUTER', $result['joins'][0]['type'], "Join type should be 'FULL OUTER'");
+assertEqual('FULL', $result['joins'][0]['type'], "FULL OUTER JOIN is a FULL join");
 echo "\n";
 
 // Test 52: FULL JOIN (without OUTER keyword)
@@ -660,7 +660,7 @@ $sql = "SELECT u.id FROM users u FULL JOIN roles r ON u.role_id = r.id";
 $result = parseSqlQuery($sql);
 assertNotNull($result, "Should parse FULL JOIN");
 assertEqual(1, count($result['joins']), "Should find 1 JOIN");
-assertEqual('FULL OUTER', $result['joins'][0]['type'], "FULL JOIN should normalize to 'FULL OUTER'");
+assertEqual('FULL', $result['joins'][0]['type'], "FULL JOIN and FULL OUTER JOIN are the same");
 echo "\n";
 
 // Test 53: LIMIT N parsing
