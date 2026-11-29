@@ -1,38 +1,36 @@
 # Plan: statische klassen isoleerbaar en testbaar maken
 
-Stand: 29-11-2026, gebaseerd op `origin/main` (v1.59.101). Alle aantallen komen uit grep en de code; ze tellen ook commentaar en strings mee en zijn dus richtgetallen (± enkele procenten).
+Herschreven 29-11-2026 (v1.59.111) op basis van twee besluiten van de gebruiker:
 
-## Samenvatting en aanbeveling
+1. **De CMA (`Cma\`) is nog niet in productie**, alleen een testsituatie. Daar mag lean-and-mean en ingrijpend worden omgevormd: echte objecten met constructors, geen terugwaartse compatibiliteitslaag binnen `Cma\`, aanroepers direct meeveranderen.
+2. **De bibliotheek `App\Library`** (`Database`, `Request`, `Application`, `Cookie`, `Settings`, `Session`, `SQL`, `RecordSet`, ...) wordt door de live site `mijnrino_php` zwaar gebruikt (`Database::` ~3.700, `Request::` ~2.000 aanroepen). Die **blijft een statische facade**; er komen alleen testhulp en vervangbare toestand achter de bestaande API.
 
-Het probleem is niet dat methoden `static` zijn, maar dat er **globale toestand** achter zit: verbindingen, instellingen, de ingelogde gebruiker, het request en caches. Een test kan die toestand nu alleen vervangen met reflectie (20 testbestanden, 38 plekken) of met `putenv`.
-
-**Aanbeveling:** laat de statische API van `Database`, `SecurityHelper`, `Settings`, `Request` en de rest **ongewijzigd bestaan als facade**, en haal de toestand erachter in één klein, vervangbaar object per onderwerp (verbindingen, instellingen, request, identiteit, tijd). Begin met een testhulp en een API-snapshot, die niets aan het productiegedrag veranderen. Geen volledige dependency injection: de sites roepen `Database::` 3.134 keer rechtstreeks aan en dat mag niet breken.
-
-Vier dingen heb ik niet gemeten en benoem ik hieronder: de snelheidsimpact (verwacht verwaarloosbaar, meetbaar met de bestaande fasetiming), het exacte aantal aanroepers (grep), de samenloop met `strict_types`, en of de sites ergens op de interne toestand leunen (de statische eigenschappen zijn overal `private`/`protected`, dus waarschijnlijk niet).
+Afspraak over de opmaak: eerst het functionele plan (wat kan de ontwikkelaar na elke stap), daarna een aparte technische sectie.
 
 ---
 
 # Deel A. Functioneel plan: wat kun je na elke stap?
 
-In volgorde van waarde. Elke stap is op zichzelf af en terug te draaien; je kunt na elke stap stoppen.
+In volgorde van waarde. Elke stap is op zichzelf af en terug te draaien.
 
-| Stap | Wat je daarna kunt | Wat het productiegedrag doet |
+| Stap | Wat je daarna kunt | Voor wie |
 |---|---|---|
-| **1. Een test zet en herstelt alle toestand met één regel** | Een test schrijft `$state = TestState::snapshot();` en `TestState::restore($state);` in plaats van reflectie en `putenv`. Eén plek kent de lijst van toestandsvelden. Een test dat de publieke API van de kernklassen vastlegt, vangt per ongeluk gebroken sites op. | Niets: alleen testcode. |
-| **2. Een test geeft een eigen database mee** | `Database::useRegistry(ConnectionRegistry::fromArray(['data' => $stub, 'users' => $stub]))`; alle code die `Database::getConnection('data')` aanroept, krijgt de stub. De 18 losse eigenschappen van `Database` zitten in één object. | Hetzelfde: de statische API blijft werken en delegeert. |
-| **3. Een test of tool geeft eigen instellingen mee** | `Settings::useSource(new ArraySettingsSource([...]))` in plaats van `putenv` en `Settings::reset()`. Instellingen komen uit de omgeving of uit een array. | Hetzelfde standaard (omgeving en `.env`). |
-| **4. Een test geeft een eigen gebruiker en request mee** | `SecurityHelper` en `Request` lezen via één `RequestContext` (cookies, server, get, post, files, tijdstip) en één `Identity`. Een test zegt "dit is gebruiker 7 met deze rechten" zonder cookies en users-database. De 132 verspreide `$_SERVER`-plekken lopen via de wrapper. | Hetzelfde: de context wordt standaard uit de superglobals gevuld. |
-| **5. Tijd is vervangbaar waar het ertoe doet** | Vervaltijden, tokens, cache-TTL's, de CSRF-controle en de onderhoudsvlag zijn deterministisch te testen met een vaste klok. Niet alle 220 `time()`-plekken, alleen de gedragsbepalende. | Hetzelfde. |
-| **6. Nieuwe en gesplitste services zijn gewone objecten** | Code die nieuw wordt (zoals de gedeelde tabelrenderer van de lijstopdeling) krijgt een constructor met een verbinding en een context. Het statische deel van de oude service delegeert ernaar. Geen bulk-omzetting. | Hetzelfde. |
-| **7. (Later, apart besluit)** Opruimen van `global $conn` en deprecaties | De 48 `global $conn/$connrep`-plekken in 22 bestanden verdwijnen intern. Een deprecatie op de statische API komt pas na een paar releases. | Hetzelfde voor sites. |
+| **1. Een test zet en herstelt alle toestand met één regel** | `$state = TestState::snapshot(); ... TestState::restore($state);` in plaats van `ReflectionProperty` en `putenv` per test. Een vangnet-test legt de publieke API van `App\Library` vast, zodat een wijziging die de site breekt meteen rood is. | Ontwikkelaar; raakt geen productiecode |
+| **2. Een CMA-onderdeel krijgt zijn verbinding, instellingen en gebruiker van buiten** | `new EmailLogService(new Context(...))`: een test geeft een eigen (stub)verbinding, eigen instellingen en een eigen gebruiker mee, zonder globale toestand te raken. Productie bouwt dezelfde objecten één keer per request met `Context::fromGlobals()`, die de bestaande `App\Library`-facade gebruikt. | Ontwikkelaar; CMA |
+| **3. De CMA-services zijn gewone objecten** | `ReportStorage`, `OptionsService`, `EmailLogService`, `ReportsService`, ... worden per klasse omgevormd (`new X($context)`); de API-scripts en tools bouwen ze via de gedeelde bedrading. Geen statische aanroepen meer tussen CMA-klassen. | Ontwikkelaar; CMA |
+| **4. De grote lijstdelen worden DataController + DataPresentation** | De vier lijstrenderaars worden één gegevenslaag (wat) en één presentatielaag (hoe), met vier gegevensvarianten. Zie `todo.md`. | Ontwikkelaar; CMA |
+| **5. De facade-onderdelen van `App\Library` zijn vervangbaar** | `Database::useRegistry(...)`, `Settings::useSource(...)`, een vaste klok op beveiligings- en cachepaden. De statische API blijft ongewijzigd. | Ontwikkelaar; site merkt niets |
+| **6. De site gebruikt de nieuwe CMA-ingangen** | De ~35 plekken in `mijnrino_php` die `Cma\` rechtstreeks gebruiken (zie sectie 3) gaan over op een vaste, kleine "site-API". Pas daarna mag de oude statische vorm in `Cma\` verdwijnen. | De gebruiker beheert de site zelf |
 
-**Kleinste stap met de grootste winst:** stap 1 en 2. Dat zijn twee klein te reviewen wijzigingen, en ze halen samen de meeste reflectie en `putenv` uit de tests.
+**Kleinste stap met de grootste winst:** stap 1 en 2. Dat zijn kleine wijzigingen die samen de meeste reflectie en `putenv` uit de tests halen en laten zien dat het patroon werkt.
+
+**Wat bewust niet verandert:** `Str`, `Arr`, `SQL`, `SqlProcessor` en andere zuivere helpers blijven statisch. Er komt geen externe DI-bibliotheek of grote container.
 
 ---
 
 # Deel B. Technisch plan
 
-## 1. Huidige stand in cijfers
+## 1. Huidige stand in cijfers (29-11-2026, v1.59.101; grep-tellingen, richtgetallen)
 
 | Klasse | Statische methoden | Statische eigenschappen | Aanroepers in platform | Aanroepen in `mijnrino_php` |
 |---|---:|---:|---|---:|
@@ -72,117 +70,113 @@ In volgorde van waarde. Elke stap is op zichzelf af en terug te draaien; je kunt
 - `StubConnection extends PDO` is een bruikbaar dubbel.
 - `Settings::reset()` bestaat. `Database` en `SecurityHelper` hebben geen reset.
 
-## 2. Wat is het probleem en wat niet
+## 2. Twee groepen met een verschillend risico
 
-| Hoort bij | Voorbeelden | Aanpak |
+| Groep | Wie gebruikt het | Aanpak |
 |---|---|---|
-| **Blijft statisch** (zuiver, geen toestand) | `Str`, `Arr`, `SQL` (post*, `SqlTranslator`), `SqlProcessor`, `Html`, `Regexp`, de zuivere delen van `Date`/`Encryption` | Niets doen. Dit is het grootste deel van de 3.271 `Arr`- en 1.406 `SQL`-aanroepen in de sites. |
-| **Toestand die vervangbaar moet zijn** | Verbindingen (`Database`), instellingen (`Settings`, `Application`), request en sessie (`Request`, `Cookie`, `Session`, `Server`), identiteit (`SecurityHelper`), tijd, cache-backend (`Cache`) | De toestand in een object; de statische klasse is de facade. Dit plan. |
-| **Toestand die alleen resetbaar moet zijn** | Diagnostiek en statistiek: `Database::$stats`, `$errors`, `$lastSQL`, `PerformanceLogger::$timers`/`$buckets`, `Log::$fileHandle` | Eén `reset()`; niet vervangbaar. |
-| **Caches** | `SecurityHelper` (9), `JsonFormLoader` (4), `RecordService::$fieldIndexCache`, `CmaRepository` (5) | Resetbaar via de testhulp (stap 1). Pas later achter `Cache`. |
-| **Services** (`RecordService` e.d.) | 29 statische klassen | Worden vanzelf testbaar zodra de seams eronder zitten. Alleen nieuwe of gesplitste code wordt een instantie (stap 6). |
+| **`Cma\` (CMA)**: `cma/classes`, `Services`, `cma/api`, `cma/tools` | Alleen de CMA zelf, plus de ~35 plekken van de site (sectie 3) | **Lean omvormen**: objecten met constructors, geïnjecteerde `Context`, aanroepers in dezelfde commit meeveranderen. Geen compatibiliteitslaag binnen `Cma\`. |
+| **`App\Library` (bibliotheek)** | De live site, ~11.000 aanroepen | **Facade houden**: dezelfde statische methoden, met toestand in vervangbare objecten erachter (`ConnectionRegistry`, `SettingsSource`, `RequestContext`, `Clock`). Niets aan de publieke API veranderen. |
+| **Zuiver** (`Str`, `Arr`, `SQL`, `SqlProcessor`, `Html`, `Regexp`) | Overal | Niet aanraken. |
 
-## 3. Opties en afweging
+## 3. Wat de site van `Cma\` gebruikt (exacte inventaris)
 
-| Optie | Omschrijving | Voor | Tegen |
-|---|---|---|---|
-| **A. Alleen seams** | Per klasse een setter, reset of interface; de statische API blijft. | Kleinste stap, nul breuk. | 30 losse seams blijven los; geen eenduidige "context" voor een test. |
-| **B. Een per-request context achter statische facades** | Eén object (`Runtime`/context) bundelt verbindingen, instellingen, request, identiteit en klok. De statische klassen lezen daaruit. | Eén plek om te vervangen. Geen aanroeper verandert. Past bij een systeem dat per request opstart. | Een service-locator in een mooi jasje; nieuwe code kan de context overal oppakken. |
-| **C. Volledige dependency injection** | Constructors overal, een container. | Zuiverst. | Ruim 2.300 methoden en 3.134 sites-aanroepen om te herschrijven; de sites breken. Niet haalbaar zonder bevriezing. |
+Gemeten in `/mnt/c/repos/adam/mijnrino_php` buiten `vendor` en `cma`; `rino/website` gebruikt niets van `Cma\`. Deze oppervlakte moet blijven werken totdat de gebruiker de site zelf bijwerkt:
 
-**Aanbeveling: A en B gecombineerd**, in kleine delen. Elke seam (stap 2–5) krijgt een eigen klein object, en één `Runtime::current()` houdt ze samen zodat een test ze in één keer vervangt. De statische API blijft volledig bestaan.
-
-## 4. Fasering
-
-### Fase 1. Testhulp en API-snapshot
-
-- **Doel:** één snapshot/restore van alle statische toestand en een vangnet tegen onbedoelde API-breuk.
-- **Bestanden:** nieuw `cma/tests/TestState.php` (lijst van toestandsvelden per klasse, via reflectie, alleen in tests); een snapshot van de publieke statische API van `Database`, `SecurityHelper`, `Settings`, `Request`, `Response`, `Cookie`, `Session`, `Application`, `Cache` (naam en parameters, in een fixture). Daarna 20 testbestanden omzetten naar `TestState`.
-- **Tests:** de API-snapshot zelf; bestaande tests blijven groen.
-- **Risico:** nihil. Productiecode verandert niet.
-- **Terugdraaien:** de tests terugzetten.
-- **Omvang:** klein (circa 2 nieuwe bestanden, 20 wijzigingen in tests).
-
-### Fase 2. Verbindingen in één object (`ConnectionRegistry`)
-
-- **Doel:** de 18 statische eigenschappen van `Database` die over verbindingen gaan (`connData`, `connRep`, `namedConnections`, `namedConnectionDsns`, `openedDsns`, `nativeOdbcConnections`, `connectionAliases`, `connectionConfigKeys`, `enablePooling`, `odbcMode`) in een instantie, bereikbaar via `Database::registry()`; de statische methoden delegeren. De diagnostische velden (`stats`, `errors`, `lastError`, `lastSQL`) blijven resetbaar.
-- **Bestanden:** `src/helpers/Database.php` (3.500 regels, 104 methoden; alleen de toegang tot de eigenschappen verandert), nieuw `src/helpers/ConnectionRegistry.php`; `DatabaseRelease` gebruikt `Database::namedConnectionDsns()`: die accessor blijft.
-- **Tests:** `DatabasePersistentAccessTest` en `DatabaseReleaseTest` verliezen hun reflectie; nieuwe test dat `useRegistry()` alle `getConnection`-aanroepen onderschept; de persistente en niet-persistente paden blijven identiek.
-- **Risico:** middel. `Database` is het meest gebruikte onderdeel. Beperk het tot een verplaatsing, geen gedragswijziging.
-- **Performance:** één extra property-lookup per `getConnection`. Meet met de fasetiming (`scripts/perf_phases.php`) en dezelfde burst als bij de `DB_PERSISTENT`-meting (`init` 21 ms, `record` 14 ms): geen merkbare verandering toegestaan.
-- **Terugdraaien:** één commit; de statische API is hetzelfde.
-- **Omvang:** middel (1 groot bestand, 1 nieuw).
-
-### Fase 3. Instellingen en omgeving
-
-- **Doel:** `Settings` krijgt een bron (`SettingsSource`: omgeving/`.env` als standaard, array voor tests); `Application::get/set` idem.
-- **Bestanden:** `src/helpers/Settings.php` (14 methoden, 5 eigenschappen), `Application.php`.
-- **Tests:** 10 bestanden met `putenv` en 8 met `Settings::reset()` gaan over op de nieuwe bron.
-- **Risico:** laag. De bronvolgorde (omgeving, dan standaard) mag niet verschuiven.
-- **Omvang:** klein.
-
-### Fase 4. Request, identiteit en context
-
-- **Doel:** `Request`, `Cookie`, `Session`, `Server` lezen via een `RequestContext`; `SecurityHelper` krijgt `Identity` en zijn caches in één `SecurityState` met `reset()`. Eerst de 132 `$_SERVER`-plekken (en `$_ENV` 49, `$_GET` 25, `$_POST` 13, `$_SESSION` 16) buiten de wrappers mechanisch naar `Request::server()` e.d. brengen.
-- **Bestanden:** `Request.php`, `Cookie.php`, `Session.php`, `Server.php`, `SecurityHelper.php` (49 methoden, 9 caches) en circa 70 bestanden voor de superglobals.
-- **Tests:** `SecurityHelper` krijgt tests zonder cookies en users-database; de reflectie op `Server` (10 plekken) verdwijnt.
-- **Risico:** hoger. Het betreft inloggen en rechten, de beveiligingsgrens. Eerst de superglobals mechanisch verplaatsen en groen houden, pas dan de context.
-- **Terugdraaien:** per deelstap.
-- **Omvang:** groot (veel bestanden, weinig gedragswijziging).
-
-### Fase 5. Klok
-
-- **Doel:** `Clock::now()` met een vaste klok in tests, alleen waar gedrag ervan afhangt: de onderhoudsvlag (20 minuten), CSRF/Origin, cache-TTL's, vervaltijden van tokens en codes, `PerformanceLogger`.
-- **Risico:** laag. **Omvang:** klein tot middel.
-
-### Fase 6. Nieuwe services als instanties
-
-- **Doel:** nieuwe of gesplitste services (de gedeelde tabelrenderer uit de lijstopdeling, nieuwe tools) hebben een constructor met `Connection` en `Context`. De oude statische klasse delegeert, zodat aanroepers niets merken.
-- **Afhankelijk van:** de lijstopdeling door de andere agent (zie 5). Alleen afstemmen, niet nu ombouwen.
-
-### Fase 7. Later (apart besluit)
-
-- `global $conn` en `$connrep` (48 plekken in 22 bestanden) intern vervangen.
-- Deprecaties pas na twee releases (zie besluit 7).
-
-## 5. Samenloop met lopende zaken
-
-| Onderwerp | Raakt | Advies |
+| Plek in `mijnrino_php` | Gebruikt | Hoe geladen |
 |---|---|---|
-| **`strict_types`-invoering** (aparte agent) | Dezelfde bestanden als fase 2–4 (`Database`, `Settings`, `Request`, `SecurityHelper`). Vooral bij `Database` komt alles als string terug uit Access. | Laat `strict_types` eerst op de Sql-laag, `QueryBuilder` en `DatabaseRelease` draaien. Voor `Database`, `Settings`, `Request` en `SecurityHelper` pas **na** fase 2–4, anders raken twee grote wijzigingen elkaar. |
-| **Opdeling lijstrenderaars** (andere agent) | `JsonFormService`, `TableService`, `SubformService`, `TreeService`. | Geen overlap met fase 2–5. Stap 6 sluit daarop aan: hun nieuwe gedeelde klasse is de eerste instantie-service. |
-| **PHPStan-baseline** (205 regels) | Elke wijziging aan `Database`, `Settings` en `SecurityHelper` verschuift baseline-regels. | Baseline in dezelfde commit regenereren. De seams voegen typering toe, dus de baseline mag kleiner worden. |
-| **Autoloader** (`cma/autoload.php`) | Nieuwe `Cma\`-klassen laden zichzelf. Een bestand met meerdere klassen moet in `CMA_CLASSMAP`; `CmaAutoloaderTest` controleert dat. | Eén klasse per bestand houden. Nieuwe `App\Library`-klassen komen bij sites via `composer update`. |
-| **`DatabaseRelease` en `DB_PERSISTENT`** | Gebruikt `Database::namedConnectionDsns()` en `usePersistentConnection()`. | Beide blijven werken via de registry; de bestaande tests dekken dat. |
-| **Fasetiming in `PerformanceLogger`** | Meetinstrument voor fase 2. | Gebruiken voor de A/B-meting van `getConnection`. |
+| `config/page_roles.php:428,461` (`page_role_cma_klasse()` r. 440-448) | `\Cma\SecurityHelper::isAdmin()`, `::isLoggedIn()` | `require_once cma/classes/SecurityHelper.php` rechtstreeks, zonder autoloader |
+| `profiel/profile-edit.php:81-86` | `\Cma\SecurityHelper::isLoggedIn()` | idem (`require_once $helperPad`) |
+| `profiel/reset-password-request.php:54-59` | `\Cma\SecurityHelper::isLoggedIn()` | idem |
+| `src/pagina/beheer/sso_beheer.php:30` | `\Cma\SecurityHelper::getCurrentUserName()`, `::getCurrentUserId()` | via de CMA-bootstrap |
+| `src/sync/sync_shared.inc:72` | `\Cma\SecurityHelper::isAdmin()` | `class_exists` |
+| `src/ajax/grant_page.php` | `\Cma\SecurityHelper::isAdmin()` (de enige poort) | idem |
+| `src/global_functions.php:240-247` (`cma_form_json_naam`) | `\Cma\JsonFormLoader::getFormNameBySourceId($id)` | `require_once cma/classes/JsonFormLoader.php` rechtstreeks |
+| `src/includes/notfound_lookup.inc:36-38` | `\Cma\Services\DirectoryUrlService::resolve($path)` | `class_exists` |
+| `data/migrations/0.24.0_locatie_tonen.php:36` | `\Cma\Services\SystemSettings::updateEnvSetting($k,$v)` | via `cma/bootstrap.inc` |
+| `_bootstrap.php:635-637` | `Cma\CmaRepository` (laadt het bestand voor `cma_connect.inc`) | `require_once` rechtstreeks |
 
-## 6. Wat ik bewust niet voorstel
+**Gevolg voor het plan.** De site laadt `SecurityHelper.php`, `JsonFormLoader.php` en `CmaRepository.php` met `require_once`, zonder `cma/autoload.php` (op een front-endverzoek is `cma/bootstrap.inc` niet geladen). Elk van die bestanden mag dus alleen leunen op `App\Library` en op wat het zelf laadt. Daarom:
 
-- Een volledige container of een externe DI-bibliotheek.
-- De statische API verwijderen of nu deprecaten.
-- `Str`, `Arr` of `SQL` omvormen: ze zijn zuiver.
-- Een extra abstractielaag boven PDO: `StubConnection` volstaat.
-- `Database::openRS`/`RecordSet` herschrijven.
-- Alle 220 `time()`-plekken vervangen.
-- Een bulk-omzetting van de 29 services naar instanties.
+- Deze vijf klassen (`SecurityHelper`, `JsonFormLoader`, `CmaRepository`, `DirectoryUrlService`, `SystemSettings`) zijn de **site-API**. Hun publieke statische methoden (hierboven) blijven bestaan en blijven delegeren, ook als erachter objecten komen.
+- Hun bestanden laden `cma/autoload.php` zelf (idempotent, geen afhankelijkheden), zodat de site de handmatige `require_once`-bochten kan laten vallen en een afhankelijkheid van een andere `Cma\`-klasse (nu bijvoorbeeld `SecurityHelper` naar `Services\PerformanceLogger`, `JsonFormLoader` naar `Services\Logger`) ook zonder bootstrap werkt.
+- Een test (`SiteApiSnapshotTest`) legt die tien aanroepvormen vast.
+
+## 4. Seams voor `Cma\`: de `Context`
+
+Eén klein object per request bundelt wat `Cma\`-klassen nu uit globale toestand halen:
+
+- `connections`: `get(string $naam): PDO` en `forForm(int $databaseId): PDO` (vervangt `Database::getConnection(...)` en `CmaRepository::openConnectionById` met `global $conn`);
+- `settings`: `get(string $sleutel): mixed`;
+- `identity`: `userId()`, `isAdmin()`, `rightsFor($form)` (vervangt `SecurityHelper::` in services);
+- `clock`: `now(): int`;
+- `request`: alleen waar een service nu `Request::` leest.
+
+`Context::fromGlobals()` bouwt hem uit de bestaande statische facade (productie, geen gedragswijziging); `Context::forTest([...])` uit stubs. Services krijgen hem in de constructor: `new OptionsService($context)`. Geen container: `cma/api/*.php` en `cma/tools/*.php` bouwen hem één keer bovenaan en geven hem door.
+
+Dit is bewust klein: vier à vijf kleine interfaces of closures, geen reflectie, geen autowiring. De bestaande `StubConnection` is het testdubbel.
+
+## 5. Fasering
+
+Elke stap: klein, getest (volledige suite, `SqlParserTest`, PHPStan in de CI), gepusht, met versiebump en documentatie. De negen klassen waarvoor een andere agent tests schrijft (`ReportExporter`, `ListService`, `ProcessRunner`, `DatabasesService`, `FormMetadataService`, `GoogleOAuth`, `HttpClient`, `LibUpload`, `Llm`) worden pas omgevormd nadat hun testbestand op `origin/main` staat.
+
+### Stap 1. Testhulp en API-vangnet (geen productiecode)
+- `cma/tests/TestState.php`: `snapshot()`/`restore()` van de statische toestand van `Database`, `Settings`, `Server`, `Email`, `Profiler`, `Debug`, `Bootstrap`, `SecurityHelper`, `FormTemplate`, `JsonFormLoader`, `CmaRepository`, `PerformanceLogger` en `RecordService` (lijst van velden per klasse, via reflectie, alleen voor tests).
+- `PublicApiSnapshotTest` + fixtures: de publieke statische API van de `App\Library`-facade en van de site-API-klassen. Een verwijderde of hernoemde methode is rood.
+- Risico nihil, terugdraaien = tests terugzetten.
+
+### Stap 2. `Cma\Context`
+- Nieuw: `Cma\Context` met `fromGlobals()`/`forTest()` en de kleine onderdelen uit sectie 4. Eerst alleen `connections`, `settings`, `identity`, `clock`.
+- Test: `ContextTest` (productiebedrading delegeert naar de facade, testbedrading raakt geen globale toestand).
+- Geen bestaande klasse verandert nog.
+
+### Stap 3. Pilots: `ReportStorage` en `EmailLogService`
+- `ReportStorage` (13 statische methoden, geen afhankelijkheden behalve een map en `time()`): wordt een instantie met `string $dir` en klok. Aanroepers: `cma/api/report-save.php` (7), `report-export.php`, `report-designer.php`. De statische `useDirectory()` vervalt; zijn tests gaan over op `new ReportStorage($tmp)`.
+- `EmailLogService` (7 methoden, `Database`, `SecurityHelper`, `Settings`): wordt een instantie met `Context`. Bewijst het patroon voor een klasse met een databaseverbinding.
+
+### Stap 4. Doorpakken per service, op volgorde van risico
+Eerst klassen met weinig aanroepers en goede tests: `OptionsService`, `ReportsService`, `LoginCodeService`, `SsoService`, `UserPreferences`, `MenuService`, `SystemSettings` (site-API: statische facade blijft), `DirectoryUrlService` (site-API), `ConfigLoader`, `Logger`. Daarna `RecordService`, `ListServiceHelper`, `TreeService`, `JsonFormService`. Elke stap een eigen commit; de snapshottests van de lijstrenderaars blijven groen.
+
+### Stap 5. Lijstrenderaars: DataController en DataPresentation
+`SubformService` en `TableService` krijgen eerst snapshottests (net als de andere twee), daarna de splitsing uit `todo.md`.
+
+### Stap 6. `FormDataProvider`, `JsonFormLoader`, `SecurityHelper`
+De grootste en meest gebruikte klassen. `SecurityHelper` en `JsonFormLoader` zijn site-API: hun statische ingangen blijven als dunne facade; de logica gaat naar een instantie. `SecurityHelper` raakt inloggen en rechten: tweede review en een Cypress-run op inloggen en rechten nodig.
+
+### Stap 7. `App\Library`-seams (facade blijft)
+`ConnectionRegistry` achter `Database`, `SettingsSource` achter `Settings`, `RequestContext` achter `Request`/`Cookie`/`Session`/`Server`, `Clock` op beveiligings- en cachepaden. Pas als `Cma\` het gebruikt; dan zijn ze direct nuttig. Meting vóór en na met `scripts/perf_phases.php` en dezelfde burst als bij de `DB_PERSISTENT`-meting (`init` 21 ms, `record` 14 ms): geen merkbare verandering.
+
+## 6. Samenloop met lopende zaken
+
+| Onderwerp | Advies |
+|---|---|
+| Tests voor de negen onbedekte klassen (andere agent) | Pas aanraken als hun testbestand er staat (`git log origin/main -- cma/tests/<Naam>Test.php`). |
+| Cypress-reparaties (andere agent) | Blijf uit `cma/cypress`. |
+| `strict_types` | Nieuwe bestanden hebben het; `Database`, `Settings`, `Request`, `SecurityHelper` pas na stap 7. |
+| PHPStan-baseline | Per stap regenereren; de baseline mag kleiner worden. |
+| Autoloader (`cma/autoload.php`) | Eén klasse per bestand; een bestand met meer klassen hoort in `CMA_CLASSMAP`. |
+| CI: dubbele `handleGet`/`handleSave`/`handleDelete` in `cma/api` | Hoofdsessie repareert; laat die namen met rust. |
 
 ## 7. Onzekerheden
-
-- De aantallen aanroepers zijn grep-tellingen: richtgetallen.
-- De performance-impact van fase 2 en 4 is niet gemeten; de verwachting is dat die verwaarloosbaar is. Aanpak: dezelfde burst-meting als bij `DB_PERSISTENT`, vóór en na, plus `perf_phases.php`.
-- Of de sites iets doen met de interne toestand: de statische eigenschappen zijn overal `private`/`protected`, dus waarschijnlijk niet. Fase 1 legt de publieke API vast als bewijs.
-- Fase 4 raakt de beveiligingsgrens: daar reken ik op een tweede review van de wijziging en een Cypress-run op inloggen en rechten.
+- Aantallen zijn grep-tellingen.
+- De snelheidsimpact van de `Context` is niet gemeten; verwacht verwaarloosbaar (één object per request, geen reflectie). Meten bij stap 2 en 7.
+- Stap 6 (`SecurityHelper`) raakt de beveiligingsgrens: pas na een volledige testrun en een Cypress-run op een testsite.
 
 ---
 
-# Beslissingen voor jou
+# Wat de site later moet aanpassen (door de gebruiker, in `mijnrino_php`)
 
-| # | Vraag | Mijn aanbeveling |
+Niets hiervan is nu nodig; het blijft werken door de site-API (sectie 3). Pas als de CMA live gaat of de statische vormen verdwijnen:
+
+1. `config/page_roles.php:440-448`, `profiel/profile-edit.php:81-85`, `profiel/reset-password-request.php:54-58`: de handmatige `require_once ... /cma/classes/SecurityHelper.php` mag vervallen zodra het bestand zelf `cma/autoload.php` laadt (stap 6); `class_exists('\Cma\SecurityHelper')` blijft werken.
+2. `src/global_functions.php:240-247`: idem voor `JsonFormLoader.php`.
+3. `_bootstrap.php:635-637`: idem voor `CmaRepository.php`.
+4. Geen enkele aanroepvorm uit sectie 3 verdwijnt zonder voorafgaande melding in dit plan.
+
+# Beslissingen die nog bij de gebruiker liggen
+
+| # | Vraag | Aanbeveling |
 |---|---|---|
-| 1 | Is het doel testbaarheid en vervangbare toestand (A+B), of ook volledige DI? | A+B. Geen DI: het breekt de sites. |
-| 2 | Mag fase 1 (testhulp en API-snapshot) los worden gestart? Het raakt geen productiecode. | Ja, meteen. |
-| 3 | Waar komen de nieuwe klassen: `App\Library` (voor sites bruikbaar) of `Cma\`? | Verbindingen, instellingen, request en klok in `App\Library`; identiteit in `Cma\`. |
-| 4 | `strict_types` voor `Database`, `Settings`, `Request`, `SecurityHelper` uitstellen tot na fase 2–4? | Ja. Voor de rest laten doorlopen. |
-| 5 | Klok alleen op beveiligings- en cachepaden? | Ja. |
-| 6 | Mag `global $conn` intern verdwijnen (fase 7), zonder dat sites het merken? | Pas na fase 4, als apart besluit. |
-| 7 | Komt er ooit een deprecatie op de statische API? | Niet in dit plan. Hoogstens na twee releases en alleen met een lintregel, niet als runtime-melding bij 3.134 aanroepen. |
+| 1 | Mag `SecurityHelper` (stap 6) pas na een Cypress-run op inloggen en rechten worden omgevormd? | Ja. |
+| 2 | Moeten de vijf site-API-klassen hun eigen `autoload.php`-require krijgen (zodat de site zijn `require_once`-bochten kan laten vallen)? | Ja, in stap 6; het is gedragsgelijk. |
+| 3 | `global $conn` (48 plekken) laten verdwijnen binnen `Cma\`? | Ja, vanzelf in stap 3-4 via `Context::connections`. |
+| 4 | Komt er ooit een deprecatie op de `App\Library`-facade? | Nee in dit plan. |
