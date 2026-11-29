@@ -20,6 +20,8 @@ use App\Library\SQL;
 use App\Library\Server;
 
 require_once __DIR__ . '/../bootstrap.inc';
+// Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
+define('CMA_JS_PROFILE', 'light');
 require_once __DIR__ . '/../../library/lib_imgformat.inc';
 Response::noCache();
 cma_html_header('Controleer bestanden');

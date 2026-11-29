@@ -8,6 +8,8 @@ use App\Library\Request;
 use App\Library\Response;
 
 require_once __DIR__ . '/../bootstrap.inc';
+// Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
+define('CMA_JS_PROFILE', 'light');
 
 /**
  * Is this Application-setting a secret (API key, password, token, …)? Matched by

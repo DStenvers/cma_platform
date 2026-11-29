@@ -384,8 +384,13 @@ function cma_js($extraJs = ''): void {
     // Extra JS is appended to the SAME base bundle (cma_js_bundle) - a second
     // hand-maintained file list here used to drift (it silently missed
     // url-manager.js, cma-base-component.js and others).
-    $url = ($extraJs === '') ? cma_js_url() : minify_asset(implode(',', cma_js_bundle()) . ',' . $extraJs);
+    $light = cma_js_profile() === 'light';
+    $base = $light ? cma_js_bundle_light() : cma_js_bundle();
+    $url = ($extraJs === '') ? cma_js_profile_url() : minify_asset(implode(',', $base) . ',' . $extraJs);
     echo '<script src="' . $url . '"></script>' . PHP_EOL;
+    if ($light) {
+        echo cma_js_light_safety_net();
+    }
 }
 
 /**
@@ -434,7 +439,7 @@ function cma_html_header($title = '', $extraHead = '', $closeHead = true) {
     // Use absolute paths from site root to work from any subdirectory (like tools/)
     echo '<link rel="preload" href="' . cma_css_url() . '" as="style">' . PHP_EOL;
     echo '<link rel="preload" href="/library/jquery.min.js" as="script">' . PHP_EOL;
-    echo '<link rel="preload" href="' . cma_js_url() . '" as="script">' . PHP_EOL;
+    echo '<link rel="preload" href="' . cma_js_profile_url() . '" as="script">' . PHP_EOL;
 
     // Build page title: "Page Title | Content Management Applicatie"
     $pageTitle = 'Content Management Applicatie';
@@ -621,6 +626,9 @@ function cma_css_bundle(): array {
 //  - Add dynamic/lazy loading
 //  - Reorder files
 // Any such changes will break form controllers and tree functionality.
+// De ENIGE uitzondering is het opt-in profiel "light" (cma_js_bundle_light()) voor tool-pagina's die aantoonbaar geen select2,
+// blockedit, inline-edit of tours gebruiken: dat laat precies die bestanden weg, met een vangnet dat ze alsnog laadt. De volledige bundel
+// hierboven blijft de standaard en verandert niet.
 // ============================================================================
 function cma_js_bundle(): array {
     return [
@@ -695,6 +703,57 @@ function cma_js_bundle(): array {
 }
 
 /**
+ * De bestanden die een "light"-pagina NIET laadt: select2, de blockeditor (component, htmledit en blockedit), inline-edit en de tours.
+ * Samen ongeveer 190 KB van de ~790 KB geminificeerde bundel. Zie cma_js_bundle_light().
+ */
+function cma_js_light_omitted(): array {
+    return [
+        '../library/select2/select2.js',
+        'webcomponents/cma-blockeditor.js',
+        'webcomponents/cma-htmledit.js',
+        'assets/js/blockedit.js',
+        'assets/js/inline-edit.js',
+        'assets/js/cma-tours.js',
+    ];
+}
+
+/**
+ * De lichte bundel voor tool-pagina's (opt-in met define('CMA_JS_PROFILE', 'light') vóór cma_html_header()): de volledige bundel zonder
+ * cma_js_light_omitted(), in dezelfde volgorde. Een pagina die één van die onderdelen tóch blijkt te gebruiken, laadt ze zelf bij
+ * (cma_js_light_safety_net()), dus er breekt niets; hij is alleen minder licht.
+ */
+function cma_js_bundle_light(): array {
+    return array_values(array_diff(cma_js_bundle(), cma_js_light_omitted()));
+}
+
+/** Het profiel van deze pagina: 'light' als de pagina dat vroeg, anders 'full'. */
+function cma_js_profile(): string {
+    return (defined('CMA_JS_PROFILE') && CMA_JS_PROFILE === 'light') ? 'light' : 'full';
+}
+
+/** De bundel-URL voor het profiel van deze pagina. */
+function cma_js_profile_url(): string {
+    return minify_asset(cma_js_profile() === 'light' ? cma_js_bundle_light() : cma_js_bundle());
+}
+
+/**
+ * Vangnet voor een lichte pagina (inline script, na de bundel): geeft de dingen die de weggelaten bestanden anders zouden leveren een
+ * veilige leegvorm (main.js roept cmaResetInlineEditState aan), biedt CMA.loadExtras() om ze alsnog te laden, en doet dat vanzelf zodra
+ * de pagina een element heeft dat ze nodig heeft (een select2-veld, een inline-bewerkbare tabel, een blockeditor, een tour).
+ */
+function cma_js_light_safety_net(): string {
+    $extras = minify_asset(cma_js_light_omitted());
+    return '<script>(function(){window.CMA=window.CMA||{};CMA.jsProfile="light";'
+        . 'if(typeof window.cmaResetInlineEditState!=="function"){window.cmaResetInlineEditState=function(){};}'
+        . 'var u=' . json_encode($extras, JSON_UNESCAPED_SLASHES) . ',p=null;'
+        . 'CMA.loadExtras=function(){if(p)return p;p=new Promise(function(ok,no){var s=document.createElement("script");s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s);});return p;};'
+        . 'document.addEventListener("DOMContentLoaded",function(){'
+        . 'if(document.querySelector("select.select2,.select2-container,table.inline-editable,cma-blockeditor,[data-cma-tour],[id^=blockedit_]")){'
+        . 'console.warn("[CMA] lichte pagina gebruikt toch select2/inline-edit/blockedit/tours: extra scripts worden geladen");CMA.loadExtras();}});'
+        . '})();</script>' . PHP_EOL;
+}
+
+/**
  * Get the JS bundle array for form pages only
  * Includes form-controller.js which is a 276KB file only needed on form pages
  */
@@ -753,16 +812,18 @@ function minify_asset($files): string {
  * which stamp `?v=` with this so a patched bundle isn't served from cache.
  */
 function cma_asset_version(): string {
-    // Base version from the code, plus the last "Cache legen" bump (the old
-    // tools_clearcache.asp raised Application("asset_version") the same way, so
-    // browsers refetch JS/CSS after a cache clear without a code change).
+    // Afgeleid van de bundelbestanden zelf (pad, mtime en grootte), dus nooit meer vergeten op te hogen; plus het "Cache legen"-getal (de oude
+    // tools_clearcache.asp verhoogde Application("asset_version") op dezelfde manier, zodat browsers JS/CSS opnieuw ophalen zonder codewijziging).
+    // Zie Cma\AssetVersion: 30 s in APCu, één stat() per bestand.
     static $version = null;
     if ($version === null) {
-        $version = '20261126b';
         $bump = @file_get_contents(dirname(__DIR__) . '/.cache/cma/asset_version');
-        if (is_string($bump) && preg_match('/^\d{6,14}$/', trim($bump))) {
-            $version .= '-' . trim($bump);
+        $bump = (is_string($bump) && preg_match('/^\d{6,14}$/', trim($bump))) ? trim($bump) : '';
+        $files = [];
+        foreach (array_merge(cma_js_bundle(), cma_form_js_bundle(), cma_css_bundle()) as $rel) {
+            $files[$rel] = __DIR__ . '/' . $rel;
         }
+        $version = \Cma\AssetVersion::current(array_values($files), __DIR__, $bump) . ($bump !== '' ? '-' . $bump : '');
     }
     return $version;
 }

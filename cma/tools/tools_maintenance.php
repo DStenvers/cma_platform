@@ -18,6 +18,8 @@ use Cma\ToolbarHelper;
 use Cma\SecurityHelper;
 
 require_once __DIR__ . '/../bootstrap.inc';
+// Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
+define('CMA_JS_PROFILE', 'light');
 
 if (!SecurityHelper::isAdmin()) {
     http_response_code(403);
