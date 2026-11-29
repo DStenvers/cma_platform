@@ -171,12 +171,6 @@ function buildToolsTreeData(bool $isDeveloper): array
             ]
         ];
 
-        if (\App\Library\Application::get('local', '')) {
-            if (file_exists(\App\Library\Server::mapPath('tools/tools_dev_copymod.php'))) {
-                $devFolder['children'][] = ['type' => 'item', 'label' => 'Module kopiëren', 'href' => 'tools/tools_dev_copymod.php', 'target' => 'R', 'icon' => 'lnr-layers'];
-            }
-        }
-
         $folders[] = $devFolder;
     }
 

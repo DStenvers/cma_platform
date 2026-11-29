@@ -1601,7 +1601,6 @@ $_scriptPath = \App\Library\Request::getOriginalScript() . \App\Library\Request:
 $_excludedPages = [
     'login.php',
     'default.php',
-    'copyright.php',
     'logout.php',
     'blank.php',
     'sso_login.php',      // SSO authentication flow

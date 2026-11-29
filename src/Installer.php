@@ -50,6 +50,8 @@ class Installer
      * owns outright (no site ever puts its own files there).
      */
     private const REMOVED_DIRS = [
+        // Retired: the font package's demo page and its assets (nothing loads them; the class reference is library/css/linearicons.css).
+        'library/fonts/Linearicons/Font/demo-files',
         // Legacy raster images nothing references any more: the menu maps
         // group names to Linearicons classes (menurep.inc), the old
         // htmleditor is gone, and every site's logo comes from its own
@@ -88,6 +90,18 @@ class Installer
      * no-ops once the file isn't there anymore.
      */
     private const REMOVED_PATHS = [
+        // Retired: dead pages. reports_DEPRECATED.php was the archived two-pane report browser; copyright.php an old frame that
+        // showed the version (nothing loads it); tools_dev_copymod.php a stub ("not available in the PHP version"); tools_generate_forms.php and
+        // tools_validate_parentfields.php generated JSON forms from repository.mdb, which no site uses any more. UNUSED_form-helpers.js was
+        // loaded by no page. Reference.html was the icon font's demo page.
+        'cma/reports_DEPRECATED.php',
+        'cma/copyright.php',
+        'cma/tools/tools_dev_copymod.php',
+        'cma/tools/tools_generate_forms.php',
+        'cma/tools/tools_validate_parentfields.php',
+        'cma/assets/js/UNUSED_form-helpers.js',
+        'cma/assets/js/UNUSED_form-helpers.min.js',
+        'library/fonts/Linearicons/Font/Reference.html',
         // Retired: the editable-pages tool (page templates with <!-- #beginedit --> regions, indexed in
         // tblSiteFiles). Self-contained and unused: the tool, its handlers and its service go; the table stays.
         'cma/listTemplates.php',

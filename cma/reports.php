@@ -5,8 +5,7 @@
  * Mirrors the tools page: a slim toolbar with a "Rapportages" button plus a
  * tile menu of every report the user may see. Selecting a report loads it
  * full-width (reportdetails.php in an iframe); the toolbar button returns to
- * the menu. The former two-pane cma-tree browser is archived in
- * reports_DEPRECATED.php.
+ * the menu. The former two-pane cma-tree browser has been removed.
  *
  * URL Parameters:
  * - RepID: report to open full-width. Absent = show the menu.

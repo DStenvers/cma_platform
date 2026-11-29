@@ -82,8 +82,6 @@ $toolNameMap = [
     'form_editor' => 'tools/tools_formedit.php',
     'db_sync' => 'tools/tools_db_sync.php',
     'sync' => 'tools/tools_db_sync.php',
-    'copymod' => 'tools/tools_dev_copymod.php',
-    'dev_copymod' => 'tools/tools_dev_copymod.php',
     'tests' => 'tools/tools_testrunner.php',
     'testrunner' => 'tools/tools_testrunner.php',
     'cypress' => 'tools/tools_testrunner.php',
@@ -109,7 +107,6 @@ $toolNameMap = [
     // These keys match what resolveNav() derives from the tools/<name>.php href.
     'create_indexes' => 'tools/tools_create_indexes.php',
     'sqlite_repair' => 'tools/tools_sqlite_repair.php',
-    'generate_forms' => 'tools/tools_generate_forms.php',
     'form_defaults' => 'tools/tools_form_defaults.php',
     'deploy_force' => 'tools/tools_deploy_force.php',
     'hackurls' => 'tools/tools_hackurls.php',
