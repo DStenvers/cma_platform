@@ -1,7 +1,7 @@
 {
     "name": "stenversonline/platform",
     "description": "Shared platform: PHP helpers, library assets, and CMA admin",
-    "version": "1.59.85",
+    "version": "1.59.86",
     "type": "library",
     "license": "proprietary",
     "autoload": {
@@ -17,7 +17,31 @@
         ]
     },
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.1",
+        "ext-ctype": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
         "phpmailer/phpmailer": "^6.9"
+    },
+    "suggest": {
+        "ext-pdo_odbc": "MS Access (.mdb) via ODBC: zonder deze extensie werkt alleen SQLite/MySQL/SQL Server/PostgreSQL",
+        "ext-apcu": "Cache voor formulierdefinities, migratiestatus en asset-versie; zonder APCu valt het platform terug op bestanden",
+        "ext-curl": "HTTP-aanroepen (SSO, LLM, externe API's)",
+        "ext-gd": "Afbeeldingen schalen en croppen",
+        "ext-fileinfo": "Uploads herkennen op inhoud",
+        "ext-simplexml": "Lezen van web.config en XML-bestanden",
+        "ext-zlib": "gzip van gebundelde assets"
+    },
+    "scripts": {
+        "test": [
+            "@php cma/tests/TestRunner.php"
+        ],
+        "test:sql": [
+            "@php cma/tests/SqlParserTest.php"
+        ],
+        "lint": [
+            "@php scripts/lint.php"
+        ]
     }
 }
