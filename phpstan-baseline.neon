@@ -1,0 +1,1239 @@
+parameters:
+	ignoreErrors:
+		-
+			message: '#^Call to an undefined static method App\\Library\\SQL\:\:String\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 2
+			path: cma/api/change-password.php
+
+		-
+			message: '#^Static method App\\Library\\Database\:\:execute\(\) invoked with 3 parameters, 1\-2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/api/change-password.php
+
+		-
+			message: '#^Function handleGet invoked with 2 parameters, 0 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/api/config_api.php
+
+		-
+			message: '#^Call to an undefined static method App\\Library\\Response\:\:jsonResponse\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 5
+			path: cma/api/config_post.php
+
+		-
+			message: '#^Function handleDelete invoked with 4 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/api/config_post.php
+
+		-
+			message: '#^Function handleSave invoked with 4 parameters, 1 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/api/config_post.php
+
+		-
+			message: '#^Result of function handleDelete \(void\) is used\.$#'
+			identifier: function.void
+			count: 1
+			path: cma/api/config_post.php
+
+		-
+			message: '#^Result of function handleSave \(void\) is used\.$#'
+			identifier: function.void
+			count: 1
+			path: cma/api/config_post.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 13
+			path: cma/api/dashboard_stats.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 26
+			path: cma/api/dashboard_stats.php
+
+		-
+			message: '#^Function buildToolsTreeData not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/api/tools-catalog.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/api/user_activity.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 6
+			path: cma/api/user_activity.php
+
+		-
+			message: '#^Variable \$userId on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/api/user_activity.php
+
+		-
+			message: '#^Variable \$username on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/api/user_activity.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/api/user_forms.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 2
+			path: cma/api/user_forms.php
+
+		-
+			message: '#^Variable \$username on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/api/user_forms.php
+
+		-
+			message: '#^Constant adOpenForwardOnly not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/CmaRepository.php
+
+		-
+			message: '#^PHPDoc tag @throws with type Cma\\RuntimeException is not subtype of Throwable$#'
+			identifier: throws.notThrowable
+			count: 1
+			path: cma/classes/ConfigLoader.php
+
+		-
+			message: '#^Access to undefined constant Cma\\FormColumn\:\:ACTION\.$#'
+			identifier: classConstant.notFound
+			count: 1
+			path: cma/classes/FormColumn.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 2
+			path: cma/classes/FormControlHelper.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$RecordCount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/FormControlHelper.php
+
+		-
+			message: '#^Constant adOpenForwardOnly not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/FormControlHelper.php
+
+		-
+			message: '#^Constant adOpenStatic not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormControlHelper.php
+
+		-
+			message: '#^Variable \$nRecords on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/FormControlHelper.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 7
+			path: cma/classes/FormDataProvider.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/FormDataProvider.php
+
+		-
+			message: '#^Offset 2 does not exist on array\{string\|null, string\}\.$#'
+			identifier: offsetAccess.notFound
+			count: 1
+			path: cma/classes/FormDataProvider.php
+
+		-
+			message: '#^Variable \$fields might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: cma/classes/FormDataProvider.php
+
+		-
+			message: '#^Variable \$sets might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: cma/classes/FormDataProvider.php
+
+		-
+			message: '#^Function GetFormDef not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/FormDefinition.php
+
+		-
+			message: '#^Parameter \$data of method Cma\\FormDefinition\:\:fromArray\(\) has invalid type Cma\\ArrayObject\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/FormDefinition.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_ACTIE not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_BEHEER not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_CONN not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_DETAIL not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_FULLWIDTH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_GROUPFLD not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_ID not found\.$#'
+			identifier: constant.notFound
+			count: 7
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_IDFLD not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_JSONFORM not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_MENUNEW not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_NAME not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_PARENT not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_QUERY not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_SECUSER not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_TABLE not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Function SubFormGetArray not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Function cma_asset_version not found\.$#'
+			identifier: function.notFound
+			count: 3
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Function cma_css_url not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Function cma_form_js_url not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Variable \$lang_tb_collapse on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Variable \$lang_tb_expand on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/FormTemplate.php
+
+		-
+			message: '#^Constant SUBFORM_ID not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/JsonFormLoader.php
+
+		-
+			message: '#^Constant SUBFORM_NAME not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/JsonFormLoader.php
+
+		-
+			message: '#^Function GetFormDef not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/JsonFormLoader.php
+
+		-
+			message: '#^Function SubFormGetArray not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/JsonFormLoader.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 9
+			path: cma/classes/JsonFormRenderer.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 20
+			path: cma/classes/JsonFormRenderer.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/SecurityHelper.php
+
+		-
+			message: '#^Call to static method columnExistsPDO\(\) on an unknown class Cma\\Database\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/SecurityHelper.php
+
+		-
+			message: '#^Call to static method getConnection\(\) on an unknown class Cma\\Database\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/SecurityHelper.php
+
+		-
+			message: '#^Function GetFormDef not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/Services/BaseFormService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/DirectoryUrlService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 8
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 4
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Static method App\\Library\\SQL\:\:addTop\(\) invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Undefined variable\: \$listQuery$#'
+			identifier: variable.undefined
+			count: 7
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Undefined variable\: \$rights$#'
+			identifier: variable.undefined
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Variable \$columnsFromListQuery in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Variable \$debugFieldKeys on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Variable \$fieldName in empty\(\) always exists and is not falsy\.$#'
+			identifier: empty.variable
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Variable \$listQuery in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 3
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Variable \$rights in isset\(\) is never defined\.$#'
+			identifier: isset.variable
+			count: 1
+			path: cma/classes/Services/JsonFormService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/ListService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/ListService.php
+
+		-
+			message: '#^Static method App\\Library\\SQL\:\:addTop\(\) invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 1
+			path: cma/classes/Services/ListService.php
+
+		-
+			message: '#^Variable \$filters on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/Services/ListService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/LoginCodeService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/LoginCodeService.php
+
+		-
+			message: '#^Constant adOpenForwardOnly not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/LoginCodeService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/ModuleParameters.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 2
+			path: cma/classes/Services/OptionsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/OptionsService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 6
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Call to an undefined static method App\\Library\\Database\:\:getLastConnectionStatus\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Call to an undefined static method App\\Library\\SQL\:\:identifier\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 17
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Call to an undefined static method Cma\\FormTemplate\:\:invalidateForForm\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Call to static method getFormNameBySourceId\(\) on an unknown class Cma\\Services\\JsonFormLoader\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Call to static method loadRaw\(\) on an unknown class Cma\\Services\\JsonFormLoader\.$#'
+			identifier: class.notFound
+			count: 3
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_CONN not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_FULLWIDTH not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_ID not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_IDFLD not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_JSONFORM not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_NAME not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_PARENT not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Constant SUBFORM_QUERY not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Function CMA_connect_GetStringByID not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Function SubFormGetArray not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Variable \$jsonFormName on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/Services/RecordService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/SsoService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 5
+			path: cma/classes/Services/SsoService.php
+
+		-
+			message: '#^Constant adOpenForwardOnly not found\.$#'
+			identifier: constant.notFound
+			count: 1
+			path: cma/classes/Services/SsoService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_CONN not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_FULLWIDTH not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_ID not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_IDFLD not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_JSONFORM not found\.$#'
+			identifier: constant.notFound
+			count: 4
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_NAME not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_PARENT not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Constant SUBFORM_QUERY not found\.$#'
+			identifier: constant.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Function GetFormDef not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Function SubFormGetArray not found\.$#'
+			identifier: function.notFound
+			count: 2
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Static method App\\Library\\SQL\:\:addTop\(\) invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 3
+			path: cma/classes/Services/SubformService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/Services/TableService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/Services/TableService.php
+
+		-
+			message: '#^Call to an undefined static method App\\Library\\Database\:\:getLastConnectionStatus\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: cma/classes/Services/TableService.php
+
+		-
+			message: '#^Static method App\\Library\\SQL\:\:addTop\(\) invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: cma/classes/Services/TableService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 3
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Call to an undefined static method App\\Library\\Database\:\:getLastConnectionStatus\(\)\.$#'
+			identifier: staticMethod.notFound
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Static method App\\Library\\SQL\:\:addTop\(\) invoked with 3 parameters, 2 required\.$#'
+			identifier: arguments.count
+			count: 2
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Undefined variable\: \$flatItems$#'
+			identifier: variable.undefined
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Variable \$flatItems in empty\(\) is never defined\.$#'
+			identifier: empty.variable
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Variable \$formName on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 2
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Variable \$groupFields on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Variable \$idField on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/Services/TreeService.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/UserPreferences.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: cma/classes/Services/UserPreferences.php
+
+		-
+			message: '#^Anonymous function has an unused use \$s\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: cma/classes/Sql/SqlValidator.php
+
+		-
+			message: '#^Anonymous function has an unused use \$visit\.$#'
+			identifier: closure.unusedUse
+			count: 1
+			path: cma/classes/Sql/SqlValidator.php
+
+		-
+			message: '#^Method Cma\\SqlProcessor\:\:parseStatement\(\) has invalid return type Cma\\SqlDelete\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/SqlProcessor.php
+
+		-
+			message: '#^Method Cma\\SqlProcessor\:\:parseStatement\(\) has invalid return type Cma\\SqlUpdate\.$#'
+			identifier: class.notFound
+			count: 1
+			path: cma/classes/SqlProcessor.php
+
+		-
+			message: '#^Function cma_css not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Function cma_js not found\.$#'
+			identifier: function.notFound
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_add on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_back on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_copy on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_delete on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_save on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_save_and_close on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_add on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_back on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_collapse on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_copy on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_delete on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_expand on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_print on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_save on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 2
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_tb_undo on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Variable \$lang_wizard_cancel on left side of \?\? is never defined\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: cma/classes/ToolbarHelper.php
+
+		-
+			message: '#^Call to method getComposer\(\) on an unknown class Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 2
+			path: src/Installer.php
+
+		-
+			message: '#^Call to method getIO\(\) on an unknown class Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 5
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:liftMaintenance\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:postInstall\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:postUpdate\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:preOperation\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:projectRoot\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Parameter \$event of method App\\Library\\Installer\:\:run\(\) has invalid type Composer\\Script\\Event\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/Installer.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/helpers/Database.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$connection$#'
+			identifier: parameter.notFound
+			count: 1
+			path: src/helpers/Database.php
+
+		-
+			message: '#^PHPDoc tag @return with type array is incompatible with native type string\.$#'
+			identifier: return.phpDocType
+			count: 1
+			path: src/helpers/Database.php
+
+		-
+			message: '#^Variable \$sql in isset\(\) always exists and is not nullable\.$#'
+			identifier: isset.variable
+			count: 4
+			path: src/helpers/Database.php
+
+		-
+			message: '#^Variable \$sql might not be defined\.$#'
+			identifier: variable.undefined
+			count: 1
+			path: src/helpers/Database.php
+
+		-
+			message: '#^Variable \$sql on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 4
+			path: src/helpers/Database.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$enabled through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 10
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$fileName through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 4
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$includeFile through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 1
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$jsonMode through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 2
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$toFile through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 3
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe access to private property App\\Library\\Debug\:\:\$toScreen through static\:\:\.$#'
+			identifier: staticClassAccess.privateProperty
+			count: 3
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe call to private method App\\Library\\Debug\:\:getCurrentUrl\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 1
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Unsafe call to private method App\\Library\\Debug\:\:writeToFile\(\) through static\:\:\.$#'
+			identifier: staticClassAccess.privateMethod
+			count: 3
+			path: src/helpers/Debug.php
+
+		-
+			message: '#^Variable \$cleanFromName on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.variable
+			count: 1
+			path: src/helpers/Email.php
+
+		-
+			message: '#^Call to an undefined method HttpException\:\:getStatusCode\(\)\.$#'
+			identifier: method.notFound
+			count: 3
+			path: src/helpers/ErrorHandler.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/helpers/FormControls.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$RecordCount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/helpers/FormControls.php
+
+		-
+			message: '#^Constant adOpenForwardOnly not found\.$#'
+			identifier: constant.notFound
+			count: 3
+			path: src/helpers/FormControls.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$readonly$#'
+			identifier: parameter.notFound
+			count: 1
+			path: src/helpers/FormControls.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''â€'' \(''â€'', ''â€''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: src/helpers/Html.php
+
+		-
+			message: '''
+				#^PHPDoc tag @param has invalid value \(array\{
+				    base_url\?\: string,     // URL prefix for the basename, default ''
+				    variant\?\: string,      // which variant to use as fallback src, default 'display'
+				    sizes\?\: string,        // sizes attribute for srcset
+				    class\?\: string, alt\?\: string, loading\?\: string, fetchpriority\?\: string,
+				    width\?\: int, height\?\: int, style\?\: string,
+				\} \$opts\)\: Unexpected token "//", expected type at offset 414 on line 11$#
+			'''
+			identifier: phpDoc.parseError
+			count: 1
+			path: src/helpers/ImageProfiles.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$systemPrompt$#'
+			identifier: parameter.notFound
+			count: 1
+			path: src/helpers/Llm.php
+
+		-
+			message: '#^PHPDoc tag @param references unknown parameter\: \$userText$#'
+			identifier: parameter.notFound
+			count: 1
+			path: src/helpers/Llm.php
+
+		-
+			message: '#^Undefined variable\: \$userLabel$#'
+			identifier: variable.undefined
+			count: 3
+			path: src/helpers/Llm.php
+
+		-
+			message: '#^Static property App\\Library\\Log\:\:\$logFilename \(string\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/helpers/Log.php
+
+		-
+			message: '#^Call to method closeCursor\(\) on an unknown class App\\Library\\PDOStatement\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Call to method fetch\(\) on an unknown class App\\Library\\PDOStatement\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Call to method fetchAll\(\) on an unknown class App\\Library\\ArrayIterator\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Call to method fetchAll\(\) on an unknown class App\\Library\\PDOStatement\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Parameter \$stmt of method App\\Library\\RecordSet\:\:__construct\(\) has invalid type App\\Library\\ArrayIterator\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Parameter \$stmt of method App\\Library\\RecordSet\:\:__construct\(\) has invalid type App\\Library\\PDOStatement\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Property App\\Library\\RecordSet\:\:\$all_rows \(array\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Property App\\Library\\RecordSet\:\:\$current_row \(array\|false\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Property App\\Library\\RecordSet\:\:\$stmt \(App\\Library\\PDOStatement\) does not accept null\.$#'
+			identifier: assign.propertyType
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Property App\\Library\\RecordSet\:\:\$stmt has unknown class App\\Library\\PDOStatement as its type\.$#'
+			identifier: class.notFound
+			count: 1
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Array has 2 duplicate keys with value ''Competentie template vragen'' \(''Competentie template vragen'', ''Competentie template vragen''\)\.$#'
+			identifier: array.duplicateKey
+			count: 1
+			path: src/helpers/Str.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/helpers/Table.php
+
+		-
+			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$fields\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/helpers/Table.php
+
+		-
+			message: '#^Variable \$debugInfo might not be defined\.$#'
+			identifier: variable.undefined
+			count: 2
+			path: src/helpers/Table.php

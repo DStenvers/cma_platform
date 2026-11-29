@@ -48,4 +48,21 @@ class ComposerJsonTest extends TestCase
     {
         $this->assertTrue(preg_match('/^\d+\.\d+\.\d+$/', $this->json()['version']) === 1);
     }
+
+    public function testPhpstanEnDeCiZijnAangesloten(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $j = $this->json();
+        $this->assertTrue(isset($j['require-dev']['phpstan/phpstan']), 'phpstan als dev-afhankelijkheid');
+        $this->assertTrue(isset($j['scripts']['stan']) && isset($j['scripts']['stan:baseline']));
+        $neon = (string) file_get_contents($root . '/phpstan.neon');
+        $this->assertStringContainsString('level: 3', $neon);
+        $this->assertStringContainsString('phpstan-baseline.neon', $neon);
+        $this->assertTrue(is_file($root . '/phpstan-baseline.neon'), 'de baseline bestaat');
+        $ci = (string) file_get_contents($root . '/.github/workflows/ci.yml');
+        foreach (['composer lint', 'composer test', 'composer test:sql', 'vendor/bin/phpstan analyse', 'cma/tests/js/run.js'] as $stap) {
+            $this->assertStringContainsString($stap, $ci, $stap);
+        }
+        $this->assertStringContainsString("'8.1'", $ci, 'ook op de minimale PHP-versie');
+    }
 }

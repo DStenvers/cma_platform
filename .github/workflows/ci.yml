@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.1', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, json, ctype, pdo, pdo_sqlite, sqlite3, apcu, curl, gd, fileinfo, simplexml, dom, zlib
+          ini-values: apc.enable_cli=1, memory_limit=2G
+          coverage: none
+          tools: composer:v2
+
+      - name: Afhankelijkheden installeren
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Syntaxis (php -l)
+        run: composer lint
+
+      - name: PHP-tests
+        run: |
+          composer test
+          composer test:sql
+
+      - name: PHPStan (niveau 3, met baseline)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=2G
+
+  js:
+    name: JavaScript-tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: JS-tests
+        run: node cma/tests/js/run.js

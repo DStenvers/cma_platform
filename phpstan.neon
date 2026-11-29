@@ -1,0 +1,26 @@
+includes:
+    - phpstan-baseline.neon
+
+parameters:
+    level: 3
+    paths:
+        - src
+        - cma/classes
+        - cma/api
+        - scripts
+    excludePaths:
+        analyse:
+            - cma/tests/*
+            - cma/cypress/*
+            - */node_modules/*
+            - */vendor/*
+    # De Cma\-klassen worden met require_once geladen (cma/bootstrap.inc), niet door de autoloader: PHPStan moet ze zelf vinden.
+    scanDirectories:
+        - cma/classes
+    bootstrapFiles:
+        - cma/classes/form_constants.php
+    # Windows/IIS-, ODBC- en APCu-functies bestaan niet overal; die zijn bewust optioneel (zie "suggest" in composer.json).
+    ignoreErrors:
+        - '#Constant (STRCHARSET|CONST_STRSORTPARAM|MIGRATION_RUNNING|CMA_NOMENU_MODE|CMA_DEBUG) not found#'
+    reportUnmatchedIgnoredErrors: false
+    treatPhpDocTypesAsCertain: false

@@ -1,7 +1,7 @@
 {
     "name": "stenversonline/platform",
     "description": "Shared platform: PHP helpers, library assets, and CMA admin",
-    "version": "1.59.92",
+    "version": "1.59.93",
     "type": "library",
     "license": "proprietary",
     "autoload": {
@@ -42,6 +42,15 @@
         ],
         "lint": [
             "@php scripts/lint.php"
+        ],
+        "stan": [
+            "@php vendor/bin/phpstan analyse --no-progress --memory-limit=2G"
+        ],
+        "stan:baseline": [
+            "@php vendor/bin/phpstan analyse --no-progress --memory-limit=2G --generate-baseline phpstan-baseline.neon"
         ]
+    },
+    "require-dev": {
+        "phpstan/phpstan": "^2.0"
     }
 }
