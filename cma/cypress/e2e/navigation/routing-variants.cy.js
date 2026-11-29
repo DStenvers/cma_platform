@@ -128,7 +128,7 @@ describe('Navigation / routing variants', () => {
                 .click();
             cy.get('#toolsMenuBtn', { timeout: 30000 }).should('exist');
             cy.get('#tools-content', { timeout: 30000 }).should('have.attr', 'src');
-            cy.location('search').should('include', 'tool=');
+            cy.location('search').should((q) => expect(decodeURIComponent(q)).to.include('tool='));   // ?page=tools%3Ftool%3D...
         });
 
         it('clicking the Menu button re-opens (toggle) the launcher', () => {

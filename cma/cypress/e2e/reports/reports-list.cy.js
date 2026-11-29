@@ -4,7 +4,7 @@
  * De rapportenpagina (reports.php) is een launcher: een smalle toolbar met de knop "Alle rapporten" (#reportsMenuBtn) en een zoekveld
  * (#reportsSearch), en het gedeelde menu (cma-launcher, gevoed door api/reports-catalog.php) met een groep per module. Een rapport kiezen
  * laadt reportdetails.php in iframe#reports-content en sluit het menu; de knop opent het menu weer. De oude tweedeling met cma-tree en
- * cma-fold bestaat niet meer (gearchiveerd in reports_DEPRECATED.php).
+ * cma-fold bestaan er niet meer (het oude reports_DEPRECATED.php is verwijderd).
  *
  * Run: npx cypress run --spec "cypress/e2e/reports/reports-list.cy.js"
  */

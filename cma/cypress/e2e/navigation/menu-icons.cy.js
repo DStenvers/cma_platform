@@ -126,7 +126,9 @@ describe('Menu Icons', () => {
 
     it('should show correct menu icon (hamburger, not chevron)', () => {
       // lnr-menu should be hamburger menu \e92b, not chevron-left \e93b
-      cy.get('.lnr-menu').first().then($icon => {
+      // De hoofdpagina heeft geen lnr-menu meer; de menuknop van de toolspagina (#toolsMenuBtn) gebruikt hem wel
+      cy.visit('/main.php?page=tools.php');
+      cy.get('#toolsMenuBtn .lnr-menu', { timeout: 15000 }).first().then($icon => {
         // Verify it renders as a menu icon
         const styles = window.getComputedStyle($icon[0], '::before');
         const content = styles.getPropertyValue('content');

@@ -25,7 +25,7 @@ describe('Tools Page', () => {
     });
 
     it('should have a single Menu button', () => {
-      cy.get('#toolsMenuBtn').should('be.visible').and('contain.text', 'Menu');
+      cy.get('#toolsMenuBtn').should('be.visible').and('contain.text', 'Alle tools');   // het label is nu "Alle tools"
     });
 
     it('should open the menu by itself when no tool is selected', () => {

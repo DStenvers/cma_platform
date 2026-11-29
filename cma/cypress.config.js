@@ -10,6 +10,10 @@ module.exports = defineConfig({
         // wordt overschreven en in de consumer-repo genegeerd hoort te zijn —
         // een site-eigen spec die hier zou staan, is bij de volgende deploy weg.
         specPattern: ['cypress/e2e/**/*.cy.js', '../cypress/e2e/**/*.cy.js'],
+        // cypress/e2e/diag/ zijn alleen-lezen diagnoses voor een LIVE site (andere baseUrl, eigen CYPRESS_u/CYPRESS_p), geen regressietests: ze
+        // horen niet in de standaardrun (ze liepen tegen de dev-site vast of faalden op ontbrekende gegevens). Op verzoek: CYPRESS_DIAG=1
+        // npx cypress run --spec cypress/e2e/diag/<naam>.cy.js
+        excludeSpecPattern: process.env.CYPRESS_DIAG ? [] : ['cypress/e2e/diag/**'],
 
         // Viewport settings
         viewportWidth: 1280,

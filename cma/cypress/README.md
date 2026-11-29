@@ -44,3 +44,7 @@ loggen in en laden pagina's en worden dan onbetrouwbaar.
   de boomweergave nodig heeft, zet die cookie of gebruikt `cy.openFormTree()`.
 - **Gebruikerslogins** zijn maximaal 20 tekens (`userLogin`); testgebruikers krijgen daarom een kort voorvoegsel (`it_...`) en een korte suffix.
 - **Testgegevens**: specs maken alleen records met een herkenbaar Cypress-voorvoegsel en ruimen ze op.
+- **`cypress/e2e/diag/`** zijn alleen-lezen diagnoses voor een live site (eigen `baseUrl`, `CYPRESS_u`/`CYPRESS_p`), geen regressietests; ze zijn uit de
+  standaardrun gehaald (`excludeSpecPattern` in `cypress.config.js`). Op verzoek: `CYPRESS_DIAG=1 npx cypress run --spec cypress/e2e/diag/<naam>.cy.js`.
+- **Eén sessie per gebruiker**: een nieuwe login van dezelfde beheerder (een ander script, een andere tester) maakt de CMAG van een lopende
+  sessie ongeldig; elke API geeft dan 401. Draai de suite dus niet terwijl iemand anders als dezelfde gebruiker inlogt.
