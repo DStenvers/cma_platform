@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ef12d7be870556bed6854aa8a1decea0",
+    "content-hash": "65186a3a11b6a2332ac0b7125530dc25",
     "packages": [
         {
             "name": "phpmailer/phpmailer",
