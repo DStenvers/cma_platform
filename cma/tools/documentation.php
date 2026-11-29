@@ -3843,7 +3843,7 @@ function render_doc_architecture(): void
         <tbody>
             <tr><td><code>src/helpers/</code></td><td><code>App\Library\*</code> (PSR-4, Composer-autoloaded)</td><td>Stateless static-method helpers: Database, Application, Bootstrap, Request, Response, RecordSet, SQL, Session, Email, etc. Worden door alle consumer-sites geconsumeerd via composer.</td></tr>
             <tr><td><code>library/</code></td><td>—</td><td>Gedeelde frontend: jQuery, CSS, JS, plus legacy <code>lib_*.inc</code> include files met procedurele helpers. <code>library/webcomponents/</code> bevat alle <code>lib-*</code> web components.</td></tr>
-            <tr><td><code>cma/</code></td><td><code>Cma\*</code> (require_once, NIET PSR-4)</td><td>CMA admin-applicatie. Entry: <code>bootstrap.inc</code>. <code>cma/classes/Services/</code> bevat service-classes (BackupService, MigrationService, MenuService, JsonFormService, etc.). <code>cma/webcomponents/</code> bevat <code>cma-*</code> componenten.</td></tr>
+            <tr><td><code>cma/</code></td><td><code>Cma\*</code> (eigen autoloader <code>cma/autoload.php</code>)</td><td>CMA admin-applicatie. Entry: <code>bootstrap.inc</code>. <code>cma/classes/Services/</code> bevat service-classes (BackupService, MigrationService, MenuService, JsonFormService, etc.). <code>cma/webcomponents/</code> bevat <code>cma-*</code> componenten.</td></tr>
             <tr><td><code>templates/</code></td><td>—</td><td>Project-level templates (<code>.template</code> extensie). Eenmalig gekopieerd bij de eerste install van een consumer-site; daarna nooit overschreven.</td></tr>
         </tbody>
     </table>
@@ -3851,7 +3851,7 @@ function render_doc_architecture(): void
     <h2>Namespace conventies</h2>
     <ul>
         <li><span class="cma-tool__strong"><code>App\Library\*</code></span> — PSR-4 mapping naar <code>src/helpers/</code> via composer.json. Wordt door Composer's autoloader gevonden zonder require's.</li>
-        <li><span class="cma-tool__strong"><code>Cma\*</code></span> — <span class="cma-tool__em">geen</span> autoloading. Wordt expliciet via <code>require_once</code> uit <code>cma/bootstrap.inc</code> geladen. Services staan in <code>cma/classes/Services/&lt;Name&gt;.php</code>.</li>
+        <li><span class="cma-tool__strong"><code>Cma\*</code></span> — laadt zichzelf via <code>cma/autoload.php</code> (geladen door <code>bootstrap.inc</code>): <code>Cma\Foo</code> is <code>classes/Foo.php</code>, <code>Cma\Services\Foo</code> is <code>classes/Services/Foo.php</code>. Een bestand met meer dan één klasse (<code>SqlModel.php</code>, <code>FormDataProvider.php</code>, &hellip;) staat in <code>CMA_CLASSMAP</code>; <code>CmaAutoloaderTest</code> controleert dat die lijst klopt en dat elke klasse zonder bootstrap te laden is. Een request laadt daardoor alleen de klassen die hij gebruikt (een log-POST 4 bestanden in plaats van 61). Bewust niet de Composer-autoloader: de <code>cma/</code>-map wordt naar de site gekopieerd en Composer zou de kopie in <code>vendor/</code> laden. Een nieuwe klasse hoeft nergens meer te worden aangemeld.</li>
     </ul>
     <p>De reden voor het splits: <code>App\Library\</code> moet ook werken in standalone contexten (CLI-scripts, deploy webhooks) waar <code>cma/bootstrap.inc</code> mogelijk niet draait. Composer autoload is genoeg om die te bereiken.</p>
 

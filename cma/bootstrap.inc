@@ -128,50 +128,10 @@ use Cma\FormRenderer;
 use Cma\FormTemplate;
 use Cma\FormDataProvider;
 
-// Load helper classes
-require_once __DIR__ . '/classes/CmaRepository.php';
-require_once __DIR__ . '/classes/SecurityHelper.php';
-require_once __DIR__ . '/classes/OriginGuard.php';
-require_once __DIR__ . '/classes/ToolbarHelper.php';
-require_once __DIR__ . '/classes/FormControlHelper.php';
-require_once __DIR__ . '/classes/SqlHelper.php';
-require_once __DIR__ . '/classes/SchemaHelper.php';
-require_once __DIR__ . '/classes/SqlProcessor.php';
-require_once __DIR__ . '/classes/SqlParser.php';
-require_once __DIR__ . '/classes/FormDefinition.php';
-require_once __DIR__ . '/classes/FormRenderer.php';
-require_once __DIR__ . '/classes/FormTemplate.php';
-require_once __DIR__ . '/classes/FormDataProvider.php';
-require_once __DIR__ . '/classes/FormExpressionEvaluator.php';
-require_once __DIR__ . '/classes/JsonFormLoader.php';
-require_once __DIR__ . '/classes/ReportStorage.php';
-require_once __DIR__ . '/classes/ReportExporter.php';
-require_once __DIR__ . '/classes/QueryBuilder.php';
+// De Cma\-klassen laden zichzelf bij het eerste gebruik (cma/autoload.php); geen require_once-lijst meer
+require_once __DIR__ . '/autoload.php';
 
 // Load service classes
-require_once __DIR__ . '/classes/Services/BaseFormService.php';
-require_once __DIR__ . '/classes/Services/OptionsService.php';
-require_once __DIR__ . '/classes/Services/RecordService.php';
-require_once __DIR__ . '/classes/Services/ListService.php';
-require_once __DIR__ . '/classes/Services/MenuService.php';
-require_once __DIR__ . '/classes/Services/BackupService.php';
-require_once __DIR__ . '/classes/Services/MigrationService.php';
-require_once __DIR__ . '/classes/Services/SsoService.php';
-require_once __DIR__ . '/classes/Services/ReportsService.php';
-require_once __DIR__ . '/classes/Services/FormMetadataService.php';
-require_once __DIR__ . '/classes/Services/ConfigFormService.php';
-require_once __DIR__ . '/classes/Services/DatabasesService.php';
-require_once __DIR__ . '/classes/Services/JsonFormService.php';
-require_once __DIR__ . '/classes/Services/FieldType.php';
-require_once __DIR__ . '/classes/Services/ListServiceHelper.php';
-require_once __DIR__ . '/classes/Services/SubformService.php';
-require_once __DIR__ . '/classes/Services/TableService.php';
-require_once __DIR__ . '/classes/Services/TreeService.php';
-require_once __DIR__ . '/classes/Services/ProcessRunner.php';
-require_once __DIR__ . '/classes/Services/Logger.php';
-require_once __DIR__ . '/classes/Services/SystemSettings.php';
-require_once __DIR__ . '/classes/Services/PerformanceLogger.php';
-require_once __DIR__ . '/classes/Services/EmailLogService.php';
 \Cma\Services\PerformanceLogger::beginPhases((float) $GLOBALS['_cma_script_start']);
 
 // =========================================================================

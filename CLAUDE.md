@@ -27,7 +27,7 @@ The codebase is a PHP application originally converted from Classic ASP. Many pa
 - **`src/helpers/`** — PSR-4 autoloaded classes under `App\Library\*`. Core platform services: `Database`, `Application`, `Bootstrap`, `Request`, `Response`, `RecordSet`, `SQL`, `Session`, `Email`, etc. These are stateless static-method classes used across all projects.
 - **`library/`** — Shared frontend assets (jQuery, CSS, JS) and legacy PHP include files (`lib_*.inc`). The `webcomponents/` subdirectory contains vanilla JS web components prefixed `lib-` (e.g., `lib-table`, `lib-dialog`, `lib-combo`).
 - **`cma/`** — The CMA admin application. Entry point is `bootstrap.inc` which loads the parent `_bootstrap.php`. PHP pages serve the admin UI; AJAX operations go through `form_api.php`.
-- **`cma/classes/`** — CMA-specific classes under the `Cma\` namespace (not PSR-4 autoloaded; loaded via `require_once`). Service classes live in `classes/Services/`.
+- **`cma/classes/`** — CMA-specific classes under the `Cma\` namespace (loaded by its own autoloader, `cma/autoload.php`, loaded from `bootstrap.inc`: `Cma\Foo` -> `classes/Foo.php`, `Cma\Services\Foo` -> `classes/Services/Foo.php`; a file with more than one class needs an entry in `CMA_CLASSMAP`, which `CmaAutoloaderTest` checks. Not the Composer autoloader: `cma/` is copied to the site). Service classes live in `classes/Services/`.
 - **`cma/webcomponents/`** — CMA-specific web components prefixed `cma-` (e.g., `cma-tree`, `cma-toolbar`, `cma-tabs`).
 - **`templates/`** — Project-level template files (`.template` suffix) copied to consumer projects on first install only.
 
