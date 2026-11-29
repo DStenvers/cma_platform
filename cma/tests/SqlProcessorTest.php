@@ -348,8 +348,10 @@ class SqlProcessorTest extends TestCase
                 $this->assertStringContainsString($deel, $sql, $d);
             }
         }
+        // de datum van SQLite zelf: date('now','localtime') volgt de tijdzone van het systeem, date() van PHP die van PHP (rond middernacht lopen die uiteen)
+        $vandaag = (string) $this->pdo->query("SELECT date('now', 'localtime')")->fetchColumn();
         $rij = $this->pdo->query(SqlProcessor::render($s, 'sqlite') . ' LIMIT 1')->fetch(\PDO::FETCH_ASSOC);
-        $this->assertSame(['2026', '100', '2026-01-02', '2026', '02', date('Y-m-d')], [(string) $rij['j'], (string) (int) $rij['z'], $rij['u'], $rij['l'], $rij['r'], $rij['t']], 'de SQLite-vertaling rekent echt');
+        $this->assertSame(['2026', '100', '2026-01-02', '2026', '02', $vandaag], [(string) $rij['j'], (string) (int) $rij['z'], $rij['u'], $rij['l'], $rij['r'], $rij['t']], 'de SQLite-vertaling rekent echt');
     }
 
     public function testFunctiesVanAndereDialectenKomenInAccessTerug(): void

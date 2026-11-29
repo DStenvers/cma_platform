@@ -17,6 +17,20 @@ class FormMetadataService
 {
     private static ?array $formsCache = null;
 
+    /** @var string[]|null Testhaak: andere definitiemappen dan de interne en de externe (null = die twee). */
+    private static ?array $directoriesOverride = null;
+
+    /**
+     * Alleen voor tests: laad de formulierdefinities uit deze mappen (null = de interne en externe map) en wis de cache.
+     *
+     * @param string[]|null $directories
+     */
+    public static function useDirectories(?array $directories): void
+    {
+        self::$directoriesOverride = $directories;
+        self::$formsCache = null;
+    }
+
     /**
      * Internal forms directory (inside CMA)
      */
@@ -78,7 +92,7 @@ class FormMetadataService
         self::$formsCache = [];
 
         // Search both directories
-        $directories = [self::INTERNAL_DEFINITIONS_DIR, self::EXTERNAL_DEFINITIONS_DIR];
+        $directories = self::$directoriesOverride ?? [self::INTERNAL_DEFINITIONS_DIR, self::EXTERNAL_DEFINITIONS_DIR];
 
         foreach ($directories as $definitionsDir) {
             if (!is_dir($definitionsDir)) {
