@@ -12,25 +12,32 @@ use App\Library\Arr;
  * Manages saving and loading of report definitions as JSON files.
  * Reports can be personal (per user) or global (shared).
  */
-class ReportStorage
+final class ReportStorage
 {
     /**
      * Base directory for report storage (outside /cma/ so updates don't overwrite user data)
      */
     private const REPORTS_DIR = __DIR__ . '/../../data/reports';
 
-    /** @var string|null Other base directory (tests); null = the site's data/reports */
-    private static ?string $baseDirOverride = null;
+    private string $baseDir;
 
-    /** Use another base directory for reports (tests), or null for the default. */
-    public static function useDirectory(?string $dir): void
+    /** @var \Closure():int unix time, replaceable in tests */
+    private \Closure $now;
+
+    /**
+     * @param string        $baseDir the directory the reports live in (the site's data/reports, or a temp dir in a test)
+     * @param \Closure|null $now     unix time; null = time()
+     */
+    public function __construct(string $baseDir, ?\Closure $now = null)
     {
-        self::$baseDirOverride = $dir === null ? null : rtrim(str_replace('\\', '/', $dir), '/');
+        $this->baseDir = rtrim(str_replace('\\', '/', $baseDir), '/');
+        $this->now = $now ?? static fn(): int => time();
     }
 
-    private static function baseDir(): string
+    /** The storage of this site: data/reports, with the clock of the context. The one place where the production wiring is made. */
+    public static function forSite(?Context $context = null): self
     {
-        return self::$baseDirOverride ?? self::REPORTS_DIR;
+        return new self(self::REPORTS_DIR, static fn(): int => ($context ?? Context::current())->now());
     }
 
     /**
@@ -50,7 +57,7 @@ class ReportStorage
      * @param string|null $userId User ID for personal reports
      * @return array ['success' => bool, 'id' => string|null, 'error' => string|null]
      */
-    public static function save(array $definition, ?string $userId = null): array
+    public function save(array $definition, ?string $userId = null): array
     {
         // Generate or use existing ID
         // The id from the browser ends up in a file name: keep only safe characters (an id that is all "../" becomes empty and gets a new one)
@@ -64,7 +71,7 @@ class ReportStorage
         $isGlobal = $definition['isGlobal'] ?? false;
 
         // Set metadata
-        $definition['updatedAt'] = date('Y-m-d H:i:s');
+        $definition['updatedAt'] = date('Y-m-d H:i:s', ($this->now)());
         if (!isset($definition['createdAt'])) {
             $definition['createdAt'] = $definition['updatedAt'];
         }
@@ -83,7 +90,7 @@ class ReportStorage
         }
 
         // Get file path
-        $filePath = self::getPath($id, $isGlobal, $userId);
+        $filePath = $this->getPath($id, $isGlobal, $userId);
         $dir = dirname($filePath);
 
         // Create directory if needed
@@ -134,10 +141,10 @@ class ReportStorage
      * @param string|null $userId User ID for personal reports
      * @return array|null Report definition or null if not found
      */
-    public static function load(string $id, ?string $userId = null): ?array
+    public function load(string $id, ?string $userId = null): ?array
     {
         // Try global first
-        $globalPath = self::getPath($id, true, null);
+        $globalPath = $this->getPath($id, true, null);
         if (file_exists($globalPath)) {
             $json = file_get_contents($globalPath);
             $definition = json_decode($json, true);
@@ -149,7 +156,7 @@ class ReportStorage
 
         // Try personal
         if ($userId !== null) {
-            $personalPath = self::getPath($id, false, $userId);
+            $personalPath = $this->getPath($id, false, $userId);
             if (file_exists($personalPath)) {
                 $json = file_get_contents($personalPath);
                 $definition = json_decode($json, true);
@@ -170,13 +177,13 @@ class ReportStorage
      * @param bool $includeGlobal Include global reports
      * @return array Array of report summaries
      */
-    public static function list(?string $userId = null, bool $includeGlobal = true): array
+    public function list(?string $userId = null, bool $includeGlobal = true): array
     {
         $reports = [];
 
         // List global reports
         if ($includeGlobal) {
-            $globalDir = self::baseDir() . '/' . self::GLOBAL_DIR;
+            $globalDir = $this->baseDir . '/' . self::GLOBAL_DIR;
             if (is_dir($globalDir)) {
                 $files = glob($globalDir . '/*.json');
                 foreach ($files as $file) {
@@ -191,7 +198,7 @@ class ReportStorage
 
         // List personal reports
         if ($userId !== null) {
-            $personalDir = self::baseDir() . '/' . self::PERSONAL_DIR . '/' . self::sanitizeUserId($userId);
+            $personalDir = $this->baseDir . '/' . self::PERSONAL_DIR . '/' . self::sanitizeUserId($userId);
             if (is_dir($personalDir)) {
                 $files = glob($personalDir . '/*.json');
                 foreach ($files as $file) {
@@ -218,9 +225,9 @@ class ReportStorage
      * @param bool $isGlobal Whether this is a global report
      * @return array ['success' => bool, 'error' => string|null]
      */
-    public static function delete(string $id, ?string $userId = null, bool $isGlobal = false): array
+    public function delete(string $id, ?string $userId = null, bool $isGlobal = false): array
     {
-        $filePath = self::getPath($id, $isGlobal, $userId);
+        $filePath = $this->getPath($id, $isGlobal, $userId);
 
         if (!file_exists($filePath)) {
             return [
@@ -249,15 +256,15 @@ class ReportStorage
      * @param string|null $userId User ID
      * @return bool
      */
-    public static function exists(string $id, ?string $userId = null): bool
+    public function exists(string $id, ?string $userId = null): bool
     {
         // Check global
-        if (file_exists(self::getPath($id, true, null))) {
+        if (file_exists($this->getPath($id, true, null))) {
             return true;
         }
 
         // Check personal
-        if ($userId !== null && file_exists(self::getPath($id, false, $userId))) {
+        if ($userId !== null && file_exists($this->getPath($id, false, $userId))) {
             return true;
         }
 
@@ -272,16 +279,16 @@ class ReportStorage
      * @param string|null $userId User ID for personal reports
      * @return string
      */
-    public static function getPath(string $id, bool $isGlobal, ?string $userId): string
+    public function getPath(string $id, bool $isGlobal, ?string $userId): string
     {
         $sanitizedId = self::sanitizeId($id);
 
         if ($isGlobal) {
-            return self::baseDir() . '/' . self::GLOBAL_DIR . '/' . $sanitizedId . '.json';
+            return $this->baseDir . '/' . self::GLOBAL_DIR . '/' . $sanitizedId . '.json';
         }
 
         $sanitizedUser = self::sanitizeUserId($userId ?? 'anonymous');
-        return self::baseDir() . '/' . self::PERSONAL_DIR . '/' . $sanitizedUser . '/' . $sanitizedId . '.json';
+        return $this->baseDir . '/' . self::PERSONAL_DIR . '/' . $sanitizedUser . '/' . $sanitizedId . '.json';
     }
 
     /**
@@ -364,9 +371,9 @@ class ReportStorage
      * @param bool $asGlobal Save as global
      * @return array ['success' => bool, 'id' => string|null, 'error' => string|null]
      */
-    public static function duplicate(string $sourceId, string $newName, ?string $userId = null, bool $asGlobal = false): array
+    public function duplicate(string $sourceId, string $newName, ?string $userId = null, bool $asGlobal = false): array
     {
-        $source = self::load($sourceId, $userId);
+        $source = $this->load($sourceId, $userId);
         if ($source === null) {
             return [
                 'success' => false,
@@ -383,6 +390,6 @@ class ReportStorage
         $source['name'] = $newName;
         $source['isGlobal'] = $asGlobal;
 
-        return self::save($source, $userId);
+        return $this->save($source, $userId);
     }
 }

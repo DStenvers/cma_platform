@@ -85,6 +85,7 @@ switch ($action) {
  */
 function handleSave(string $userId): void
 {
+    $reportStorage = ReportStorage::forSite();
     // Get report definition from POST body
     $definition = getDefinitionFromRequest();
     if ($definition === null) {
@@ -123,7 +124,7 @@ function handleSave(string $userId): void
     }
 
     // Save report
-    $result = ReportStorage::save($definition, $userId);
+    $result = $reportStorage->save($definition, $userId);
 
     if ($result['success']) {
         Response::json([
@@ -144,6 +145,7 @@ function handleSave(string $userId): void
  */
 function handleLoad(string $userId): void
 {
+    $reportStorage = ReportStorage::forSite();
     $reportId = Request::query('id', Request::post('id', ''));
 
     if (empty($reportId)) {
@@ -151,7 +153,7 @@ function handleLoad(string $userId): void
         exit;
     }
 
-    $definition = ReportStorage::load((string) $reportId, $userId);
+    $definition = $reportStorage->load((string) $reportId, $userId);
 
     if ($definition === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
@@ -169,9 +171,10 @@ function handleLoad(string $userId): void
  */
 function handleList(string $userId): void
 {
+    $reportStorage = ReportStorage::forSite();
     $includeGlobal = Request::query('includeGlobal', '1') !== '0';
 
-    $reports = ReportStorage::list($userId, $includeGlobal);
+    $reports = $reportStorage->list($userId, $includeGlobal);
 
     Response::json([
         'success' => true,
@@ -185,6 +188,7 @@ function handleList(string $userId): void
  */
 function handleDelete(string $userId): void
 {
+    $reportStorage = ReportStorage::forSite();
     $reportId = Request::query('id', Request::post('id', ''));
     $isGlobal = Request::post('isGlobal', '0') === '1';
 
@@ -200,7 +204,7 @@ function handleDelete(string $userId): void
     }
 
     // Load report first to verify ownership
-    $report = ReportStorage::load((string) $reportId, $userId);
+    $report = $reportStorage->load((string) $reportId, $userId);
     if ($report === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
         exit;
@@ -222,7 +226,7 @@ function handleDelete(string $userId): void
         }
     }
 
-    $result = ReportStorage::delete((string) $reportId, $userId, $reportIsGlobal);
+    $result = $reportStorage->delete((string) $reportId, $userId, $reportIsGlobal);
 
     if ($result['success']) {
         Response::json([
@@ -242,6 +246,7 @@ function handleDelete(string $userId): void
  */
 function handleDuplicate(string $userId): void
 {
+    $reportStorage = ReportStorage::forSite();
     $sourceId = Request::post('id', '');
     $newName = Request::post('name', '');
     $asGlobal = Request::post('isGlobal', '0') === '1';
@@ -262,7 +267,7 @@ function handleDuplicate(string $userId): void
         exit;
     }
 
-    $result = ReportStorage::duplicate((string) $sourceId, (string) $newName, $userId, $asGlobal);
+    $result = $reportStorage->duplicate((string) $sourceId, (string) $newName, $userId, $asGlobal);
 
     if ($result['success']) {
         Response::json([

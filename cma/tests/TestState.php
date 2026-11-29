@@ -26,7 +26,7 @@ final class TestState
         \App\Library\ErrorHandler::class, \App\Library\Image::class, \App\Library\ImageProfiles::class, \App\Library\Llm::class,
         \App\Library\Log::class, \App\Library\Profiler::class, \App\Library\Server::class, \App\Library\Session::class,
         \App\Library\Settings::class,
-        \Cma\AssetVersion::class, \Cma\CmaRepository::class, \Cma\ConfigLoader::class, \Cma\Context::class, \Cma\JsonFormLoader::class, \Cma\ReportStorage::class,
+        \Cma\AssetVersion::class, \Cma\CmaRepository::class, \Cma\ConfigLoader::class, \Cma\Context::class, \Cma\JsonFormLoader::class,
         \Cma\SchemaHelper::class, \Cma\SecurityHelper::class,
         \Cma\Services\BaseFormService::class, \Cma\Services\DatabasesService::class, \Cma\Services\EmailLogService::class,
         \Cma\Services\FormMetadataService::class, \Cma\Services\Logger::class, \Cma\Services\MenuService::class,

@@ -41,7 +41,8 @@ $userId = SecurityHelper::getCurrentUserId();
 // Load existing report if ID provided
 $existingReport = null;
 if (!empty($reportId)) {
-    $existingReport = ReportStorage::load($reportId, $userId);
+    $reportStorage = ReportStorage::forSite();
+    $existingReport = $reportStorage->load($reportId, $userId);
     if ($existingReport) {
         $mode = $existingReport['mode'] ?? 'advanced';
     }

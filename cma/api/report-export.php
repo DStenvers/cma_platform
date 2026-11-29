@@ -86,7 +86,8 @@ function handleExport(string $format): void
     // If report ID is provided, load the definition
     if (empty($definition) && !empty($reportId)) {
         $userId = SecurityHelper::getCurrentUserId();
-        $definition = ReportStorage::load((string) $reportId, $userId);
+        $reportStorage = ReportStorage::forSite();
+        $definition = $reportStorage->load((string) $reportId, $userId);
 
         if ($definition === null) {
             Response::noCache();
