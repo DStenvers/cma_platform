@@ -297,8 +297,8 @@ class SqlProcessorTest extends TestCase
         $this->assertStringContainsString('LIMIT 5 OFFSET 10', SqlProcessor::render($s, 'postgres'));
         $this->assertStringContainsString('OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY', SqlProcessor::render($s, 'sqlserver'));
         [$sql, $w] = SqlProcessor::renderWithWarnings($s, 'access');
-        $this->assertStringContainsString('SELECT TOP 5 ', $sql);
-        $this->assertCount(1, $w, 'Access kent geen OFFSET');
+        $this->assertStringContainsString('SELECT TOP 15 ', $sql, 'Access: TOP offset+limit, de LIMIT valt niet weg');
+        $this->assertCount(1, $w, 'Access kent geen OFFSET: de aanroeper moet de eerste 10 rijen zelf overslaan');
         $this->assertStringContainsString('LIMIT 7', SqlProcessor::render(SqlProcessor::parse('SELECT TOP 7 a FROM t'), 'sqlite'), 'TOP wordt LIMIT');
         $this->assertStringContainsString('SELECT TOP 7 ', SqlProcessor::render(SqlProcessor::parse('SELECT a FROM t LIMIT 7'), 'access'), 'LIMIT wordt TOP');
     }

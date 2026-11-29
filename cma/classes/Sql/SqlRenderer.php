@@ -191,6 +191,18 @@ final class SqlRenderer
         $limit = $s->limit;
         $offset = $s->offset;
 
+        // TOP n en LIMIT/OFFSET samen (SQL uit twee bronnen, bv. een lijstquery met TOP 1000 waar de pager LIMIT 501 achter zet): een beperking
+        // gaat nooit verloren, de kleinste telt. Een TOP bij een OFFSET is in feite een LIMIT (SQL Server staat TOP niet toe naast OFFSET).
+        if (!$s->topPercent) {
+            if ($top !== null && $limit !== null) {
+                $limit = min($top, $limit);
+                $top = null;
+            } elseif ($top !== null && $offset !== null) {
+                $limit = $top;
+                $top = null;
+            }
+        }
+
         if (!SqlDialect::usesTop($d)) {
             if ($top !== null && $limit === null) {
                 $limit = $top;
@@ -246,9 +258,14 @@ final class SqlRenderer
                     }
                     $parts[] = 'OFFSET ' . (int) $offset . ' ROWS' . ($limit !== null ? ' FETCH NEXT ' . $limit . ' ROWS ONLY' : '');
                 } else {
-                    $this->warnings[] = 'OFFSET bestaat niet in Access en is weggelaten.';
-                    if ($limit !== null && $top === null) {
-                        $parts[0] = preg_replace('/^SELECT( DISTINCTROW| DISTINCT)?/', '$0 TOP ' . $limit, $parts[0], 1);
+                    // Access kent geen OFFSET. Een LIMIT valt daarom niet weg: TOP (offset + limit) levert de gevraagde rijen, achteraan, met
+                    // de eerste $offset rijen ervoor die de aanroeper zelf overslaat. Zonder LIMIT is er niets om te beperken.
+                    if ($limit !== null) {
+                        $n = $limit + (int) $offset;
+                        $parts[0] = preg_replace('/^SELECT( DISTINCTROW| DISTINCT)?/', '$0 TOP ' . $n, $parts[0], 1);
+                        $this->warnings[] = 'OFFSET bestaat niet in Access: TOP ' . $n . ' levert de eerste ' . $n . ' rijen; sla de eerste ' . (int) $offset . ' zelf over.';
+                    } else {
+                        $this->warnings[] = 'OFFSET bestaat niet in Access en is weggelaten.';
                     }
                 }
             } else {
