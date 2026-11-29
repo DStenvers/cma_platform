@@ -116,7 +116,7 @@ function handleExport(string $format): void
     // Get parameters
     $parameters = [];
     if (isset($definition['parameters'])) {
-        $parameters = getParameterValues($definition['parameters']);
+        $parameters = exportGetParameterValues($definition['parameters']);
     }
 
     try {
@@ -226,7 +226,7 @@ function getDefinitionFromRequest(): ?array
 /**
  * Extract parameter values from runtime input or default values
  */
-function getParameterValues(array $parameterDefinitions): array
+function exportGetParameterValues(array $parameterDefinitions): array
 {
     $values = [];
 

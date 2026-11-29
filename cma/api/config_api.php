@@ -47,7 +47,7 @@ switch ($action) {
 
     case 'get':
         $id = Request::query('id', '');
-        handleGet((string) $configName, $id);
+        configApiHandleGet((string) $configName, $id);
         break;
 
     case 'schema':
@@ -90,7 +90,7 @@ function handleList(string $configName): void
 /**
  * Get a single item by ID
  */
-function handleGet(string $configName, $id): void
+function configApiHandleGet(string $configName, $id): void
 {
     try {
         $data = ConfigLoader::load($configName);

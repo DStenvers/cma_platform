@@ -50,11 +50,11 @@ try {
 
     switch ($action) {
         case 'save':
-            $result = handleSave($config, (string) $configFile, (string) $configArrayKey, $recordId);
+            $result = configPostHandleSave($config, (string) $configFile, (string) $configArrayKey, $recordId);
             break;
 
         case 'delete':
-            $result = handleDelete($config, (string) $configFile, (string) $configArrayKey, $recordId);
+            $result = configPostHandleDelete($config, (string) $configFile, (string) $configArrayKey, $recordId);
             break;
 
         default:
@@ -81,7 +81,7 @@ try {
 /**
  * Handle save/update operation
  */
-function handleSave(array $config, string $configFile, string $configArrayKey, $recordId): array
+function configPostHandleSave(array $config, string $configFile, string $configArrayKey, $recordId): array
 {
     // Build record data from POST
     $record = buildRecordFromPost();
@@ -144,7 +144,7 @@ function handleSave(array $config, string $configFile, string $configArrayKey, $
 /**
  * Handle delete operation
  */
-function handleDelete(array $config, string $configFile, string $configArrayKey, $recordId): array
+function configPostHandleDelete(array $config, string $configFile, string $configArrayKey, $recordId): array
 {
     if (empty($configArrayKey) || $configArrayKey === 'null') {
         return ['error' => 'Cannot delete single object config', 'success' => false];
