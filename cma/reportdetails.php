@@ -220,7 +220,7 @@ function main()
     }
 
     // Laad rapport uit JSON config (vervangt tblModules/tblReports JOIN)
-    $reportData = ReportsService::getById($sRepID);
+    $reportData = ReportsService::forSite()->getById($sRepID);
     if ($reportData === null) {
         throw new \Exception('Rapport niet gevonden (ID: ' . $sRepID . ')');
     }
@@ -289,7 +289,7 @@ function main()
     // Get initial row data for filter display
     $rs_current_row = $rs->fields;
     // Laad sub-rapporten uit JSON config (vervangt tblModules/tblReports JOIN)
-    $subReportsData = ReportsService::getSubReports($sRepID);
+    $subReportsData = ReportsService::forSite()->getSubReports($sRepID);
 
     // Maak een mock recordset-achtig object voor sub-rapporten
     $rsSubs = new class($subReportsData) {
@@ -898,7 +898,7 @@ try {
 
     if ($isDeveloper && $repId) {
         // Developer error view with edit options
-        $reportData = ReportsService::getById($repId);
+        $reportData = ReportsService::forSite()->getById($repId);
         $reportJson = $reportData ? json_encode($reportData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : '{}';
         $reportSql = htmlspecialchars($reportData['query'] ?? '', ENT_QUOTES, 'UTF-8');
 

@@ -616,7 +616,7 @@ class JsonFormRenderer
     private static function renderGroupReportRights(string $fieldName, array $config, $recordId): string
     {
         // Get reports grouped by module from JSON config
-        $reportsByModule = ReportsService::getGroupedByModule(true);
+        $reportsByModule = ReportsService::forSite()->getGroupedByModule(true);
 
         if (empty($reportsByModule)) {
             return '<div class="small">Geen rapporten gevonden</div>';

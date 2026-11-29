@@ -128,7 +128,7 @@ function handleUpdate(?array $jsonInput, ?string $rawBody): void
         exit;
     }
 
-    $success = ReportsService::updateById($reportId, $updates);
+    $success = ReportsService::forSite()->updateById($reportId, $updates);
 
     if ($success) {
         Response::json([
@@ -149,7 +149,7 @@ function handleUpdate(?array $jsonInput, ?string $rawBody): void
  */
 function handleDownload(): void
 {
-    $json = ReportsService::getRawJson();
+    $json = ReportsService::forSite()->getRawJson();
 
     if ($json === false) {
         header('Content-Type: application/json; charset=utf-8');
@@ -177,7 +177,7 @@ function handleGet(): void
         exit;
     }
 
-    $report = ReportsService::getById((int) $reportId);
+    $report = ReportsService::forSite()->getById((int) $reportId);
     if ($report === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
         exit;

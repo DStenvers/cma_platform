@@ -35,7 +35,7 @@ if (!SecurityHelper::isLoggedIn()) {
 // Same data source + rights check as the reports page itself: one folder per
 // module, holding only the reports this user may open.
 $groups = [];
-foreach (ReportsService::getGroupedByModule(true) as $moduleName => $reports) {
+foreach (ReportsService::forSite()->getGroupedByModule(true) as $moduleName => $reports) {
     $items = [];
     foreach ($reports as $report) {
         $rid = (int) ($report['id'] ?? 0);

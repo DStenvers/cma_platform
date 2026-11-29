@@ -137,6 +137,24 @@ Elke stap: klein, getest (volledige suite, `SqlParserTest`, PHPStan in de CI), g
 ### Stap 4. Doorpakken per service, op volgorde van risico
 Eerst klassen met weinig aanroepers en goede tests: `OptionsService`, `ReportsService`, `LoginCodeService`, `SsoService`, `UserPreferences`, `MenuService`, `SystemSettings` (site-API: statische facade blijft), `DirectoryUrlService` (site-API), `ConfigLoader`, `Logger`. Daarna `RecordService`, `ListServiceHelper`, `TreeService`, `JsonFormService`. Elke stap een eigen commit; de snapshottests van de lijstrenderaars blijven groen.
 
+### Stand van de uitvoering (29-11-2026)
+
+| Stap | Stand | Versie |
+|---|---|---|
+| 1. `TestState`, `PublicApiSnapshotTest` | **Klaar** | 1.59.113 |
+| 2. `Cma\Context` (verbinding, formulierverbinding, instelling, gebruiker, gebruikersgegevens, `Application`, klok) | **Klaar** | 1.59.113, 1.59.116 |
+| 3a. `ReportStorage` als object (`new ReportStorage($dir, $klok)`, `forSite()`) | **Klaar** | 1.59.115 |
+| 3b. `EmailLogService` als object op een `Context` (`log()` blijft de statische ingang van de mail-hook) | **Klaar** | 1.59.116 |
+| 4a. `ReportsService` als object (`new ReportsService($pad)`, `forSite()`), eerste tests ervoor | **Klaar** | 1.59.117 |
+| 4b. `BaseFormService` en de zeven lijst-/recordservices | **Open: zie hieronder** | |
+
+**Wat de uitvoering liet zien**
+
+1. **`BaseFormService` is de spil.** Zeven services (`JsonFormService`, `RecordService`, `OptionsService`, `ListService`, `TreeService`, `SubformService`, `TableService`) erven er hun beschermde statische hulpmethoden van (`getFormDef`, `getConnection`, `getUserId`, `getAccessLevel`, `canRead`, `canWrite`, `error`, `success`, `checkFormAccess`, `requireForm`, ...). Een van die zeven als instantie omvormen zonder de basis kan niet schoon: dan blijft de basis statisch en leunt de instantie weer op globale toestand. De basis moet dus **met de zeven tegelijk** een instantie met `Context` worden. Dat is één samenhangende stap met een eigen commitreeks, en pas verantwoord als `ListService` zijn tests heeft (die staan nog niet op `origin/main`) en `SubformService` en `TableService` snapshottests hebben.
+2. **App\Library roept `Cma\` aan.** `src/helpers/Bootstrap.php:602-613` roept `\Cma\Services\EmailLogService::log($data)` aan (de mail-hook), ook op de site. Dat is site-API geworden (in de snapshot en in sectie 3).
+3. **`LoginCodeService`** (inlogcode per mail) is geen kandidaat voor de eerste ronde: hij raakt `SecurityHelper::startSession` en cookies, dus de beveiligingsgrens (zie stap 6).
+4. **De `forSite()`-bedrading is bewust een kleine statische fabriek per klasse** (één instantie per request waar een bestand of cache gedeeld moet worden, zoals `ReportsService`). Dat is de bedrading, geen logica; tests bouwen zelf een instantie.
+
 ### Stap 5. Lijstrenderaars: DataController en DataPresentation
 `SubformService` en `TableService` krijgen eerst snapshottests (net als de andere twee), daarna de splitsing uit `todo.md`.
 

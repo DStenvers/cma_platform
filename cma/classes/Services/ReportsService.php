@@ -7,17 +7,34 @@ namespace Cma\Services;
 /**
  * Service for loading report definitions from JSON configuration
  */
-class ReportsService
+final class ReportsService
 {
-    private static ?array $reports = null;
+    private ?array $reports = null;
+
+    /** @var self|null the instance of this site: one per request, so the JSON file is read once (see forSite()) */
+    private static ?self $site = null;
+
+    /** @param string|null $configPath the reports JSON file; null = the site's data/cma_reports.json (or the legacy data/reports.json) */
+    public function __construct(private ?string $configPath = null)
+    {
+    }
+
+    /** The reports of this site. The one place where the production wiring is made; one instance per request. */
+    public static function forSite(): self
+    {
+        return self::$site ??= new self();
+    }
 
     /**
      * Resolve the reports config path: prefer the renamed data/cma_reports.json, fall
      * back to the legacy data/reports.json, and default to the new name when neither
      * exists yet (so a fresh save writes cma_reports.json).
      */
-    private static function configPath(): string
+    private function configPath(): string
     {
+        if ($this->configPath !== null) {
+            return $this->configPath;
+        }
         $new = __DIR__ . '/../../../data/cma_reports.json';
         $old = __DIR__ . '/../../../data/reports.json';
         if (file_exists($new)) {
@@ -35,15 +52,15 @@ class ReportsService
      * @param bool $visibleOnly Only return visible reports
      * @return array
      */
-    public static function getAll(bool $visibleOnly = true): array
+    public function getAll(bool $visibleOnly = true): array
     {
-        self::loadReports();
+        $this->loadReports();
 
         if (!$visibleOnly) {
-            return self::$reports;
+            return $this->reports;
         }
 
-        return array_filter(self::$reports, fn($r) => $r['visible'] ?? true);
+        return array_filter($this->reports, fn($r) => $r['visible'] ?? true);
     }
 
     /**
@@ -52,11 +69,11 @@ class ReportsService
      * @param int $id Report ID
      * @return array|null
      */
-    public static function getById(int $id): ?array
+    public function getById(int $id): ?array
     {
-        self::loadReports();
+        $this->loadReports();
 
-        foreach (self::$reports as $report) {
+        foreach ($this->reports as $report) {
             if ((int)$report['id'] === $id) {
                 return $report;
             }
@@ -71,9 +88,9 @@ class ReportsService
      * @param bool $visibleOnly Only return visible reports
      * @return array Grouped by module name
      */
-    public static function getGroupedByModule(bool $visibleOnly = true): array
+    public function getGroupedByModule(bool $visibleOnly = true): array
     {
-        $reports = self::getAll($visibleOnly);
+        $reports = $this->getAll($visibleOnly);
         $grouped = [];
 
         foreach ($reports as $report) {
@@ -96,11 +113,11 @@ class ReportsService
      * @param int $parentReportId Parent report ID
      * @return array
      */
-    public static function getSubReports(int $parentReportId): array
+    public function getSubReports(int $parentReportId): array
     {
-        self::loadReports();
+        $this->loadReports();
 
-        return array_filter(self::$reports, function($r) use ($parentReportId) {
+        return array_filter($this->reports, function($r) use ($parentReportId) {
             return (int)($r['parentReportId'] ?? 0) === $parentReportId;
         });
     }
@@ -111,9 +128,9 @@ class ReportsService
      * @param int $reportId Report ID
      * @return int|null
      */
-    public static function getDatabaseId(int $reportId): ?int
+    public function getDatabaseId(int $reportId): ?int
     {
-        $report = self::getById($reportId);
+        $report = $this->getById($reportId);
         if ($report === null) {
             return null;
         }
@@ -127,9 +144,9 @@ class ReportsService
      * @param array $updates Fields to update (merged with existing)
      * @return bool True on success
      */
-    public static function updateById(int $id, array $updates): bool
+    public function updateById(int $id, array $updates): bool
     {
-        $configPath = self::configPath();
+        $configPath = $this->configPath();
         if (!file_exists($configPath)) {
             return false;
         }
@@ -171,7 +188,7 @@ class ReportsService
         }
 
         // Clear cache so changes take effect immediately
-        self::clearCache();
+        $this->clearCache();
         return true;
     }
 
@@ -180,38 +197,38 @@ class ReportsService
      *
      * @return string|false
      */
-    public static function getRawJson()
+    public function getRawJson()
     {
-        if (!file_exists(self::configPath())) {
+        if (!file_exists($this->configPath())) {
             return false;
         }
-        return file_get_contents(self::configPath());
+        return file_get_contents($this->configPath());
     }
 
     /**
      * Clear cached reports (for testing or after config changes)
      */
-    public static function clearCache(): void
+    public function clearCache(): void
     {
-        self::$reports = null;
+        $this->reports = null;
     }
 
     /**
      * Load reports from JSON file
      */
-    private static function loadReports(): void
+    private function loadReports(): void
     {
-        if (self::$reports !== null) {
+        if ($this->reports !== null) {
             return;
         }
 
-        self::$reports = [];
+        $this->reports = [];
 
-        if (!file_exists(self::configPath())) {
+        if (!file_exists($this->configPath())) {
             return;
         }
 
-        $content = file_get_contents(self::configPath());
+        $content = file_get_contents($this->configPath());
         if ($content === false) {
             return;
         }
@@ -221,6 +238,6 @@ class ReportsService
             return;
         }
 
-        self::$reports = $data['reports'];
+        $this->reports = $data['reports'];
     }
 }
