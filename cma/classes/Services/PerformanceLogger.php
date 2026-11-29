@@ -20,6 +20,16 @@ class PerformanceLogger
     private static ?bool $enabled = null;
     private static ?bool $cacheLogEnabled = null;
 
+    // ---- Fase-timing per request ------------------------------------------------------------------------------------------------------
+    /** @var array<string,float> fase => ms (opeenvolgend: elke fase loopt van de vorige markering tot nu) */
+    private static array $phases = [];
+    private static ?float $phaseLast = null;
+    private static ?float $phaseStart = null;
+    private static bool $phasesOn = false;
+    private static bool $phasesFlushed = false;
+    /** @var array<string,array{n:int,ms:float}> teller per bak (bv. rechten): tijd die binnen de fasen valt, geen eigen fase */
+    private static array $buckets = [];
+
     /**
      * Check if logging is enabled
      * Uses SystemSettings which checks: system_settings.json > .env > default
@@ -51,6 +61,115 @@ class PerformanceLogger
     {
         self::$enabled = null;
         self::$cacheLogEnabled = null;
+    }
+
+    /** Fase-timing staat aan als de performancelog aan staat én de instelling perf_phase_log. */
+    public static function phasesEnabled(): bool
+    {
+        return self::isEnabled() && (bool) \App\Library\Settings::get('perf_phase_log');
+    }
+
+    /**
+     * Begin de fase-timing van dit request. Aangeroepen in cma/bootstrap.inc zodra de klassen er zijn; $scriptStart is het moment van de eerste
+     * regel van bootstrap.inc. De fase "startup" is alles daarvóór: de webserver, PHP, de site-_bootstrap.php.
+     */
+    public static function beginPhases(float $scriptStart): void
+    {
+        if (self::$phaseLast !== null) {
+            return;
+        }
+        self::$phasesOn = self::phasesEnabled();
+        if (!self::$phasesOn) {
+            self::$phaseLast = $scriptStart;
+            return;
+        }
+        $reqStart = (float) \App\Library\Request::server('REQUEST_TIME_FLOAT', $scriptStart);
+        self::$phaseStart = $reqStart;
+        self::$phases['startup'] = round(max(0.0, $scriptStart - $reqStart) * 1000, 1);
+        self::$phaseLast = $scriptStart;
+        register_shutdown_function([self::class, 'flushPhases']);
+    }
+
+    /** Sluit een fase af: de tijd sinds de vorige markering komt onder deze naam. */
+    public static function phase(string $name): void
+    {
+        if (!self::$phasesOn) {
+            return;
+        }
+        $now = microtime(true);
+        self::$phases[$name] = round((self::$phases[$name] ?? 0.0) + ($now - self::$phaseLast) * 1000, 1);
+        self::$phaseLast = $now;
+    }
+
+    /** Tijd die in een bak valt (bv. "rechten") en binnen de fasen meetelt: telt aantal en milliseconden op. */
+    public static function addTime(string $bucket, float $ms): void
+    {
+        if (!self::$phasesOn) {
+            return;
+        }
+        self::$buckets[$bucket]['n'] = (self::$buckets[$bucket]['n'] ?? 0) + 1;
+        self::$buckets[$bucket]['ms'] = round((self::$buckets[$bucket]['ms'] ?? 0.0) + $ms, 1);
+    }
+
+    /** Eén regel van type "phase" aan het eind van het request (shutdown): totaal, fasen, rechten en database. */
+    public static function flushPhases(): void
+    {
+        if (!self::$phasesOn || self::$phasesFlushed) {
+            return;
+        }
+        self::$phasesFlushed = true;
+        $now = microtime(true);
+        $phases = self::$phases;
+        $phases['handler'] = round(($now - self::$phaseLast) * 1000, 1);   // alles na de bootstrap: de pagina of API zelf
+        $script = basename((string) \App\Library\Request::server('SCRIPT_NAME', ''));
+        $action = (string) \App\Library\Request::query('action', '');
+        $ctx = ['phases' => $phases, 'db' => class_exists('\App\Library\Database') ? \App\Library\Database::requestStats() : null,
+            'status' => http_response_code() ?: 200];
+        if (isset(self::$buckets['rights'])) {
+            $ctx['rights'] = self::$buckets['rights'];
+        }
+        self::log('phase', $script . ($action !== '' ? '?action=' . $action : ''), ($now - self::$phaseStart) * 1000, $ctx);
+    }
+
+    /**
+     * De fase-regels van één dag per pagina/actie: aantal, mediaan en p90 van het totaal, en de mediaan van elke fase en van de database
+     * (verbinden, queries). Zo zie je welke fase de vaste kost per request is.
+     *
+     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float}>
+     */
+    public static function phaseSummary(?string $date = null): array
+    {
+        $by = [];
+        foreach (self::readLogs($date, 'phase', 100000) as $e) {
+            $by[$e['name'] ?? '?'][] = $e;
+        }
+        $med = static function (array $v): float {
+            sort($v);
+            $n = count($v);
+            return $n === 0 ? 0.0 : (float) $v[intdiv($n - 1, 2)];
+        };
+        $out = [];
+        foreach ($by as $name => $rows) {
+            $totals = array_map(static fn($r) => (float) ($r['ms'] ?? 0), $rows);
+            sort($totals);
+            $fases = [];
+            foreach ($rows as $r) {
+                foreach (($r['ctx']['phases'] ?? []) as $f => $ms) {
+                    $fases[$f][] = (float) $ms;
+                }
+            }
+            $out[$name] = [
+                'n' => count($rows),
+                'total_med' => $med($totals),
+                'total_p90' => (float) $totals[min(count($totals) - 1, (int) (count($totals) * 0.9))],
+                'phases' => array_map($med, $fases),
+                'connect_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['connect_ms'] ?? 0), $rows)),
+                'query_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['query_ms'] ?? 0), $rows)),
+                'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
+            ];
+        }
+        uasort($out, static fn($a, $b) => $b['n'] <=> $a['n']);
+        return $out;
     }
 
     /**

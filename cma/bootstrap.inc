@@ -1,4 +1,7 @@
 <?php
+// Moment van de eerste regel: de fase-timing (PerformanceLogger::beginPhases) meet hier de opstart tot.
+$GLOBALS['_cma_script_start'] = microtime(true);
+
 /**
  * CMA All-in-One Include File
  * Consolidated from multiple include files for simpler maintenance
@@ -169,6 +172,7 @@ require_once __DIR__ . '/classes/Services/Logger.php';
 require_once __DIR__ . '/classes/Services/SystemSettings.php';
 require_once __DIR__ . '/classes/Services/PerformanceLogger.php';
 require_once __DIR__ . '/classes/Services/EmailLogService.php';
+\Cma\Services\PerformanceLogger::beginPhases((float) $GLOBALS['_cma_script_start']);
 
 // =========================================================================
 // SECTION: Failures of this request, shown to the admin
@@ -1655,6 +1659,8 @@ if ($_testToken === 'cma_endpoint_test_2025' && in_array(strtoupper($_cmaEnv), [
     }
 }
 
+\Cma\Services\PerformanceLogger::phase('bootstrap');   // fase: de CMA-klassen laden en het request inrichten
+
 // CSRF, tweede laag naast SameSite=Lax: een schrijvend request moet van de eigen site komen (modus csrf_origin_check: off/report/on).
 \Cma\OriginGuard::guard();
 
@@ -1681,6 +1687,8 @@ if (!$_skipLoginCheck) {
         exit;
     }
 }
+
+\Cma\Services\PerformanceLogger::phase('login');   // fase: de login-controle (cookies, users-database)
 
 // =========================================================================
 // SECTION: Migration Check
@@ -1714,6 +1722,7 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
         }
     }
 }
+\Cma\Services\PerformanceLogger::phase('migrations');   // fase: de melding voor openstaande migraties (APCu)
 
 // =========================================================================
 // SECTION: Functions

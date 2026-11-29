@@ -91,6 +91,33 @@ class Database
     private static array $namedConnectionDsns = [];
 
     /**
+     * Tellers voor de fase-timing van de PerformanceLogger: hoeveel verbindingen er in dit request zijn geopend en hoeveel tijd dat kostte,
+     * en hoeveel queries er liepen en hoe lang ze duurden (prepare + execute, zonder het ophalen van de rijen). hrtime(): een paar
+     * nanoseconden per meting.
+     *
+     * @var array{connects:int,connect_ms:float,queries:int,query_ms:float}
+     */
+    private static array $stats = ['connects' => 0, 'connect_ms' => 0.0, 'queries' => 0, 'query_ms' => 0.0];
+
+    /** De tellers van dit request (zie PerformanceLogger::flushPhases()). */
+    public static function requestStats(): array
+    {
+        return [
+            'connects' => self::$stats['connects'],
+            'connect_ms' => round(self::$stats['connect_ms'], 1),
+            'queries' => self::$stats['queries'],
+            'query_ms' => round(self::$stats['query_ms'], 1),
+        ];
+    }
+
+    /** Een query die liep, bij de tellers optellen. @param int $startNs hrtime(true) van vóór de aanroep */
+    private static function countQuery(int $startNs): void
+    {
+        self::$stats['queries']++;
+        self::$stats['query_ms'] += (hrtime(true) - $startNs) / 1e6;
+    }
+
+    /**
      * DSN waarmee een poolsleutel daadwerkelijk is geopend (sleutel = poolnaam,
      * inclusief de gehashte `oledb_*`-sleutels). Gevuld door createPDOConnection.
      * @var array<string, string>
@@ -647,9 +674,12 @@ class Database
         try {
             // Een vergrendelde Access-database (compact, back-up, exclusief open door een
             // ander proces) gaat na een korte pauze meestal weer open: zie withLockRetry().
+            $connectStart = hrtime(true);
             $conn = self::withLockRetry(static fn () => new PDO($dsn, null, null, [
                 PDO::ATTR_PERSISTENT => $persistent
             ]));
+            self::$stats['connects']++;
+            self::$stats['connect_ms'] += (hrtime(true) - $connectStart) / 1e6;
             $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
             $conn->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
             $conn->setAttribute(PDO::ATTR_TIMEOUT, (int) Settings::get('db_connect_timeout'));
@@ -1364,11 +1394,16 @@ class Database
             } else {
                 self::debugSQL("Using PDO::prepare() + execute()");
             }
-            $stmt = self::withLockRetry(static function () use ($conn, $sql) {
-                $stmt = $conn->prepare($sql);
-                $stmt->execute();
-                return $stmt;
-            });
+            $rsStart = hrtime(true);
+            try {
+                $stmt = self::withLockRetry(static function () use ($conn, $sql) {
+                    $stmt = $conn->prepare($sql);
+                    $stmt->execute();
+                    return $stmt;
+                });
+            } finally {
+                self::countQuery($rsStart);
+            }
 
             // Create RecordSet object with PDOStatement
             self::debugSQL("Query executed successfully");
@@ -1825,10 +1860,14 @@ SQL: " . $sql : ''));
             }
             return false;
         }
+        $teStart = hrtime(true);
         try {
             $stmt = $conn->prepare(self::forDriver($conn, $sql));
-            return (bool)$stmt->execute(self::paramsForDriver($conn, $params));
+            $uitvoer = (bool)$stmt->execute(self::paramsForDriver($conn, $params));
+            self::countQuery($teStart);
+            return $uitvoer;
         } catch (\Throwable $t) {
+            self::countQuery($teStart);
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
             self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
@@ -2183,11 +2222,16 @@ SQL: " . $sql : ''));
     /** prepare() + execute() met de driverafhankelijke SQL/parameters, en opnieuw bij een vergrendeling. */
     private static function prepareAndExecute(PDO $conn, string $sql, array $params): \PDOStatement
     {
-        return self::withLockRetry(static function () use ($conn, $sql, $params) {
-            $stmt = $conn->prepare(self::forDriver($conn, $sql));
-            $stmt->execute(self::paramsForDriver($conn, $params));
-            return $stmt;
-        });
+        $start = hrtime(true);
+        try {
+            return self::withLockRetry(static function () use ($conn, $sql, $params) {
+                $stmt = $conn->prepare(self::forDriver($conn, $sql));
+                $stmt->execute(self::paramsForDriver($conn, $params));
+                return $stmt;
+            });
+        } finally {
+            self::countQuery($start);
+        }
     }
 
     /**

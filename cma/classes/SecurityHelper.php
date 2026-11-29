@@ -510,10 +510,15 @@ class SecurityHelper
         // No early return on a missing user id: admin status is carried by its
         // own cookie and resolves to FULL_BEHEER inside the checks below, while
         // a not-logged-in user resolves to ACCESS_NONE there anyway.
+        $t0 = hrtime(true);
         $userId = (int)self::getCurrentUserId();
-        return $formName !== ''
+        $rights = $formName !== ''
             ? self::checkFormRightsByName($userId, $formName)
             : self::checkFormRights($userId, $formId);
+        if (class_exists('\\Cma\\Services\\PerformanceLogger', false)) {
+            \Cma\Services\PerformanceLogger::addTime('rights', (hrtime(true) - $t0) / 1e6);   // fase-timing: tijd in de rechtencontrole
+        }
+        return $rights;
     }
 
     /**
