@@ -1,0 +1,38 @@
+{
+    "result": {
+        "success": true,
+        "html": "<lib-table><table class=\"listtable inline-editable filtering sorttable\" id=\"listTable\" data-json-form=\"snap_leeg\" data-name=\"Snapshot snap_leeg\"><thead><tr class=\"listheader\"><th data-field=\"naam\" data-type=\"text\">Naam</th></tr></thead><tbody></tbody></table></lib-table><div class=\"no-data\">Geen gegevens gevonden</div>",
+        "count": 0,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "hasMore": false,
+        "lastId": null,
+        "pageSize": 500,
+        "totalCount": 0,
+        "fields": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "text",
+                "controlType": "textbox",
+                "required": false,
+                "readonly": false,
+                "newOnly": false,
+                "maxLength": 255
+            }
+        ],
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "comboOptions": []
+    },
+    "sql": [
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501"
+    ]
+}

@@ -1,0 +1,48 @@
+{
+    "result": {
+        "success": true,
+        "html": "<lib-table><table class=\"listtable inline-editable filtering sorttable\" id=\"listTable\" data-json-form=\"snap_query\" data-name=\"Snapshot snap_query\"><thead><tr class=\"listheader\"><th data-field=\"naam\" data-type=\"text\">Naam</th><th data-field=\"plaats\" data-type=\"text\" style=\"width:120\">Woonplaats</th></tr></thead><tbody><tr class=\"listrow\" data-id=\"1\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"1\">&#8942;</span>Alice &lt;b&gt;&amp;&lt;/b&gt;</td><td data-field=\"plaats\" data-type=\"text\">Amsterdam</td></tr><tr class=\"listrow\" data-id=\"2\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"2\">&#8942;</span>Bob</td><td data-field=\"plaats\" data-type=\"text\"></td></tr><tr class=\"listrow\" data-id=\"3\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"3\">&#8942;</span>Carol &quot;c&quot;</td><td data-field=\"plaats\" data-type=\"text\">Utrecht</td></tr></tbody></table></lib-table>",
+        "count": 3,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "hasMore": false,
+        "lastId": 3,
+        "pageSize": 500,
+        "totalCount": 3,
+        "fields": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "text",
+                "controlType": "textbox",
+                "required": false,
+                "readonly": false,
+                "newOnly": false,
+                "maxLength": 255
+            }
+        ],
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "comboOptions": []
+    },
+    "sql": [
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [soort] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving] ASC",
+        "SELECT COUNT(*) FROM [tblTest] WHERE ([naam] LIKE '%Ali%' OR [plaats] LIKE '%Ali%' OR [datum] LIKE '%Ali%' OR [geheim] LIKE '%Ali%' OR [notitie] LIKE '%Ali%')",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] WHERE ([naam] LIKE '%Ali%' OR [plaats] LIKE '%Ali%' OR [datum] LIKE '%Ali%' OR [geheim] LIKE '%Ali%' OR [notitie] LIKE '%Ali%') ORDER BY [ID] ASC LIMIT 501",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] WHERE [ID] > 1 ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest] WHERE ([actief] = 1)",
+        "SELECT [ID], [naam], [plaats] FROM [tblTest] WHERE ([actief] = 1) ORDER BY [naam] ASC, [ID] ASC LIMIT 501"
+    ]
+}

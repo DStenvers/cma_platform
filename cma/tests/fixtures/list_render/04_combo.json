@@ -1,0 +1,64 @@
+{
+    "result": {
+        "success": true,
+        "html": "<lib-table><table class=\"listtable inline-editable filtering sorttable\" id=\"listTable\" data-json-form=\"snap_combo\" data-name=\"Snapshot snap_combo\"><thead><tr class=\"listheader\"><th data-field=\"naam\" data-type=\"text\">Naam</th><th data-field=\"soort\" data-type=\"combobox\">Soort</th></tr></thead><tbody><tr class=\"listrow\" data-id=\"1\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"1\">&#8942;</span>Alice &lt;b&gt;&amp;&lt;/b&gt;</td><td data-field=\"soort\" data-type=\"combobox\" data-fk-value=\"2\">Twee</td></tr><tr class=\"listrow\" data-id=\"2\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"2\">&#8942;</span>Bob</td><td data-field=\"soort\" data-type=\"combobox\" data-fk-value=\"1\">Een</td></tr><tr class=\"listrow\" data-id=\"3\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"3\">&#8942;</span>Carol &quot;c&quot;</td><td data-field=\"soort\" data-type=\"combobox\"></td></tr></tbody></table></lib-table>",
+        "count": 3,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "hasMore": false,
+        "lastId": 3,
+        "pageSize": 500,
+        "totalCount": 3,
+        "fields": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "text",
+                "controlType": "textbox",
+                "required": false,
+                "readonly": false,
+                "newOnly": false,
+                "maxLength": 255
+            },
+            {
+                "name": "soort",
+                "caption": "Soort",
+                "type": "combobox",
+                "controlType": "combobox",
+                "required": false,
+                "readonly": false,
+                "newOnly": false,
+                "maxLength": 255
+            }
+        ],
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "comboOptions": {
+            "soort": [
+                {
+                    "id": "1",
+                    "text": "Een"
+                },
+                {
+                    "id": "2",
+                    "text": "Twee"
+                }
+            ]
+        }
+    },
+    "sql": [
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [soort] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving] ASC"
+    ]
+}

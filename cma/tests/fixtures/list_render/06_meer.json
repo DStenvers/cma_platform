@@ -1,0 +1,27 @@
+{
+    "result": {
+        "success": true,
+        "html": "<tr class=\"listrow\" data-id=\"2\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"2\">&#8942;</span>Bob</td><td data-field=\"plaats\" data-type=\"text\"></td><td data-field=\"actief\" data-type=\"boolean\" data-value=\"0\"><lib-switch data-field=\"actief\"></lib-switch></td><td data-field=\"datum\" data-type=\"date\"></td><td data-field=\"status\" data-type=\"radiogroup\">Beëindigd</td><td data-field=\"geheim\" data-type=\"text\"></td></tr><tr class=\"listrow\" data-id=\"3\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"3\">&#8942;</span>Carol &quot;c&quot;</td><td data-field=\"plaats\" data-type=\"text\">Utrecht</td><td data-field=\"actief\" data-type=\"boolean\" data-value=\"1\"><lib-switch data-field=\"actief\" checked></lib-switch></td><td data-field=\"datum\" data-type=\"date\">31-12-2025 13:45</td><td data-field=\"status\" data-type=\"radiogroup\">zzz</td><td data-field=\"geheim\" data-type=\"text\"></td></tr>",
+        "count": 2,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "hasMore": false,
+        "lastId": 3,
+        "pageSize": 500,
+        "totalCount": null
+    },
+    "sql": [
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT COUNT(*) FROM [tblTest]",
+        "SELECT [ID], [naam], [soort] FROM [tblTest] ORDER BY [ID] ASC LIMIT 501",
+        "SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving] ASC",
+        "SELECT COUNT(*) FROM [tblTest] WHERE ([naam] LIKE '%Ali%' OR [plaats] LIKE '%Ali%' OR [datum] LIKE '%Ali%' OR [geheim] LIKE '%Ali%' OR [notitie] LIKE '%Ali%')",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] WHERE ([naam] LIKE '%Ali%' OR [plaats] LIKE '%Ali%' OR [datum] LIKE '%Ali%' OR [geheim] LIKE '%Ali%' OR [notitie] LIKE '%Ali%') ORDER BY [ID] ASC LIMIT 501",
+        "SELECT [ID], [naam], [plaats], [actief], [datum], [status], [geheim] FROM [tblTest] WHERE [ID] > 1 ORDER BY [ID] ASC LIMIT 501"
+    ]
+}
