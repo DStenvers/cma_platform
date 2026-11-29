@@ -259,8 +259,10 @@ Cypress.Commands.add('clickToolbarButton', (action) => {
     };
 
     const selector = buttonMap[action] || `[data-action="${action}"]`;
-    // Filter to only visible elements and click the first one
-    cy.get(selector).filter(':visible').first().click();
+    // Filter to only visible elements and click the first one.
+    // Opslaan staat gedempt (class muted, pointer-events: none) zolang er niets is gewijzigd. Tests die opslaan op een ongewijzigd formulier
+    // willen proberen (validatie, sneltoetsen, meldingen) klikken daarom geforceerd: de klik gaat dan rechtstreeks naar de knop.
+    cy.get(selector).filter(':visible').first().click(action === 'save' ? { force: true } : {});
 });
 
 /**

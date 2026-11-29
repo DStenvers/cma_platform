@@ -42,9 +42,9 @@ describe('Clean URL Routing', () => {
 
             // Should load main.php with tools content
             cy.get('#contentArea', { timeout: 10000 }).should('exist');
-            // Tools should have tree navigation
+            // De toolspagina is een launcher: de menuknop is er, en het menu opent zich
             cy.get('#contentArea').within(() => {
-                cy.get('#tools-tree, cma-tree').should('exist');
+                cy.get('#toolsMenuBtn').should('exist');
             });
         });
     });
@@ -91,20 +91,20 @@ describe('Clean URL Routing', () => {
             // (clicking a row to update URL is tested in url-state.cy.js)
             cy.loginAsAdmin();
 
-            // Get a valid record ID from groups form via API
-            cy.request({
-                method: 'POST',
-                url: 'form_api.php',
-                form: true,
-                body: { action: 'list', jsonForm: 'groups', limit: 1 }
-            }).then(response => {
-                if (response.body && response.body.data && response.body.data.length > 0) {
-                    const recordId = response.body.data[0].ID || response.body.data[0].id;
+            // Een geldig record-ID uit het groepenformulier via de API. De lijst komt als HTML terug (form_api.php?action=tree,
+            // een <lib-table> met een rij per record en data-id); de oude action=list bestaat niet meer.
+            cy.request('form_api.php?action=tree&form=groups&limit=1').then(response => {
+                expect(response.body.success).to.equal(true);
+                const m = String(response.body.html || '').match(/data-id="(\d+)"/);
+                if (m) {
+                    const recordId = m[1];
                     // Direct URL with record ID should load the form
                     cy.visit(`/form/groups/${recordId}`);
                     cy.url().should('match', /\/cma\/form\/groups\/\d+/);
                     // Form should load successfully
                     cy.get('#contentArea', { timeout: 15000 }).should('exist');
+                } else {
+                    cy.log('Geen records in groups: niets om te openen');
                 }
             });
         });
@@ -118,6 +118,11 @@ describe('Clean URL Routing', () => {
             cy.get('#txtPW').clear().type(Cypress.env('adminPass'));
             cy.get('#btnLogin').click();
             cy.get('#sidebar, .cma-sidebar', { timeout: 10000 }).should('be.visible');
+
+            // De weergave bij een geopend record komt uit een cookie (cma_listMode_<form>, anders cma_lastViewMode: 2 = tabel, 1 = boom; zie
+            // form.php). Eerdere tests in dezelfde browser kunnen de tabelweergave bewaard hebben: hier expliciet de boomweergave kiezen.
+            cy.setCookie('cma_listMode_users', '1');
+            cy.setCookie('cma_lastViewMode', '1');
 
             // Visit a form with a record ID (users form, record 1)
             cy.visit('/form/users/1');

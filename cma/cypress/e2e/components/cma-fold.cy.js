@@ -12,18 +12,22 @@ describe('cma-fold Web Component', () => {
     });
 
     /**
+     * Een pagina met een cma-fold: een formulier in boomweergave (FormTemplate zet er een tussen de lijst en het detail, #leftlist).
+     * De toolspagina en de rapportenpagina zijn launchers geworden en hebben er geen meer.
+     */
+    const visitFoldPage = () => {
+        cy.visit('/form.php?form=users&view=tree&nocache=1');
+        cy.get('cma-fold', { timeout: 30000 }).should('exist');
+    };
+
+    /**
      * Helper to wait for cma-fold custom element to be defined
      * Must be called after visiting a page that loads cma-fold.js
      */
     const waitForCmaFold = () => {
-        return cy.window().then(win => {
-            return new Cypress.Promise((resolve) => {
-                if (win.customElements.get('cma-fold')) {
-                    resolve();
-                } else {
-                    win.customElements.whenDefined('cma-fold').then(resolve);
-                }
-            });
+        // Retry-able (should) in plaats van een Promise op whenDefined: een pagina zonder het component geeft zo een time-out i.p.v. een hang
+        return cy.window({ timeout: 20000 }).should(win => {
+            expect(win.customElements.get('cma-fold'), 'cma-fold is gedefinieerd').to.exist;
         });
     };
 
@@ -51,10 +55,8 @@ describe('cma-fold Web Component', () => {
             });
         });
 
-        it('should render as a custom element on tools page', () => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load - look for tools-tree first (indicates content loaded)
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+        it('should render as a custom element on a tree form page', () => {
+            visitFoldPage();
             // Now cma-fold should exist
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
@@ -63,9 +65,7 @@ describe('cma-fold Web Component', () => {
     describe('Attributes', () => {
         // Load page with cma-fold to ensure component is defined
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -254,9 +254,7 @@ describe('cma-fold Web Component', () => {
     describe('Properties and Methods', () => {
         // Load page with cma-fold to ensure component is defined
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -423,9 +421,7 @@ describe('cma-fold Web Component', () => {
     describe('Drag Behavior', () => {
         // Load page with cma-fold
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -516,9 +512,7 @@ describe('cma-fold Web Component', () => {
 
     describe('Double-Click Collapse', () => {
         it('should collapse on double-click', () => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
 
             cy.get('cma-fold').first().then($fold => {
@@ -541,9 +535,7 @@ describe('cma-fold Web Component', () => {
     describe('Events', () => {
         // Load page with cma-fold to ensure component is defined
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -618,9 +610,7 @@ describe('cma-fold Web Component', () => {
 
     describe('State Persistence', () => {
         it('should save state to localStorage', () => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
 
             cy.get('cma-fold').first().invoke('attr', 'storage-key').then(key => {
@@ -647,9 +637,7 @@ describe('cma-fold Web Component', () => {
             });
 
             // Reload page and verify state restoration
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
     });
@@ -657,9 +645,7 @@ describe('cma-fold Web Component', () => {
     describe('Styling', () => {
         // Load page with cma-fold
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -698,9 +684,7 @@ describe('cma-fold Web Component', () => {
     describe('Shadow DOM', () => {
         // Load page with cma-fold
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
         });
 
@@ -720,9 +704,7 @@ describe('cma-fold Web Component', () => {
 
     describe('Cleanup', () => {
         it('should remove event listeners on disconnect', () => {
-            cy.visit('/main.php?page=tools.php');
-            // Wait for AJAX content to load
-            cy.get('#tools-tree', { timeout: 20000 }).should('exist');
+            visitFoldPage();
             cy.get('cma-fold', { timeout: 5000 }).should('exist');
 
             waitForCmaFold().then(() => {

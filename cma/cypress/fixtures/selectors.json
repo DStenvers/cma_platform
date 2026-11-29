@@ -84,10 +84,26 @@
         "contentArea": "#contentArea"
     },
     "tree": {
-        "container": "cma-tree, [data-cy='tools-tree'], #tools-tree",
+        "container": "cma-tree",
         "node": ".complextree li",
         "nodeLink": ".complextree li a",
         "expandIcon": ".plus, .expand-icon",
         "selectedNode": ".selected"
+    },
+    "tools": {
+        "menuButton": "#toolsMenuBtn",
+        "launcher": "cma-launcher",
+        "launcherOpen": "cma-launcher.is-open",
+        "launcherPanel": ".cma-launcher__panel",
+        "launcherItem": ".cma-launcher__item",
+        "launcherSearch": ".cma-launcher__search",
+        "launcherClose": ".cma-launcher__close",
+        "content": "#tools-content"
+    },
+    "reports": {
+        "menuButton": "#reportsMenuBtn",
+        "launcher": "#reports cma-launcher",
+        "search": "#reportsSearch",
+        "content": "#reports-content"
     }
 }

@@ -9,7 +9,7 @@
  * - User menu: userMenu, userDropdown, userName, menuPreferences, menuLogout
  * - Menu groups: menuGroup-{id}
  * - Login: txtLogin, txtPW, btnLogin, loginForm
- * - Tools: tools-tree, details_iframe (standalone mode only)
+ * - Tools: #toolsMenuBtn + cma-launcher, iframe#tools-content
  * - Tables: listTable (main form table)
  *
  * Run: npm run test:integration
@@ -214,23 +214,20 @@ describe('CMA Integration Test', () => {
   describe('7. Tools Page', () => {
     beforeEach(() => {
       cy.loginAsAdmin();
-      // Access tools.php directly in standalone mode (not through main.php AJAX)
-      cy.visit('/tools.php');
-      cy.get('#tools-tree', { timeout: 10000 }).should('exist');
+      // De toolspagina draait in de shell (main.php); tools.php zelf stuurt daarheen door
+      cy.visit('/main.php?page=tools.php');
+      cy.get('#toolsMenuBtn', { timeout: 10000 }).should('exist');
     });
 
-    it('should display tools tree', () => {
-      cy.get('#tools-tree').should('be.visible');
+    it('should display the tools menu button', () => {
+      cy.get('#toolsMenuBtn').should('be.visible');
     });
 
     it('should display iframe for tool content', () => {
-      // In standalone mode, the iframe ID is details_iframe
-      cy.get('#details_iframe').should('exist');
+      cy.get('#tools-content').should('exist');
     });
 
-    it('should have resizable fold bar', () => {
-      cy.get('cma-fold').should('exist');
-    });
+    // (De toolspagina heeft geen cma-fold meer: het menu is een launcher. cma-fold wordt getest in components/cma-fold.cy.js op een boomformulier.)
   });
 
   // ═══════════════════════════════════════════════════════════════
@@ -297,10 +294,12 @@ describe('CMA Integration Test', () => {
       cy.get('form').should('be.visible');
     });
 
-    it('should have lib-switch components', () => {
+    it('should have the preference selects', () => {
       cy.visit('/main.php?page=preferences.php');
       cy.get('#contentArea', { timeout: 15000 }).should('not.contain', 'Laden...');
-      cy.get('lib-switch').should('exist');
+      // De voorkeuren zijn selects die zelf opslaan; de lib-switch-schakelaars zijn eruit
+      cy.get('select#theme').should('exist');
+      cy.get('select#popupStyle').should('exist');
     });
 
     it('should autosave preferences on change', () => {

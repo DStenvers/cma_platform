@@ -101,7 +101,7 @@ describe('Navigation / routing variants', () => {
 
         it('quick-find filters the item list (regression guard)', () => {
             openLauncher();
-            cy.get('.cma-launcher__search').type('cache');
+            cy.get('#toolsSearch').find('input').type('cache');   // het zoekveld staat in de toolbar (v1.59.61)
             cy.get('.cma-launcher__item:not([hidden])').should('have.length.greaterThan', 0);
             cy.get('.cma-launcher__group:not([hidden]) .cma-launcher__item:not([hidden])').each(($el) => {
                 expect(($el.attr('data-search') || '')).to.include('cache');
@@ -117,12 +117,12 @@ describe('Navigation / routing variants', () => {
             cy.get('#tools-content', { timeout: 30000 })
                 .should('have.attr', 'src')
                 .and('include', 'form=groups');
-            cy.location('href').should('include', 'form=groups');
+            cy.location('href').should((href) => expect(decodeURIComponent(href)).to.include('form=groups'));   // de URL is page=tools%3Fform%3Dgroups
         });
 
         it('a TOOL tile routes to /cma/tools?tool=', () => {
             openLauncher();
-            cy.get('.cma-launcher__search').type('server');
+            cy.get('#toolsSearch').find('input').type('server');
             cy.get('.cma-launcher__group:not([hidden]) .cma-launcher__item:not([hidden])', { timeout: 30000 })
                 .first()
                 .click();
@@ -134,10 +134,10 @@ describe('Navigation / routing variants', () => {
         it('clicking the Menu button re-opens (toggle) the launcher', () => {
             cy.visit('/tools?tool=serverinfo');
             cy.get('#toolsMenuBtn', { timeout: 30000 }).click();
-            cy.get('.cma-launcher__panel', { timeout: 10000 }).should('exist');
-            // A second click closes it.
+            cy.get('cma-launcher.is-open', { timeout: 10000 }).should('exist');
+            // A second click closes it (het paneel blijft in de DOM, verborgen: de klasse is-open valt weg).
             cy.get('#toolsMenuBtn').click();
-            cy.get('.cma-launcher__panel').should('not.exist');
+            cy.get('cma-launcher.is-open').should('not.exist');
         });
     });
 

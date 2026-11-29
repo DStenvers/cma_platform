@@ -43,7 +43,7 @@ describe('Sidepanel Stacking', () => {
                 const top = $panel[0].style.top;
                 expect(top).to.not.be.empty;
                 // The top value should reference header-height or be a computed value
-                expect(top).to.include('var(--header-height)');
+                expect(top).to.include('var(--header-height');   // var(--header-height) of var(--header-height, 0px)
             });
         });
     });
@@ -56,7 +56,7 @@ describe('Sidepanel Stacking', () => {
             // Verify first panel has top offset
             cy.get('.lib_sidepanel_container').first().then($panel => {
                 const top = $panel[0].style.top;
-                expect(top).to.include('var(--header-height)');
+                expect(top).to.include('var(--header-height');   // var(--header-height) of var(--header-height, 0px)
             });
         });
     });

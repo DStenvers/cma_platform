@@ -36,10 +36,11 @@ describe('Route → layout (regression)', () => {
             cy.get('#preferencesForm, #theme', { timeout: 15000 }).should('exist');
         });
 
-        it('/cma/tools shows the tools tree layout', () => {
+        it('/cma/tools shows the tools launcher layout', () => {
             cy.visit('/tools');
             cy.url().should('not.include', 'login');
-            cy.get('#tools-tree, cma-tree', { timeout: 15000 }).should('exist');
+            // De toolspagina is een knop (#toolsMenuBtn) met het gedeelde menu (cma-launcher); geen tools-tree meer
+            cy.get('#toolsMenuBtn', { timeout: 15000 }).should('exist');
         });
     });
 
@@ -123,7 +124,7 @@ describe('Route → layout (regression)', () => {
             it(`${tool}: tools layout with the tool loaded`, () => {
                 cy.visit(`/tools.php?tool=${tool}`);
                 cy.url().should('not.include', 'login');
-                cy.get('#tools-tree, cma-tree', { timeout: 15000 }).should('exist');
+                cy.get('#toolsMenuBtn', { timeout: 15000 }).should('exist');
                 // Tool content loads in the tools iframe
                 cy.get('#details_iframe, #tools-content', { timeout: 15000 })
                     .should('have.attr', 'src').and('match', /\.php/);
@@ -131,10 +132,11 @@ describe('Route → layout (regression)', () => {
         });
     });
 
-    // ── Form-backed tool aliases collapse to ONE canonical form route ──────
-    // Regression for the route-dedup: a form-backed tool alias must redirect to
-    // /cma/form/<form>, never render the form inside the tools iframe.
-    describe('Form-backed tool aliases redirect to the form route', () => {
+    // ── Form-backed tool aliases open the form INSIDE the tools window ──────
+    // tools.php: ?tool=<alias> (users, groepen, marketingurl, ...) laadt form.php?form=<form> in iframe#tools-content, zodat het formulier de
+    // tools-chrome (de Menu-knop) houdt. De URL blijft die van de toolspagina; het canonieke /cma/form/<form> werkt daarnaast gewoon los.
+    // (Voorheen redirecte de alias naar /cma/form/<form>; die test is bij het launcher-ontwerp vervangen.)
+    describe('Form-backed tool aliases open the form in the tools window', () => {
         const aliases = [
             { alias: 'users', form: 'users' },
             { alias: 'gebruikers', form: 'users' },
@@ -146,12 +148,14 @@ describe('Route → layout (regression)', () => {
         ];
 
         aliases.forEach(({ alias, form }) => {
-            it(`?tool=${alias} → /cma/form/${form}`, () => {
+            it(`?tool=${alias} → form.php?form=${form} in the tools iframe`, () => {
                 cy.visit(`/tools.php?tool=${alias}`);
-                // Collapses to the canonical form route, leaving the tools URL
-                cy.url({ timeout: 15000 }).should('include', `/form/${form}`);
-                cy.url().should('not.match', /tool=/);
-                cy.get('#contentArea .form-layout, #contentArea lib-table, #contentArea table.listtable', { timeout: 20000 })
+                cy.url().should('not.include', 'login');
+                cy.get('#toolsMenuBtn', { timeout: 15000 }).should('exist');
+                cy.get('#tools-content', { timeout: 20000 }).should('have.attr', 'src', `form.php?form=${form}`);
+                // Het formulier laadt in het iframe
+                cy.get('#tools-content').its('0.contentDocument.body', { timeout: 30000 })
+                    .find('.form-layout, lib-table, table.listtable, #listContent', { timeout: 30000 })
                     .should('exist');
             });
         });

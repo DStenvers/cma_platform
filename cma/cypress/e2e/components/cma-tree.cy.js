@@ -5,10 +5,54 @@
  * Tests all properties, methods, events, and state persistence.
  */
 
+/**
+ * De toolspagina is een gegroepeerde catalogus (cma-launcher, api/tools-catalog.php) en bevat geen cma-tree meer. Het component bestaat nog
+ * (formulierbomen, TreeService) maar er is geen vaste pagina die er altijd een heeft. Deze spec test het component daarom op een eigen boom:
+ * na het laden van een CMA-pagina (waar cma-tree.js in de bundel zit) wordt een <cma-tree id="cy-tree"> met vaste gegevens in de pagina
+ * gezet (mountTree). Na een cy.reload() moet mountTree() opnieuw: de bewaarde stand (localStorage, storage-key) blijft wel staan.
+ */
+const TREE_DATA = [
+    { type: 'folder', label: 'Standaard', children: [
+        { type: 'folder', label: 'Beheer', children: [
+            { type: 'item', label: 'Server informatie', id: 'srv', href: '#srv', icon: 'lnr-laptop', badge: 'A' },
+            { type: 'item', label: 'Cache leegmaken', id: 'cache', href: '#cache', badge: 'D' },
+        ] },
+        { type: 'item', label: 'Dashboard', id: 'dash', href: '#dash' },
+    ] },
+    { type: 'folder', label: 'Database', children: [
+        { type: 'item', label: 'Database structuur', id: 'dbs', href: '#dbs', active: 1 },
+        { type: 'item', label: 'Backups beheren', id: 'bkp', href: '#bkp', active: 0 },
+    ] },
+];
+
+/** Zet de testboom als eerste element in de pagina en wacht tot hij getekend is. */
+function mountTree() {
+    // Alle mappen open (de bewaarde stand, label-paden): anders staan de items in dichtgeklapte mappen en zijn ze niet te klikken
+    cy.window().then((win) => {
+        win.localStorage.setItem('tree_cy_tools', JSON.stringify(['Standaard', 'Standaard/Beheer', 'Database']));
+    });
+    // Retry-able (should) in plaats van een Promise: een pagina zonder het component (bijvoorbeeld een login-redirect) geeft zo een time-out i.p.v. een hang
+    cy.window({ timeout: 20000 }).should((win) => { expect(win.customElements.get('cma-tree'), 'cma-tree is gedefinieerd').to.exist; });
+    cy.document().then((doc) => {
+        doc.querySelectorAll('cma-tree#cy-tree').forEach((el) => el.remove());
+        const tree = doc.createElement('cma-tree');
+        tree.id = 'cy-tree';
+        tree.setAttribute('storage-key', 'cy_tools');
+        tree.setAttribute('data', JSON.stringify(TREE_DATA));
+        doc.body.insertBefore(tree, doc.body.firstChild);
+    });
+    cy.get('cma-tree#cy-tree').shadow().find('.complextree', { timeout: 10000 }).should('exist');
+}
+
+function visitTree() {
+    cy.visit('/main.php?page=tools.php');
+    mountTree();
+}
+
 describe('cma-tree Web Component', () => {
     beforeEach(() => {
         cy.loginAsAdmin();
-        cy.visit('/main.php?page=tools.php');
+        visitTree();
     });
 
     describe('Component Registration', () => {
@@ -89,7 +133,7 @@ describe('cma-tree Web Component', () => {
                 });
 
                 // Verify state is restored
-                cy.visit('/main.php?page=tools.php');
+                visitTree();
             });
         });
 
@@ -115,7 +159,7 @@ describe('cma-tree Web Component', () => {
     describe('Properties and Methods', () => {
         describe('setData() method', () => {
             it('should update tree data programmatically', () => {
-                cy.visit('/main.php?page=tools.php');
+                visitTree();
 
                 cy.get('cma-tree').first().then($tree => {
                     const tree = $tree[0];
@@ -135,7 +179,7 @@ describe('cma-tree Web Component', () => {
 
         describe('expandAll() method', () => {
             it('should expand all folders', () => {
-                cy.visit('/main.php?page=tools.php');
+                visitTree();
 
                 cy.get('cma-tree').first().then($tree => {
                     const tree = $tree[0];
@@ -154,7 +198,7 @@ describe('cma-tree Web Component', () => {
 
         describe('collapseAll() method', () => {
             it('should collapse all folders except root', () => {
-                cy.visit('/main.php?page=tools.php');
+                visitTree();
 
                 cy.get('cma-tree').first().then($tree => {
                     const tree = $tree[0];
@@ -170,7 +214,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Folder Expand/Collapse', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
         });
 
         it('should toggle folder on click', () => {
@@ -243,7 +287,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Item Selection', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
         });
 
         it('should highlight selected item', () => {
@@ -318,7 +362,7 @@ describe('cma-tree Web Component', () => {
 
     describe('State Persistence', () => {
         it('should save expanded state to localStorage', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             cy.get('cma-tree').first().invoke('attr', 'storage-key').then(key => {
                 if (key) {
@@ -339,7 +383,7 @@ describe('cma-tree Web Component', () => {
         });
 
         it('should restore expanded state on reload', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             // Toggle state and reload
             cy.get('cma-tree').first()
@@ -356,6 +400,7 @@ describe('cma-tree Web Component', () => {
                 .click();
 
             cy.reload();
+            mountTree();
 
             // State should persist
             cy.get('cma-tree').first()
@@ -367,7 +412,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Badge Display', () => {
         it('should render access badges (A for admin)', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             // Wait for tree to be ready
             cy.get('cma-tree').first()
@@ -418,7 +463,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Icon Classes', () => {
         it('should apply icon classes from node data', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             cy.get('cma-tree').first()
                 .shadow()
@@ -447,7 +492,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Styling', () => {
         it('should have hover effect on items', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             // Re-query the element after triggering mouseover to avoid detachment
             cy.get('cma-tree').first()
@@ -495,7 +540,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Shadow DOM', () => {
         it('should use shadow DOM encapsulation', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             cy.get('cma-tree').first().then($tree => {
                 expect($tree[0].shadowRoot).to.exist;
@@ -526,7 +571,7 @@ describe('cma-tree Web Component', () => {
     describe('Dark Mode Support', () => {
         beforeEach(() => {
             cy.setCookie('cma_theme', 'dark');
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
         });
 
         it('should style tree for dark mode', () => {
@@ -563,7 +608,7 @@ describe('cma-tree Web Component', () => {
 
     describe('Attribute Changes', () => {
         it('should re-render when data attribute changes', () => {
-            cy.visit('/main.php?page=tools.php');
+            visitTree();
 
             cy.get('cma-tree').first().then($tree => {
                 $tree[0].setAttribute('data', JSON.stringify([

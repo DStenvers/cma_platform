@@ -172,21 +172,26 @@ Cypress.Commands.add('inlineEditRow', (rowContent) => {
 
 /**
  * Open tools page
- * Uses element IDs: #tools-tree
+ * De toolspagina is een knop (#toolsMenuBtn) die de gedeelde launcher (cma-launcher) opent; er is geen tools-tree meer.
  */
 Cypress.Commands.add('openTools', () => {
   cy.visit('/main.php?page=tools.php');
-  cy.get('#tools-tree').should('be.visible');
+  cy.get('#toolsMenuBtn').should('be.visible');
 });
 
 /**
- * Click a tool in the tools tree
- * Uses element IDs: #tools-tree, #details_iframe
- * @param {string} toolName - Name of the tool to click
+ * Open een tool via de launcher: menu openen (als het nog niet open staat), het item met die naam kiezen, en wachten tot het
+ * tool-iframe (#tools-content) iets anders toont dan about:blank.
+ * @param {string} toolName - Naam van de tool zoals in de launcher (bv. 'Systeeminstellingen')
  */
 Cypress.Commands.add('clickTool', (toolName) => {
-  cy.get('#tools-tree').contains(toolName).click();
-  cy.get('#details_iframe').should('not.have.attr', 'src', 'about:blank');
+  cy.get('body').then(($b) => {
+    if ($b.find('cma-launcher.is-open').length === 0) {
+      cy.get('#toolsMenuBtn').click();
+    }
+  });
+  cy.get('.cma-launcher__item:not([hidden])', { timeout: 30000 }).contains(toolName).click();
+  cy.get('#tools-content').should('not.have.attr', 'src', 'about:blank');
 });
 
 /**

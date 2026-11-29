@@ -70,24 +70,18 @@ describe('CMA User Workflows', () => {
       cy.openFormTable('users');
     });
 
-    it('should have column selector button in toolbar', () => {
-      cy.get('[data-action="selectColumns"], .toolbar .lnr-select, #btn_columns')
-        .should('exist');
+    it('should offer "Kolommen kiezen" in the table menu', () => {
+      // De kolomkeuze is geen toolbarknop meer: hij zit in het menu bij de eerste kolomkop van de lib-table (v1.59.33)
+      cy.get('#listTable thead th .menutrigger').first().click({ force: true });
+      cy.get('.export-menu li.chooseColumns').should('exist');
     });
 
-    it('should trigger column selector action when clicking button', () => {
-      // Click column selector button (uses lnr-select not lnr-layers)
-      // The popup may open as a sidepanel or centered window depending on user preference
-      cy.get('[data-action="selectColumns"], #btn_columns a').first().click({ force: true });
+    it('should open the column chooser when clicking "Kolommen kiezen"', () => {
+      cy.get('#listTable thead th .menutrigger').first().click({ force: true });
+      cy.get('.export-menu li.chooseColumns').first().click({ force: true });
 
-      // Wait a bit for async API call and modal creation
-      cy.wait(1000);
-
-      // Column selector creates either:
-      // - lib_window_dialog (centered popup)
-      // - lib-sidepanel (sidepanel)
-      // - or shows error in toaster if no valid form ID
-      // Just verify the toolbar still exists (page didn't break)
+      // De keuze opent een dialoog of zijpaneel met de kop "Kolommen kiezen"
+      cy.contains('Kolommen kiezen', { timeout: 10000 }).should('exist');
       cy.get('.toolbar, #listToolbar').should('exist');
     });
 
@@ -454,12 +448,13 @@ describe('CMA User Workflows', () => {
 
     it('should update breadcrumb when navigating to form', () => {
       // Use main.php navigation - click a menu item to load content via AJAX
-      cy.get('.cma-menu-group').contains('Systeem').parents('.cma-menu-group').as('systemMenu');
+      // Systeem is een enkelvoudig menu-item (de tools-launcher); neem de eerste uitklapbare groep
+      cy.get('.cma-menu-group:not(.single-item)').first().as('systemMenu');
       cy.get('@systemMenu').find('.cma-menu-group-header').click();
       cy.get('@systemMenu').should('have.class', 'expanded');
 
-      // Click the Gebruikers menu item
-      cy.get('@systemMenu').find('.cma-menu-item').contains('Gebruikers').click();
+      // Click the first menu item of the group
+      cy.get('@systemMenu').find('.cma-menu-item').first().click();
 
       // Wait for content to load via AJAX
       cy.get('#contentArea', { timeout: 15000 }).should('exist');
@@ -471,11 +466,11 @@ describe('CMA User Workflows', () => {
     });
 
     it('should update breadcrumb when opening different forms', () => {
-      // Navigate to Systeem > Gebruikers via sidebar menu
-      cy.get('.cma-menu-group').contains('Systeem').parents('.cma-menu-group').as('systemMenu');
+      // Eerste uitklapbare groep, eerste item (Systeem is een enkelvoudig item geworden)
+      cy.get('.cma-menu-group:not(.single-item)').first().as('systemMenu');
       cy.get('@systemMenu').find('.cma-menu-group-header').click();
       cy.get('@systemMenu').should('have.class', 'expanded');
-      cy.get('@systemMenu').find('.cma-menu-item').contains('Gebruikers').click();
+      cy.get('@systemMenu').find('.cma-menu-item').first().click();
 
       // Wait for content to load
       cy.get('#contentArea', { timeout: 15000 }).should('exist');
@@ -483,8 +478,8 @@ describe('CMA User Workflows', () => {
 
       // Store the first breadcrumb text
       cy.get('#breadcrumb', { timeout: 10000 }).invoke('text').then(firstBreadcrumb => {
-        // Navigate to Systeem > Groepen
-        cy.get('@systemMenu').find('.cma-menu-item').contains('Groepen').click();
+        // Tweede item van dezelfde groep
+        cy.get('@systemMenu').find('.cma-menu-item').eq(1).click();
 
         // Wait for content to load
         cy.waitForContent();
@@ -587,21 +582,14 @@ describe('CMA User Workflows', () => {
       cy.get('form').should('be.visible');
     });
 
-    it('should have toggle switches (lib-switch)', () => {
-      cy.get('lib-switch').should('have.length.greaterThan', 0);
+    it('should have preference selects (theme and popup style)', () => {
+      // De voorkeuren zijn selects die zelf opslaan (autosave); de lib-switch-schakelaars zijn eruit
+      cy.get('select#theme option').should('have.length.greaterThan', 1);
+      cy.get('select#popupStyle option').should('have.length.greaterThan', 1);
     });
 
-    it('should toggle switch state on click', () => {
-      cy.get('lib-switch').first().then($switch => {
-        // Get initial state
-        const initialChecked = $switch.attr('checked') !== undefined;
-
-        // Click to toggle
-        cy.wrap($switch).click();
-
-        // State should change (or remain if disabled)
-        cy.wrap($switch).should('exist');
-      });
+    it('should show the current value of a preference select', () => {
+      cy.get('select#theme').invoke('val').should('not.be.empty');
     });
 
     it('should have autosave status in toolbar instead of a save button', () => {
@@ -660,53 +648,38 @@ describe('CMA User Workflows', () => {
   });
 
   // ═══════════════════════════════════════════════════════════════
-  // TREE NAVIGATION (tools page with cma-tree component)
+  // TOOLS LAUNCHER (toolspagina met het gedeelde menu, cma-launcher)
   // ═══════════════════════════════════════════════════════════════
 
-  describe('14. Tree Navigation', () => {
+  describe('14. Tools Launcher Navigation', () => {
     beforeEach(() => {
       cy.loginAsAdmin();
-      // Use tools page which has a cma-tree component
-      cy.visit('/tools.php');
-      cy.get('#tools-tree, cma-tree', { timeout: 10000 }).should('exist');
+      // De toolspagina is een knop met het gedeelde menu; de oude cma-tree met expand/collapse-knoppen bestaat daar niet meer
+      cy.visit('/main.php?page=tools.php');
+      cy.get('#toolsMenuBtn', { timeout: 10000 }).should('exist');
     });
 
-    it('should display tree structure', () => {
-      cy.get('#tools-tree, cma-tree').should('be.visible');
+    it('should display the menu button', () => {
+      cy.get('#toolsMenuBtn').should('be.visible');
     });
 
-    it('should have tree component rendered', () => {
-      // cma-tree uses shadow DOM, so we just verify the component exists
-      cy.get('cma-tree').should('exist');
+    it('should open the launcher with grouped tools', () => {
+      // Zonder gekozen tool opent het menu zichzelf
+      cy.get('cma-launcher.is-open', { timeout: 30000 }).should('exist');
+      cy.get('.cma-launcher__group', { timeout: 30000 }).should('have.length.greaterThan', 0);
+      cy.get('.cma-launcher__item').should('have.length.greaterThan', 0);
     });
 
-    it('should have expand all button', () => {
-      cy.get('#btn_expand, [onclick*="fExpandAll"], .toolbar .lnr-plus-circle').should('exist');
+    it('should filter the tools on the search term', () => {
+      cy.get('.cma-launcher__item', { timeout: 30000 }).should('have.length.greaterThan', 0);
+      // Het zoekveld staat in de toolbar (#toolsSearch), niet in het menu
+      cy.get('#toolsSearch').find('input').type('zzzzqqqq');
+      cy.get('.cma-launcher__item:not([hidden])').should('have.length', 0);
     });
 
-    it('should have collapse all button', () => {
-      cy.get('#btn_collapse, [onclick*="fCollapseAll"], .toolbar .lnr-circle-minus').should('exist');
-    });
-
-    it('should expand all nodes when clicking expand all', () => {
-      cy.get('#btn_expand, [onclick*="fExpandAll"]').first().click({ force: true });
-      cy.wait(500);
-
-      // Just verify the component still exists after expand
-      cy.get('cma-tree').should('exist');
-    });
-
-    it('should collapse all nodes when clicking collapse all', () => {
-      // First expand all
-      cy.get('#btn_expand, [onclick*="fExpandAll"]').first().click({ force: true });
-      cy.wait(300);
-
-      // Then collapse all
-      cy.get('#btn_collapse, [onclick*="fCollapseAll"]').first().click({ force: true });
-      cy.wait(500);
-
-      // Just verify the component still exists after collapse
-      cy.get('cma-tree').should('exist');
+    it('should load a tool in the iframe when picking it', () => {
+      cy.get('.cma-launcher__item:not([hidden])', { timeout: 30000 }).first().click();
+      cy.get('#tools-content').should('not.have.attr', 'src', 'about:blank');
     });
   });
 

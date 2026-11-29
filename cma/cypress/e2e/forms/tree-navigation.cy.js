@@ -4,6 +4,17 @@
  * Tests for the cma-tree web component and tree-based navigation.
  */
 
+/**
+ * De toolspagina is een launcher geworden en bevat geen cma-tree meer. Een echte cma-tree staat nog in een formulier in boomweergave
+ * (TreeService, #leftlist): het formulier Opleidingen heeft een gegroepeerde boom (storage-key tree_Opleidingen). De tests lezen alleen
+ * (selecteren opent een record om te bekijken, er wordt niets opgeslagen).
+ */
+const visitTreeForm = () => {
+    cy.visit('/form.php?form=opleidingen&view=tree&nocache=1');
+    cy.get('cma-tree', { timeout: 30000 }).should('exist');
+    cy.get('cma-tree').shadow().find('.complextree', { timeout: 30000 }).should('exist');
+};
+
 describe('Tree Navigation', () => {
     beforeEach(() => {
         cy.loginAsAdmin();
@@ -11,7 +22,7 @@ describe('Tree Navigation', () => {
 
     describe('Tree Display', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
         });
 
         it('should render cma-tree component', () => {
@@ -43,7 +54,7 @@ describe('Tree Navigation', () => {
 
     describe('Expand/Collapse', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             cy.get('cma-tree').should('exist');
             cy.wait(500);
         });
@@ -100,7 +111,7 @@ describe('Tree Navigation', () => {
 
     describe('Node Selection', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             // Wait for tree to be ready
             cy.get('cma-tree').should('exist');
             cy.wait(500); // Wait for tree to initialize
@@ -223,7 +234,7 @@ describe('Tree Navigation', () => {
 
     describe('State Persistence', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             cy.get('cma-tree').should('exist');
             cy.wait(500);
         });
@@ -267,7 +278,7 @@ describe('Tree Navigation', () => {
 
     describe('Auto-Expand', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
         });
 
         it('should auto-expand nodes with single child', () => {
@@ -293,7 +304,7 @@ describe('Tree Navigation', () => {
 
     describe('Tree Search', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
         });
 
         it('should filter tree items by search', () => {
@@ -379,7 +390,7 @@ describe('Tree Navigation', () => {
 
     describe('Tree Icons', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             cy.get('cma-tree').should('exist');
             cy.wait(500);
         });
@@ -423,7 +434,7 @@ describe('Tree Navigation', () => {
 
     describe('Tree Accessibility', () => {
         beforeEach(() => {
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             cy.get('cma-tree').should('exist');
             cy.wait(300);
         });
@@ -562,7 +573,7 @@ describe('Tree Navigation', () => {
     describe('Dark Mode Tree', () => {
         beforeEach(() => {
             cy.setCookie('cma_theme', 'dark');
-            cy.visit('/main.php?page=tools.php');
+            visitTreeForm();
             cy.get('cma-tree').should('exist');
             cy.wait(300);
         });

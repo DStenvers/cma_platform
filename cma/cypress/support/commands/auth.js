@@ -28,6 +28,9 @@ Cypress.Commands.add('login', (username, password) => {
     }, {
         validate() {
             cy.getCookie('CMAU').should('exist');
+            // Het cookie zegt niets: een nieuwe login van dezelfde gebruiker (een ander script of een andere tester) maakt de CMAG van deze
+            // sessie ongeldig en elke API geeft dan 401. Vraag de server of de sessie nog klopt; zo niet, dan logt cy.session opnieuw in.
+            cy.request({ url: 'api/forms_index.php', failOnStatusCode: false }).its('status').should('eq', 200);
         }
     });
 });

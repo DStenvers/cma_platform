@@ -19,7 +19,7 @@ describe('Permissions', () => {
 
         it('should have access to tools', () => {
             cy.visit('/main.php?page=tools.php');
-            cy.get('[data-cy="tools-tree"], #tools-tree, cma-tree').should('be.visible');
+            cy.get('#toolsMenuBtn').should('be.visible');   // de toolspagina is een launcher (geen tools-tree meer)
         });
 
         it('should have access to user management', () => {
@@ -144,7 +144,7 @@ describe('Permissions', () => {
         it('should have access to database tools', () => {
             cy.visit('/main.php?page=tools.php');
             cy.waitForContent();
-            cy.get('[data-cy="tools-tree"], #tools-tree, cma-tree').should('be.visible');
+            cy.get('#toolsMenuBtn').should('be.visible');   // de toolspagina is een launcher (geen tools-tree meer)
         });
     });
 });

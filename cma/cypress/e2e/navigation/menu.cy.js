@@ -207,52 +207,25 @@ describe('Menu Navigation', () => {
     });
 
     describe('Systeem Menu', () => {
-        it('should have only one Beheerstools link', () => {
-            // Expand the Systeem menu by finding and clicking its header
+        // Systeem is een enkelvoudig menu-item (single-item) dat naar de toolspagina gaat; de tools (en Gebruikers, Groepen, ...) staan in het
+        // gedeelde menu (cma-launcher) op die pagina, niet meer als uitklapbare groep in de zijbalk.
+        it('should show Systeem as a single menu item linking to the tools page', () => {
             cy.contains('.cma-menu-group-title', 'Systeem')
                 .parents('.cma-menu-group')
-                .find('.cma-menu-group-header')
-                .click({ force: true });
-
-            // Wait for CSS animation to complete
-            cy.wait(1000);
-
-            // Count the number of beheerstools links in Systeem menu
-            cy.contains('.cma-menu-group-title', 'Systeem')
-                .parents('.cma-menu-group')
-                .find('.cma-menu-item-text')
-                .filter(':contains("beheerstools")')
-                .should('have.length', 1);
+                .should('have.class', 'single-item')
+                .find('a.cma-menu-item')
+                .should('have.attr', 'data-page')
+                .and('include', 'tools');
         });
 
-        it('should show Beheerstools link for admin users', () => {
-            cy.contains('.cma-menu-group-title', 'Systeem')
-                .parents('.cma-menu-group')
-                .find('.cma-menu-group-header')
-                .click({ force: true });
-
-            cy.wait(1000);
-
-            cy.contains('.cma-menu-group-title', 'Systeem')
-                .parents('.cma-menu-group')
-                .find('.cma-menu-item-text')
-                .contains('beheerstools')
-                .should('exist');
+        it('should open the tools launcher with the Gebruikers tool for admin users', () => {
+            cy.visit('/main.php?page=tools.php');
+            cy.get('.cma-launcher__item', { timeout: 30000 }).should('have.length.greaterThan', 0);
+            cy.get('.cma-launcher__item').contains('Gebruikers').should('exist');
         });
 
-        it('should show Gebruikers link for admin users', () => {
-            cy.contains('.cma-menu-group-title', 'Systeem')
-                .parents('.cma-menu-group')
-                .find('.cma-menu-group-header')
-                .click({ force: true });
-
-            cy.wait(1000);
-
-            cy.contains('.cma-menu-group-title', 'Systeem')
-                .parents('.cma-menu-group')
-                .find('.cma-menu-item-text')
-                .contains('Gebruikers')
-                .should('exist');
+        it('should have exactly one Beheerstools entry point in the sidebar', () => {
+            cy.get('#sidebar').find('.cma-menu-group-title').filter(':contains("Systeem")').should('have.length', 1);
         });
     });
 });

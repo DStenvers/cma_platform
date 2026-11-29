@@ -28,8 +28,10 @@ describe('Tools Page', () => {
       cy.get('#toolsMenuBtn').should('be.visible').and('contain.text', 'Menu');
     });
 
-    it('should show an empty-state prompt when no tool is selected', () => {
-      cy.get('.tools-empty').should('be.visible');
+    it('should open the menu by itself when no tool is selected', () => {
+      // Zonder gekozen tool opent tools.php de launcher meteen (de host toont "leeg of een menu"); een eigen lege-staat-tekst is er niet meer
+      cy.get('#tools cma-launcher.is-open', { timeout: 30000 }).should('exist');
+      cy.get('.cma-launcher__panel').should('be.visible');
     });
 
     it('should NOT render the archived two-pane tree or an inline grid', () => {
@@ -44,24 +46,58 @@ describe('Tools Page', () => {
   // ═══════════════════════════════════════════════════════════════
 
   describe('Menu Button', () => {
-    it('should open the shared launcher overlay on click', () => {
+    // Zonder gekozen tool staat het menu al open; de knop schakelt het (toggle).
+    it('should toggle the shared launcher overlay with the button', () => {
+      cy.get('cma-launcher.is-open', { timeout: 30000 }).should('exist');
+      cy.get('#toolsMenuBtn').click();
+      cy.get('cma-launcher.is-open').should('not.exist');
       cy.get('#toolsMenuBtn').click();
       cy.get('cma-launcher.is-open').should('exist');
       cy.get('.cma-launcher__panel').should('be.visible');
     });
 
-    it('should let the launcher close again', () => {
-      cy.get('#toolsMenuBtn').click();
-      cy.get('cma-launcher.is-open').should('exist');
-      cy.get('.cma-launcher__close').click();
-      cy.get('cma-launcher.is-open').should('not.exist');
+    it('should have the search field in the toolbar, not in the menu', () => {
+      // Sinds v1.59.61 staat het zoekveld in de toolbar (#toolsSearch); het menu heeft dan geen kop en geen sluitkruisje
+      cy.get('#toolsSearch').should('exist');
+      cy.get('.cma-launcher__close').should('not.exist');
     });
-  });
+});
 });
 
 // ═══════════════════════════════════════════════════════════════
 // SPECIFIC TOOL TESTS
 // ═══════════════════════════════════════════════════════════════
+
+describe('Tools Launcher Content', () => {
+  // Overgenomen uit de vervallen tools-tree.cy.js (de toolsboom is een launcher geworden): categorieën en een tool kiezen.
+  beforeEach(() => {
+    cy.loginAsAdmin();
+    cy.visit('/main.php?page=tools.php');
+    cy.get('.cma-launcher__item', { timeout: 30000 }).should('have.length.greaterThan', 0);
+  });
+
+  it('should have a Database group of tools', () => {
+    cy.get('.cma-launcher__group-title').should('contain.text', 'Database');
+  });
+
+  it('should have the standard tools group', () => {
+    cy.get('.cma-launcher__group-title').then(($t) => {
+      const text = $t.text();
+      expect(text.includes('Standaard') || text.includes('Server')).to.equal(true);
+    });
+  });
+
+  it('should load a tool in the iframe when picking it', () => {
+    cy.get('.cma-launcher__item:not([hidden])').first().click();
+    cy.get('#tools-content').should('have.attr', 'src').and('not.eq', 'about:blank');
+    cy.get('cma-launcher.is-open').should('not.exist');
+  });
+
+  it('should keep the chosen tool in the iframe after a reload of the page with ?tool=', () => {
+    cy.visit('/main.php?page=tools.php&tool=serverinfo');
+    cy.get('#tools-content').should('have.attr', 'src').and('match', /\.php/);
+  });
+});
 
 describe('Clear Cache Tool', () => {
   beforeEach(() => {

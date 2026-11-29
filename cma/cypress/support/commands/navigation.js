@@ -165,8 +165,9 @@ Cypress.Commands.add('goToDashboard', () => {
  * Navigate to Tools
  */
 Cypress.Commands.add('goToTools', () => {
+    // De toolspagina is een knop (#toolsMenuBtn) die de gedeelde launcher opent (cma-launcher); er is geen tools-tree meer.
     cy.visit('/main.php?page=tools.php');
-    cy.get('[data-cy="tools-tree"], #tools-tree, cma-tree').should('be.visible');
+    cy.get('#toolsMenuBtn').should('be.visible');
 });
 
 /**
