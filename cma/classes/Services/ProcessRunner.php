@@ -50,24 +50,63 @@ class ProcessRunner
         set_time_limit($this->timeout + 30);
         ignore_user_abort(true);
 
-        $descriptors = [
-            0 => ['pipe', 'r'],  // stdin
-            1 => ['pipe', 'w'],  // stdout
-            2 => ['pipe', 'w'],  // stderr
-        ];
+        // Windows has no non-blocking process pipes: reading stderr would block while the child waits for a full stdout pipe (a deadlock
+        // from ~64 KB of output on), and a silent child could never time out. There the output goes to temp files that are read as they grow.
+        $windows = PHP_OS_FAMILY === 'Windows';
+        $outFile = $errFile = '';
+        if ($windows) {
+            $outFile = (string) tempnam($this->tempDir, 'out');
+            $errFile = (string) tempnam($this->tempDir, 'err');
+            $descriptors = [0 => ['pipe', 'r'], 1 => ['file', $outFile, 'w'], 2 => ['file', $errFile, 'w']];
+        } else {
+            $descriptors = [
+                0 => ['pipe', 'r'],  // stdin
+                1 => ['pipe', 'w'],  // stdout
+                2 => ['pipe', 'w'],  // stderr
+            ];
+        }
 
         $process = proc_open($command, $descriptors, $pipes);
 
         if (!is_resource($process)) {
+            if ($windows) {
+                @unlink($outFile);
+                @unlink($errFile);
+            }
             throw new \Exception("Failed to start process: $command");
         }
 
         // Close stdin
         fclose($pipes[0]);
 
-        // Set streams to non-blocking
-        stream_set_blocking($pipes[1], false);
-        stream_set_blocking($pipes[2], false);
+        if (!$windows) {
+            // Set streams to non-blocking
+            stream_set_blocking($pipes[1], false);
+            stream_set_blocking($pipes[2], false);
+        }
+
+        // What is new on a stream since the last read: a pipe chunk, or (Windows) the bytes appended to the temp file
+        $filePos = [1 => 0, 2 => 0];
+        $readNew = static function (int $n) use ($windows, &$pipes, &$filePos, $outFile, $errFile): string {
+            if (!$windows) {
+                $chunk = fread($pipes[$n], 8192);
+                return $chunk === false ? '' : $chunk;
+            }
+            $file = $n === 1 ? $outFile : $errFile;
+            clearstatcache(true, $file);
+            if ((int) @filesize($file) <= $filePos[$n]) {
+                return '';
+            }
+            $h = @fopen($file, 'rb');
+            if ($h === false) {
+                return '';
+            }
+            fseek($h, $filePos[$n]);
+            $chunk = (string) fread($h, 65536);
+            fclose($h);
+            $filePos[$n] += strlen($chunk);
+            return $chunk;
+        };
 
         $output = '';
         $errors = '';
@@ -77,8 +116,8 @@ class ProcessRunner
             $status = proc_get_status($process);
 
             // Read available output
-            $chunk = fread($pipes[1], 8192);
-            if ($chunk !== false && $chunk !== '') {
+            $chunk = $readNew(1);
+            if ($chunk !== '') {
                 $output .= $chunk;
                 if ($outputCallback) {
                     $outputCallback($chunk, 'stdout');
@@ -86,8 +125,8 @@ class ProcessRunner
             }
 
             // Read available errors
-            $errChunk = fread($pipes[2], 8192);
-            if ($errChunk !== false && $errChunk !== '') {
+            $errChunk = $readNew(2);
+            if ($errChunk !== '') {
                 $errors .= $errChunk;
                 if ($outputCallback) {
                     $outputCallback($errChunk, 'stderr');
@@ -97,23 +136,43 @@ class ProcessRunner
             // Check if process has finished
             if (!$status['running']) {
                 // Read any remaining output
-                $output .= stream_get_contents($pipes[1]);
-                $errors .= stream_get_contents($pipes[2]);
+                if ($windows) {
+                    while (($rest = $readNew(1)) !== '') {
+                        $output .= $rest;
+                    }
+                    while (($rest = $readNew(2)) !== '') {
+                        $errors .= $rest;
+                    }
+                } else {
+                    $output .= stream_get_contents($pipes[1]);
+                    $errors .= stream_get_contents($pipes[2]);
+                }
                 break;
             }
 
             // Check timeout
             $elapsed = time() - $startTime;
             if ($elapsed > $this->timeout) {
+                // proc_terminate() only stops the shell proc_open() started; the command it launched keeps running (and finishes its work).
+                self::killTree((int) $status['pid']);
                 proc_terminate($process, 9);
+                if ($windows) {
+                    @unlink($outFile);
+                    @unlink($errFile);
+                }
                 throw new \Exception("Process timed out after {$this->timeout} seconds");
             }
 
             usleep($this->pollInterval);
         }
 
-        fclose($pipes[1]);
-        fclose($pipes[2]);
+        if ($windows) {
+            @unlink($outFile);
+            @unlink($errFile);
+        } else {
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+        }
 
         $exitCode = proc_close($process);
 
@@ -180,6 +239,9 @@ class ProcessRunner
      */
     public function getStatus($jobId)
     {
+        if (!self::validJobId($jobId)) {
+            return ['status' => 'not_found', 'jobId' => (string) $jobId];
+        }
         $pidFile = $this->getPidFile($jobId);
         $outputFile = $this->getOutputFile($jobId);
         $statusFile = $this->getStatusFile($jobId);
@@ -248,6 +310,9 @@ class ProcessRunner
      */
     public function cleanup($jobId)
     {
+        if (!self::validJobId($jobId)) {
+            return;   // nothing that could be a job of ours
+        }
         $files = [
             $this->getOutputFile($jobId),
             $this->getPidFile($jobId),
@@ -262,24 +327,64 @@ class ProcessRunner
         }
     }
 
+    /**
+     * A job id becomes part of a file name, and it arrives from a URL (tools_process_test.php?job=...). Only letters, digits and . _ - are
+     * allowed, and never "..": no path separators, so a file outside the temp directory can never be read or deleted through it.
+     */
+    private static function validJobId($jobId): bool
+    {
+        return is_string($jobId) && $jobId !== '' && preg_match('/^[A-Za-z0-9_.-]+$/', $jobId) === 1 && strpos($jobId, '..') === false;
+    }
+
+    private function jobFile($jobId, string $extension): string
+    {
+        if (!self::validJobId($jobId)) {
+            throw new \InvalidArgumentException('Invalid job id');
+        }
+        return $this->tempDir . '/' . $jobId . '.' . $extension;
+    }
+
     private function getOutputFile($jobId)
     {
-        return $this->tempDir . '/' . $jobId . '.output';
+        return $this->jobFile($jobId, 'output');
     }
 
     private function getPidFile($jobId)
     {
-        return $this->tempDir . '/' . $jobId . '.pid';
+        return $this->jobFile($jobId, 'pid');
     }
 
     private function getStatusFile($jobId)
     {
-        return $this->tempDir . '/' . $jobId . '.status';
+        return $this->jobFile($jobId, 'status');
     }
 
     private function getExitCodeFile($jobId)
     {
-        return $this->tempDir . '/' . $jobId . '.exit';
+        return $this->jobFile($jobId, 'exit');
+    }
+
+    /** Kill a process and everything it started (children first). */
+    private static function killTree(int $pid): void
+    {
+        if ($pid <= 0) {
+            return;
+        }
+        if (PHP_OS_FAMILY === 'Windows') {
+            @exec('taskkill /F /T /PID ' . $pid . ' 2>NUL');
+            return;
+        }
+        $children = (string) @shell_exec('pgrep -P ' . $pid . ' 2>/dev/null');
+        foreach (preg_split('/\s+/', trim($children)) ?: [] as $child) {
+            if ($child !== '' && ctype_digit($child)) {
+                self::killTree((int) $child);
+            }
+        }
+        if (function_exists('posix_kill')) {
+            @posix_kill($pid, 9);
+        } else {
+            @exec('kill -9 ' . $pid . ' 2>/dev/null');
+        }
     }
 
     private function writeStatus($jobId, array $status)
