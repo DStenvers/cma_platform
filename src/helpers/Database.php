@@ -2233,8 +2233,10 @@ SQL: " . $sql : ''));
         $start = hrtime(true);
         try {
             return self::withLockRetry(static function () use ($conn, $sql, $params) {
+                [$sql, $skip] = self::splitOffset($conn, $sql);
                 $stmt = $conn->prepare(self::forDriver($conn, $sql));
                 $stmt->execute(self::paramsForDriver($conn, $params));
+                self::skipRows($stmt, $skip);
                 return $stmt;
             });
         } finally {
@@ -2593,6 +2595,28 @@ SQL: " . $sql : ''));
      * @param string $sql  Raw SQL.
      * @return string SQL for this driver.
      */
+    /**
+     * Access kent geen OFFSET. Voor een SELECT met OFFSET vraagt de query offset+limit rijen (TOP) en slaat de aanroeper daarna de eerste
+     * $skip rijen over met skipRows(). Andere databases en SQL zonder OFFSET: ongewijzigd, $skip = 0. Een OFFSET die niet correct kan
+     * (UNION, TOP n PERCENT) is een harde stop (UnsupportedSqlError).
+     *
+     * @return array{0:string,1:int} de SQL en het aantal over te slaan rijen
+     */
+    public static function splitOffset(PDO $conn, string $sql): array
+    {
+        return SQL::dialect($conn) === SQL::DIALECT_ACCESS ? SQL::splitAccessOffset($sql) : [$sql, 0];
+    }
+
+    /** Laat de eerste $n rijen van een uitgevoerd statement weg (forward-only: lezen en weggooien). Zie splitOffset(). */
+    public static function skipRows(\PDOStatement $stmt, int $n): void
+    {
+        for ($i = 0; $i < $n; $i++) {
+            if ($stmt->fetch(PDO::FETCH_NUM) === false) {
+                break;
+            }
+        }
+    }
+
     private static function forDriver(PDO $conn, string $sql): string
     {
         $processed = SQL::processSQL($conn, $sql);
@@ -2800,8 +2824,10 @@ SQL: " . $sql : ''));
             // ('users' => conn_users, 'rep' => conn_rep, 'data' => conn_data)
             $conn = self::getConnection($connection);
 
+            [$sql, $skip] = self::splitOffset($conn, $sql);
             $stmt = $conn->prepare(self::forDriver($conn, $sql));
             $stmt->execute();
+            self::skipRows($stmt, $skip);
             $record = $stmt->fetch();
 
             if ($record === false) {
@@ -2858,8 +2884,10 @@ SQL: " . $sql : ''));
             // Handle connection parameter - getConnection() handles aliases
             $conn = self::getConnection($connection);
 
+            [$sql, $skip] = self::splitOffset($conn, $sql);
             $stmt = $conn->prepare(self::forDriver($conn, $sql));
             $stmt->execute();
+            self::skipRows($stmt, $skip);
             $records = $stmt->fetchAll();
             $ids = [];
 

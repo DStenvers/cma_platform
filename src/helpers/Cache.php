@@ -1012,11 +1012,13 @@ class Cache
             }
 
             // Process SQL for database compatibility (e.g., boolean values)
+            [$sql, $skip] = \App\Library\Database::splitOffset($conn, $sql);
             $sql = \App\Library\SQL::processSQL($conn, $sql);
 
             // Execute query
             $stmt = $conn->prepare($sql);
             $stmt->execute();
+            \App\Library\Database::skipRows($stmt, $skip);
 
             // Fetch all results (with Windows-1252 → UTF-8 conversion for ODBC)
             $results = $stmt->fetchAll(\PDO::FETCH_ASSOC);
