@@ -15,9 +15,14 @@ namespace Cma\Services;
 
 use App\Library\Cookie;
 use App\Library\Database;
+use Cma\Context;
 
-class UserPreferences
+final class UserPreferences
 {
+    public function __construct(private Context $context)
+    {
+    }
+
     /** Allowed SQL log thresholds: -1 = off, 0 = all queries, else "longer than n ms". */
     public const SQL_THRESHOLDS = [-1, 0, 50, 100, 250];
 
@@ -34,15 +39,15 @@ class UserPreferences
      * Load a user's preferences from the database, falling back to the cookie
      * values (a site whose tblUsers lacks the pref columns still works).
      */
-    public static function load(int $userId): array
+    public function load(int $userId): array
     {
         if ($userId <= 0) {
             return self::DEFAULTS;
         }
 
-        $usersConn = Database::getConnection('users');
+        $usersConn = $this->context->connection('users');
         if (!$usersConn) {
-            return self::fromCookies();
+            return $this->fromCookies();
         }
 
         $sql = "SELECT prefTheme, prefMenuStyle, prefPopupStyle, prefDebugMode, prefDebugOverlay, prefSqlThreshold FROM tblUsers WHERE ID = $userId";
@@ -66,7 +71,7 @@ class UserPreferences
             // hear that saves do not reach the database.
             \App\Library\ErrorHandler::report($e, 'Gebruikersvoorkeuren niet uit tblUsers gelezen (migratie 6.5.0 gedraaid?)');
         }
-        return self::fromCookies();
+        return $this->fromCookies();
     }
 
     /**
@@ -74,13 +79,13 @@ class UserPreferences
      * Pass the complete array (load() merged with the changed keys): every
      * column is written.
      */
-    public static function save(int $userId, array $prefs): bool
+    public function save(int $userId, array $prefs): bool
     {
         if ($userId <= 0) {
             return false;
         }
 
-        $usersConn = Database::getConnection('users');
+        $usersConn = $this->context->connection('users');
         if (!$usersConn) {
             return false;
         }
@@ -106,11 +111,11 @@ class UserPreferences
         } catch (\Exception $e) {
             \App\Library\ErrorHandler::report($e, 'Gebruikersvoorkeuren niet in tblUsers opgeslagen (migratie 6.5.0 gedraaid?)');
         }
-        self::toCookies($prefs);
+        $this->toCookies($prefs);
         return true;
     }
 
-    private static function fromCookies(): array
+    private function fromCookies(): array
     {
         return [
             'prefTheme' => Cookie::get('cma_theme', self::DEFAULTS['prefTheme']),
@@ -122,9 +127,9 @@ class UserPreferences
         ];
     }
 
-    private static function toCookies(array $prefs): void
+    private function toCookies(array $prefs): void
     {
-        $expires = time() + ((int) \App\Library\Settings::get('preference_cookie_days') * 24 * 60 * 60);
+        $expires = $this->context->now() + ((int) $this->context->setting('preference_cookie_days') * 24 * 60 * 60);
         Cookie::set('cma_theme', $prefs['prefTheme'] ?? 'light', $expires);
         Cookie::set('cma_menu_style', $prefs['prefMenuStyle'] ?? 'sidebar', $expires);
         Cookie::set('cma_popup_style', $prefs['prefPopupStyle'] ?? 'sidepanel', $expires);

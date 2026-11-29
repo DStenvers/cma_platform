@@ -89,7 +89,7 @@ if (Request::method() === 'POST') {
 
     if ($action === 'savePreferences') {
         // Get old values to detect changes
-        $oldPrefs = UserPreferences::load($userId);
+        $oldPrefs = (new UserPreferences(\Cma\Context::current()))->load($userId);
         $oldTheme = $oldPrefs['prefTheme'];
         $oldMenuStyle = $oldPrefs['prefMenuStyle'];
 
@@ -108,7 +108,7 @@ if (Request::method() === 'POST') {
             'prefMenuStyle' => $menuStyle,
             'prefPopupStyle' => $popupStyle,
         ]);
-        UserPreferences::save($userId, $newPrefs);
+        (new UserPreferences(\Cma\Context::current()))->save($userId, $newPrefs);
 
         // Check if theme or menu style changed (requires refresh)
         $themeChanged = ($oldTheme !== $theme);
@@ -134,7 +134,7 @@ if (Request::method() === 'POST') {
 }
 
 // Get current preferences from database (with cookie fallback)
-$prefs = UserPreferences::load($userId);
+$prefs = (new UserPreferences(\Cma\Context::current()))->load($userId);
 $currentTheme = $prefs['prefTheme'];
 $popupStyle = $prefs['prefPopupStyle'];
 

@@ -51,7 +51,8 @@ if (Request::method() === 'POST' && Request::post('action', '') === 'save') {
     }
     if ($errors === []) {
         SystemSettings::afterSave();
-        UserPreferences::save($userId, array_merge(UserPreferences::load($userId), [
+        $voorkeuren = new UserPreferences(\Cma\Context::current());
+        $voorkeuren->save($userId, array_merge($voorkeuren->load($userId), [
             'prefDebugMode'    => Request::post('debugMode', '') === 'J',
             'prefDebugOverlay' => Request::post('showDebugOverlay', '') === 'J',
             'prefSqlThreshold' => $sqlThreshold,
@@ -113,7 +114,7 @@ function cma_settings_control(string $key, array $def, $value, bool $isSet, stri
 
 $values    = SystemSettings::getAll();
 $groups    = SystemSettings::groupedDefinitions();
-$prefs     = UserPreferences::load($userId);
+$prefs     = (new UserPreferences(\Cma\Context::current()))->load($userId);
 $pageTitle = 'Systeeminstellingen';
 
 cma_html_header($pageTitle);
