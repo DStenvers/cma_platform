@@ -258,15 +258,10 @@ final class SqlRenderer
                     }
                     $parts[] = 'OFFSET ' . (int) $offset . ' ROWS' . ($limit !== null ? ' FETCH NEXT ' . $limit . ' ROWS ONLY' : '');
                 } else {
-                    // Access kent geen OFFSET. Een LIMIT valt daarom niet weg: TOP (offset + limit) levert de gevraagde rijen, achteraan, met
-                    // de eerste $offset rijen ervoor die de aanroeper zelf overslaat. Zonder LIMIT is er niets om te beperken.
-                    if ($limit !== null) {
-                        $n = $limit + (int) $offset;
-                        $parts[0] = preg_replace('/^SELECT( DISTINCTROW| DISTINCT)?/', '$0 TOP ' . $n, $parts[0], 1);
-                        $this->warnings[] = 'OFFSET bestaat niet in Access: TOP ' . $n . ' levert de eerste ' . $n . ' rijen; sla de eerste ' . (int) $offset . ' zelf over.';
-                    } else {
-                        $this->warnings[] = 'OFFSET bestaat niet in Access en is weggelaten.';
-                    }
+                    // Access kent geen OFFSET en een SQL-tekst kan het niet uitdrukken. Geen stille benadering (een andere rij dan gevraagd is
+                    // erger dan een fout): een harde stop. Het kan wel via een RecordSet, zie SQL::splitAccessOffset() en Database::openRS().
+                    throw new SqlParseException('OFFSET wordt in Access niet ondersteund in een SQL-tekst; open de query als RecordSet (Database::openRS) of '
+                        . 'pagineer met een sleutel (WHERE id > ...).', null, 'unsupported_offset');
                 }
             } else {
                 $parts[] = ($limit !== null ? 'LIMIT ' . $limit : 'LIMIT ALL') . ($offset !== null ? ' OFFSET ' . $offset : '');

@@ -66,8 +66,9 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
      * @param PDOStatement|ArrayIterator $stmt The PDO statement or ArrayIterator to wrap
      * @param bool $scrollable Whether this is a scrollable cursor
      * @param bool $arrayMode Whether data comes from an array (ODBC native mode)
+     * @param int $offset Number of leading rows left out: record $offset+1 of the result is the first record (and where MoveFirst goes). Access has no OFFSET in SQL.
      */
-    public function __construct($stmt = null, $scrollable = false, $arrayMode = false) {
+    public function __construct($stmt = null, $scrollable = false, $arrayMode = false, int $offset = 0) {
         $this->stmt = $stmt;
         $this->scrollable = $scrollable;
         $this->arrayMode = $arrayMode;
@@ -85,6 +86,9 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
         // All existing code expects $rs->EOF and $rs->fields to work right after openRS().
         if ($arrayMode) {
             $this->all_rows = array_map([$this, 'convertRowEncoding'], iterator_to_array($stmt));
+            if ($offset > 0) {
+                $this->all_rows = array_slice($this->all_rows, $offset);
+            }
             $this->eof = (count($this->all_rows) == 0);
             if (!$this->eof) {
                 $this->position = 0;
@@ -100,13 +104,21 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
             // plekken die $rs->fields[0] als laatste redmiddel proberen lopen
             // via CaseArray, die numeriek nu zelf naar de n-de kolom vertaalt.
             $this->all_rows = array_map([$this, 'convertRowEncoding'], $this->stmt->fetchAll(PDO::FETCH_ASSOC));
+            if ($offset > 0) {
+                $this->all_rows = array_slice($this->all_rows, $offset);
+            }
             $this->eof = (count($this->all_rows) == 0);
             if (!$this->eof) {
                 $this->position = 0;
                 $this->current_row = $this->all_rows[0];
             }
         } else {
-            // Forward-only: fetch first row now
+            // Forward-only: leave out the first $offset rows, then fetch the first row now
+            for ($skipped = 0; $skipped < $offset; $skipped++) {
+                if ($this->stmt->fetch(PDO::FETCH_ASSOC) === false) {
+                    break;
+                }
+            }
             $this->MoveNext();
         }
     }

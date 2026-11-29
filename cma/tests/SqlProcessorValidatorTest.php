@@ -117,8 +117,9 @@ class SqlProcessorValidatorTest extends TestCase
         $r = SqlProcessor::validate('SELECT a FROM t FULL JOIN u ON t.i = u.i', 'postgres');
         $this->assertSame([], $r['warnings']);
         $r = SqlProcessor::validate('SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 10', 'access');
-        $this->assertSame('dialect', $r['warnings'][0]['code'], 'OFFSET bestaat niet in Access');
-        $this->assertStringContainsString('SELECT TOP 15 ', $r['sql'], 'Access: TOP offset+limit, de LIMIT valt niet weg');
+        $this->assertFalse($r['valid'], 'OFFSET kan niet in Access: een fout, geen waarschuwing');
+        $this->assertSame('dialect', $r['errors'][0]['code']);
+        $this->assertStringContainsString('niet ondersteund', $r['errors'][0]['message']);
     }
 
     public function testTopEnLimietSamenIsEenWaarschuwing(): void

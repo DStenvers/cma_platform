@@ -57,12 +57,16 @@ class SqlProcessorTopLimitTest extends TestCase
         $this->assertSame('SELECT [a] FROM [t] ORDER BY [a] ASC OFFSET 10 ROWS FETCH NEXT 5 ROWS ONLY', $this->uit('SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 10', 'sqlserver'));
     }
 
-    public function testAccessKentGeenOffsetMaarVerliestDeLimitNiet(): void
+    public function testAccessKentGeenOffsetEnDatIsEenHardeFout(): void
     {
-        $sql = 'SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 10';
-        $this->assertSame('SELECT TOP 15 [a] FROM [t] ORDER BY [a] ASC', $this->uit($sql, 'access'), 'TOP offset+limit: de gevraagde rijen zitten erin');
-        [, $waarschuwingen] = SqlProcessor::renderWithWarnings(SqlProcessor::parse($sql), 'access');
-        $this->assertTrue(count($waarschuwingen) === 1 && strpos($waarschuwingen[0], 'sla de eerste 10 zelf over') !== false, 'de aanroeper krijgt te horen dat hij 10 rijen moet overslaan');
+        foreach (['SELECT a FROM t ORDER BY a LIMIT 5 OFFSET 10', 'SELECT a FROM t ORDER BY a OFFSET 10', 'SELECT TOP 5 a FROM t ORDER BY a OFFSET 10'] as $sql) {
+            try {
+                $this->uit($sql, 'access');
+                $this->assertTrue(false, 'OFFSET in Access moet een fout geven: ' . $sql);
+            } catch (\Cma\Sql\SqlParseException $e) {
+                $this->assertSame('unsupported_offset', $e->reason, $sql);
+            }
+        }
         $this->assertSame('SELECT TOP 5 [a] FROM [t] ORDER BY [a] ASC', $this->uit('SELECT TOP 5 a FROM t ORDER BY a', 'access'));
     }
 

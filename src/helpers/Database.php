@@ -1223,6 +1223,12 @@ class Database
                 }
             }
 
+            // Access kent geen OFFSET: de query vraagt offset+limit rijen en de RecordSet slaat de eerste $offset over (zie SQL::splitAccessOffset)
+            $rsOffset = 0;
+            if (SQL::dialect($conn) === SQL::DIALECT_ACCESS) {
+                [$sql, $rsOffset] = SQL::splitAccessOffset($sql);
+            }
+
             // Process SQL (handle any VBScript-style SQL modifications)
             $sqlBefore = $sql;
             $sql = SQL::processSQL($conn, $sql);
@@ -1375,7 +1381,7 @@ class Database
 
                         // Return RecordSet with array data
                         self::logSQL($sqlLogStart, $sql, $connection);
-                        return new RecordSet($stmt, $scrollable, true); // true = array mode
+                        return new RecordSet($stmt, $scrollable, true, $rsOffset); // true = array mode
                     } else {
                         $odbcError = odbc_errormsg($odbcConn);
                         // Don't close connection - it's pooled for reuse
@@ -1410,7 +1416,7 @@ class Database
             // Create RecordSet object with PDOStatement
             self::debugSQL("Query executed successfully");
             self::logSQL($sqlLogStart, $sql, $connection);
-            return new RecordSet($stmt, $scrollable);
+            return new RecordSet($stmt, $scrollable, false, $rsOffset);
         } catch (\Exception $e) {
             self::debugSQL("EXCEPTION: " . $e->getMessage(), $sql);
             self::logSQL($sqlLogStart, $sql, $connection, true);

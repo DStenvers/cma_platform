@@ -510,6 +510,11 @@ class SQL
         if ($odbc && preg_match('/^\s*(SELECT|UPDATE|DELETE)\b/i', $sql) && self::loadSqlProcessor()) {
             try {
                 return \Cma\SqlProcessor::render(\Cma\SqlProcessor::parseStatement($sql), self::DIALECT_ACCESS, true);
+            } catch (\Cma\Sql\SqlParseException $e) {
+                if ($e->reason === 'unsupported_offset') {
+                    throw new UnsupportedSqlError($e->getMessage());   // geen soft error: niet doorgaan met mogelijk verkeerde gegevens
+                }
+                // not read: the rules below
             } catch (\Throwable $e) {
                 // not read: the rules below
             }
@@ -527,6 +532,41 @@ class SQL
         }
 
         return SqlTranslator::translate($sql, $dialect, $odbc);
+    }
+
+    /**
+     * Access kent geen OFFSET. Voor een SELECT die als RecordSet wordt geopend lost de RecordSet dat op: de query vraagt (offset + limit) rijen
+     * met TOP, en de RecordSet laat de eerste $offset rijen weg, zodat record $offset+1 het eerste record is (en MoveFirst daarheen springt).
+     *
+     * @return array{0:string,1:int} de SQL zonder OFFSET en het aantal over te slaan rijen (0 = niets te doen)
+     * @throws UnsupportedSqlError als het niet correct kan (een UNION, TOP n PERCENT): geen benadering
+     */
+    public static function splitAccessOffset(string $sql): array
+    {
+        if (!preg_match('/\bOFFSET\s+\d+/i', $sql) || !preg_match('/^\s*SELECT\b/i', $sql) || !self::loadSqlProcessor()) {
+            return [$sql, 0];
+        }
+        try {
+            $model = \Cma\SqlProcessor::parse($sql);
+        } catch (\Throwable $e) {
+            return [$sql, 0];   // niet te lezen: processSQL() en de database beslissen (een OFFSET blijft dan een harde syntaxisfout)
+        }
+        $inUnion = false;
+        foreach ($model->unions as [, $volgende]) {
+            $inUnion = $inUnion || $volgende->offset !== null;
+        }
+        if ($model->offset === null && !$inUnion) {
+            return [$sql, 0];
+        }
+        if ($model->unions || $model->topPercent) {
+            throw new UnsupportedSqlError('OFFSET in Access kan niet bij een UNION of TOP n PERCENT: pagineer met een sleutel (WHERE id > ...).');
+        }
+        $offset = (int) $model->offset;
+        $limit = $model->limit !== null && $model->top !== null ? min($model->limit, $model->top) : ($model->limit ?? $model->top);
+        $model->offset = null;
+        $model->top = null;
+        $model->limit = $limit !== null ? $limit + $offset : null;
+        return [\Cma\SqlProcessor::render($model, self::DIALECT_ACCESS, true), $offset];
     }
 
     /**
