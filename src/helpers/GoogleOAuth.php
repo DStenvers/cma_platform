@@ -70,6 +70,15 @@ final class GoogleOAuth
     private const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
     private const TOKEN_URL     = 'https://oauth2.googleapis.com/token';
 
+    /** Testhaak: een andere token-URL (een lokale testserver); null = Google. */
+    private static ?string $tokenUrl = null;
+
+    /** Alleen voor tests: stuurt de code-uitwisseling naar een andere URL (null = de echte). */
+    public static function useTokenUrl(?string $url): void
+    {
+        self::$tokenUrl = $url;
+    }
+
     public static function isConfigured(): bool
     {
         return self::clientId() !== '' && self::clientSecret() !== '';
@@ -157,7 +166,7 @@ final class GoogleOAuth
     {
         // curl_close() is deprecated in PHP 8.5; the handle is freed
         // automatically when it goes out of scope.
-        $ch = curl_init(self::TOKEN_URL);
+        $ch = curl_init(self::$tokenUrl ?? self::TOKEN_URL);
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_POSTFIELDS     => $body,
