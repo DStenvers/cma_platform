@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -260,18 +262,18 @@ class SQL
             return 'NULL';
         }
 
-        if (!is_null($dateValue) && strtotime($dateValue) !== false) {
+        if (!is_null($dateValue) && strtotime((string) $dateValue) !== false) {
             if ($isSQLServer) {
-                $strTmp = date('Y', strtotime($dateValue)) . '/' .
-                          date('n', strtotime($dateValue)) . '/' .
-                          date('j', strtotime($dateValue));
+                $strTmp = date('Y', strtotime((string) $dateValue)) . '/' .
+                          date('n', strtotime((string) $dateValue)) . '/' .
+                          date('j', strtotime((string) $dateValue));
                 return "CAST('" . str_ireplace('/', '-', $strTmp) . "' AS DATE)";
             } else {
-                $strTmp = date('n', strtotime($dateValue)) . '/' .
-                          date('j', strtotime($dateValue)) . '/' .
-                          date('Y', strtotime($dateValue));
-                $strTmp .= ' ' . date('G', strtotime($dateValue)) . ':' .
-                           intval(date('i', strtotime($dateValue)));
+                $strTmp = date('n', strtotime((string) $dateValue)) . '/' .
+                          date('j', strtotime((string) $dateValue)) . '/' .
+                          date('Y', strtotime((string) $dateValue));
+                $strTmp .= ' ' . date('G', strtotime((string) $dateValue)) . ':' .
+                           intval(date('i', strtotime((string) $dateValue)));
                 return '#' . $strTmp . '#';
             }
         }
@@ -294,7 +296,7 @@ class SQL
             return 'NULL';
         }
 
-        $ts = is_null($dateValue) ? false : strtotime($dateValue);
+        $ts = is_null($dateValue) ? false : strtotime((string) $dateValue);
         if ($ts !== false) {
             // ISO 8601 with seconds — unambiguous (no US m/d guesswork) and
             // never truncates to the minute. JET accepts #YYYY-MM-DD HH:MM:SS#

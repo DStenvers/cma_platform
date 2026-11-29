@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -69,7 +71,7 @@ class Arr
             // Case-insensitive fallback via iteration
             $lowerKey = strtolower($key);
             foreach ($row as $k => $v) {
-                if (strtolower($k) === $lowerKey) {
+                if (strtolower((string) $k) === $lowerKey) {
                     return $v;
                 }
             }
@@ -84,7 +86,7 @@ class Arr
         // Case-insensitive fallback
         $lowerKey = strtolower($key);
         foreach ($row as $k => $v) {
-            if (strtolower($k) === $lowerKey) {
+            if (strtolower((string) $k) === $lowerKey) {
                 return $v;
             }
         }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 require_once __DIR__ . '/SqlProcessor.php';
@@ -1140,7 +1142,7 @@ class QueryBuilder
      */
     private function quoteAlias(string $alias): string
     {
-        $clean = trim(preg_replace('/[\[\]\x00-\x1f]/', '', str_replace('.', '_', $alias)));
+        $clean = trim(preg_replace('/[\[\]\x00-\x1f]/', '', str_replace('.', '_', $alias)) ?? '');
         return '[' . ($clean === '' ? 'veld' : $clean) . ']';
     }
 

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -79,7 +81,7 @@ class Str
         $text = mb_strtolower($text, 'UTF-8');
 
         // Replace non-alphanumeric with separator
-        $text = preg_replace('/[^a-z0-9]+/', $separator, $text);
+        $text = preg_replace('/[^a-z0-9]+/', $separator, $text) ?? '';
 
         // Remove leading/trailing separators
         $text = trim($text, $separator);

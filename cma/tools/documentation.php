@@ -3860,6 +3860,9 @@ function render_doc_architecture(): void
     </ul>
     <p>De reden voor het splits: <code>App\Library\</code> moet ook werken in standalone contexten (CLI-scripts, deploy webhooks) waar <code>cma/bootstrap.inc</code> mogelijk niet draait. Composer autoload is genoeg om die te bereiken.</p>
 
+    <h2>strict_types</h2>
+    <p>Nieuwe PHP-bestanden beginnen met <code>declare(strict_types=1);</code> (als eerste statement, na het kopcommentaar). Bestanden worden per map omgezet; welke map strikt is staat in <code>StrictTypesTest::STRICT</code>, en die test faalt als een bestand in zo'n map de declaratie mist. Strict types geldt voor aanroepen <span class="cma-tool__em">vanuit</span> het bestand met de declaratie: een helper die een int of <code>null</code> van een niet-strikte aanroeper doorgeeft aan een interne functie (<code>strtotime($dateValue)</code>, <code>strtolower($key)</code> met een numerieke arraysleutel, <code>trim(null)</code>), krijgt dan een <code>TypeError</code>. Operatoren (<code>.</code>, <code>+</code>) en <code>(string)</code>-casts zijn niet strikt. Bij het omzetten van een map: cast expliciet op de plek waar het type onzeker is (Access en PDO leveren alles als string), laat een <code>preg_replace()</code> met <code>?? $origineel</code> terugvallen, en draai <code>scripts/strict_types_fuzz.php</code> op de boom vóór en na de omzetting en vergelijk: elke aanroep die eerst werkte en nu <code>ex:TypeError</code> geeft, is een gat dat de tests niet raken.</p>
+
     <h2>Boot sequence</h2>
     <ol>
         <li><span class="cma-tool__strong">IIS request komt binnen</span> — web.config rewrites routen naar <code>_bootstrap_wrapper.php</code> of een specifiek PHP-bestand.</li>

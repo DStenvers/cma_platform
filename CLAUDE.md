@@ -117,6 +117,7 @@ Tag a new version in git — consumer projects pull updates via `composer update
 - Legacy `lib_*.inc` files in `library/` contain procedural helper functions. New functionality goes in `src/helpers/` as proper classes.
 - Web components use vanilla JS (no framework). Library components use `lib-` prefix, CMA components use `cma-` prefix. Both have `.min.js` counterparts.
 - The `Cma\` namespace classes are loaded via `require_once`, not autoloading. The `App\Library\` namespace is Composer-autoloaded.
+- New PHP files start with `declare(strict_types=1);`. Folders are converted one by one (`StrictTypesTest::STRICT` lists them and fails when a file there loses the declaration). It applies to calls made *from* the file: cast where a type is uncertain (Access/PDO return strings), and use `scripts/strict_types_fuzz.php` before/after to find calls that now throw `TypeError`.
 - SQL is built using `SQL::postString()`, `SQL::postNumber()`, etc. for parameter escaping. `Database::executeQuery($sql, $params)` supports PDO prepared statements.
 - Migrations in `cma/migrations/` are versioned PHP scripts run via `MigrationService`. Version tracked in `cma/config/migrations.json`.
 

@@ -15,6 +15,8 @@
  * @package Cma\Sql
  */
 
+declare(strict_types=1);
+
 namespace Cma\Sql;
 
 final class SqlSelectParser

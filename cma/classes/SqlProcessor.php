@@ -14,6 +14,8 @@
  * @package Cma
  */
 
+declare(strict_types=1);
+
 namespace Cma;
 
 require_once __DIR__ . '/Sql/SqlTokenizer.php';

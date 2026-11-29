@@ -9,6 +9,8 @@
  * @package Cma\Sql
  */
 
+declare(strict_types=1);
+
 namespace Cma\Sql;
 
 /** SQL that cannot be processed (syntax error, or a construct the processor does not support). */

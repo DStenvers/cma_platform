@@ -8,6 +8,8 @@
  * @package Cma
  */
 
+declare(strict_types=1);
+
 namespace Cma;
 
 require_once __DIR__ . '/SqlProcessor.php';
@@ -121,8 +123,8 @@ class SqlParser
         }
 
         // Handle TOP N, DISTINCT, DISTINCTROW prefixes
-        $selectPart = preg_replace('/^(?:DISTINCTROW|DISTINCT)\s+/i', '', $selectPart);
-        $selectPart = preg_replace('/^TOP\s+\d+\s*/i', '', $selectPart);
+        $selectPart = preg_replace('/^(?:DISTINCTROW|DISTINCT)\s+/i', '', $selectPart) ?? $selectPart;
+        $selectPart = preg_replace('/^TOP\s+\d+\s*/i', '', $selectPart) ?? $selectPart;
 
         // Split by commas (but not inside parentheses)
         $fields = [];
@@ -174,7 +176,7 @@ class SqlParser
         if (preg_match('/\bAS\s+("[^"]+"|\'[^\']+\'|\[[^\]]+\])$/i', $expr, $aliasMatch)) {
             $alias = trim($aliasMatch[1], '"\'[]');
             $alias = self::sanitizeAlias($alias);
-            $expr = preg_replace('/\bAS\s+("[^"]+"|\'[^\']+\'|\[[^\]]+\])$/i', '', $expr);
+            $expr = preg_replace('/\bAS\s+("[^"]+"|\'[^\']+\'|\[[^\]]+\])$/i', '', $expr) ?? $expr;
             $expr = trim($expr);
         }
         // Pattern for simple word aliases (no spaces)
@@ -273,8 +275,8 @@ class SqlParser
     public static function sanitizeAlias(string $alias): string
     {
         if (empty($alias)) return '';
-        $alias = preg_replace('/\s+/', '_', $alias);
-        $alias = preg_replace('/[^a-zA-Z0-9_]/', '', $alias);
+        $alias = preg_replace('/\s+/', '_', $alias) ?? '';
+        $alias = preg_replace('/[^a-zA-Z0-9_]/', '', $alias) ?? '';
         return $alias;
     }
 }
