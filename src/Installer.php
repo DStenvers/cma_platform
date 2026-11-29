@@ -102,6 +102,33 @@ class Installer
         'cma/assets/js/UNUSED_form-helpers.js',
         'cma/assets/js/UNUSED_form-helpers.min.js',
         'library/fonts/Linearicons/Font/Reference.html',
+        // Retired (second round, no reference anywhere in the platform or the sites): the old editor's cell and row dialogs, a dev-only
+        // "open in system editor" API (popen), diagnostic scripts, an empty tool welcome page, a generated errors file, the PHP 500 page that
+        // no web.config pointed at, and library files nothing includes.
+        'cma/html_edit_cell.php',
+        'cma/html_edit_row.php',
+        'cma/api/file_edit.php',
+        'cma/assets/css/cma-editor.css',
+        'cma/tools/tools_welcome.php',
+        'cma/tools/phpinfo_check.php',
+        'cma/tools/tools_test_config.php',
+        'cma/tools/endpoint_errors.json',
+        'library/500.php',
+        // Retired: the classic frameset file picker (file_frameset and its list/controls/upload/outputfile pages, table-pages, the unused
+        // file_browser_api). Nothing loads them; wizards/file-browser.php is the file picker and does everything itself. wizards/wizard.js stays.
+        'cma/wizards/file_browser_api.php',
+        'cma/wizards/file_controls.php',
+        'cma/wizards/file_controls_delete.php',
+        'cma/wizards/file_frameset.php',
+        'cma/wizards/file_list.php',
+        'cma/wizards/file_list_ajaxdata.php',
+        'cma/wizards/file_outputfile.php',
+        'cma/wizards/file_upload.php',
+        'cma/wizards/table-pages.php',
+        'library/lib_edit.inc',
+        'library/lib_keyword.inc',
+        'library/lib_textbuttons.inc',
+        'library/reset.css',
         // Retired: the editable-pages tool (page templates with <!-- #beginedit --> regions, indexed in
         // tblSiteFiles). Self-contained and unused: the tool, its handlers and its service go; the table stays.
         'cma/listTemplates.php',

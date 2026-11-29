@@ -204,10 +204,8 @@ $skipRootFiles = [
                      // unauthenticated write route). That 404 is correctness,
                      // not an error to flag.
     'imageupload_crop_upload_handler', // POST/multipart upload handler; rejects bare GET by design
-    'html_edit_cell',  // CKEditor plugin (requires parameters)
     'html_edit_image', // CKEditor plugin (requires parameters)
     'html_edit_link',  // CKEditor plugin (requires parameters)
-    'html_edit_row',   // CKEditor plugin (requires parameters)
     'html_edit_table', // CKEditor plugin (requires parameters)
 ];
 
@@ -256,7 +254,6 @@ $skipApiFiles = [
     'change-password', // POST-only handler
     'report-save',   // POST-only handler
     'icon_add',      // POST-only handler
-    'file_edit',     // POST-only handler
     'test_ip_match', // Dev utility
 ];
 
@@ -388,10 +385,7 @@ foreach ($toolsFiles as $tool) {
 }
 
 // Wizards (auto-discovered)
-$skipWizardFiles = [
-    'file_controls_delete', // POST-only handler
-    'file_outputfile',      // Binary file output (requires path)
-];
+$skipWizardFiles = [];   // (the POST-only and binary handlers of the old frameset file picker are gone)
 
 $wizardFiles = glob(dirname(__DIR__) . '/wizards/*.php');
 if ($wizardFiles) {
