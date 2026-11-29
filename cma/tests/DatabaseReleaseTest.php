@@ -132,4 +132,15 @@ class DatabaseReleaseTest extends TestCase
         putenv('DB_PERSISTENT=auto');
         $this->assertFalse(Database::usePersistentConnection(self::ACCESS . 'C:\\x\\data.mdb'));
     }
+
+    public function testHetVrijgevenStaatBijDeDatabaseBackupEnNietBijHetOnderhoudsscherm(): void
+    {
+        $backup = (string) file_get_contents(dirname(__DIR__) . '/tools/tools_backup.php');
+        $onderhoud = (string) file_get_contents(dirname(__DIR__) . '/tools/tools_maintenance.php');
+        $this->assertStringContainsString('DatabaseRelease::release(', $backup);
+        $this->assertStringContainsString('DatabaseRelease::status()', $backup);
+        $this->assertStringContainsString("'release_off'", $backup);
+        $this->assertStringNotContainsString('DatabaseRelease::', $onderhoud, 'het onderhoudsscherm verwijst alleen naar de backup-tool');
+        $this->assertStringContainsString('tools_backup.php', $onderhoud);
+    }
 }
