@@ -595,3 +595,64 @@ Ontwerp als het ooit nodig wordt:
 
 Geparkeerd: 50 ms per 200 rijen merkt niemand, en het raakt zeven plekken in
 de inline-bewerking.
+
+
+---
+
+# Uit de platformanalyse van 29-11-2026
+
+Drie punten die bewust nog niet zijn uitgevoerd. Bij elk staat wat er is vastgesteld, wat er te onderzoeken valt en wanneer het de moeite waard is.
+
+## Origin-controle op muterende requests: van "alleen loggen" naar "afdwingen"
+
+**Stand.** `Cma\OriginGuard` (aangeroepen in `cma/bootstrap.inc`) is de tweede laag naast `SameSite=Lax`. Setting `csrf_origin_check` (`CSRF_ORIGIN_CHECK`): `off` | `report` (**standaard**) | `on`. In `report` wordt een schending alleen in de PHP-errorlog gezet, met het voorvoegsel `[OriginGuard] schending (alleen gelogd): <METHODE> <URI> — <reden>`. In `on` volgt een 403 (JSON voor `/api/` of een JSON-verzoek, anders tekst). `csrf_trusted_origins` (komma, spatie of `;`) staat extra origins toe.
+
+**Regels.** GET/HEAD/OPTIONS worden nooit gecontroleerd. `sso_callback.php` en `minify.php` zijn uitgezonderd. Voor de rest: `Sec-Fetch-Site: cross-site` is een schending. Een `Origin` moet dezelfde host (en poort) als het request zijn, of in `csrf_trusted_origins` staan; `Origin: null` is een schending. Zonder Origin telt de Referer. **Zonder Origin én Referer wordt het toegestaan** (curl, Cypress `cy.request`, server-naar-server, de endpoint-tester): een browser stuurt bij een POST altijd Origin, dus dit laat geen browser-CSRF door.
+
+**Wat eerst onderzocht moet worden voordat `on` aan kan:**
+1. **Wat staat er in de log?** Tel de `[OriginGuard]`-regels over minstens twee weken, inclusief maand- en jaarprocessen. Groepeer op reden. Er is nog geen scherm voor; een `grep` in de PHP-errorlog of de logreader volstaat.
+2. **Reverse proxy of hostnamen.** Origin en `HTTP_HOST` moeten kloppen. Achter ARR/een load balancer, bij `www` en niet-`www`, bij `http`↔`https`-offload of een afwijkende poort geeft dat schendingen die geen aanval zijn. Oplossing: de juiste origins in `csrf_trusted_origins`, niet de controle verzwakken.
+3. **`Origin: null`.** Komt voor bij sandboxed iframes, `file://`, en sommige cross-origin redirects. Zoek of een legitieme stroom dit gebruikt.
+4. **Integraties die naar `/cma/` posten.** Cypress (geen Origin: toegestaan), SSO-callback (uitgezonderd), uploads (XHR vanaf de eigen site: Origin klopt) en de Rino-/Carta-koppelingen. Controleer per koppeling of ze een Origin sturen en of die klopt.
+5. **Alleen Referer.** Sommige privacy-extensies strippen Origin niet maar Referer wel; vaststellen of dat voorkomt.
+
+**Wanneer aanzetten.** Als de log twee weken lang geen schending van een legitieme bron bevat en `csrf_trusted_origins` is ingevuld. Terugdraaien kan zonder deploy: de setting op `report` of `off` zetten (`.env`). Een tweede, aanvullende stap is een Content-Security-Policy in `report-only`; die staat los hiervan.
+
+## Oud-lezen met persistente Access-verbindingen: alternatieven voor "na een schrijfactie vers lezen"
+
+**Gemeten (29-11-2026, echte Access via ODBC, twee processen).** Een persistente verbinding ziet een schrijfactie van een ander proces na **~5 s**; een nieuwe verbinding direct. De ">30 s" uit oktober is niet gereproduceerd. `PageTimeout=0` en `MaxBufferSize` in de DSN veranderden niets.
+
+**Waarom niet "6 s niet-persistent lezen na elke schrijfactie".** Dat kost elke request in dat venster het opnieuw starten van de Access-engine (67 ms of meer), dus precies de winst van persistente verbindingen. Dat is dus geen goede standaard.
+
+**Alternatieven, in volgorde van voorkeur:**
+1. **Niets doen.** Het effect is beperkt tot: een request op een *ander* proces binnen ~5 s na een schrijfactie ziet de oude waarde. Een gebruiker die opslaat en meteen ververst kan dat merken.
+2. **Het vernieuwinginterval van de engine verlagen.** De Jet/ACE-instelling `PageTimeout` (standaard 5000 ms) staat in het register van de server (`HKLM\SOFTWARE\Microsoft\Office\<versie>\Access Connectivity Engine\Engines\ACE`, voor Jet `...\Jet\4.0\Engines\Jet 4.0`); aan de schrijfkant spelen `ImplicitCommitSync` en `FlushTransactionTimeout` mee. Geen codekosten en geen performanceverlies. **Nog te testen:** welke sleutel de ODBC-driver op deze server leest, en of 500 ms het venster echt verkleint. Vereist beheerdersrechten en een herstart van de werkprocessen.
+3. **Gericht vers lezen na een opslag.** Alleen de ene leesactie direct na een opslag (de client weet dat hij net heeft opgeslagen) via `Database::newConnection()`: één extra verbinding per opslag in plaats van een venster van 6 s. Raakt `RecordService::getRecord` en de aanroep vanuit de client.
+4. **Kritieke lezers altijd vers**, zoals de gebruikersrechten bij inloggen. Alleen als punt 1 tot problemen leidt.
+5. **Een database niet persistent** (alleen `data`, of alleen de tabellen waar dit speelt): kost per request weer de engine-start voor die database.
+
+**Aanbeveling.** Eerst punt 1 aanhouden en kijken of er klachten komen; punt 2 testen op de dev-server omdat het gratis is; punt 3 als dat niet genoeg is.
+
+## `SELECT *`: onderzoek, lage prioriteit, hoog afbreukrisico
+
+**Eerlijk getal.** Eerder noemde ik 26 plekken; dat telde commentaar, documentatie en tests mee. Echte productieplekken met `SELECT *`: **9**.
+
+| Plek | Doel | Oordeel |
+|---|---|---|
+| `Database.php` `SELECT * INTO [nieuw] FROM [oud]` | tabel kopiëren | Blijft: bewust alle kolommen. |
+| `JsonFormService.php` (rond r. 1211) `SELECT * FROM (<query>) AS cma_row WHERE id = …` | één rij uit een willekeurige lijstquery | Blijft: de binnenste query is van de gebruiker, niet op te sommen. |
+| `CmaRepository.php` (r. 129) idem met `_subq` | één rij uit een basisquery | Blijft, idem. |
+| `JsonFormService.php` (r. ~1856) `return '*'` | alleen als er geen memo-kolommen zijn | Blijft: de code zegt zelf dat het niets kan misgaan. |
+| `FormDataProvider.php` r. 263 en `ListServiceHelper.php` r. 52 | terugval als er geen kolommen bekend zijn | Alleen aanpassen als die situatie voorkomt; eerst loggen. |
+| `FormDataProvider.php` r. 675 en 940 | volledige rij lezen vóór/na een opslag (oude waarden voor het wijzigingslogboek) | **Enige echte kandidaten**, maar de volledige rij is hier wellicht nodig voor het logboek. |
+| `DirectoryUrlService.php` (r. 46) | rij uit een aangewezen tabel op een veld | Kandidaat: waarschijnlijk zijn een paar kolommen genoeg. |
+
+**Waarom hoog risico.** (1) De Access-ODBC-driver geeft MEMO/lange tekstvelden alleen goed terug als ze **achteraan staan en in volgorde worden gelezen**; `Database::openRS` waarschuwt daar zelf voor (`SELECT * — list columns explicitly`). Er bestaat al logica voor (`RecordService::buildSelectFields`), maar elke nieuwe kolomlijst moet die volgorde respecteren, anders komen velden **leeg** terug zonder foutmelding. (2) Formulieren en rapporten verwachten vaak kolommen die niet in de formulierdefinitie staan (het wijzigingslogboek, `afterpost`-waarden). (3) Een schemawijziging kan een expliciete lijst breken waar `*` hem liet werken.
+
+**Waarom lage prioriteit.** Dit zijn enkele-rij-lezingen, geen lijstquery's (die sommen al op). De winst is klein, het risico stil gegevensverlies. De queries kosten 0,5–5 ms (gemeten).
+
+**Voordat iemand dit aanraakt:** (a) meet in de perflog of een van deze plekken ooit traag is (`PerformanceLogger` heeft per aanroep tijden); (b) schrijf een karakterisatietest met een tabel met een MEMO-kolom op Access (op een kopie) die laat zien dat de waarde terugkomt; (c) pas daarna één plek per keer aan.
+
+## Bewust geen actie
+
+- **`form-controller.js` (13.503 regels, één klasse).** Het bestand laadt eenmalig en wordt gecachet (ETag, `max-age` 28 dagen, gzip), dus de omvang kost de gebruiker één keer bandbreedte. Splitsen is alleen nog een onderhoudsvraag, geen performancevraag. (Besluit gebruiker, 29-11-2026.)
