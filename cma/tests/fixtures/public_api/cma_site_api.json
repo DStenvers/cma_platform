@@ -1,0 +1,18 @@
+{
+    "Cma\\CmaRepository": [],
+    "Cma\\JsonFormLoader": [
+        "static getFormNameBySourceId(int $sourceId): ?string"
+    ],
+    "Cma\\SecurityHelper": [
+        "static getCurrentUserId(): string",
+        "static getCurrentUserName(): string",
+        "static isAdmin(): bool",
+        "static isLoggedIn(): bool"
+    ],
+    "Cma\\Services\\DirectoryUrlService": [
+        "static resolve(string $path): ?string"
+    ],
+    "Cma\\Services\\SystemSettings": [
+        "static updateEnvSetting(string $key, string $value): bool"
+    ]
+}

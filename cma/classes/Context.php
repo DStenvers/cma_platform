@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Cma;
+
+use App\Library\Database;
+use App\Library\Settings;
+use PDO;
+
+/**
+ * Context — wat een CMA-klasse van buiten nodig heeft: een databaseverbinding, instellingen, de ingelogde gebruiker en de tijd.
+ *
+ * In plaats van dat elke service zelf `Database::getConnection()`, `Settings::get()`, `SecurityHelper::` en `time()` aanroept (globale toestand,
+ * niet te vervangen in een test), krijgt hij een Context in de constructor: `new EmailLogService($context)`. Productie bouwt hem één keer per
+ * request met Context::current() (die de bestaande statische facade van App\Library gebruikt, dus geen gedragsverandering); een test geeft zijn
+ * eigen onderdelen mee met Context::forTest([...]) en raakt geen globale toestand.
+ *
+ * Bewust klein: vier onderdelen als closures, geen container, geen reflectie. Zie plans/statische-klassen.md.
+ */
+final class Context
+{
+    private static ?self $current = null;
+
+    /**
+     * @param \Closure(string):PDO   $connection     een databaseverbinding op naam ('data', 'users', ...)
+     * @param \Closure(int):PDO      $formConnection  de verbinding van een formulierdefinitie (databaseId, zoals in de formulier-JSON)
+     * @param \Closure(string,mixed):mixed $setting   een instelling (sleutel, standaard)
+     * @param \Closure():string      $userId          id van de ingelogde gebruiker ('' = niemand)
+     * @param \Closure():bool        $isAdmin         is de ingelogde gebruiker beheerder
+     * @param \Closure():int         $now             unix-tijd
+     */
+    private function __construct(
+        private \Closure $connection,
+        private \Closure $formConnection,
+        private \Closure $setting,
+        private \Closure $userId,
+        private \Closure $isAdmin,
+        private \Closure $now,
+    ) {
+    }
+
+    /** De productiebedrading: de statische facade van App\Library en SecurityHelper. */
+    public static function fromGlobals(): self
+    {
+        return new self(
+            static fn(string $naam): PDO => Database::getConnection($naam),
+            static fn(int $databaseId): PDO => Database::getConnection(CmaRepository::getResolvedConnectionString($databaseId)),
+            static fn(string $sleutel, mixed $standaard = null): mixed => Settings::get($sleutel) ?? $standaard,
+            static fn(): string => (string) SecurityHelper::getCurrentUserId(),
+            static fn(): bool => SecurityHelper::isAdmin(),
+            static fn(): int => time(),
+        );
+    }
+
+    /** De context van dit request: één keer gebouwd. Alleen voor de plekken waar een request begint (cma/api/*.php, cma/tools/*.php). */
+    public static function current(): self
+    {
+        return self::$current ??= self::fromGlobals();
+    }
+
+    /** Alleen voor tests: een andere context als "huidige" (null = terug naar de productiebedrading). */
+    public static function useCurrent(?self $context): void
+    {
+        self::$current = $context;
+    }
+
+    /**
+     * Een testcontext. Wat niet wordt meegegeven is veilig leeg: geen verbinding (een LogicException), geen instellingen (de standaard),
+     * niemand ingelogd, een vaste klok.
+     *
+     * @param array{connection?:\Closure,formConnection?:\Closure,setting?:\Closure,userId?:\Closure,isAdmin?:\Closure,now?:\Closure} $delen
+     */
+    public static function forTest(array $delen = []): self
+    {
+        return new self(
+            $delen['connection'] ?? static function (string $naam): PDO {
+                throw new \LogicException("De testcontext heeft geen verbinding '$naam' gekregen (Context::forTest(['connection' => ...])).");
+            },
+            $delen['formConnection'] ?? static function (int $id): PDO {
+                throw new \LogicException("De testcontext heeft geen formulierverbinding $id gekregen (Context::forTest(['formConnection' => ...])).");
+            },
+            $delen['setting'] ?? static fn(string $sleutel, mixed $standaard = null): mixed => $standaard,
+            $delen['userId'] ?? static fn(): string => '',
+            $delen['isAdmin'] ?? static fn(): bool => false,
+            $delen['now'] ?? static fn(): int => 1_700_000_000,
+        );
+    }
+
+    /** Een kopie met één of meer onderdelen vervangen (dezelfde sleutels als forTest()). */
+    public function with(array $delen): self
+    {
+        return new self(
+            $delen['connection'] ?? $this->connection,
+            $delen['formConnection'] ?? $this->formConnection,
+            $delen['setting'] ?? $this->setting,
+            $delen['userId'] ?? $this->userId,
+            $delen['isAdmin'] ?? $this->isAdmin,
+            $delen['now'] ?? $this->now,
+        );
+    }
+
+    public function connection(string $naam): PDO
+    {
+        return ($this->connection)($naam);
+    }
+
+    public function formConnection(int $databaseId): PDO
+    {
+        return ($this->formConnection)($databaseId);
+    }
+
+    public function setting(string $sleutel, mixed $standaard = null): mixed
+    {
+        return ($this->setting)($sleutel, $standaard);
+    }
+
+    public function userId(): string
+    {
+        return ($this->userId)();
+    }
+
+    public function isAdmin(): bool
+    {
+        return ($this->isAdmin)();
+    }
+
+    public function now(): int
+    {
+        return ($this->now)();
+    }
+}
