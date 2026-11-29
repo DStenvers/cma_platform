@@ -16,13 +16,13 @@ final class LocalHttpServer
     private int $port = 0;
     private string $log = '';
 
-    public static function start(): self
+    public static function start(?string $router = null): self
     {
         $s = new self();
         $s->port = self::freePort();
         $s->log = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_httpsrv_' . bin2hex(random_bytes(4)) . '.log';
         file_put_contents($s->log, '');
-        $router = __DIR__ . '/fixtures/http_router.php';
+        $router = $router ?? __DIR__ . '/fixtures/http_router.php';
         $cmd = [PHP_BINARY, '-S', '127.0.0.1:' . $s->port, $router];
         $env = array_merge(getenv() ?: [], ['CMA_TEST_REQUEST_LOG' => $s->log, 'PHP_CLI_SERVER_WORKERS' => '4']);
         $s->proc = proc_open($cmd, [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'], 2 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w']], $pipes, __DIR__, $env);

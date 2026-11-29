@@ -211,7 +211,7 @@ class ReportExporter
 <tr>';
 
         foreach ($headers as $header) {
-            $html .= '<th>' . htmlspecialchars($header) . '</th>';
+            $html .= '<th>' . htmlspecialchars((string)$header) . '</th>';
         }
 
         $html .= '</tr>
@@ -499,10 +499,9 @@ class ReportExporter
             exit;
         }
 
-        // Check minimum content length (BOM + header row minimum)
-        // BOM is 3 bytes, so anything under 10 bytes is likely just BOM or whitespace
-        $minLength = 10;
-        if (strlen($content) < $minLength) {
+        // Nothing but a BOM and whitespace is no data. (This used to refuse anything under 10 bytes, which also refused a real export
+        // of one short column and one row: BOM + "a\n1\n" is 7 bytes.)
+        if (trim(str_replace("\xEF\xBB\xBF", '', $content)) === '') {
             Response::noCache();
             header('Content-Type: text/plain; charset=utf-8');
             echo "Fout: {$format} bestand bevat geen gegevens";
