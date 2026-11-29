@@ -9,6 +9,8 @@
  * POST/DELETE expect JSON body with formId, id, and data.
  */
 
+declare(strict_types=1);
+
 use App\Library\Arr;
 use App\Library\Request;
 use App\Library\Response;
@@ -45,7 +47,7 @@ try {
             // Per-form authorization: reading a record needs at least read
             // access on the form (parity with the form_api.php path; global
             // login is already enforced by bootstrap)
-            if (SecurityHelper::currentUserFormRights((int)$formId, $formName) < SecurityHelper::ACCESS_READ) {
+            if (SecurityHelper::currentUserFormRights((int)$formId, (string) $formName) < SecurityHelper::ACCESS_READ) {
                 http_response_code(403);
                 echo json_encode(['success' => false, 'error' => 'Geen toegang tot dit formulier']);
                 exit;
@@ -53,7 +55,7 @@ try {
 
             // Resolve form from formName if provided
             if (!empty($formName)) {
-                $formDef = \Cma\JsonFormLoader::load($formName);
+                $formDef = \Cma\JsonFormLoader::load((string) $formName);
                 if ($formDef) {
                     // Check if this is a JSON config form
                     if (ConfigFormService::isJsonConfigForm($formDef)) {
@@ -61,21 +63,21 @@ try {
                         // Use raw ID since JSON config forms can have alphanumeric IDs like "B99"
                         if (!empty($filter)) {
                             // Parse JSON filter
-                            $filterCriteria = json_decode($filter, true);
+                            $filterCriteria = json_decode((string) $filter, true);
                             if (!Arr::isArray($filterCriteria)) {
                                 echo json_encode(['success' => false, 'error' => 'Invalid filter JSON']);
                                 exit;
                             }
-                            $result = ConfigFormService::getRecordByFilter($formName, $filterCriteria);
+                            $result = ConfigFormService::getRecordByFilter((string) $formName, $filterCriteria);
                         } else {
-                            $result = ConfigFormService::getRecord($formName, $rawRecordId);
+                            $result = ConfigFormService::getRecord((string) $formName, $rawRecordId);
                         }
                         echo json_encode($result, JSON_UNESCAPED_UNICODE);
                         exit;
                     }
 
                     // Use JsonFormService for database-backed JSON forms
-                    $result = JsonFormService::getRecord($formName, $rawRecordId !== '' ? $rawRecordId : $recordId);
+                    $result = JsonFormService::getRecord((string) $formName, $rawRecordId !== '' ? $rawRecordId : $recordId);
                     echo json_encode($result, JSON_UNESCAPED_UNICODE);
                     exit;
                 }
@@ -92,7 +94,7 @@ try {
                 exit;
             }
 
-            $result = FormDataProvider::getRecordData($formId, $recordId);
+            $result = FormDataProvider::getRecordData((int) $formId, $recordId);
 
             // Debug: Log field lengths before JSON encoding
             if (isset($result['record']['Inhoud']) && strlen($result['record']['Inhoud']) > 1000) {
@@ -120,7 +122,7 @@ try {
 
         case 'POST':
             // Create or update record
-            $input = json_decode(file_get_contents('php://input'), true);
+            $input = json_decode((string) file_get_contents('php://input'), true);
 
             if ($input === null) {
                 echo json_encode(['success' => false, 'error' => 'Invalid JSON input']);
@@ -154,7 +156,7 @@ try {
 
         case 'DELETE':
             // Delete record
-            $input = json_decode(file_get_contents('php://input'), true);
+            $input = json_decode((string) file_get_contents('php://input'), true);
 
             if ($input === null) {
                 echo json_encode(['success' => false, 'error' => 'Invalid JSON input']);

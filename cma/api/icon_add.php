@@ -10,6 +10,8 @@
  *   code - hex code (e.g. 'e856')
  */
 
+declare(strict_types=1);
+
 use App\Library\Request;
 use App\Library\Response;
 use Cma\SecurityHelper;
@@ -27,8 +29,8 @@ if (Request::server('REQUEST_METHOD') !== 'POST') {
     Response::json(['error' => 'POST required'], 405);
 }
 
-$name = trim(Request::post('name', ''));
-$code = trim(Request::post('code', ''));
+$name = trim((string) Request::post('name', ''));
+$code = trim((string) Request::post('code', ''));
 
 // Validate name: lowercase letters, numbers, hyphens only
 if (!$name || !preg_match('/^[a-z0-9-]+$/', $name)) {
@@ -51,7 +53,7 @@ if ($jsContent === false) {
 }
 
 // Check if icon already exists
-if (preg_match("/'" . preg_quote($name, '/') . "'\\s*:/", $jsContent)) {
+if (preg_match("/'" . preg_quote($name, '/') . "'\\s*:/", (string) $jsContent)) {
     Response::json(['error' => 'Icoon bestaat al in shared-icons.js'], 409);
 }
 
@@ -75,7 +77,7 @@ if ($cssContent === false) {
 }
 
 // Check if CSS rule already exists
-if (strpos($cssContent, ".lnr-{$name}::before") !== false) {
+if (strpos((string) $cssContent, ".lnr-{$name}::before") !== false) {
     Response::json(['success' => true, 'message' => 'Icoon toegevoegd aan shared-icons.js (CSS bestond al)']);
 }
 

@@ -7,6 +7,8 @@
  * - login_as: Login as another user (with audit trail)
  */
 
+declare(strict_types=1);
+
 use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Response;
@@ -18,7 +20,7 @@ require_once __DIR__ . '/../bootstrap.inc';
 Response::setContentType('application/json');
 
 // Get request data
-$input = json_decode(file_get_contents('php://input'), true);
+$input = json_decode((string) file_get_contents('php://input'), true);
 $action = $input['action'] ?? '';
 $targetUserId = $input['userId'] ?? '';
 

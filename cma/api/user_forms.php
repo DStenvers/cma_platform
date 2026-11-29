@@ -6,6 +6,8 @@
  * Available to all logged-in users.
  */
 
+declare(strict_types=1);
+
 use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Server;
@@ -234,7 +236,7 @@ foreach ($formDirs as $dir) {
         if ($formDef) {
             $formDefCache[$fName] = $formDef;
             if (!empty($formDef['title'])) {
-                $titleToNameMap[strtolower($formDef['title'])] = $fName;
+                $titleToNameMap[strtolower((string) $formDef['title'])] = $fName;
             }
         }
     }

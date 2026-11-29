@@ -13,6 +13,8 @@
  */
 
 // Set JSON header immediately
+declare(strict_types=1);
+
 header('Content-Type: application/json; charset=utf-8');
 
 // Disable output buffering for this script
@@ -46,7 +48,7 @@ function sendJson($data, $status = 200) {
     $data = convertToUtf8($data);
 
     $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-    header('Content-Length: ' . strlen($json));
+    header('Content-Length: ' . strlen((string) $json));
 
     echo $json;
     flush();
@@ -340,7 +342,7 @@ function handleGetOperators(): void
         $typeCategory = Request::post('type', Request::query('type', 'text'));
     }
 
-    $operators = QueryBuilder::getOperatorsForType($typeCategory);
+    $operators = QueryBuilder::getOperatorsForType((string) $typeCategory);
 
     sendJson([
         'success' => true,
@@ -407,7 +409,7 @@ function getDefinitionFromRequest(): ?array
     // Try POST parameter
     $definitionJson = Request::post('definition', '');
     if (!empty($definitionJson)) {
-        $definition = json_decode($definitionJson, true);
+        $definition = json_decode((string) $definitionJson, true);
         if (Arr::isArray($definition)) {
             return $definition;
         }
@@ -439,7 +441,7 @@ function getParameterValues(array $parameterDefinitions, array $runtimeValues = 
         if (empty($runtimeValues)) {
             $runtimeJson = Request::post('parameterValues', '');
             if (!empty($runtimeJson)) {
-                $runtimeValues = json_decode($runtimeJson, true) ?? [];
+                $runtimeValues = json_decode((string) $runtimeJson, true) ?? [];
             }
         }
     }
@@ -517,14 +519,14 @@ function handleExecuteRawSql(): void
 {
     // Get request body
     $rawInput = file_get_contents('php://input');
-    $json = json_decode($rawInput, true);
+    $json = json_decode((string) $rawInput, true);
 
     $sql = $json['sql'] ?? '';
     $databaseId = $json['database'] ?? 0;
     $limit = $json['limit'] ?? 100;
 
     // Validate SQL is provided
-    if (empty(trim($sql))) {
+    if (empty(trim((string) $sql))) {
         sendJson(['success' => false, 'error' => 'SQL-query is verplicht'], 400);
         return;
     }
@@ -539,14 +541,14 @@ function handleExecuteRawSql(): void
     $limit = min(max((int)$limit, 1), 1000);
 
     // Security: a single SELECT, nothing that changes data or structure (see QueryBuilder::rawSqlError)
-    $sqlError = \Cma\QueryBuilder::rawSqlError($sql);
+    $sqlError = \Cma\QueryBuilder::rawSqlError((string) $sql);
     if ($sqlError !== null) {
         sendJson(['success' => false, 'error' => $sqlError], 400);
         return;
     }
 
     // Add TOP limit if not present (MS Access syntax; after DISTINCT)
-    $processedSql = \Cma\QueryBuilder::addTop($sql, $limit);
+    $processedSql = \Cma\QueryBuilder::addTop((string) $sql, $limit);
 
     try {
         // Get database connection
@@ -611,26 +613,26 @@ function handleParseSql(): void
 {
     // Get request body
     $rawInput = file_get_contents('php://input');
-    $json = json_decode($rawInput, true);
+    $json = json_decode((string) $rawInput, true);
 
     $sql = $json['sql'] ?? '';
     $databaseId = $json['database'] ?? 0;
 
     // Validate SQL is provided
-    if (empty(trim($sql))) {
+    if (empty(trim((string) $sql))) {
         sendJson(['success' => false, 'error' => 'SQL-query is verplicht'], 400);
         return;
     }
 
     // Basic validation - must be SELECT
-    $trimmedSql = strtoupper(trim($sql));
+    $trimmedSql = strtoupper(trim((string) $sql));
     if (!str_starts_with($trimmedSql, 'SELECT')) {
         sendJson(['success' => false, 'error' => 'Alleen SELECT-queries kunnen worden geparsed'], 400);
         return;
     }
 
     try {
-        $parsed = SqlParser::parse($sql);
+        $parsed = SqlParser::parse((string) $sql);
 
         if ($parsed === null) {
             sendJson([

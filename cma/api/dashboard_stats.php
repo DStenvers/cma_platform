@@ -6,6 +6,8 @@
  * Developer/Admin access only.
  */
 
+declare(strict_types=1);
+
 use App\Library\Cache;
 use App\Library\Database;
 use App\Library\Request;
@@ -197,7 +199,7 @@ function getErrorStats(): array
     $dailyByType = [];
     $dateLabels = [];
     for ($d = cma_dashboard_days() - 1; $d >= 0; $d--) {
-        $date = date('d-M-Y', strtotime("-$d days"));
+        $date = date('d-M-Y', (int) strtotime("-$d days"));
         $dailyByType[$date] = ['error' => 0, 'warning' => 0, 'notice' => 0, 'other' => 0];
         $dateLabels[] = $date;
     }
@@ -247,7 +249,7 @@ function getErrorStats(): array
         $types = $dailyByType[$date];
         $total = $types['error'] + $types['warning'] + $types['notice'] + $types['other'];
         // Format as short day name
-        $dayLabel = date('D', strtotime($date)); // Mon, Tue, etc.
+        $dayLabel = date('D', (int) strtotime($date)); // Mon, Tue, etc.
         $dailyDisplay[] = [
             'date' => $date,
             'day' => $dayLabel,
@@ -287,7 +289,7 @@ function getNotFoundStats(): array
     $paths = [];
 
     for ($i = $days - 1; $i >= 0; $i--) {
-        $date = date('Y-m-d', strtotime("-{$i} days"));
+        $date = date('Y-m-d', (int) strtotime("-{$i} days"));
         $count = 0;
         $file = $logsDir . '/404_' . $date . '.log';
         if (is_file($file)) {
@@ -315,7 +317,7 @@ function getNotFoundStats(): array
                 fclose($fh);
             }
         }
-        $stats['daily'][] = ['date' => date('d-m', strtotime($date)), 'count' => $count];
+        $stats['daily'][] = ['date' => date('d-m', (int) strtotime($date)), 'count' => $count];
         $stats['total'] += $count;
         if ($date === $todayStr) {
             $stats['today'] = $count;
@@ -540,7 +542,7 @@ function loadFormDefinitionCache(): array
                 $formDefCache[$formName] = $formDef;
                 if (!empty($formDef['title'])) {
                     // Map title (lowercased) to form name
-                    $titleToNameMap[strtolower($formDef['title'])] = $formName;
+                    $titleToNameMap[strtolower((string) $formDef['title'])] = $formName;
                 }
             }
         }
@@ -830,7 +832,7 @@ function getTemplateCacheStats(): array
                     $stats['cached_list'][] = [
                         'name' => $m[1],
                         'size' => filesize($file),
-                        'modified' => date('d-m H:i', filemtime($file)),
+                        'modified' => date('d-m H:i', (int) filemtime($file)),
                     ];
                 }
             }
@@ -859,7 +861,7 @@ function getTemplateCacheStats(): array
             if ($apcuInfo) {
                 $formCacheCount = 0;
                 foreach ($apcuInfo['cache_list'] ?? [] as $entry) {
-                    if (strpos($entry['info'] ?? '', 'form_template_') === 0) {
+                    if (strpos((string) ($entry['info'] ?? ''), 'form_template_') === 0) {
                         $formCacheCount++;
                     }
                 }

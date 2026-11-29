@@ -16,6 +16,8 @@
  * by the error handler, see tblCMAJavascriptErrors and dashboard_stats.php.
  */
 
+declare(strict_types=1);
+
 use App\Library\Arr;
 use Cma\Services\PerformanceLogger;
 use Cma\Services\Logger;
@@ -66,7 +68,7 @@ function writeDebugLog(string $source, $info, ?string $level = 'debug', ?string 
 
     $timestamp = date('Y-m-d H:i:s.') . substr(microtime(), 2, 3);
     $infoStr = Arr::isArray($info) || is_object($info) ? json_encode($info, JSON_UNESCAPED_UNICODE) : $info;
-    $logEntry = sprintf("[%s] [%s] %s | %s\n", $timestamp, strtoupper($level), $source, $infoStr);
+    $logEntry = sprintf("[%s] [%s] %s | %s\n", $timestamp, strtoupper((string) $level), $source, $infoStr);
 
     return file_put_contents($logFile, $logEntry, FILE_APPEND | LOCK_EX) !== false;
 }
@@ -180,7 +182,7 @@ try {
 
     if (Request::server('REQUEST_METHOD') === 'POST') {
         $input = file_get_contents('php://input');
-        $data = json_decode($input, true);
+        $data = json_decode((string) $input, true);
 
         if (!$data) {
             http_response_code(400);
@@ -211,7 +213,7 @@ try {
                     $entryData = $entry['data'] ?? $entry;
                     $requestId = $entry['requestId'] ?? null;
 
-                    writeDebugLog($entrySource, $entryData, $entryLevel, $requestId);
+                    writeDebugLog((string) $entrySource, $entryData, $entryLevel, $requestId);
                     $logged++;
                 }
 
@@ -232,7 +234,7 @@ try {
 
             // Always log errors, skip others if debug logging disabled
             if ($debugEnabled || $level === 'error') {
-                writeDebugLog($source, $info, $level, $requestId);
+                writeDebugLog((string) $source, $info, $level, $requestId);
             }
 
             echo json_encode([
@@ -292,7 +294,7 @@ try {
         $date = Request::query('date', date('Y-m-d'));
         $limit = min((int)Request::query('limit', 1000), 10000);
 
-        $entries = readLogFile('perf', $date, $limit);
+        $entries = readLogFile('perf', (string) $date, $limit);
 
         echo json_encode([
             'success' => true,
@@ -307,7 +309,7 @@ try {
         $date = Request::query('date', date('Y-m-d'));
         $limit = min((int)Request::query('limit', 1000), 10000);
 
-        $entries = readLogFile('debug', $date, $limit);
+        $entries = readLogFile('debug', (string) $date, $limit);
 
         echo json_encode([
             'success' => true,

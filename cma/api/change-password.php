@@ -3,6 +3,8 @@
  * API endpoint for changing user password
  */
 
+declare(strict_types=1);
+
 use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Request;
@@ -37,7 +39,7 @@ if (empty($newPwd)) {
 // Update password (only if old password matches)
 // Use UPPER() for case-insensitive comparison (UCASE is Access-only)
 $sql = 'UPDATE tblUsers SET userPassword = ' . SQL::String($newPwd) .
-       ' WHERE ID = ' . (int)$userId . ' AND UPPER(userPassword) = ' . SQL::String(strtoupper($oldPwd));
+       ' WHERE ID = ' . (int)$userId . ' AND UPPER(userPassword) = ' . SQL::String(strtoupper((string) $oldPwd));
 
 if (Database::execute($sql, [], 'users')) {
     echo json_encode(['success' => true, 'message' => 'Wachtwoord is gewijzigd']);

@@ -13,6 +13,8 @@
  * - ...other fields from form
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 require_once __DIR__ . '/../classes/ConfigLoader.php';
 
@@ -44,15 +46,15 @@ if (!in_array($configFile, $allowedConfigs)) {
 
 try {
     // Load current config
-    $config = ConfigLoader::load($configFile);
+    $config = ConfigLoader::load((string) $configFile);
 
     switch ($action) {
         case 'save':
-            $result = handleSave($config, $configFile, $configArrayKey, $recordId);
+            $result = handleSave($config, (string) $configFile, (string) $configArrayKey, $recordId);
             break;
 
         case 'delete':
-            $result = handleDelete($config, $configFile, $configArrayKey, $recordId);
+            $result = handleDelete($config, (string) $configFile, (string) $configArrayKey, $recordId);
             break;
 
         default:
@@ -232,7 +234,7 @@ function convertValue($value)
 
     // Numeric conversion
     if (is_numeric($value)) {
-        if (strpos($value, '.') !== false) {
+        if (strpos((string) $value, '.') !== false) {
             return (float)$value;
         }
         return (int)$value;

@@ -9,6 +9,8 @@
  * - POST ?action=updateSubformParentField - Update parentField for a subform
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 
 use App\Library\Response;
@@ -60,7 +62,7 @@ function handleUpdateSubformParentField(): void
     }
 
     // Load the parent form definition
-    $formDef = JsonFormLoader::loadRaw($parentFormName);
+    $formDef = JsonFormLoader::loadRaw((string) $parentFormName);
     if (!$formDef) {
         Response::json(['success' => false, 'error' => "Formulier '$parentFormName' niet gevonden"]);
         exit;
@@ -76,7 +78,7 @@ function handleUpdateSubformParentField(): void
     $formDef['subforms'][$subformIndex]['parentField'] = $parentField;
 
     // Get the form file path
-    $filePath = JsonFormLoader::getFilePath($parentFormName);
+    $filePath = JsonFormLoader::getFilePath((string) $parentFormName);
     if (!$filePath || !file_exists($filePath)) {
         Response::json(['success' => false, 'error' => "Kan formulierbestand niet vinden voor '$parentFormName'"]);
         exit;

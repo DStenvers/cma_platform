@@ -15,6 +15,8 @@
  * the admin-only tools catalog).
  */
 
+declare(strict_types=1);
+
 use App\Library\Response;
 use Cma\SecurityHelper;
 use Cma\Services\ReportsService;

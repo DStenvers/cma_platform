@@ -12,6 +12,8 @@
  * Returns JSON list data for the specified form.
  */
 
+declare(strict_types=1);
+
 use App\Library\Arr;
 use App\Library\Request;
 use App\Library\Response;
@@ -40,7 +42,7 @@ try {
     // bootstrap). Subform requests are checked against the parent form, which
     // is what checkFormRightsByName resolves for subform names too.
     if (!empty($formId) || !empty($formName)) {
-        if (SecurityHelper::currentUserFormRights((int)$formId, $formName) < SecurityHelper::ACCESS_READ) {
+        if (SecurityHelper::currentUserFormRights((int)$formId, (string) $formName) < SecurityHelper::ACCESS_READ) {
             http_response_code(403);
             echo json_encode(['success' => false, 'error' => 'Geen toegang tot dit formulier']);
             exit;
@@ -50,7 +52,7 @@ try {
     // Resolve form from formName if provided
     if (empty($formId) && !empty($formName)) {
         // Try to load JSON form definition (returns array)
-        $formDef = JsonFormLoader::load($formName);
+        $formDef = JsonFormLoader::load((string) $formName);
         if ($formDef) {
             // Get the raw JSON data for type checking
             $jsonData = $formDef['_json'] ?? null;
@@ -61,7 +63,7 @@ try {
                 $configFilters = [];
                 $filtersJson = Request::query('filters', '');
                 if ($filtersJson !== '') {
-                    $configFilters = json_decode($filtersJson, true);
+                    $configFilters = json_decode((string) $filtersJson, true);
                     if (!Arr::isArray($configFilters)) {
                         $configFilters = [];
                     }
@@ -78,9 +80,9 @@ try {
                             break;
                         }
                     }
-                    $result = ConfigFormService::getSubformListData($formName, $parentId, $subformIndex);
+                    $result = ConfigFormService::getSubformListData((string) $formName, $parentId, $subformIndex);
                 } else {
-                    $result = ConfigFormService::getListData($formName, $configFilters);
+                    $result = ConfigFormService::getListData((string) $formName, $configFilters);
                 }
                 $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
                 if ($json === false) {
@@ -112,9 +114,9 @@ try {
 
             // Handle subform requests for database-backed JSON forms
             if (!empty($subformName) && !empty($parentId)) {
-                $result = JsonFormService::getSubformListData($formName, $subformName, $parentId, $options);
+                $result = JsonFormService::getSubformListData((string) $formName, (string) $subformName, $parentId, $options);
             } else {
-                $result = JsonFormService::getListData($formName, $options);
+                $result = JsonFormService::getListData((string) $formName, $options);
             }
             $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             if ($json === false) {
@@ -156,7 +158,7 @@ try {
     }
 
     // Get list data for numeric form ID
-    $result = FormDataProvider::getListData($formId, $options);
+    $result = FormDataProvider::getListData((int) $formId, $options);
 
     $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     if ($json === false) {

@@ -7,6 +7,8 @@
  * Excluded from login check in bootstrap.inc, but environment-protected below
  */
 
+declare(strict_types=1);
+
 use App\Library\Application;
 use App\Library\Request;
 use Cma\SecurityHelper;
@@ -31,7 +33,7 @@ if ($ip === '' || $pattern === '') {
     exit;
 }
 
-$matches = SecurityHelper::ipMatchesPattern($ip, $pattern);
+$matches = SecurityHelper::ipMatchesPattern((string) $ip, (string) $pattern);
 
 echo json_encode([
     'success' => true,

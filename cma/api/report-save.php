@@ -12,6 +12,8 @@
  * - POST ?action=duplicate&id=ID - Duplicate a report
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 
 use App\Library\Arr;
@@ -40,7 +42,7 @@ $REPORT_API_JSON_INPUT = null;
 $jsonInput = null;
 if (Request::server('REQUEST_METHOD') === 'POST') {
     $rawBody = file_get_contents('php://input');
-    $jsonInput = json_decode($rawBody, true);
+    $jsonInput = json_decode((string) $rawBody, true);
     $REPORT_API_JSON_INPUT = $jsonInput;
 }
 
@@ -149,7 +151,7 @@ function handleLoad(string $userId): void
         exit;
     }
 
-    $definition = ReportStorage::load($reportId, $userId);
+    $definition = ReportStorage::load((string) $reportId, $userId);
 
     if ($definition === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
@@ -198,7 +200,7 @@ function handleDelete(string $userId): void
     }
 
     // Load report first to verify ownership
-    $report = ReportStorage::load($reportId, $userId);
+    $report = ReportStorage::load((string) $reportId, $userId);
     if ($report === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
         exit;
@@ -220,7 +222,7 @@ function handleDelete(string $userId): void
         }
     }
 
-    $result = ReportStorage::delete($reportId, $userId, $reportIsGlobal);
+    $result = ReportStorage::delete((string) $reportId, $userId, $reportIsGlobal);
 
     if ($result['success']) {
         Response::json([
@@ -260,7 +262,7 @@ function handleDuplicate(string $userId): void
         exit;
     }
 
-    $result = ReportStorage::duplicate($sourceId, $newName, $userId, $asGlobal);
+    $result = ReportStorage::duplicate((string) $sourceId, (string) $newName, $userId, $asGlobal);
 
     if ($result['success']) {
         Response::json([
@@ -300,7 +302,7 @@ function getDefinitionFromRequest(): ?array
     // Try POST parameter
     $definitionJson = Request::post('definition', '');
     if (!empty($definitionJson)) {
-        $definition = json_decode($definitionJson, true);
+        $definition = json_decode((string) $definitionJson, true);
         if (Arr::isArray($definition)) {
             return $definition;
         }

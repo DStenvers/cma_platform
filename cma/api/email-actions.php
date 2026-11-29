@@ -6,6 +6,8 @@
  * Admin-only access.
  */
 
+declare(strict_types=1);
+
 use App\Library\Request;
 use App\Library\Response;
 use Cma\SecurityHelper;

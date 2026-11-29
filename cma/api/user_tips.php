@@ -6,6 +6,8 @@
  * Stores dismissed tips in the SkipTips memo field in tblUsers.
  */
 
+declare(strict_types=1);
+
 use App\Library\Arr;
 use App\Library\Cookie;
 use App\Library\Database;
@@ -38,7 +40,7 @@ ensureSkipTipsColumn($conn);
 // Read JSON body once (php://input can only be read once)
 $jsonInput = null;
 if (Request::server('REQUEST_METHOD') === 'POST') {
-    $jsonInput = json_decode(file_get_contents('php://input'), true);
+    $jsonInput = json_decode((string) file_get_contents('php://input'), true);
 }
 
 // Get action from query string, form post, or JSON body

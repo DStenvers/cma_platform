@@ -13,6 +13,8 @@
  */
 
 // Start output buffering to capture any warnings/errors
+declare(strict_types=1);
+
 ob_start();
 
 require_once __DIR__ . '/../bootstrap.inc';
@@ -50,35 +52,35 @@ try {
             break;
 
         case 'getTables':
-            handleGetTables($databaseId);
+            handleGetTables((int) $databaseId);
             break;
 
         case 'getColumns':
-            handleGetColumns($databaseId, $tableName);
+            handleGetColumns((int) $databaseId, (string) $tableName);
             break;
 
         case 'getRelationships':
-            handleGetRelationships($databaseId, $tableName);
+            handleGetRelationships((int) $databaseId, (string) $tableName);
             break;
 
         case 'getTableSchema':
-            handleGetTableSchema($databaseId, $tableName);
+            handleGetTableSchema((int) $databaseId, (string) $tableName);
             break;
 
         case 'searchFields':
-            handleSearchFields($databaseId);
+            handleSearchFields((int) $databaseId);
             break;
 
         case 'getFormMetadata':
-            handleGetFormMetadata($databaseId, $tableName);
+            handleGetFormMetadata((int) $databaseId, (string) $tableName);
             break;
 
         case 'buildFieldCache':
-            handleBuildFieldCache($databaseId);
+            handleBuildFieldCache((int) $databaseId);
             break;
 
         case 'getFieldCache':
-            handleGetFieldCache($databaseId);
+            handleGetFieldCache((int) $databaseId);
             break;
 
         default:
@@ -317,7 +319,7 @@ function handleSearchFields(int $databaseId): void
         exit;
     }
 
-    $query = trim(Request::query('q', ''));
+    $query = trim((string) Request::query('q', ''));
     if (strlen($query) < 2) {
         Response::json(['success' => false, 'error' => 'Zoekterm moet minimaal 2 tekens zijn'], 400);
         exit;
@@ -330,7 +332,7 @@ function handleSearchFields(int $databaseId): void
         $fromCache = false;
 
         if (file_exists($cachePath)) {
-            $cacheData = json_decode(file_get_contents($cachePath), true);
+            $cacheData = json_decode((string) file_get_contents($cachePath), true);
             if ($cacheData && isset($cacheData['fields'])) {
                 $allFields = $cacheData['fields'];
                 $fromCache = true;
@@ -382,8 +384,8 @@ function handleSearchFields(int $databaseId): void
 
         // Sort by relevance (exact match first, then starts with, then contains)
         usort($results, function($a, $b) use ($queryLower) {
-            $aName = strtolower($a['field']);
-            $bName = strtolower($b['field']);
+            $aName = strtolower((string) $a['field']);
+            $bName = strtolower((string) $b['field']);
 
             // Exact match
             $aExact = ($aName === $queryLower) ? 0 : 1;
@@ -477,7 +479,7 @@ function getFormMetadataForDatabase(int $databaseId): array
 
         $files = glob($formsDir . '/*.json');
         foreach ($files as $file) {
-            $formDef = json_decode(file_get_contents($file), true);
+            $formDef = json_decode((string) file_get_contents($file), true);
             if (!$formDef) continue;
 
             // Check if form uses this database
@@ -514,17 +516,17 @@ function getFormMetadataForDatabase(int $databaseId): array
 
             // Add ID field
             if (!empty($idField)) {
-                $importantFields[] = strtolower($idField);
+                $importantFields[] = strtolower((string) $idField);
             }
 
             // Add detail field (main display field)
             if (!empty($detailField)) {
-                $importantFields[] = strtolower($detailField);
+                $importantFields[] = strtolower((string) $detailField);
             }
 
             // Add quick search fields
             if (!empty($quickSearchFields)) {
-                $searchFields = array_map('trim', explode(',', $quickSearchFields));
+                $searchFields = array_map('trim', explode(',', (string) $quickSearchFields));
                 foreach ($searchFields as $sf) {
                     if (!empty($sf)) {
                         $importantFields[] = strtolower($sf);
@@ -547,7 +549,7 @@ function getFormMetadataForDatabase(int $databaseId): array
 
                 // Also add required fields to important list
                 if (!empty($field['required'])) {
-                    $importantFields[] = strtolower($fieldName);
+                    $importantFields[] = strtolower((string) $fieldName);
                 }
             }
 
@@ -689,7 +691,7 @@ function handleGetFieldCache(int $databaseId): void
         return;
     }
 
-    $cacheData = json_decode(file_get_contents($cachePath), true);
+    $cacheData = json_decode((string) file_get_contents($cachePath), true);
 
     if (!$cacheData) {
         Response::json([

@@ -12,6 +12,8 @@
  * - POST ?action=delete                    - Delete item
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 require_once __DIR__ . '/../classes/ConfigLoader.php';
 
@@ -40,16 +42,16 @@ if (!in_array($configName, $allowedConfigs)) {
 
 switch ($action) {
     case 'list':
-        handleList($configName);
+        handleList((string) $configName);
         break;
 
     case 'get':
         $id = Request::query('id', '');
-        handleGet($configName, $id);
+        handleGet((string) $configName, $id);
         break;
 
     case 'schema':
-        handleSchema($configName);
+        handleSchema((string) $configName);
         break;
 
     default:
@@ -138,7 +140,7 @@ function handleSchema(string $configName): void
         return;
     }
 
-    $schema = json_decode(file_get_contents($schemaPath), true);
+    $schema = json_decode((string) file_get_contents($schemaPath), true);
     Response::json(['schema' => $schema]);
 }
 

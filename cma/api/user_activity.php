@@ -6,6 +6,8 @@
  * This is user-specific (not admin-only) - each user sees their own activity.
  */
 
+declare(strict_types=1);
+
 use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Request;
@@ -26,7 +28,7 @@ if (empty($userId) || !SecurityHelper::isLoggedIn()) {
     exit;
 }
 
-$limit = min(Request::queryInt('limit', 10), 20);
+$limit = min(Request::queryInt('limit', '10'), 20);
 
 try {
     // Build form title cache once (avoids N+1 query loading form defs in loop)

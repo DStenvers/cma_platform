@@ -14,6 +14,8 @@
  * and the tabs "Patronen" and "Blokkades"). Administrators and up.
  */
 
+declare(strict_types=1);
+
 use App\Library\HackBlocker;
 use App\Library\Llm;
 use App\Library\NotFoundAnalyzer;

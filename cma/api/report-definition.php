@@ -11,6 +11,8 @@
  * - GET ?action=get&id=ID - Get a single report definition
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 
 use App\Library\Arr;
@@ -38,7 +40,7 @@ if (!SecurityHelper::isDeveloper()) {
 $action = Request::query('action', '');
 if (empty($action) && Request::server('REQUEST_METHOD') === 'POST') {
     $rawBody = file_get_contents('php://input');
-    $jsonInput = json_decode($rawBody, true);
+    $jsonInput = json_decode((string) $rawBody, true);
     $action = $jsonInput['action'] ?? '';
 } else {
     $rawBody = null;
@@ -47,7 +49,7 @@ if (empty($action) && Request::server('REQUEST_METHOD') === 'POST') {
 
 switch ($action) {
     case 'update':
-        handleUpdate($jsonInput, $rawBody);
+        handleUpdate($jsonInput, $rawBody === false ? null : $rawBody);
         break;
 
     case 'download':
@@ -75,7 +77,7 @@ function handleUpdate(?array $jsonInput, ?string $rawBody): void
     }
     if ($jsonInput === null) {
         $rawBody = file_get_contents('php://input');
-        $jsonInput = json_decode($rawBody, true);
+        $jsonInput = json_decode((string) $rawBody, true);
     }
 
     if (!$jsonInput || !isset($jsonInput['id'])) {
@@ -88,7 +90,7 @@ function handleUpdate(?array $jsonInput, ?string $rawBody): void
 
     // Update SQL query if provided
     if (isset($jsonInput['query'])) {
-        $sql = trim($jsonInput['query']);
+        $sql = trim((string) $jsonInput['query']);
 
         // Security: only allow SELECT queries
         if (!empty($sql)) {
@@ -175,7 +177,7 @@ function handleGet(): void
         exit;
     }
 
-    $report = ReportsService::getById($reportId);
+    $report = ReportsService::getById((int) $reportId);
     if ($report === null) {
         Response::json(['success' => false, 'error' => 'Rapport niet gevonden'], 404);
         exit;

@@ -7,6 +7,8 @@
  * buildToolsTreeData() in tools_catalog.inc. Admin-only.
  */
 
+declare(strict_types=1);
+
 use App\Library\Response;
 use Cma\SecurityHelper;
 

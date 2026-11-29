@@ -11,6 +11,8 @@
  * - GET ?action=formats - Get available export formats
  */
 
+declare(strict_types=1);
+
 require_once __DIR__ . '/../bootstrap.inc';
 
 use App\Library\Arr;
@@ -84,7 +86,7 @@ function handleExport(string $format): void
     // If report ID is provided, load the definition
     if (empty($definition) && !empty($reportId)) {
         $userId = SecurityHelper::getCurrentUserId();
-        $definition = ReportStorage::load($reportId, $userId);
+        $definition = ReportStorage::load((string) $reportId, $userId);
 
         if ($definition === null) {
             Response::noCache();
@@ -211,7 +213,7 @@ function getDefinitionFromRequest(): ?array
     // Try POST parameter
     $definitionJson = Request::post('definition', '');
     if (!empty($definitionJson)) {
-        $definition = json_decode($definitionJson, true);
+        $definition = json_decode((string) $definitionJson, true);
         if (Arr::isArray($definition)) {
             return $definition;
         }
@@ -231,7 +233,7 @@ function getParameterValues(array $parameterDefinitions): array
     $runtimeValues = [];
     $runtimeJson = Request::post('parameterValues', '');
     if (!empty($runtimeJson)) {
-        $runtimeValues = json_decode($runtimeJson, true) ?? [];
+        $runtimeValues = json_decode((string) $runtimeJson, true) ?? [];
     }
 
     foreach ($parameterDefinitions as $param) {

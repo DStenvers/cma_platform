@@ -22,6 +22,7 @@ class StrictTypesTest extends TestCase
         'cma/classes/*.php',
         'cma/classes/Services/*.php',
         'cma/classes/Sql/*.php',
+        'cma/api/*.php',
         'src/helpers/*.php',
     ];
 
@@ -65,7 +66,7 @@ class StrictTypesTest extends TestCase
                 }
             }
         }
-        $this->assertTrue($aantal >= 15, 'de patronen vinden bestanden (' . $aantal . ')');
+        $this->assertTrue($aantal >= 100, 'de patronen vinden bestanden (' . $aantal . ')');
         $this->assertSame([], $zonder, 'zonder declare(strict_types=1) als eerste statement: ' . implode(', ', $zonder));
     }
 

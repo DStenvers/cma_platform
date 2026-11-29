@@ -10,6 +10,8 @@
  * Supports both numeric formId (legacy) and string form names (JSON forms).
  */
 
+declare(strict_types=1);
+
 use App\Library\Arr;
 use App\Library\Request;
 use App\Library\Response;
@@ -45,7 +47,7 @@ try {
     // Per-form authorization: subform data needs at least read access on the
     // (parent) form (parity with the form_api.php path; global login is
     // already enforced by bootstrap)
-    if (SecurityHelper::currentUserFormRights((int)$formId, $formName) < SecurityHelper::ACCESS_READ) {
+    if (SecurityHelper::currentUserFormRights((int)$formId, (string) $formName) < SecurityHelper::ACCESS_READ) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Geen toegang tot dit formulier']);
         exit;
@@ -54,7 +56,7 @@ try {
     // If form name is provided, check if it's a JSON config form
     if (!empty($formName)) {
         Logger::debug("form_subform: Request", ['formName' => $formName, 'parentId' => $parentId, 'subformIndex' => $subformIndex]);
-        $formDef = JsonFormLoader::load($formName);
+        $formDef = JsonFormLoader::load((string) $formName);
         Logger::debug("form_subform: formDef loaded", ['loaded' => $formDef ? 'yes' : 'no']);
         if ($formDef) {
             $isJson = ConfigFormService::isJsonConfigForm($formDef);
@@ -63,7 +65,7 @@ try {
         if ($formDef && ConfigFormService::isJsonConfigForm($formDef)) {
             // Use ConfigFormService for JSON config forms
             Logger::debug("form_subform: Using ConfigFormService::getSubformListData");
-            $result = ConfigFormService::getSubformListData($formName, $parentId, $subformIndex);
+            $result = ConfigFormService::getSubformListData((string) $formName, $parentId, $subformIndex);
             Logger::debug("form_subform: Result", ['result' => $result]);
             echo json_encode($result, JSON_UNESCAPED_UNICODE);
             exit;
@@ -113,7 +115,7 @@ try {
     // Column filters
     $filtersJson = Request::query('filters', '');
     if ($filtersJson !== '') {
-        $filters = json_decode($filtersJson, true);
+        $filters = json_decode((string) $filtersJson, true);
         if (Arr::isArray($filters)) {
             $options['filters'] = $filters;
         }
