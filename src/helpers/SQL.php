@@ -526,6 +526,19 @@ class SQL
         $dialect = self::dialect($connection);
         $isSQLServer = $dialect === self::DIALECT_SQLSERVER;
 
+        // Optional (SQL_UPDATE_SKIP_UNCHANGED): an UPDATE with plain values gets the check that the row really changes. The statement is written
+        // as Access SQL again and goes on through the rules below, so the dialect translation stays what it was.
+        if (preg_match('/^\s*UPDATE\b/i', $sql) && Settings::get('sql_update_skip_unchanged') && self::loadSqlProcessor()) {
+            try {
+                $model = \Cma\SqlProcessor::parseStatement($sql);
+                if ($model instanceof \Cma\Sql\SqlUpdate && \Cma\Sql\SqlOptimizer::skipUnchangedRows($model, $dialect)) {
+                    $sql = \Cma\SqlProcessor::render($model, self::DIALECT_ACCESS);
+                }
+            } catch (\Throwable $e) {
+                // not read: as it was
+            }
+        }
+
         // Optional: the SQL processor reads a SELECT and writes it in the dialect (SQL_PROCESSOR=processor). It falls back to the rules
         // below when it cannot read the statement, so a statement it does not understand is translated as it always was.
         if ($dialect !== self::DIALECT_ACCESS && self::sqlProcessorEnabled() && preg_match('/^\s*SELECT\b/i', $sql)) {
@@ -1316,9 +1329,12 @@ class SQL
     /** Is the SQL processor switched on for the dialect translation (Settings sql_processor = processor), and is it available? */
     private static function sqlProcessorEnabled(): bool
     {
-        if (Settings::get('sql_processor') !== 'processor') {
-            return false;
-        }
+        return Settings::get('sql_processor') === 'processor' && self::loadSqlProcessor();
+    }
+
+    /** Is Cma\SqlProcessor available (it lives in cma/classes; a site without the CMA bootstrap loads it from there)? */
+    private static function loadSqlProcessor(): bool
+    {
         if (!class_exists('\\Cma\\SqlProcessor', false)) {
             $file = dirname(__DIR__, 2) . '/cma/classes/SqlProcessor.php';
             if (!is_file($file)) {

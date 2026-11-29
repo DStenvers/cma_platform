@@ -336,9 +336,7 @@ final class SqlDesignerMapper
             if (preg_match('/^%([^%_]*)$/', $p, $m)) {
                 return self::base($t, (string) $left->name, 'ends', $m[1], '', 'text');
             }
-            if (preg_match('/^[^%_]*$/', $p)) {
-                return self::base($t, (string) $left->name, '=', $p, '', 'text');
-            }
+            // LIKE without a wildcard ignores case, = does not (SQLite, PostgreSQL): not the same condition, so it stays SQL
             return null;
         }
         if (!in_array($op, ['=', '<>', '<', '>', '<=', '>='], true)) {
@@ -383,7 +381,8 @@ final class SqlDesignerMapper
             case SqlExpr::NEG:
                 return $e->left->type === SqlExpr::NUMBER ? ['-' . $e->left->value, 'number'] : null;
             case SqlExpr::STRING:
-                return [(string) $e->value, 'text'];
+                // an empty value means "no filter" to the designer's builder, so `= ''` cannot be carried (it would silently disappear)
+                return $e->value === '' ? null : [(string) $e->value, 'text'];
             case SqlExpr::DATE:
                 // the designer keeps a date without a time
                 return strlen((string) $e->value) === 10 ? [(string) $e->value, 'date'] : null;

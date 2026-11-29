@@ -104,7 +104,8 @@ final class SqlRenderer
     }
 
     /** Convenience: render a statement in a dialect. */
-    public static function toSql(SqlSelect $s, string $dialect = SqlDialect::ACCESS): string
+    /** @param SqlSelect|SqlUpdate|SqlDelete $s */
+    public static function toSql($s, string $dialect = SqlDialect::ACCESS): string
     {
         return (new self($dialect))->render($s);
     }
@@ -115,13 +116,56 @@ final class SqlRenderer
         return $this->warnings;
     }
 
-    public function render(SqlSelect $s): string
+    /** @param SqlSelect|SqlUpdate|SqlDelete $s */
+    public function render($s): string
     {
+        if ($s instanceof SqlUpdate) {
+            return $this->renderUpdate($s);
+        }
+        if ($s instanceof SqlDelete) {
+            return $this->renderDelete($s);
+        }
         $sql = $this->renderCore($s);
         foreach ($s->unions as [$all, $next]) {
             $sql .= "\nUNION" . ($all ? ' ALL' : '') . "\n" . $this->renderCore($next);
         }
         return $sql;
+    }
+
+    private function renderUpdate(SqlUpdate $u): string
+    {
+        $d = $this->d;
+        if ($u->joins && $d !== SqlDialect::ACCESS && $d !== SqlDialect::SQLSERVER) {
+            throw new SqlParseException('UPDATE met een join kan niet voor ' . $d . ' worden geschreven.');
+        }
+        $sets = [];
+        foreach ($u->sets as [$col, $val]) {
+            // Access takes tbl.col as a target; the other dialects want the bare column name
+            $target = $d === SqlDialect::ACCESS ? $this->expr($col) : SqlDialect::quote($d, (string) $col->name);
+            $sets[] = $target . ' = ' . $this->expr($val);
+        }
+        if ($d === SqlDialect::SQLSERVER && $u->joins) {
+            $sql = 'UPDATE ' . $this->table($u->table) . ' SET ' . implode(', ', $sets) . ' FROM ' . $this->joinBlock($u->table, $u->joins, ' ');
+        } else {
+            $sql = 'UPDATE ' . ($u->joins ? $this->joinBlock($u->table, $u->joins, ' ') : $this->table($u->table)) . ' SET ' . implode(', ', $sets);
+        }
+        return $sql . ($u->where !== null ? ' WHERE ' . $this->expr($u->where) : '');
+    }
+
+    private function renderDelete(SqlDelete $x): string
+    {
+        $d = $this->d;
+        if ($x->joins && $d !== SqlDialect::ACCESS && $d !== SqlDialect::SQLSERVER) {
+            throw new SqlParseException('DELETE met een join kan niet voor ' . $d . ' worden geschreven.');
+        }
+        if ($d === SqlDialect::ACCESS && $x->joins) {
+            $sql = 'DELETE ' . SqlDialect::quote($d, $x->table->alias ?? $x->table->name) . '.* FROM ' . $this->joinBlock($x->table, $x->joins, ' ');
+        } elseif ($d === SqlDialect::SQLSERVER && $x->joins) {
+            $sql = 'DELETE ' . SqlDialect::quote($d, $x->table->alias ?? $x->table->name) . ' FROM ' . $this->joinBlock($x->table, $x->joins, ' ');
+        } else {
+            $sql = 'DELETE FROM ' . $this->table($x->table);
+        }
+        return $sql . ($x->where !== null ? ' WHERE ' . $this->expr($x->where) : '');
     }
 
     private function renderCore(SqlSelect $s): string

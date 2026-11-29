@@ -23,7 +23,7 @@ final class SqlSelectParser
     private const RESERVED = [
         'FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'LIMIT', 'OFFSET', 'UNION', 'INTERSECT', 'EXCEPT', 'INTO',
         'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'CROSS', 'OUTER', 'ON', 'AND', 'OR', 'NOT', 'AS', 'SELECT',
-        'ASC', 'DESC', 'BETWEEN', 'LIKE', 'ILIKE', 'IN', 'IS', 'WITH', 'FETCH', 'FOR',
+        'ASC', 'DESC', 'BETWEEN', 'LIKE', 'ILIKE', 'IN', 'IS', 'WITH', 'FETCH', 'FOR', 'SET',
     ];
 
     /** @var SqlToken[] */
@@ -48,13 +48,103 @@ final class SqlSelectParser
         }
         if ($p->peek()->type !== SqlToken::EOF) {
             $v = $p->peek()->value;
-            throw new SqlParseException(in_array(strtoupper($v), ['INTERSECT', 'EXCEPT'], true)
+            throw $p->err(in_array(strtoupper($v), ['INTERSECT', 'EXCEPT'], true)
                 ? strtoupper($v) . ' wordt niet ondersteund' : "Onverwachte tekst '" . $v . "' na de query");
         }
         return $select;
     }
 
+    /**
+     * Parse a SELECT, an UPDATE or a DELETE.
+     *
+     * @return SqlSelect|SqlUpdate|SqlDelete
+     * @throws SqlParseException
+     */
+    public static function parseStatement(string $sql, bool $ansiQuotes = false)
+    {
+        $p = new self(SqlTokenizer::tokenize($sql, $ansiQuotes));
+        if ($p->isWord('UPDATE')) {
+            $stmt = $p->parseUpdate();
+        } elseif ($p->isWord('DELETE')) {
+            $stmt = $p->parseDelete();
+        } else {
+            return self::parse($sql, $ansiQuotes);
+        }
+        if ($p->peek()->is(SqlToken::PUNCT, ';')) {
+            $p->i++;
+        }
+        if ($p->peek()->type !== SqlToken::EOF) {
+            throw $p->err("Onverwachte tekst '" . $p->peek()->value . "' na de opdracht");
+        }
+        return $stmt;
+    }
+
+    private function parseUpdate(): SqlUpdate
+    {
+        $this->expectWord('UPDATE');
+        [$base, $joins] = $this->parseFromExpr();
+        $u = new SqlUpdate($base);
+        $u->joins = $joins;
+        $this->expectWord('SET');
+        do {
+            $col = $this->parseColumnRef();
+            $tok = $this->next();
+            if (!($tok->type === SqlToken::OP && $tok->value === '=')) {
+                throw new SqlParseException("Verwacht '=' in de SET maar vond '" . $tok->value . "'", $tok->pos);
+            }
+            if ($this->valueMissing()) {
+                throw $this->err('Lege waarde: bij SET ' . $this->describe($col) . ' ontbreekt de nieuwe waarde.', 'empty_operand');
+            }
+            $u->sets[] = [$col, $this->parseExpr()];
+        } while ($this->acceptPunct(','));
+        if ($this->acceptWord('WHERE')) {
+            $u->where = $this->parseExpr();
+        }
+        return $u;
+    }
+
+    private function parseDelete(): SqlDelete
+    {
+        $this->expectWord('DELETE');
+        // DELETE * FROM t / DELETE t.* FROM t INNER JOIN ... (Access)
+        if ($this->peek()->is(SqlToken::OP, '*')) {
+            $this->i++;
+        } elseif (!$this->isWord('FROM')) {
+            $this->parseColumnRef();
+        }
+        $this->expectWord('FROM');
+        [$base, $joins] = $this->parseFromExpr();
+        $d = new SqlDelete($base);
+        $d->joins = $joins;
+        if ($this->acceptWord('WHERE')) {
+            $d->where = $this->parseExpr();
+        }
+        return $d;
+    }
+
     // ---------- token helpers ----------
+
+    /** An exception that carries the position of the token being looked at. */
+    private function err(string $message, string $reason = 'syntax'): SqlParseException
+    {
+        return new SqlParseException($message, $this->peek()->pos, $reason);
+    }
+
+    /** Is there nothing where a value should stand (the end, a closing bracket, a comma, or the next keyword)? */
+    private function valueMissing(): bool
+    {
+        $t = $this->peek();
+        if ($t->type === SqlToken::EOF || ($t->type === SqlToken::PUNCT && in_array($t->value, [')', ',', ';'], true))) {
+            return true;
+        }
+        return $t->type === SqlToken::WORD && in_array(strtoupper($t->value), ['AND', 'OR', 'ORDER', 'GROUP', 'HAVING', 'WHERE', 'LIMIT', 'UNION', 'FROM', 'SET', 'THEN', 'ELSE', 'END'], true);
+    }
+
+    /** The column a comparison belongs to, for the message ("kolom X"). */
+    private function describe(SqlExpr $l): string
+    {
+        return $l->type === SqlExpr::COLUMN ? ($l->table ? $l->table . '.' : '') . $l->name : 'de linkerkant';
+    }
 
     private function peek(int $ahead = 0): SqlToken
     {
@@ -87,7 +177,7 @@ final class SqlSelectParser
     private function expectWord(string $kw): void
     {
         if (!$this->acceptWord($kw)) {
-            throw new SqlParseException("Verwacht '" . $kw . "' maar vond '" . $this->peek()->value . "'");
+            throw $this->err("Verwacht '" . $kw . "' maar vond '" . $this->peek()->value . "'");
         }
     }
 
@@ -103,7 +193,7 @@ final class SqlSelectParser
     private function expectPunct(string $p): void
     {
         if (!$this->acceptPunct($p)) {
-            throw new SqlParseException("Verwacht '" . $p . "' maar vond '" . ($this->peek()->type === SqlToken::EOF ? 'het einde' : $this->peek()->value) . "'");
+            throw $this->err("Verwacht '" . $p . "' maar vond '" . ($this->peek()->type === SqlToken::EOF ? 'het einde' : $this->peek()->value) . "'");
         }
     }
 
@@ -143,7 +233,7 @@ final class SqlSelectParser
         if ($this->acceptWord('TOP')) {
             $n = $this->next();
             if ($n->type !== SqlToken::NUMBER || !ctype_digit($n->value)) {
-                throw new SqlParseException('Na TOP hoort een geheel getal');
+                throw $this->err('Na TOP hoort een geheel getal');
             }
             $s->top = (int) $n->value;
             $s->topPercent = $this->acceptWord('PERCENT');
@@ -204,7 +294,7 @@ final class SqlSelectParser
     {
         $n = $this->next();
         if ($n->type !== SqlToken::NUMBER || !ctype_digit($n->value)) {
-            throw new SqlParseException('Na ' . $what . ' hoort een geheel getal');
+            throw $this->err('Na ' . $what . ' hoort een geheel getal');
         }
         return (int) $n->value;
     }
@@ -230,7 +320,7 @@ final class SqlSelectParser
         if (in_array($n->type, [SqlToken::WORD, SqlToken::QIDENT, SqlToken::DQSTRING, SqlToken::STRING], true)) {
             return $n->value;
         }
-        throw new SqlParseException("Verwacht een naam na AS maar vond '" . $n->value . "'");
+        throw $this->err("Verwacht een naam na AS maar vond '" . $n->value . "'");
     }
 
     // ---------- FROM ----------
@@ -243,7 +333,7 @@ final class SqlSelectParser
             if ($this->acceptPunct(',')) {
                 [$tbl, $inner] = $this->parseFromPrimary();
                 if ($inner) {
-                    throw new SqlParseException('Een tabelgroep na een komma wordt niet ondersteund');
+                    throw $this->err('Een tabelgroep na een komma wordt niet ondersteund');
                 }
                 $j = new SqlJoin(SqlJoin::CROSS, $tbl);
                 $j->comma = true;
@@ -334,7 +424,7 @@ final class SqlSelectParser
         do {
             $n = $this->next();
             if ($n->type !== SqlToken::WORD && $n->type !== SqlToken::QIDENT && $n->type !== SqlToken::DQSTRING) {
-                throw new SqlParseException("Verwacht een naam maar vond '" . ($n->type === SqlToken::EOF ? 'het einde' : $n->value) . "'");
+                throw $this->err("Verwacht een naam maar vond '" . ($n->type === SqlToken::EOF ? 'het einde' : $n->value) . "'");
             }
             $parts[] = $n->value;
         } while ($this->peek()->is(SqlToken::PUNCT, '.') && $this->peek(1)->type !== SqlToken::EOF && ++$this->i);
@@ -384,6 +474,11 @@ final class SqlSelectParser
 
         if ($tok->type === SqlToken::OP && in_array($tok->value, ['=', '<>', '<', '>', '<=', '>='], true)) {
             $this->i++;
+            // `WHERE ID = ` (an empty PHP variable inlined): refused with the reason, since the statement would otherwise be cut short or,
+            // in a loose database, applied to a whole table
+            if ($this->valueMissing()) {
+                throw $this->err("Lege waarde: na '" . $tok->value . "' ontbreekt een waarde (" . $this->describe($l) . ').', 'empty_operand');
+            }
             return SqlExpr::binary($tok->value, $l, $this->parseAdditive());
         }
         if ($this->isWord('IS')) {
@@ -400,14 +495,23 @@ final class SqlSelectParser
             $not = true;
         }
         if ($this->acceptWord('LIKE') || $this->acceptWord('ILIKE')) {
+            if ($this->valueMissing()) {
+                throw $this->err('Lege waarde: na LIKE ontbreekt een patroon (' . $this->describe($l) . ').', 'empty_operand');
+            }
             return SqlExpr::binary($not ? 'NOT LIKE' : 'LIKE', $l, $this->parseAdditive());
         }
         if ($this->acceptWord('BETWEEN')) {
             $e = new SqlExpr(SqlExpr::BETWEEN);
             $e->left = $l;
             $e->not = $not;
+            if ($this->valueMissing()) {
+                throw $this->err('Lege waarde: na BETWEEN ontbreekt de ondergrens (' . $this->describe($l) . ').', 'empty_operand');
+            }
             $e->low = $this->parseAdditive();
             $this->expectWord('AND');
+            if ($this->valueMissing()) {
+                throw $this->err('Lege waarde: na BETWEEN ... AND ontbreekt de bovengrens (' . $this->describe($l) . ').', 'empty_operand');
+            }
             $e->high = $this->parseAdditive();
             return $e;
         }
@@ -416,6 +520,9 @@ final class SqlSelectParser
             $e->left = $l;
             $e->not = $not;
             $this->expectPunct('(');
+            if ($this->peek()->is(SqlToken::PUNCT, ')') || $this->peek()->is(SqlToken::PUNCT, ',')) {
+                throw $this->err('Lege lijst: IN () zonder waarden (' . $this->describe($l) . ').', 'empty_in_list');
+            }
             if ($this->isWord('SELECT')) {
                 $e->select = $this->parseSelect();
             } else {
@@ -520,7 +627,7 @@ final class SqlSelectParser
             case SqlToken::WORD:
                 return $this->parseWordExpr($tok);
         }
-        throw new SqlParseException("Onverwacht '" . ($tok->type === SqlToken::EOF ? 'einde van de query' : $tok->value) . "' in een uitdrukking");
+        throw $this->err("Onverwacht '" . ($tok->type === SqlToken::EOF ? 'einde van de query' : $tok->value) . "' in een uitdrukking");
     }
 
     private function parseWordExpr(SqlToken $tok): SqlExpr
@@ -561,7 +668,7 @@ final class SqlSelectParser
         // Left( and Right( are functions (Access); Left JOIN / Right JOIN are joins, which is told apart by the bracket
         $isFunctionCall = $this->peek(1)->is(SqlToken::PUNCT, '(');
         if ($this->isReserved($tok) && !($isFunctionCall && in_array($up, ['LEFT', 'RIGHT'], true))) {
-            throw new SqlParseException("Onverwacht '" . $tok->value . "' in een uitdrukking");
+            throw $this->err("Onverwacht '" . $tok->value . "' in een uitdrukking");
         }
         if ($isFunctionCall && $up === 'CAST') {
             // CAST(expr AS type): the type is kept as written (VARCHAR(10), DOUBLE PRECISION, ...)
@@ -644,7 +751,7 @@ final class SqlSelectParser
                 break;
             }
             if ($n->type !== SqlToken::WORD && $n->type !== SqlToken::QIDENT && $n->type !== SqlToken::DQSTRING) {
-                throw new SqlParseException("Verwacht een kolomnaam maar vond '" . $n->value . "'");
+                throw $this->err("Verwacht een kolomnaam maar vond '" . $n->value . "'");
             }
             $quoted = $quoted || $n->type !== SqlToken::WORD;
             $parts[] = $n->value;
@@ -658,7 +765,8 @@ final class SqlSelectParser
     public static function normalizeDate(string $raw): string
     {
         $raw = trim($raw);
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'm/d/Y H:i:s', 'm/d/Y H:i', 'm/d/Y'] as $fmt) {
+        // m/d/Y is what Access itself writes; d-m-Y (hyphens) is the Dutch form this platform's SQL uses (processSQL() turns it into ISO)
+        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'm/d/Y H:i:s', 'm/d/Y H:i', 'm/d/Y', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'] as $fmt) {
             $d = \DateTime::createFromFormat('!' . $fmt, $raw);
             $err = \DateTime::getLastErrors();
             if ($d !== false && (!$err || ($err['warning_count'] === 0 && $err['error_count'] === 0))) {

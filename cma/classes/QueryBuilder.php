@@ -7,6 +7,7 @@ require_once __DIR__ . '/SqlProcessor.php';
 use App\Library\Arr;
 use App\Library\Database;
 use App\Library\SQL;
+use Cma\Sql\SqlExpr;
 
 /**
  * Query Builder
@@ -158,6 +159,16 @@ class QueryBuilder
                 continue;
             }
 
+            // A field that is an expression (COUNT(*), IIf(...), a calculation): not a column name, so not quoted; it is checked and
+            // written out by the SQL processor, which accepts one expression and nothing else
+            if (!empty($field['expression'])) {
+                $exprSql = $this->expressionSql($fieldName);
+                if ($exprSql !== null) {
+                    $selectParts[] = $exprSql . ($alias !== '' ? ' AS ' . $this->quoteAlias($alias) : '');
+                }
+                continue;
+            }
+
             // Build qualified field name
             $qualifiedName = '';
             if (!empty($tableName)) {
@@ -178,6 +189,34 @@ class QueryBuilder
         }
 
         return $keyword . ' ' . implode(', ', $selectParts);
+    }
+
+    /**
+     * A user-given expression as Access SQL, or null when it is not exactly one plain expression. Parsed as `SELECT <expression>`: it has to
+     * come out as one column, without FROM, WHERE, UNION or a subquery, so nothing but an expression reaches the query.
+     */
+    private function expressionSql(string $text): ?string
+    {
+        $select = SqlProcessor::tryParse('SELECT ' . $text);
+        $ok = $select !== null && count($select->columns) === 1 && !$select->star && $select->from === null && $select->where === null
+            && !$select->groupBy && $select->having === null && !$select->orderBy && !$select->unions && $select->top === null
+            && $select->columns[0]->alias === null;
+        if ($ok) {
+            $col = $select->columns[0]->expr;
+            $col->walk(function (SqlExpr $e) use (&$ok) {
+                if ($e->select !== null) {
+                    $ok = false;
+                }
+            });
+            if ($ok) {
+                return (new \Cma\Sql\SqlRenderer(\Cma\Sql\SqlDialect::ACCESS))->expr($col);
+            }
+        }
+        $msg = "Ongeldige uitdrukking in een veld: '" . $text . "' (één uitdrukking, zonder subquery).";
+        if (!in_array($msg, $this->errors, true)) {
+            $this->errors[] = $msg;
+        }
+        return null;
     }
 
     /**
@@ -383,71 +422,119 @@ class QueryBuilder
      */
     private function buildWhereFromConditions(array $conditions): string
     {
-        $parts = [];
-
-        foreach ($conditions as $index => $cond) {
-            $operator = $cond['operator'] ?? '';
-            if (empty($operator)) {
-                continue;
-            }
-
-            $value = $this->substituteParameter($cond['value'] ?? '');
-            $value2 = $this->substituteParameter($cond['value2'] ?? '');
-
-            // Skip empty values (except for empty/notempty/today/thisweek/thismonth/yes/no operators)
-            $noValueOperators = ['empty', 'notempty', 'today', 'thisweek', 'thismonth', 'yes', 'no'];
-            if ($value === '' && !in_array($operator, $noValueOperators)) {
-                continue;
-            }
-
-            // Build qualified field name
-            $tableName = trim($cond['table'] ?? '');
-            $fieldName = trim($cond['field'] ?? '');
-
-            if (empty($fieldName)) {
-                continue;
-            }
-
-            $qualifiedName = '';
-            if (!empty($tableName)) {
-                $qualifiedName = $this->quoteIdentifier($tableName) . '.';
-            }
-            $qualifiedName .= $this->quoteIdentifier($fieldName);
-
-            // Get type category from condition or default to text
-            $typeCategory = $cond['typeCategory'] ?? 'text';
-
-            if (!$this->valuesAreValid($qualifiedName, $operator, $value, $value2, $typeCategory)) {
-                continue;
-            }
-
-            $conditionSql = $this->buildCondition($qualifiedName, $operator, $value, $value2, $typeCategory);
-            if (empty($conditionSql)) {
-                continue;
-            }
-
-            // Add brackets (prefix/suffix)
-            $prefix = $this->sanitizeBrackets($cond['prefix'] ?? '');
-            $suffix = $this->sanitizeBrackets($cond['suffix'] ?? '');
-            $conditionSql = $prefix . $conditionSql . $suffix;
-
-            // Add logic (AND/OR) for conditions after first
-            if (!empty($parts)) {
-                $logic = strtoupper($cond['logic'] ?? 'AND');
-                if (!in_array($logic, ['AND', 'OR'])) {
-                    $logic = 'AND';
-                }
-                $conditionSql = $logic . ' ' . $conditionSql;
-            }
-
-            $parts[] = $conditionSql;
+        // 1. every condition becomes a leaf: its SQL (null = skipped, e.g. an empty value) with its logic and its brackets
+        $leaves = [];
+        foreach ($conditions as $cond) {
+            $logic = strtoupper($cond['logic'] ?? 'AND');
+            $leaf = [
+                'sql' => null,
+                'logic' => in_array($logic, ['AND', 'OR'], true) ? $logic : 'AND',
+                'prefix' => $this->sanitizeBrackets($cond['prefix'] ?? ''),
+                'suffix' => $this->sanitizeBrackets($cond['suffix'] ?? ''),
+            ];
+            $leaf['sql'] = $this->conditionSql($cond);
+            $leaves[] = $leaf;
         }
 
-        if (empty($parts)) {
+        // 2. a skipped condition takes nothing with it that others depend on: its opening brackets and its AND/OR go to the next
+        // condition, its closing brackets to the previous one (a bracket pair around only that condition just disappears). Before, an
+        // unmatched bracket stayed behind and the SQL was invalid.
+        $out = [];
+        $pendingPrefix = '';
+        $pendingLogic = null;
+        foreach ($leaves as $leaf) {
+            $open = substr_count($leaf['prefix'], '(');
+            $close = substr_count($leaf['suffix'], ')');
+            if ($leaf['sql'] === null) {
+                $pair = min($open, $close);
+                $open -= $pair;
+                $close -= $pair;
+                if ($open > 0) {
+                    $pendingPrefix .= str_repeat('(', $open);
+                    $pendingLogic = $pendingLogic ?? $leaf['logic'];
+                }
+                if ($close > 0 && $out) {
+                    $out[count($out) - 1]['suffix'] .= str_repeat(')', $close);
+                }
+                continue;
+            }
+            if ($pendingLogic !== null) {
+                $leaf['logic'] = $pendingLogic;
+            }
+            $leaf['prefix'] = $pendingPrefix . $leaf['prefix'];
+            $pendingPrefix = '';
+            $pendingLogic = null;
+            $out[] = $leaf;
+        }
+        if (!$out) {
             return '';
         }
 
+        // 3. last safety net: brackets that still do not pair up are dropped
+        $depth = 0;
+        foreach ($out as $k => $leaf) {
+            $prefix = str_replace(' ', '', $leaf['prefix']);
+            $suffix = '';
+            $depth += strlen($prefix);
+            for ($n = substr_count($leaf['suffix'], ')'); $n > 0; $n--) {
+                if ($depth > 0) {
+                    $depth--;
+                    $suffix .= ')';
+                }
+            }
+            $out[$k]['prefix'] = $prefix;
+            $out[$k]['suffix'] = $suffix;
+        }
+        for ($k = count($out) - 1; $k >= 0 && $depth > 0; $k--) {
+            $drop = min($depth, strlen($out[$k]['prefix']));
+            $out[$k]['prefix'] = substr($out[$k]['prefix'], 0, strlen($out[$k]['prefix']) - $drop);
+            $depth -= $drop;
+        }
+
+        $parts = [];
+        foreach ($out as $k => $leaf) {
+            $parts[] = ($k > 0 ? $leaf['logic'] . ' ' : '') . $leaf['prefix'] . $leaf['sql'] . $leaf['suffix'];
+        }
         return 'WHERE ' . implode("\n", $parts);
+    }
+
+    /** The SQL of one condition of the conditions array, or null when it is to be skipped (no operator, no value, no field, invalid). */
+    private function conditionSql(array $cond): ?string
+    {
+        $operator = $cond['operator'] ?? '';
+        if (empty($operator)) {
+            return null;
+        }
+
+        $value = $this->substituteParameter($cond['value'] ?? '');
+        $value2 = $this->substituteParameter($cond['value2'] ?? '');
+
+        // Skip empty values (except for empty/notempty/today/thisweek/thismonth/yes/no operators)
+        $noValueOperators = ['empty', 'notempty', 'today', 'thisweek', 'thismonth', 'yes', 'no'];
+        if ($value === '' && !in_array($operator, $noValueOperators)) {
+            return null;
+        }
+
+        $tableName = trim($cond['table'] ?? '');
+        $fieldName = trim($cond['field'] ?? '');
+        if (empty($fieldName)) {
+            return null;
+        }
+
+        $qualifiedName = '';
+        if (!empty($tableName)) {
+            $qualifiedName = $this->quoteIdentifier($tableName) . '.';
+        }
+        $qualifiedName .= $this->quoteIdentifier($fieldName);
+
+        // Get type category from condition or default to text
+        $typeCategory = $cond['typeCategory'] ?? 'text';
+        if (!$this->valuesAreValid($qualifiedName, $operator, $value, $value2, $typeCategory)) {
+            return null;
+        }
+
+        $conditionSql = $this->buildCondition($qualifiedName, $operator, $value, $value2, $typeCategory);
+        return empty($conditionSql) ? null : $conditionSql;
     }
 
     /**
@@ -736,6 +823,18 @@ class QueryBuilder
         $fields = $this->definition['fields'] ?? [];
         foreach ($fields as $field) {
             if (!($field['visible'] ?? true)) {
+                continue;
+            }
+
+            // An expression field: an aggregate (COUNT(*), SUM(..)) is never grouped; any other calculation has to be (Access refuses a
+            // SELECT column that is neither aggregated nor grouped)
+            if (!empty($field['expression'])) {
+                $exprSql = $this->expressionSql(trim($field['field'] ?? ''));
+                $parsed = $exprSql === null ? null : SqlProcessor::tryParse('SELECT ' . trim($field['field']));
+                if ($exprSql !== null && $parsed !== null && !$parsed->columns[0]->expr->containsAggregate() && !isset($groupedFields['expr:' . strtolower($exprSql)])) {
+                    $groupParts[] = $exprSql;
+                    $groupedFields['expr:' . strtolower($exprSql)] = true;
+                }
                 continue;
             }
 

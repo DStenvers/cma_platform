@@ -31,6 +31,7 @@ require_once dirname(__DIR__) . '/classes/SqlParser.php';
 
 use Cma\QueryBuilder;
 use Cma\SqlParser;
+use Cma\SqlProcessor;
 
 class ReportSqlGenerationTest extends TestCase
 {
@@ -752,5 +753,86 @@ class ReportSqlGenerationTest extends TestCase
     {
         $eigen = 'SELECT "Naam" FROM "tblKlant" LIMIT 2';
         $this->assertSame($eigen, (new QueryBuilder(['mode' => 'sql', 'rawSql' => $eigen], $this->pdo))->toSql());
+    }
+
+    // ---------- 13. overgeslagen voorwaarden nemen hun haakjes en AND/OR niet mee in de war ----------
+
+    private function whereVan(array $conds): array
+    {
+        $b = new QueryBuilder(['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Naam')], 'conditions' => $conds], $this->pdo);
+        $sql = $b->toSql();
+        return [$sql, $this->kolom($this->pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC), 'Naam')];
+    }
+
+    public function testOvergeslagenEersteVoorwaardeVanEenHaakjesgroepLaatGeenLosseHaakjeAchter(): void
+    {
+        // (Plaats = '' OR Naam = 'Jansen' OR Naam = 'Bakker') AND Korting > 1: de eerste heeft een lege waarde en wordt overgeslagen
+        [$sql, $namen] = $this->whereVan([
+            $this->cond('tblKlant', 'Plaats', '=', '', '', 'text', 'AND', ['prefix' => '(']),
+            $this->cond('tblKlant', 'Naam', '=', 'Jansen', '', 'text', 'OR'),
+            $this->cond('tblKlant', 'Naam', '=', 'Bakker', '', 'text', 'OR', ['suffix' => ')']),
+            $this->cond('tblKlant', 'Korting', '>', '1', '', 'number', 'AND'),
+        ]);
+        $this->assertSame(substr_count($sql, '('), substr_count($sql, ')'), 'haakjes in evenwicht: ' . $sql);
+        $this->assertStringContainsString("WHERE ([tblKlant].[Naam] = 'Jansen' OR [tblKlant].[Naam] = 'Bakker') AND [tblKlant].[Korting] > 1", $sql, 'de groep begint nu bij de tweede voorwaarde, zonder losse OR');
+        $this->assertSame(['Bakker'], $namen);
+    }
+
+    public function testOvergeslagenLaatsteVoorwaardeVanEenGroepGeeftHetSluithaakjeAanDeVorige(): void
+    {
+        [$sql, $namen] = $this->whereVan([
+            $this->cond('tblKlant', 'Korting', '>', '1', '', 'number', 'AND'),
+            $this->cond('tblKlant', 'Naam', '=', 'Bakker', '', 'text', 'AND', ['prefix' => '(']),
+            $this->cond('tblKlant', 'Naam', '=', "O'Brien", '', 'text', 'OR'),
+            $this->cond('tblKlant', 'Plaats', '=', '', '', 'text', 'OR', ['suffix' => ')']),
+        ]);
+        $this->assertSame(substr_count($sql, '('), substr_count($sql, ')'), $sql);
+        $this->assertSame(["O'Brien", 'Bakker'], $namen);
+    }
+
+    public function testOvergeslagenVoorwaardeMetHaakjesAanBeideKantenVerdwijntMetHaakjes(): void
+    {
+        [$sql, $namen] = $this->whereVan([
+            $this->cond('tblKlant', 'Naam', '=', 'Jansen', '', 'text'),
+            $this->cond('tblKlant', 'Plaats', '=', '', '', 'text', 'AND', ['prefix' => '(', 'suffix' => ')']),
+            $this->cond('tblKlant', 'Naam', '=', 'Jansen', '', 'text', 'OR'),
+        ]);
+        $this->assertSame(substr_count($sql, '('), substr_count($sql, ')'), $sql);
+        $this->assertSame(['Jansen'], $namen);
+    }
+
+    public function testAlleenOvergeslagenVoorwaardenGeeftGeenWhere(): void
+    {
+        [$sql] = $this->whereVan([$this->cond('tblKlant', 'Plaats', '=', '', '', 'text', 'AND', ['prefix' => '(']), $this->cond('tblKlant', 'Naam', '=', '', '', 'text', 'OR', ['suffix' => ')'])]);
+        $this->assertStringNotContainsString('WHERE', $sql);
+    }
+
+    public function testBrokenHaakjesVanDeBrowserWordenGerepareerd(): void
+    {
+        [$sql] = $this->whereVan([
+            $this->cond('tblKlant', 'Naam', '=', 'Jansen', '', 'text', 'AND', ['prefix' => '((', 'suffix' => ')))']),
+            $this->cond('tblKlant', 'Naam', '=', 'Bakker', '', 'text', 'OR', ['prefix' => '(']),
+        ]);
+        $this->assertSame(substr_count($sql, '('), substr_count($sql, ')'), 'nooit meer haakjes open dan dicht: ' . $sql);
+    }
+
+    public function testDeOntwerperLaatEenLegeTekstwaardeInSqlModus(): void
+    {
+        $this->assertNull(SqlProcessor::toDesigner(SqlProcessor::parse("SELECT Naam FROM tblKlant WHERE Plaats = ''")), "= '' kan de designer niet dragen (lege waarde = geen filter)");
+        $this->assertNull(SqlProcessor::toDesigner(SqlProcessor::parse("SELECT Naam FROM tblKlant WHERE Plaats IN ('a', '')")));
+        $this->assertNull(SqlProcessor::toDesigner(SqlProcessor::parse("SELECT Naam FROM tblKlant WHERE Plaats LIKE 'abc'")), 'LIKE zonder wildcard is niet hetzelfde als =');
+        $this->assertNotNull(SqlProcessor::toDesigner(SqlProcessor::parse("SELECT Naam FROM tblKlant WHERE Plaats = 'a'")));
+    }
+
+    public function testUitdrukkingVeldenInDeBuilder(): void
+    {
+        $def = ['tables' => [['name' => 'tblKlant']], 'fields' => [$this->veld('tblKlant', 'Plaats'), ['table' => '', 'field' => 'Count(*)', 'alias' => 'n', 'expression' => true, 'visible' => true],
+            ['table' => '', 'field' => 'UCase(tblKlant.Plaats)', 'alias' => 'u', 'expression' => true, 'visible' => true]], 'grouping' => [['table' => 'tblKlant', 'field' => 'Plaats']]];
+        $b = new QueryBuilder($def, $this->pdo);
+        $sql = $b->toSql();
+        $this->assertSame([], $b->getErrors());
+        $this->assertStringContainsString('Count(*) AS [n]', $sql);
+        $this->assertStringContainsString('GROUP BY [tblKlant].[Plaats], UPPER([tblKlant].[Plaats])', $sql, 'een berekening die geen aggregaat is, wordt gegroepeerd; Count(*) niet');
+        $this->assertGreaterThan(0, count($this->pdo->query($sql)->fetchAll()));
     }
 }

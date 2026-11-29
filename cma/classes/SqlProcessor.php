@@ -21,12 +21,16 @@ require_once __DIR__ . '/Sql/SqlModel.php';
 require_once __DIR__ . '/Sql/SqlSelectParser.php';
 require_once __DIR__ . '/Sql/SqlRenderer.php';
 require_once __DIR__ . '/Sql/SqlDesignerMapper.php';
+require_once __DIR__ . '/Sql/SqlValidator.php';
+require_once __DIR__ . '/Sql/SqlOptimizer.php';
 
 use Cma\Sql\SqlDesignerMapper;
+use Cma\Sql\SqlOptimizer;
 use Cma\Sql\SqlParseException;
 use Cma\Sql\SqlRenderer;
 use Cma\Sql\SqlSelect;
 use Cma\Sql\SqlSelectParser;
+use Cma\Sql\SqlValidator;
 
 final class SqlProcessor
 {
@@ -38,6 +42,17 @@ final class SqlProcessor
     public static function parse(string $sql, ?string $dialect = null): SqlSelect
     {
         return SqlSelectParser::parse($sql, self::ansiQuotes($dialect));
+    }
+
+    /**
+     * Parse a SELECT, an UPDATE or a DELETE.
+     *
+     * @return SqlSelect|SqlUpdate|SqlDelete
+     * @throws SqlParseException
+     */
+    public static function parseStatement(string $sql, ?string $dialect = null)
+    {
+        return SqlSelectParser::parseStatement($sql, self::ansiQuotes($dialect));
     }
 
     /** Parse, or null when the SQL is not a SELECT this processor understands. */
@@ -56,7 +71,8 @@ final class SqlProcessor
         return $d === \Cma\Sql\SqlDialect::SQLITE || $d === \Cma\Sql\SqlDialect::POSTGRES;
     }
 
-    public static function render(SqlSelect $select, string $dialect = 'access'): string
+    /** @param SqlSelect|\Cma\Sql\SqlUpdate|\Cma\Sql\SqlDelete $select */
+    public static function render($select, string $dialect = 'access'): string
     {
         return SqlRenderer::toSql($select, $dialect);
     }
@@ -77,6 +93,33 @@ final class SqlProcessor
     public static function translate(string $sql, string $toDialect, ?string $fromDialect = null): string
     {
         return SqlRenderer::toSql(SqlSelectParser::parse($sql, self::ansiQuotes($fromDialect)), $toDialect);
+    }
+
+    /**
+     * Check a statement without running it: syntax (with the position), names and aliases, aggregates, GROUP BY, UNION, and what the dialect
+     * changes. With a PDO connection of that dialect the rendered statement is also prepared on it. See Sql/SqlValidator.php.
+     *
+     * @param \PDO|string|null $connection
+     * @param string|null      $from the dialect the text is written in, when that is not $dialect
+     * @return array{valid:bool, errors:array, warnings:array, tables:string[], sql:?string, dialect:string}
+     */
+    public static function validate(string $sql, string $dialect = 'access', $connection = null, ?string $from = null): array
+    {
+        return SqlValidator::validate($sql, $dialect, $connection, $from);
+    }
+
+    /**
+     * `UPDATE t SET a = 1 WHERE id = 5` becomes `... AND (a <> 1 OR a IS NULL)`: a row that already has the value is not written. Works on a
+     * copy. The statement is returned unchanged when that is not possible (a value that is not a plain value, or text SQL Server compares
+     * by collation). Note: the database then reports only the rows that changed as affected. See Sql/SqlOptimizer.php.
+     *
+     * @return \Cma\Sql\SqlUpdate
+     */
+    public static function skipUnchangedRows(\Cma\Sql\SqlUpdate $update, string $dialect = 'access'): \Cma\Sql\SqlUpdate
+    {
+        $copy = $update->copy();
+        SqlOptimizer::skipUnchangedRows($copy, $dialect);
+        return $copy;
     }
 
     public static function toDesigner(SqlSelect $select): ?array

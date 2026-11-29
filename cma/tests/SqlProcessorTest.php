@@ -181,7 +181,7 @@ class SqlProcessorTest extends TestCase
     {
         $gevallen = ['SELECT a FROM t INTERSECT SELECT b FROM u' => 'INTERSECT', 'SELECT a FROM t EXCEPT SELECT b FROM u' => 'EXCEPT', 'SELECT a INTO n FROM t' => 'INTO',
             'WITH x AS (SELECT 1) SELECT * FROM x' => 'SELECT', 'DELETE FROM t' => 'SELECT', '' => 'SELECT', 'SELECT a FROM' => 'naam', 'SELECT a FROM t WHERE' => 'uitdrukking',
-            'SELECT a FROM t WHERE a = )' => 'uitdrukking', 'SELECT a FROM t WHERE a = 1 EXTRA' => 'Onverwachte tekst'];
+            'SELECT a FROM t WHERE a = )' => 'Lege waarde', 'SELECT a FROM t WHERE a = 1 EXTRA' => 'Onverwachte tekst'];
         foreach ($gevallen as $sql => $woord) {
             $msg = null;
             try { SqlProcessor::parse($sql); } catch (SqlParseException $e) { $msg = $e->getMessage(); }

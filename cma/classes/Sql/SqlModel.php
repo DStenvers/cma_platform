@@ -356,6 +356,105 @@ final class SqlJoin
     }
 }
 
+/** UPDATE <table [joins]> SET col = value, ... [WHERE ...] */
+final class SqlUpdate
+{
+    public SqlTable $table;
+    /** @var SqlJoin[] (Access: UPDATE (a INNER JOIN b ON ..) SET ...) */
+    public array $joins = [];
+    /** @var array<int, array{0:SqlExpr,1:SqlExpr}> column, value */
+    public array $sets = [];
+    public ?SqlExpr $where = null;
+
+    public function __construct(SqlTable $table)
+    {
+        $this->table = $table;
+    }
+
+    public static function table(string $name): self
+    {
+        return new self(new SqlTable($name));
+    }
+
+    /** Add an assignment: set('Naam', 'x') or set('tbl.Naam', SqlExpr). */
+    public function set(string $column, $value): self
+    {
+        $this->sets[] = [SqlExpr::col($column), SqlExpr::value($value)];
+        return $this;
+    }
+
+    public function where(?SqlExpr $e): self
+    {
+        $this->where = $e;
+        return $this;
+    }
+
+    public function andWhere(SqlExpr $e): self
+    {
+        $this->where = SqlExpr::all($this->where, $e);
+        return $this;
+    }
+
+    public function copy(): self
+    {
+        return unserialize(serialize($this));
+    }
+
+    /** @return SqlTable[] */
+    public function tables(): array
+    {
+        $s = new SqlSelect();
+        $s->from = $this->table;
+        $s->joins = $this->joins;
+        return $s->tables();
+    }
+}
+
+/** DELETE [*] FROM <table [joins]> [WHERE ...] */
+final class SqlDelete
+{
+    public SqlTable $table;
+    /** @var SqlJoin[] */
+    public array $joins = [];
+    public ?SqlExpr $where = null;
+
+    public function __construct(SqlTable $table)
+    {
+        $this->table = $table;
+    }
+
+    public static function from(string $name): self
+    {
+        return new self(new SqlTable($name));
+    }
+
+    public function where(?SqlExpr $e): self
+    {
+        $this->where = $e;
+        return $this;
+    }
+
+    public function andWhere(SqlExpr $e): self
+    {
+        $this->where = SqlExpr::all($this->where, $e);
+        return $this;
+    }
+
+    public function copy(): self
+    {
+        return unserialize(serialize($this));
+    }
+
+    /** @return SqlTable[] */
+    public function tables(): array
+    {
+        $s = new SqlSelect();
+        $s->from = $this->table;
+        $s->joins = $this->joins;
+        return $s->tables();
+    }
+}
+
 final class SqlSelect
 {
     /** '' | 'DISTINCT' | 'DISTINCTROW' */

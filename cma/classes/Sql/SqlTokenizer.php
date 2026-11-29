@@ -14,6 +14,18 @@ namespace Cma\Sql;
 /** SQL that cannot be processed (syntax error, or a construct the processor does not support). */
 class SqlParseException extends \RuntimeException
 {
+    /** Where in the SQL text (character position, 0-based) the problem was found; null when not known. */
+    public ?int $position = null;
+
+    /** What kind of problem: 'syntax', 'empty_operand' (a comparison with nothing to compare to), 'empty_in_list' (`IN ()`). */
+    public string $reason = 'syntax';
+
+    public function __construct(string $message, ?int $position = null, string $reason = 'syntax')
+    {
+        parent::__construct($message);
+        $this->position = $position;
+        $this->reason = $reason;
+    }
 }
 
 final class SqlToken
@@ -80,7 +92,7 @@ final class SqlTokenizer
             if ($c === '/' && ($sql[$i + 1] ?? '') === '*') {
                 $e = strpos($sql, '*/', $i + 2);
                 if ($e === false) {
-                    throw new SqlParseException('Opmerking /* is niet afgesloten');
+                    throw new SqlParseException('Opmerking /* is niet afgesloten', $i);
                 }
                 $i = $e + 2;
                 continue;
@@ -110,7 +122,7 @@ final class SqlTokenizer
                 $j = $i + 1;
                 while (true) {
                     if ($j >= $n) {
-                        throw new SqlParseException('Naam tussen blokhaken is niet afgesloten');
+                        throw new SqlParseException('Naam tussen blokhaken is niet afgesloten', $i);
                     }
                     if ($sql[$j] === ']') {
                         if (($sql[$j + 1] ?? '') === ']') {
@@ -131,7 +143,7 @@ final class SqlTokenizer
             if ($c === '#') {
                 $e = strpos($sql, '#', $i + 1);
                 if ($e === false) {
-                    throw new SqlParseException('Datum tussen # is niet afgesloten');
+                    throw new SqlParseException('Datum tussen # is niet afgesloten', $i);
                 }
                 $tokens[] = new SqlToken(SqlToken::DATE, trim(substr($sql, $i + 1, $e - $i - 1)), $i);
                 $i = $e + 1;
@@ -179,7 +191,7 @@ final class SqlTokenizer
                 $i++;
                 continue;
             }
-            throw new SqlParseException("Onverwacht teken '" . $c . "' op positie " . $i);
+            throw new SqlParseException("Onverwacht teken '" . $c . "' op positie " . $i . ($c === '$' ? ' (een niet-ingevulde PHP-variabele?)' : ''), $i);
         }
         $tokens[] = new SqlToken(SqlToken::EOF, '', $n);
         return $tokens;
@@ -193,7 +205,7 @@ final class SqlTokenizer
         $j = $start + 1;
         while (true) {
             if ($j >= $n) {
-                throw new SqlParseException($error);
+                throw new SqlParseException($error, $start);
             }
             if ($sql[$j] === $q) {
                 if (($sql[$j + 1] ?? '') === $q) {
