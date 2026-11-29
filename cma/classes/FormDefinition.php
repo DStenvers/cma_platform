@@ -287,18 +287,6 @@ class FormDefinition
     }
 
     /**
-     * Get a value by Q_ constant (which are now column name strings)
-     *
-     * @param int|string $colKey Column key - Q_ constant (string column name) or legacy numeric index
-     * @param int $row Row index (default: 0)
-     * @return mixed
-     */
-    public function getByIndex(int|string $colKey, int $row = 0): mixed
-    {
-        return $this->data[$colKey][$row] ?? null;
-    }
-
-    /**
      * Get a value by actual database column name (case-insensitive)
      *
      * This bypasses the COLUMNS index mapping and accesses data directly
@@ -361,19 +349,6 @@ class FormDefinition
         return $this->data[$field->value][$row] ?? null;
     }
 
-    /**
-     * Check if a field value exists and is not empty (using enum)
-     *
-     * @param FormField $field The field enum case
-     * @param int $row Row index (default: 0)
-     * @return bool
-     */
-    public function hasField(FormField $field, int $row = 0): bool
-    {
-        $value = $this->field($field, $row);
-        return $value !== null && $value !== '';
-    }
-
     // =========================================================================
     // Convenience getters for common fields (form-level, typically row 0)
     // =========================================================================
@@ -396,11 +371,6 @@ class FormDefinition
     public function getAfterPostUrl(): ?string
     {
         return $this->get('afterPostUrl', 0);
-    }
-
-    public function getPreviewUrl(): ?string
-    {
-        return $this->get('previewUrl', 0);
     }
 
     public function getCachePrefix(): ?string
@@ -427,23 +397,9 @@ class FormDefinition
         return $this->getByDbColumn('FilterCaption', 0);
     }
 
-    public function getFilterDescription(): ?string
-    {
-        // JSON forms store filter description in filter.description
-        if ($this->jsonData !== null && !empty($this->jsonData['filter']['description'])) {
-            return $this->jsonData['filter']['description'];
-        }
-        return $this->get('filterDescription', 0);
-    }
-
     public function getQuickFields(): ?string
     {
         return $this->get('quickFields', 0);
-    }
-
-    public function getOnLoadJs(): ?string
-    {
-        return $this->get('onLoadJs', 0);
     }
 
     public function getDatabaseId(): ?int
@@ -497,11 +453,6 @@ class FormDefinition
     public function hasStoreLastModified(): bool
     {
         return (bool)$this->get('storeLastModified', 0);
-    }
-
-    public function hasNoSpamJs(): bool
-    {
-        return (bool)$this->get('noSpamJs', 0);
     }
 
     // =========================================================================
@@ -560,20 +511,9 @@ class FormDefinition
         return $this->getByDbColumn('NameQuery', 0);
     }
 
-    public function getRecurseField(): ?string
-    {
-        return $this->getByDbColumn('recurseField', 0);
-    }
-
     // =========================================================================
     // Control/field-level getters (per row)
     // =========================================================================
-
-    public function getControlId(int $row): ?int
-    {
-        $val = $this->get('controlId', $row);
-        return $val !== null ? (int)$val : null;
-    }
 
     public function getFieldName(int $row): ?string
     {
@@ -589,11 +529,6 @@ class FormDefinition
     public function getCaption(int $row): ?string
     {
         return $this->get('caption', $row);
-    }
-
-    public function getPostCaption(int $row): ?string
-    {
-        return $this->get('postCaption', $row);
     }
 
     public function isRequired(int $row): bool
@@ -617,24 +552,9 @@ class FormDefinition
         return $val !== null && $val !== '' ? (int)$val : null;
     }
 
-    public function getSourceTable(int $row): ?string
-    {
-        return $this->get('sourceTable', $row);
-    }
-
-    public function getSqlList(int $row): ?string
-    {
-        return $this->get('sqlList', $row);
-    }
-
     public function getImgPath(int $row): ?string
     {
         return $this->get('imgPath', $row);
-    }
-
-    public function getXmlSnippet(int $row): ?string
-    {
-        return $this->get('xmlSnippet', $row);
     }
 
     public function isBeheer(int $row): bool
@@ -746,16 +666,6 @@ class FormDefinition
     public function isJsonForm(): bool
     {
         return $this->isJsonForm;
-    }
-
-    /**
-     * Get the form identifier (name for JSON forms, ID for database forms)
-     *
-     * @return string|null
-     */
-    public function getFormIdentifier(): ?string
-    {
-        return $this->formIdentifier;
     }
 
     /**
@@ -1055,19 +965,6 @@ class FormDefinition
     }
 
     /**
-     * Get the order field name
-     *
-     * @return string|null The field name to order by
-     */
-    public function getOrderField(): ?string
-    {
-        if ($this->jsonData !== null && isset($this->jsonData['orderField'])) {
-            return $this->jsonData['orderField'];
-        }
-        return null;
-    }
-
-    /**
      * Get the active field name for tree view indicators
      *
      * Returns the field name that indicates active/inactive status.
@@ -1117,82 +1014,4 @@ class FormDefinition
         return \App\Library\Database::getConnection($connString);
     }
 
-    /**
-     * Get column type name for a field (for filtering/display)
-     *
-     * @param string $fieldName Field name
-     * @return string Type name: 'text', 'boolean', 'date', 'lookup', 'number'
-     */
-    public function getColumnType(string $fieldName): string
-    {
-        // Check JSON listColumns for explicit type
-        if ($this->jsonData !== null && !empty($this->jsonData['listColumns'])) {
-            foreach ($this->jsonData['listColumns'] as $col) {
-                if (($col['field'] ?? '') === $fieldName) {
-                    return $col['type'] ?? 'text';
-                }
-            }
-        }
-
-        // Find field in form definition
-        for ($i = 0; $i < $this->rowCount; $i++) {
-            if ($this->getFieldName($i) === $fieldName) {
-                $controlType = $this->getControlTypeId($i);
-
-                if ($controlType == FormControlHelper::TYPE_CHECKBOX) {
-                    return 'boolean';
-                } elseif ($this->isDateField($i)) {
-                    return 'date';
-                } elseif ($controlType == FormControlHelper::TYPE_COMBOBOX || $controlType == FormControlHelper::TYPE_USERLIST) {
-                    return 'lookup';
-                }
-
-                // Check if numeric based on schema
-                $schemaType = $this->getSchemaDataType($i);
-                if (in_array(strtolower($schemaType ?? ''), ['int', 'integer', 'bigint', 'smallint', 'tinyint', 'decimal', 'numeric', 'float', 'real', 'money'])) {
-                    return 'number';
-                }
-
-                break;
-            }
-        }
-
-        return 'text';
-    }
-
-    /**
-     * Get lookup configuration for a field (for combo/dropdown fields)
-     *
-     * @param string $fieldName Field name
-     * @return array|null Lookup config or null if not a lookup field
-     */
-    public function getFieldLookup(string $fieldName): ?array
-    {
-        // Check JSON listColumns for inline lookup
-        if ($this->jsonData !== null && !empty($this->jsonData['listColumns'])) {
-            foreach ($this->jsonData['listColumns'] as $col) {
-                if (($col['field'] ?? '') === $fieldName && isset($col['lookup'])) {
-                    return $col['lookup'];
-                }
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Find field row index by field name
-     *
-     * @param string $fieldName Field name to find
-     * @return int|null Row index or null if not found
-     */
-    public function findFieldRow(string $fieldName): ?int
-    {
-        for ($i = 0; $i < $this->rowCount; $i++) {
-            if ($this->getFieldName($i) === $fieldName) {
-                return $i;
-            }
-        }
-        return null;
-    }
 }
