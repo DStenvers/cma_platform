@@ -38,8 +38,22 @@ final class Llm
      * /dev/info renderer don't both pay the curl round-trip and
      * disagree on reachability if the second call times out.
      */
+    /** Testhaak: een andere Anthropic-URL (een lokale testserver); null = api.anthropic.com. */
+    private static ?string $anthropicUrl = null;
+
     private static ?array $modelsCache = null;
     private static bool $modelsCacheSet = false;
+
+    /** Alleen voor tests: stuurt de Anthropic-aanroepen naar een andere URL (null = de echte). */
+    public static function useAnthropicUrl(?string $url): void
+    {
+        self::$anthropicUrl = $url;
+    }
+
+    private static function anthropicUrl(): string
+    {
+        return self::$anthropicUrl ?? 'https://api.anthropic.com/v1/messages';
+    }
 
     /** Returns the configured base URL (no trailing slash, no /api/* suffix). */
     public static function baseUrl(): ?string
@@ -80,8 +94,9 @@ final class Llm
             if (str_contains($host, 'openai.com'))    { return 'openai'; }
             return 'ollama';
         }
-        // No LLM_URL, but a key is configured somewhere → hosted.
-        if (self::apiKey() !== '') {
+        // No LLM_URL, but a key is configured somewhere → hosted. Look at the settings themselves: apiKey() asks provider() which key
+        // belongs to the active provider, so calling it from here recursed forever (OCR_VISION_KEY set, nothing else).
+        if ((string) Settings::get('llm_key') !== '' || (string) Settings::get('ocr_vision_key') !== '') {
             return (string) Settings::get('ocr_vision_provider') === 'openai'
                 ? 'openai' : 'anthropic';
         }
@@ -404,15 +419,15 @@ final class Llm
             // Even with no Ollama model resolved, the Anthropic fallback can still rescue us.
             $fbKey = self::anthropicFallbackKey();
             if ($primary === 'ollama' && $fbKey !== '') {
-                return self::generateAnthropicFallback($systemPrompt, $userText, $maxTokens, $fbKey, 'no model resolved for ollama');
+                return self::generateAnthropicFallback($systemPrompt, $userText, $maxTokens, $fbKey, 'no model resolved for ollama', $userLabel);
             }
             return ['ok' => false, 'text' => '', 'model' => '', 'error' => 'no model configured', 'diag' => ['provider' => $primary]];
         }
 
         $result = match ($primary) {
-            'anthropic' => self::generateAnthropic($systemPrompt, $userText, $model, $maxTokens),
-            'openai'    => self::generateOpenAi($systemPrompt, $userText, $model, $maxTokens),
-            default     => self::generateOllama($systemPrompt, $userText, $model, $jsonSchema, $maxTokens),
+            'anthropic' => self::generateAnthropic($systemPrompt, $userText, $model, $maxTokens, $userLabel),
+            'openai'    => self::generateOpenAi($systemPrompt, $userText, $model, $maxTokens, $userLabel),
+            default     => self::generateOllama($systemPrompt, $userText, $model, $jsonSchema, $maxTokens, $userLabel),
         };
 
         // Local-LLM safety net: zodra de lokale server faalt — om
@@ -434,7 +449,7 @@ final class Llm
         if (!$result['ok'] && $localPrimary) {
             $fbKey = self::anthropicFallbackKey();
             if ($fbKey !== '') {
-                return self::generateAnthropicFallback($systemPrompt, $userText, $maxTokens, $fbKey, (string)$result['error']);
+                return self::generateAnthropicFallback($systemPrompt, $userText, $maxTokens, $fbKey, (string)$result['error'], $userLabel);
             }
         }
 
@@ -508,7 +523,7 @@ final class Llm
                               'image_url' => ['url' => 'data:image/jpeg;base64,' . $b64]];
             }
             if ($provider === 'anthropic') {
-                $url = 'https://api.anthropic.com/v1/messages';
+                $url = self::anthropicUrl();
                 $headers[] = 'x-api-key: ' . $key;
                 $headers[] = 'anthropic-version: 2023-06-01';
                 $blocks = [['type' => 'text', 'text' => $userText]];
@@ -607,17 +622,17 @@ final class Llm
         return (bool)preg_match('/\bHTTP 0\b/', $errorMessage);
     }
 
-    private static function generateAnthropicFallback(string $systemPrompt, string $userText, int $maxTokens, string $apiKey, string $reason): array
+    private static function generateAnthropicFallback(string $systemPrompt, string $userText, int $maxTokens, string $apiKey, string $reason, ?string $userLabel = null): array
     {
         $model = (string) Settings::get('llm_fallback_model');
         error_log('[Llm] Ollama unreachable — falling back to Anthropic (' . $model . '). Reason: ' . $reason);
-        $result = self::generateAnthropicRaw($systemPrompt, $userText, $model, $maxTokens, $apiKey);
+        $result = self::generateAnthropicRaw($systemPrompt, $userText, $model, $maxTokens, $apiKey, $userLabel);
         $result['diag']['fallback_from']   = 'ollama';
         $result['diag']['fallback_reason'] = $reason;
         return $result;
     }
 
-    private static function generateOllama(string $systemPrompt, string $userText, string $model, ?array $schema, int $maxTokens): array
+    private static function generateOllama(string $systemPrompt, string $userText, string $model, ?array $schema, int $maxTokens, ?string $userLabel = null): array
     {
         $url = self::generateUrl();
         if ($url === null) {
@@ -664,16 +679,16 @@ final class Llm
         return ['ok' => $text !== '', 'text' => $text, 'model' => $model, 'error' => '', 'diag' => $diag];
     }
 
-    private static function generateAnthropic(string $systemPrompt, string $userText, string $model, int $maxTokens): array
+    private static function generateAnthropic(string $systemPrompt, string $userText, string $model, int $maxTokens, ?string $userLabel = null): array
     {
         $key = self::apiKey();
         if ($key === '') {
             return ['ok' => false, 'text' => '', 'model' => $model, 'error' => 'LLM_KEY (or OCR_VISION_KEY) not set', 'diag' => []];
         }
-        return self::generateAnthropicRaw($systemPrompt, $userText, $model, $maxTokens, $key);
+        return self::generateAnthropicRaw($systemPrompt, $userText, $model, $maxTokens, $key, $userLabel);
     }
 
-    private static function generateAnthropicRaw(string $systemPrompt, string $userText, string $model, int $maxTokens, string $apiKey): array
+    private static function generateAnthropicRaw(string $systemPrompt, string $userText, string $model, int $maxTokens, string $apiKey, ?string $userLabel = null): array
     {
         $payload = [
             'model'      => $model,
@@ -685,7 +700,7 @@ final class Llm
             ]],
             'temperature' => 0.1,
         ];
-        [$body, $http, $err] = self::curlPost('https://api.anthropic.com/v1/messages', $payload, [
+        [$body, $http, $err] = self::curlPost(self::anthropicUrl(), $payload, [
             'x-api-key: ' . $apiKey,
             'anthropic-version: 2023-06-01',
             'content-type: application/json',
@@ -723,7 +738,7 @@ final class Llm
         return ['ok' => $text !== '', 'text' => $text, 'model' => $model, 'error' => '', 'diag' => $diag];
     }
 
-    private static function generateOpenAi(string $systemPrompt, string $userText, string $model, int $maxTokens): array
+    private static function generateOpenAi(string $systemPrompt, string $userText, string $model, int $maxTokens, ?string $userLabel = null): array
     {
         $key = self::apiKey();
         // LM Studio (and llama.cpp's server, and Ollama in OpenAI-compat

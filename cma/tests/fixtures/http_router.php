@@ -81,7 +81,16 @@ if ($path === '/echo') {
             'rommel',
         ]]);
     }
-} elseif ($path === '/ollama/api/generate') {
+} elseif ($path === '/ollama-stuk/api/tags') {
+    http_response_code(500);
+    echo 'boem';
+} elseif ($path === '/ollama-leeg/api/tags') {
+    $json(['models' => []]);
+} elseif ($path === '/ollama-kapot/api/tags') {
+    echo 'geen json';
+} elseif ($path === '/ollama/api/chat') {
+    $json(['message' => ['content' => 'zie een kat (' . count((json_decode($body, true)['messages'][1]['images'] ?? [])) . ' afbeelding)']]);
+} elseif ($path === '/ollama/api/generate' || $path === '/ollama-stuk/api/generate' || $path === '/ollama-leeg/api/generate') {
     $req = json_decode($body, true) ?: [];
     $prompt = (string) ($req['prompt'] ?? '');
     if (strpos($prompt, 'SCENARIO-500') !== false) {
@@ -98,7 +107,8 @@ if ($path === '/echo') {
     }
 } elseif ($path === '/v1/chat/completions') {
     $req = json_decode($body, true) ?: [];
-    $user = (string) (($req['messages'][1]['content'] ?? ''));
+    $c = $req['messages'][1]['content'] ?? '';
+    $user = is_array($c) ? json_encode($c) : (string) $c;
     if (strpos($user, 'SCENARIO-401') !== false) {
         $json(['error' => ['message' => 'Incorrect API key provided']], 401);
     } elseif (strpos($user, 'SCENARIO-FOUTTEKST') !== false) {
@@ -110,7 +120,8 @@ if ($path === '/echo') {
     }
 } elseif ($path === '/anthropic/v1/messages') {
     $req = json_decode($body, true) ?: [];
-    $user = (string) ($req['messages'][0]['content'] ?? '');
+    $c = $req['messages'][0]['content'] ?? '';
+    $user = is_array($c) ? json_encode($c) : (string) $c;
     if (strpos($user, 'SCENARIO-FOUT') !== false) {
         $json(['error' => ['message' => 'overloaded']]);
     } elseif (strpos($user, 'SCENARIO-LANG') !== false) {
