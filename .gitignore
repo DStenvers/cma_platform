@@ -1,4 +1,3 @@
-/vendor/
 /cma/node_modules/
 /cma/cypress/screenshots/
 /cma/cypress/videos/
@@ -28,3 +27,4 @@ Thumbs.db
 
 # Cypress credentials: per developer, never in the package
 /cma/cypress.env.json
+/vendor
