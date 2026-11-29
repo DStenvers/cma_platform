@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 use PDO;
@@ -396,7 +398,7 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
             if (is_string($offset)) {
                 $lower = strtolower($offset);
                 foreach ($this->current_row as $key => $value) {
-                    if (strtolower($key) === $lower) {
+                    if (strtolower((string) $key) === $lower) {
                         return $value;
                     }
                 }
@@ -519,7 +521,7 @@ class CaseArray extends \ArrayObject
     public function __construct(array $data) {
         parent::__construct($data, \ArrayObject::ARRAY_AS_PROPS);
         foreach ($data as $k => $v) {
-            $this->lowerMap[strtolower($k)] = $k;
+            $this->lowerMap[strtolower((string) $k)] = $k;
         }
     }
 
@@ -536,12 +538,12 @@ class CaseArray extends \ArrayObject
             $values = array_values($this->getArrayCopy());
             return $values[(int) $offset] ?? null;
         }
-        $real = $this->lowerMap[strtolower($offset)] ?? null;
+        $real = $this->lowerMap[strtolower((string) $offset)] ?? null;
         return $real !== null ? parent::offsetGet($real) : null;
     }
 
     public function offsetExists(mixed $offset): bool {
-        if (parent::offsetExists($offset) || isset($this->lowerMap[strtolower($offset)])) {
+        if (parent::offsetExists($offset) || isset($this->lowerMap[strtolower((string) $offset)])) {
             return true;
         }
         return (is_int($offset) || (is_string($offset) && ctype_digit($offset)))

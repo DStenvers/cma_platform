@@ -28,6 +28,21 @@ class StrictTypesTest extends TestCase
         'src/helpers/Settings.php',
         'src/helpers/Str.php',
         'src/helpers/Arr.php',
+        'src/helpers/ColumnMajorArray.php',
+        'src/helpers/DatabaseException.php',
+        'src/helpers/Date.php',
+        'src/helpers/Encryption.php',
+        'src/helpers/EnvFile.php',
+        'src/helpers/FormControls.php',
+        'src/helpers/Hilight.php',
+        'src/helpers/Html.php',
+        'src/helpers/JsonSchema.php',
+        'src/helpers/RecordSet.php',
+        'src/helpers/Regexp.php',
+        'src/helpers/Request.php',
+        'src/helpers/Server.php',
+        'src/helpers/Table.php',
+        'src/helpers/Upload.php',
     ];
 
     /** Bewust niet strikt, met reden. */
@@ -82,6 +97,17 @@ class StrictTypesTest extends TestCase
         $this->assertSame('d', Arr::field([1, 2, 3], 'x', 'd'));
         $rs = new \ArrayObject([0 => 'x', 'Veld' => 'y']);
         $this->assertSame('y', Arr::field($rs, 'veld'));
+    }
+
+    public function testEenRecordSetRijMetNumeriekeSleutelsBlijftWerken(): void
+    {
+        // CaseArray zet de sleutels om naar kleine letters; een numerieke sleutel (kolomindex) is een int en moet eerst string worden
+        class_exists(\App\Library\RecordSet::class);   // CaseArray staat in hetzelfde bestand
+        $rij = new \App\Library\CaseArray(['Naam' => 'a', 0 => 'x']);
+        $this->assertSame('a', $rij['NAAM']);
+        $this->assertSame('x', $rij[0]);
+        $this->assertTrue(isset($rij['naam']));
+        $this->assertTrue(isset($rij[0]));
     }
 
     public function testEenNullUitEenRegexFoutWordtGeenTypeError(): void
