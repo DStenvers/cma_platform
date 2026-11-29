@@ -59,7 +59,12 @@ class RowRenderSnapshotTest extends TestCase
             file_put_contents($pad, $json);
             return;
         }
-        $this->assertSame((string) file_get_contents($pad), $json, "snapshot $naam is veranderd (UPDATE_SNAPSHOTS=1 om bewust bij te werken)");
+        $verwacht = (string) file_get_contents($pad);
+        if ($verwacht !== $json) {
+            $actueel = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'snapshot_actueel_' . $naam . '.json';
+            file_put_contents($actueel, $json);   // om te vergelijken: diff <snapshot> <dit bestand>
+            $this->assertTrue(false, "snapshot $naam is veranderd (UPDATE_SNAPSHOTS=1 om bewust bij te werken; de nieuwe uitvoer staat in $actueel)");
+        }
     }
 
     private function velden(): array
