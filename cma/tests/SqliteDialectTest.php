@@ -203,7 +203,7 @@ class SqliteDialectTest extends TestCase
         // Anders zou de tekst 'LIMIT 9' in een zoekterm de echte begrenzing wegnemen.
         $conn = $this->tweeRijen();
         $vertaald = SQL::processSQL($conn, "SELECT TOP 1 naam FROM t WHERE naam = 'met LIMIT 9 erin'");
-        $this->assertStringContainsString("'met LIMIT 9 erin' LIMIT 1", $vertaald);
+        $this->assertTrue(preg_match("/'met LIMIT 9 erin'\\s+LIMIT 1\\s*\$/", $vertaald) === 1, $vertaald);
         $this->assertEquals([], $conn->query($vertaald)->fetchAll(\PDO::FETCH_ASSOC));
     }
 

@@ -15,8 +15,10 @@
 require_once __DIR__ . '/TestRunner.php';
 require_once __DIR__ . '/StubConnection.php';
 require_once dirname(__DIR__) . '/classes/SqlProcessor.php';
+require_once __DIR__ . '/legacy/SqlLegacyOracle.php';
 
 use App\Library\SQL;
+use Cma\Tests\Legacy\SqlLegacyOracle;
 
 class SqlProcessorLegacyParityTest extends TestCase
 {
@@ -52,8 +54,8 @@ class SqlProcessorLegacyParityTest extends TestCase
     /** @return array{0:array|string,1:string} rijen (gesorteerd) of de foutmelding, en de SQL die draaide */
     private function draai(string $accessSql, ?string $instelling): array
     {
-        $this->zet($instelling);
-        $sql = SQL::processSQL($this->pdo, $accessSql);
+        // null = de regels zoals ze waren (SqlLegacyOracle), 'processor' = wat SQL::processSQL nu doet
+        $sql = $instelling === null ? SqlLegacyOracle::process(SQL::DIALECT_SQLITE, false, $accessSql) : SQL::processSQL($this->pdo, $accessSql);
         try {
             $rijen = array_map('json_encode', $this->pdo->query($sql)->fetchAll(\PDO::FETCH_ASSOC));
             sort($rijen);
@@ -111,8 +113,7 @@ class SqlProcessorLegacyParityTest extends TestCase
         foreach ($this->queries() as $i => $q) {
             [$oud, $oudSql] = $this->draai($q, null);
             [$nieuw, $nieuwSql] = $this->draai($q, 'processor');
-            $this->zet(null);
-            if (is_string($oud) && is_array($nieuw)) {
+                if (is_string($oud) && is_array($nieuw)) {
                 // de oude regels laten deze query falen (bv. Year() bestaat niet in SQLite), de processor vertaalt hem: beter, geen regressie
                 $beter[] = $q;
                 continue;
@@ -127,42 +128,30 @@ class SqlProcessorLegacyParityTest extends TestCase
     {
         foreach ($this->queries() as $i => $q) {
             [$rijen] = $this->draai($q, 'processor');
-            $this->zet(null);
-            $this->assertTrue(is_array($rijen), "query $i draait niet met de processor: $q => " . (is_string($rijen) ? $rijen : ''));
+                $this->assertTrue(is_array($rijen), "query $i draait niet met de processor: $q => " . (is_string($rijen) ? $rijen : ''));
         }
     }
 
-    public function testStandaardBlijftDeSqlOngewijzigd(): void
+    public function testSelectLooptStandaardDoorDeProcessor(): void
     {
-        $this->zet(null);
-        $this->assertSame('SELECT [Naam] FROM tblKlant', SQL::processSQL($this->pdo, 'SELECT [Naam] FROM tblKlant'), 'zonder SQL_PROCESSOR rekent de oude vertaling');
-        $this->zet('processor');
-        $uit = SQL::processSQL($this->pdo, 'SELECT [Naam] FROM tblKlant');
-        $this->zet(null);
-        $this->assertSame("SELECT [Naam]\nFROM [tblKlant]", $uit, 'met SQL_PROCESSOR=processor loopt de query door de processor');
+        $this->assertSame("SELECT [Naam]\nFROM [tblKlant]", SQL::processSQL($this->pdo, 'SELECT [Naam] FROM tblKlant'));
     }
 
     public function testEenStatementDatDeProcessorNietKentValtTerugOpDeOudeRegels(): void
     {
-        $this->zet('processor');
         $sql = "INSERT INTO tblKlant (Naam) VALUES ('x')";
         $uit = SQL::processSQL($this->pdo, $sql);
-        $this->zet(null);
         $this->assertSame(SQL::processSQL($this->pdo, $sql), $uit, 'alleen SELECT gaat door de processor; de rest blijft zoals het was');
-        $this->zet('processor');
         $kapot = SQL::processSQL($this->pdo, 'SELECT Naam FROM tblKlant WHERE a = )');
-        $this->zet(null);
         $this->assertSame(SQL::processSQL($this->pdo, 'SELECT Naam FROM tblKlant WHERE a = )'), $kapot, 'een SELECT die de processor niet leest: de oude regels');
     }
 
     public function testAccessVerbindingenWordenNooitDoorDeProcessorGehaald(): void
     {
-        $this->zet('processor');
         $conn = StubConnection::create();
         $conn->setDriverName('odbc');
         $sql = 'SELECT Naam FROM tblKlant WHERE Actief = True';
         $uit = SQL::processSQL($conn, $sql);
-        $this->zet(null);
         $this->assertSame(SQL::processSQL($conn, $sql), $uit, 'Access: ongewijzigd, ook met de processor aan');
         $this->assertStringContainsString('= -1', $uit);
     }

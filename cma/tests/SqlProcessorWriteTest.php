@@ -374,14 +374,10 @@ class SqlProcessorWriteTest extends TestCase
         $v === null ? putenv('SQL_UPDATE_SKIP_UNCHANGED') : putenv('SQL_UPDATE_SKIP_UNCHANGED=' . $v);
     }
 
-    public function testProcessSqlVoegtDeControleToeAlsDeInstellingAanStaat(): void
+    public function testProcessSqlVoegtAltijdDeControleToe(): void
     {
         $conn = StubConnection::create();
         $conn->setDriverName('odbc');
-        $this->zetSkip(null);
-        $uit = SQL::processSQL($conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 5');
-        $this->assertStringNotContainsString('IS NULL', $uit, 'standaard: ongewijzigd');
-        $this->zetSkip('true');
         $uit = SQL::processSQL($conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 5');
         $select = SQL::processSQL($conn, 'SELECT a FROM t WHERE a = 1');
         $kapot = SQL::processSQL($conn, 'UPDATE tblKlant SET Actief = WHERE ID = 5');

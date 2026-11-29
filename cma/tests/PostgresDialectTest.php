@@ -19,9 +19,8 @@ class PostgresDialectTest extends TestCase
 {
     private function pg(string $sql): string
     {
-        $conn = StubConnection::create();
-        $conn->setDriverName('pgsql');
-        return SQL::processSQL($conn, $sql);
+        // De regels zelf (SqlTranslator); wat de SQL-processor ervan maakt staat in SqlProcessorRulesTest
+        return \App\Library\SqlTranslator::translate($sql, SQL::DIALECT_POSTGRES);
     }
 
     private function ddl(string $sql): string

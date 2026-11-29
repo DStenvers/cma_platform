@@ -104,6 +104,6 @@ class DatabaseDialectEverywhereTest extends TestCase
         // De vergelijking zelf hoort een '=' te blijven.
         $this->assertStringNotContainsString('LIKE', $this->sqlMet($conn),
             'buiten Access hoort een GUID gewoon met = vergeleken te worden');
-        $this->assertStringContainsString("guid='" . self::GUID . "'", $this->sqlMet($conn));
+        $this->assertTrue(preg_match("/guid\\]?\\s*=\\s*'" . self::GUID . "'/", $this->sqlMet($conn)) === 1, $this->sqlMet($conn));
     }
 }
