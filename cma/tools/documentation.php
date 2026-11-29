@@ -3169,6 +3169,9 @@ PerformanceLogger::logQuery($sql, $durationMs, ['table' =&gt; 'users']);
 PerformanceLogger::logApi('form_list', $durationMs, ['formName' =&gt; 'users']);
 PerformanceLogger::logMemory('after_query');</code></pre>
 
+    <h2>Openstaande migraties: gecachet per request</h2>
+    <p>De melding voor beheerders (<code>cma/bootstrap.inc</code>) vraagt bij elke pagina welke migraties openstaan. Die controle kijkt ook of de kolommen van afgeronde <code>addColumn</code>-migraties er nog zijn (schema-drift): een tabel- en kolomlookup per migratie, 58 stuks. Daarom gebruikt de bootstrap <code>MigrationService::getPendingMigrationsCached()</code>: de uitkomst staat <code>PENDING_CACHE_TTL</code> (300 s) in APCu. De sleutel bevat de map van de site, een generatieteller en de lijst migraties met de mtime van elk register, dus een nieuwe migratie of een gewijzigd register geeft meteen een nieuwe controle. <code>invalidatePendingCache()</code> (aangeroepen door <code>clearCache()</code> en bij het registreren van een versie, dus na elke uitvoer) maakt alles ongeldig. Het migratiescherm (<code>tools_migrations.php</code>) vraagt <code>getPendingMigrationsCached(true)</code>: dat rekent altijd opnieuw en ververst de opgeslagen uitkomst. Zonder APCu is het gewoon <code>getPendingMigrations()</code>. Een database die buiten de CMA om wordt teruggezet, is dus tot 5 minuten niet als drift zichtbaar op gewone pagina's; het migratiescherm toont het meteen. Test: <code>MigrationPendingCacheTest</code> (met <code>php -d apc.enable_cli=1</code>).</p>
+
     <h2>Migratie-controle banner</h2>
     <p><code>cma/bootstrap.inc</code> doet bij elke admin-request een check op pending migrations. Resultaat surfacet boven de toolbar als rode banner als de check fataalde. PHP-error-log levert dan de details onder <code>[MigrationService]</code>.</p>
 

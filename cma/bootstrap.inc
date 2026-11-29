@@ -1697,7 +1697,7 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
         try {
             require_once __DIR__ . '/classes/Services/MigrationService.php';
             $migrationService = new \Cma\Services\MigrationService();
-            $pendingMigrations = $migrationService->getPendingMigrations();
+            $pendingMigrations = $migrationService->getPendingMigrationsCached();   // APCu: de schema-lookups niet bij elke adminpagina
             if (!empty($pendingMigrations)) {
                 $GLOBALS['_pending_migrations'] = $pendingMigrations;
             }

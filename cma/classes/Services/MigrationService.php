@@ -364,6 +364,63 @@ class MigrationService
         }
     }
 
+    /** Hoe lang de lijst openstaande migraties in APCu blijft staan (seconden). */
+    public const PENDING_CACHE_TTL = 300;
+
+    /** APCu is beschikbaar (ook in de CLI alleen met apc.enable_cli=1). */
+    private static function apcuBeschikbaar(): bool
+    {
+        return function_exists('apcu_fetch') && function_exists('apcu_enabled') && apcu_enabled();
+    }
+
+    /**
+     * De APCu-sleutel van de openstaande migraties: site (map), een generatieteller die elke uitvoer ophoogt, en de migratielijst zelf (bron,
+     * versie en mtime van elk migratiebestand), zodat een nieuwe migratie of een gewijzigd register meteen een andere sleutel geeft.
+     */
+    private function pendingCacheKey(): string
+    {
+        $mtimes = [];
+        foreach ($this->sources as $name => $source) {
+            $mtimes[$name] = is_file($source['file']) ? (int) @filemtime($source['file']) : 0;
+        }
+        $versies = array_map(static fn($m) => [($m['_source'] ?? ''), ($m['version'] ?? ''), !empty($m['disabled'])], $this->migrations);
+        $gen = (int) apcu_fetch('cma_mig_gen:' . md5(__DIR__));
+        return 'cma_mig_pending:' . md5(__DIR__) . ':' . $gen . ':' . md5(json_encode([$mtimes, $versies]));
+    }
+
+    /** Alle opgeslagen uitkomsten ongeldig maken (na een uitvoer of terugdraaien). */
+    public static function invalidatePendingCache(): void
+    {
+        if (self::apcuBeschikbaar()) {
+            $key = 'cma_mig_gen:' . md5(__DIR__);
+            apcu_add($key, 0);
+            apcu_inc($key);
+        }
+    }
+
+    /**
+     * getPendingMigrations() voor een pagina die er bij élk request naar kijkt (de melding voor beheerders in cma/bootstrap.inc). De controle is
+     * duur: per afgeronde migratie met addColumn een tabel- en kolomlookup op de database. De uitkomst blijft daarom PENDING_CACHE_TTL seconden in
+     * APCu staan en vervalt direct bij een uitvoer (invalidatePendingCache()) of een gewijzigd migratieregister. Zonder APCu is dit gewoon
+     * getPendingMigrations(). Het migratiescherm vraagt $force aan: dat rekent altijd opnieuw en ververst de opgeslagen uitkomst.
+     */
+    public function getPendingMigrationsCached(bool $force = false): array
+    {
+        if (!self::apcuBeschikbaar()) {
+            return $this->getPendingMigrations();
+        }
+        $key = $this->pendingCacheKey();
+        if (!$force) {
+            $hit = apcu_fetch($key, $ok);
+            if ($ok && is_array($hit)) {
+                return $hit;
+            }
+        }
+        $pending = $this->getPendingMigrations();
+        apcu_store($key, $pending, self::PENDING_CACHE_TTL);
+        return $pending;
+    }
+
     /**
      * Get pending migrations
      *
@@ -1533,6 +1590,7 @@ class MigrationService
 
         // Clear cached versions so subsequent reads see the new state.
         $this->currentVersions = [];
+        self::invalidatePendingCache();
     }
 
     /**
@@ -2000,6 +2058,7 @@ class MigrationService
      */
     public static function clearCache(): void
     {
+        self::invalidatePendingCache();
         self::$migrationStatusCache = [];
         self::$columnExistsCache = [];
         // Also drop the front-end migration banner's file cache (header.inc's

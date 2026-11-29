@@ -137,7 +137,7 @@ if ($action === 'apply_all') {
 $migrationService = new MigrationService(); // Reload to get fresh state
 // HIDDEN: Version display section - commented out per user request
 // $currentVersions = $migrationService->getCurrentVersions();
-$pendingMigrations = $migrationService->getPendingMigrations();
+$pendingMigrations = $migrationService->getPendingMigrationsCached(true);   // het migratiescherm rekent altijd opnieuw en ververst de opgeslagen uitkomst
 $allMigrations = $migrationService->getAllMigrations();
 
 // De vlag migrations_pending.flag (zie MigrationFlag) hoort te volgen wat er echt openstaat. Dit scherm weet dat het nauwkeurigst en herstelt een afwijking zelf, zonder knop,
