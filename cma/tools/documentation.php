@@ -4131,6 +4131,15 @@ try {
     </ul>
     <p>Waarom uit voor Access: de Jet/ACE-driver houdt per verbinding een leescache vast. Met een persistente verbinding leeft die cache door over requests heen, dus ziet het ene php-cgi-proces een schrijfactie van een ander proces pas veel later (gemeten: tientallen seconden; een geüpload bestand verscheen pas na opnieuw inloggen). Een nieuwe verbinding ziet de wijziging direct. Per request één verbinding openen kost alleen de ODBC-open. <code>Database::usePersistentConnection($dsn)</code> geeft de keuze voor een DSN; <code>newConnection()</code> is altijd niet-persistent.</p>
 
+    <h3>Persistent aan: de database vrijgeven</h3>
+    <p>Met <code>DB_PERSISTENT=on</code> is een API-aanroep tientallen milliseconden in plaats van ruim driehonderd, omdat de Access-engine niet bij elk request opnieuw hoeft te starten. De prijs is dat elk php-cgi-proces zijn verbinding en dus het <code>.mdb</code>-bestand vasthoudt, ook zonder bezoekers: kopiëren, comprimeren of terugzetten lukt dan niet. Daarvoor is <span class="cma-tool__strong">Beheerstools &rarr; Onderhoudsscherm &rarr; Database vrijgeven</span> (<code>App\Library\DatabaseRelease</code>):</p>
+    <ol>
+        <li><span class="cma-tool__strong">Stilzetten en database vrijgeven</span> zet de handmatige onderhoudsvlag aan (bezoekers komen niet meer bij de database) en raakt <code>web.config</code> aan, waarop IIS de app-pool herstart en de open verbindingen sluit. Zonder <code>web.config</code> of schrijfrechten meldt de pagina dat je de app-pool of php-cgi zelf moet herstarten.</li>
+        <li>De tabel toont per Access-database of het vergrendelingsbestand (<code>.ldb</code>, bij <code>.accdb</code> <code>.laccdb</code>) er nog is: <span class="cma-tool__strong">In gebruik</span> of <span class="cma-tool__strong">Vrij</span>. Ververs met <span class="cma-tool__strong">Opnieuw controleren</span> tot alles vrij is. De users-database staat zolang je dit scherm bekijkt zelf in gebruik (inloggen en rechten); die telt niet mee.</li>
+        <li>Zolang de onderhoudsvlag staat opent <code>Database::usePersistentConnection()</code> een Access-verbinding niet persistent (ook niet bij <code>on</code>), dus ook de CMA houdt de database na elk request niet vast. <span class="cma-tool__strong">Weer starten</span> haalt de vlag weg; daarna geldt <code>DB_PERSISTENT</code> weer zoals hij staat.</li>
+    </ol>
+    <p>Een deploy of <code>composer update</code> zet dezelfde vlag en recyclet ook; ook dan zijn de databases dus vrij tijdens de update.</p>
+
     <h2>Vergrendelde database: opnieuw proberen</h2>
     <p>Access is soms even niet te openen: hij wordt gecomprimeerd of gekopieerd (back-up), of een ander proces heeft hem exclusief open. De melding is dan bijvoorbeeld <span class="cma-tool__em">"The database has been placed in a state by user 'Admin' on machine … that prevents it from being opened or locked"</span>. Dat duurt meestal kort, dus de Database-class wacht en probeert het opnieuw in plaats van de request te laten falen:</p>
     <ul>

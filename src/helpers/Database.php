@@ -201,6 +201,16 @@ class Database
     }
 
     /**
+     * The registered logical connections (name => DSN), as set from databases.json. Does not open anything.
+     *
+     * @return array<string,string>
+     */
+    public static function namedConnectionDsns(): array
+    {
+        return self::$namedConnectionDsns;
+    }
+
+    /**
      * Whether a logical connection is configured — i.e. has a DSN registered
      * from databases.json by Bootstrap::initDatabaseConnections(). Unlike
      * getConnection() this does NOT open the connection and does NOT apply the
@@ -419,6 +429,11 @@ class Database
      */
     public static function usePersistentConnection(string $dsn): bool
     {
+        // Zolang de site in onderhoud staat (ook: stilgezet om de database vrij te geven, zie DatabaseRelease) houdt een Access-database
+        // niet vast: dan is de verbinding na elk request weer dicht.
+        if (self::isAccessDsn($dsn) && DatabaseRelease::maintenanceActive()) {
+            return false;
+        }
         $mode = (string) Settings::get('db_persistent');
         if ($mode === 'on') {
             return true;
