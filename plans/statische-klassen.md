@@ -149,7 +149,7 @@ Eerst klassen met weinig aanroepers en goede tests: `OptionsService`, `ReportsSe
 | 4b. `UserPreferences` als object op een `Context`, met `UserPreferencesTest` | **Klaar** | 1.59.119 |
 | 4c. `BaseFormService` en de zeven lijst-/recordservices | **Open: zie hieronder** | |
 
-**Snelheid.** Gemeten met een microbench (PHP-CLI, 100.000 keer): `Context::fromGlobals()` kost een paar microseconden, de gememoriseerde `Context::current()` en `ReportsService::forSite()` minder dan een microseconde. De omgevormde klassen raken geen bootstrap of verbinding-opbouw; een request bouwt een `Context` alleen waar een omgevormde service wordt gebruikt. Er is dus geen meetbare invloed op de ~20 ms van een API-aanroep.
+**Snelheid.** Gemeten met een microbench (PHP-CLI, 100.000 keer): `Context::fromGlobals()` kost 0,39 microseconde, de gememoriseerde `Context::current()` en `ReportsService::forSite()` 0,02 microseconde. De omgevormde klassen raken geen bootstrap of verbinding-opbouw; een request bouwt een `Context` alleen waar een omgevormde service wordt gebruikt. Er is dus geen meetbare invloed op de ~20 ms van een API-aanroep.
 
 **Wat de uitvoering liet zien**
 
