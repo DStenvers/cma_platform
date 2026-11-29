@@ -567,8 +567,8 @@ class SQLTest extends TestCase
         $this->assertStringContainsString("'<html><status class=paused>x</status>'", $out, 'html marker literal preserved');
         $this->assertStringNotContainsString('< sort', $out, 'no space injected into literal');
         // Real comparison operators (outside literals) are still normalised.
-        $this->assertStringContainsString('a.n < date()', $out, 'operator outside literal still spaced');
-        $this->assertStringContainsString('a.k >= 5', $out);
+        $this->assertStringContainsString('[a].[n] < Date()', $out, 'operator outside literal still spaced');
+        $this->assertStringContainsString('[a].[k] >= 5', $out);
     }
 
     // ========================================================================
@@ -623,7 +623,7 @@ class SQLTest extends TestCase
     public function testProcessSqlStripsSelfAliasOnAccess(): void
     {
         $this->assertEquals(
-            'SELECT Field FROM t',
+            'SELECT [Field] FROM [t]',
             SQL::processSQL('ACCESS_VIA_ODBC', 'SELECT Field as FIELD FROM t')
         );
     }
@@ -742,8 +742,8 @@ class SQLTest extends TestCase
 
     public function testProcessSqlStillConvertsADoubleQuotedValue(): void
     {
-        $this->assertStringContainsString("where code <> ''", SQL::processSQL('ACCESS_VIA_ODBC', 'select id from t where code<>""'));
-        $this->assertStringContainsString("IIF(a,'J','N')", SQL::processSQL('ACCESS_VIA_ODBC', 'select iif(a,"J","N") from t'));
+        $this->assertStringContainsString("[code] <> ''", SQL::processSQL('ACCESS_VIA_ODBC', 'select id from t where code<>""'));
+        $this->assertStringContainsString("IIF([a], 'J', 'N')", SQL::processSQL('ACCESS_VIA_ODBC', 'select iif(a,"J","N") from t'));
     }
 
     public function testAnUnterminatedQuoteIsLeftAlone(): void

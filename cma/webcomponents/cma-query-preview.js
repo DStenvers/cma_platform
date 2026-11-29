@@ -513,55 +513,9 @@ class CmaQueryPreview extends HTMLElement {
                     height: 100%;
                 }
 
-                /* Minimal table styles - use CSS vars from shared styles */
-                .listtable {
-                    width: 100%;
-                    border-collapse: collapse;
-                    font-size: var(--font-size, 13px);
-                    background: var(--bg-surface, #fff);
-                }
-
-                .listtable th {
-                    text-align: left;
-                    color: var(--text-primary, #333);
-                    background-color: var(--bg-surface-alt, #f5f5f5);
-                    font-weight: normal;
-                    padding: 8px 10px;
-                    position: sticky;
-                    top: 0;
-                    z-index: 1;
-                    border-bottom: 1px solid var(--border-color, #ccc);
-                    border-left: 1px solid var(--border-light, #e8e8e8);
-                }
-
-                .listtable th:first-child {
-                    border-left: none;
-                }
-
-                .listtable td {
-                    border-bottom: 1px solid var(--border-light, #e8e8e8);
-                    border-left: 1px solid var(--border-light, #e8e8e8);
-                    padding: 6px 10px;
-                    max-width: 300px;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                    white-space: nowrap;
-                }
-
-                .listtable td:first-child {
-                    border-left: none;
-                }
-
-                .listtable tbody tr:nth-child(odd) {
-                    background-color: var(--bg-surface, #fff);
-                }
-
-                .listtable tbody tr:nth-child(even) {
-                    background-color: var(--bg-surface-alt, #f9f9f9);
-                }
-
-                .listtable tbody tr:hover {
-                    background-color: var(--bg-hover, #d0e8f8);
+                /* De tabel zelf is een standaard <lib-table> (opmaak, sticky kop, filter, sorteren): hier geen eigen tabelstijl */
+                .data-table-container lib-table {
+                    min-width: 100%;
                 }
 
                 .error-message {
@@ -913,7 +867,7 @@ class CmaQueryPreview extends HTMLElement {
                 </div>
             `;
         } else {
-            let html = '<table class="listtable"><thead><tr class="listheader">';
+            let html = '<lib-table><table class="listtable filtering sorttable" cellpadding="0" cellspacing="0"><thead><tr class="listheader">';
 
             this._columns.forEach(col => {
                 html += `<th>${SqlUtils.escapeHtml(col)}</th>`;
@@ -931,7 +885,7 @@ class CmaQueryPreview extends HTMLElement {
                 html += '</tr>';
             });
 
-            html += '</tbody></table>';
+            html += '</tbody></table></lib-table>';
             dataTableContainer.innerHTML = html;
         }
     }

@@ -207,7 +207,7 @@ if (!empty($updatedForms)) {
     echo '<div class="sync-downloads">';
     echo '<h3>Bijgewerkte formulieren — download voor GitHub</h3>';
     echo '<p>De wijzigingen staan al op deze server, maar de site haalt formulieren uit GitHub (via composer). Download elk gewijzigd formulier en commit het op de aangegeven locatie, anders draait de volgende deploy de wijziging terug.</p>';
-    echo '<table class="listtable">';
+    echo '<lib-table><table class="listtable">';
     echo '<thead><tr class="listheader"><th>Formulier</th><th>Type</th><th>Locatie in de repo</th><th></th></tr></thead>';
     echo '<tbody>';
     foreach ($updatedForms as $fname => $info) {
@@ -221,7 +221,7 @@ if (!empty($updatedForms)) {
         echo '<td><button type="button" class="btn btn-small" onclick="cmaSyncDownload(' . htmlspecialchars(json_encode($fname), ENT_QUOTES) . ')"><span class="lnr lnr-download"></span> Download</button></td>';
         echo '</tr>';
     }
-    echo '</tbody></table>';
+    echo '</tbody></table></lib-table>';
     echo '<p class="sync-download-hint">CMA-formulieren horen in de <code>stenversonline/platform</code> repo; site-specifieke in de repo van de site zelf.</p>';
     echo '<script>';
     // Keep default slash-escaping so a literal </script> in any form value

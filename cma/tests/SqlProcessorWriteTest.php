@@ -108,12 +108,14 @@ class SqlProcessorWriteTest extends TestCase
         $this->assertSame('DELETE FROM [tblKlant] WHERE [ID] IN (1, 2)', SqlProcessor::render($d, 'access'));
     }
 
-    public function testDatumsInHetNederlandseEnHetAccessFormaat(): void
+    public function testDatumsMetStreepjesLeesAccessZoalsAccessHetLeest(): void
     {
-        $nl = SqlProcessor::parseStatement('UPDATE tblKlant SET Datum = #01-02-2026# WHERE ID = 1');
-        $us = SqlProcessor::parseStatement('UPDATE tblKlant SET Datum = #02/01/2026# WHERE ID = 1');
-        $this->assertSame("UPDATE [tblKlant] SET [Datum] = #02/01/2026# WHERE [ID] = 1", SqlProcessor::render($nl, 'access'), 'dd-mm-jjjj: 1 februari');
-        $this->assertSame(SqlProcessor::render($nl, 'access'), SqlProcessor::render($us, 'access'));
+        $a = SqlProcessor::parseStatement('UPDATE tblKlant SET Datum = #01-02-2026# WHERE ID = 1');
+        $b = SqlProcessor::parseStatement('UPDATE tblKlant SET Datum = #01/02/2026# WHERE ID = 1');
+        $this->assertSame("UPDATE [tblKlant] SET [Datum] = #01/02/2026# WHERE [ID] = 1", SqlProcessor::render($a, 'access'), 'maand eerst: 2 januari, zoals Access en processSQL()');
+        $this->assertSame(SqlProcessor::render($a, 'access'), SqlProcessor::render($b, 'access'));
+        $c = SqlProcessor::parseStatement('UPDATE tblKlant SET Datum = #15-02-2026# WHERE ID = 1');
+        $this->assertSame("UPDATE [tblKlant] SET [Datum] = #02/15/2026# WHERE [ID] = 1", SqlProcessor::render($c, 'access'), '15 kan geen maand zijn: dag eerst');
     }
 
     // ---------- 2. de validator op schrijfopdrachten ----------

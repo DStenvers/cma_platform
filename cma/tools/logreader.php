@@ -709,7 +709,7 @@ document.addEventListener('click', function(e) {
 
     <div class="log-settings-info" id="logSettingsInfo" style="display: none;">
         <p style="margin: 0 0 10px;"><span class="cma-tool__strong">Log instellingen</span> (via Voorkeuren → Systeeminstellingen)</p>
-        <table class="listtable" style="width: auto;">
+        <lib-table><table class="listtable" style="width: auto;">
             <thead>
                 <tr>
                     <th>Log type</th>
@@ -730,7 +730,7 @@ document.addEventListener('click', function(e) {
                 </tr>
             <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
         <p style="margin: 10px 0 0;"><button type="button" class="btn btn-primary" onclick="navigateToPreferences()">Instellingen wijzigen</button></p>
     </div>
     <script>
@@ -762,7 +762,7 @@ document.addEventListener('click', function(e) {
         export-filename="javascript-errors"
         storage-key="logreader_jserrors"
     >
-        <table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th data-type="string" data-field="datestamp" style="width: 140px;">Datum/tijd</th>
@@ -786,7 +786,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
     </lib-table>
 
     <lib-dialog id="jsErrorDetailDialog" heading="JavaScript Error Details" size="large">
@@ -851,7 +851,7 @@ document.addEventListener('click', function(e) {
         export-filename="performance-log"
         storage-key="logreader_perf"
     >
-        <table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th data-type="string" data-field="tijd" style="width: 180px;">Datum/tijd</th>
@@ -872,7 +872,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
     </lib-table>
     <?php elseif ($selectedLog === '404'): ?>
     <?php
@@ -899,7 +899,7 @@ document.addEventListener('click', function(e) {
         export-filename="404-<?= $lijst === '' ? 'errors' : $lijst ?>"
         storage-key="logreader_404<?= $lijst === '' ? '' : '_' . $lijst ?>"
     >
-        <table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th data-type="string" data-field="tijd" style="width: 140px;">Datum/tijd</th>
@@ -928,7 +928,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
     </lib-table>
     <?php endif; ?>
     </div>
@@ -950,7 +950,7 @@ document.addEventListener('click', function(e) {
         <?php if (empty($notFoundLijsten[$lijst])): ?>
         <p class="notfound-patronen__leeg">Nog geen patronen.</p>
         <?php else: ?>
-        <table class="listtable notfound-patronen__tabel">
+        <lib-table><table class="listtable notfound-patronen__tabel">
             <thead><tr class="listheader"><th>Patroon</th><th>Toegevoegd</th><th>Door</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($notFoundLijsten[$lijst] as $patroon): ?>
@@ -964,7 +964,7 @@ document.addEventListener('click', function(e) {
                 </tr>
             <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
         <?php endif; ?>
         <?php endforeach; ?>
     </div>
@@ -974,7 +974,7 @@ document.addEventListener('click', function(e) {
         <?php if (empty($notFoundBlokkades)): ?>
         <p class="notfound-patronen__leeg">Geen actieve blokkades.</p>
         <?php else: ?>
-        <table class="listtable notfound-patronen__tabel">
+        <lib-table><table class="listtable notfound-patronen__tabel">
             <thead><tr class="listheader"><th>IP</th><th>Sinds</th><th>Tot</th><th>Pogingen</th><th>Laatste URL</th><th></th></tr></thead>
             <tbody>
             <?php foreach ($notFoundBlokkades as $ip => $blokkade): ?>
@@ -990,7 +990,7 @@ document.addEventListener('click', function(e) {
                 </tr>
             <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
         <?php endif; ?>
     </div>
     </cma-tabs>
@@ -1154,7 +1154,7 @@ document.addEventListener('click', function(e) {
         export-filename="unauthorized-access"
         storage-key="logreader_unauthorized"
     >
-        <table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th data-type="string" data-field="tijd" style="width: 140px;">Datum/tijd</th>
@@ -1189,7 +1189,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table>
+        </table></lib-table>
     </lib-table>
 
     <?php elseif (!empty($logContent)): ?>

@@ -95,19 +95,33 @@ final class SqlRenderer
     ];
 
     private string $d;
+    /** Access through the ODBC driver: its quirks are written out (see odbc()). */
+    private bool $odbc;
     /** @var string[] */
     private array $warnings = [];
 
-    public function __construct(string $dialect = SqlDialect::ACCESS)
+    /**
+     * @param bool $odbc Access through the ODBC driver. That driver reads a few things differently from the Access engine itself, so the
+     *                   statement is written the way it accepts: one line, `IIF`, `= -1`, `LIKE '%guid%'` for a Replication-ID column, no
+     *                   self-referential alias, `#yyyy-mm-dd#` dates, `DELETE *`. Ignored for the other dialects.
+     */
+    public function __construct(string $dialect = SqlDialect::ACCESS, bool $odbc = false)
     {
         $this->d = SqlDialect::normalize($dialect);
+        $this->odbc = $odbc && $this->d === SqlDialect::ACCESS;
     }
 
     /** Convenience: render a statement in a dialect. */
     /** @param SqlSelect|SqlUpdate|SqlDelete $s */
-    public static function toSql($s, string $dialect = SqlDialect::ACCESS): string
+    public static function toSql($s, string $dialect = SqlDialect::ACCESS, bool $odbc = false): string
     {
-        return (new self($dialect))->render($s);
+        return (new self($dialect, $odbc))->render($s);
+    }
+
+    /** The separator between the clauses of a statement: a new line, or for ODBC one line (it collapses whitespace outside text anyway). */
+    private function nl(): string
+    {
+        return $this->odbc ? ' ' : "\n";
     }
 
     /** What had to be changed to make the statement valid in this dialect. */
@@ -127,7 +141,7 @@ final class SqlRenderer
         }
         $sql = $this->renderCore($s);
         foreach ($s->unions as [$all, $next]) {
-            $sql .= "\nUNION" . ($all ? ' ALL' : '') . "\n" . $this->renderCore($next);
+            $sql .= $this->nl() . 'UNION' . ($all ? ' ALL' : '') . $this->nl() . $this->renderCore($next);
         }
         return $sql;
     }
@@ -163,7 +177,7 @@ final class SqlRenderer
         } elseif ($d === SqlDialect::SQLSERVER && $x->joins) {
             $sql = 'DELETE ' . SqlDialect::quote($d, $x->table->alias ?? $x->table->name) . ' FROM ' . $this->joinBlock($x->table, $x->joins, ' ');
         } else {
-            $sql = 'DELETE FROM ' . $this->table($x->table);
+            $sql = ($this->odbc ? 'DELETE * FROM ' : 'DELETE FROM ') . $this->table($x->table);
         }
         return $sql . ($x->where !== null ? ' WHERE ' . $this->expr($x->where) : '');
     }
@@ -200,7 +214,7 @@ final class SqlRenderer
         } else {
             $cols = [];
             foreach ($s->columns as $c) {
-                $cols[] = $this->expr($c->expr) . ($c->alias !== null && $c->alias !== '' ? ' AS ' . SqlDialect::quote($d, $c->alias) : '');
+                $cols[] = $this->expr($c->expr) . ($c->alias !== null && $c->alias !== '' && !$this->selfAlias($c) ? ' AS ' . SqlDialect::quote($d, $c->alias) : '');
             }
             $head .= ' ' . implode(', ', $cols);
         }
@@ -242,14 +256,14 @@ final class SqlRenderer
                 }
             }
         }
-        return implode("\n", $parts);
+        return implode($this->nl(), $parts);
     }
 
     // ---------- FROM ----------
 
     private function from(SqlSelect $s): string
     {
-        return 'FROM ' . $this->joinBlock($s->from, $s->joins, "\n");
+        return 'FROM ' . $this->joinBlock($s->from, $s->joins, $this->nl());
     }
 
     /**
@@ -289,7 +303,7 @@ final class SqlRenderer
             return ($hasBrackets ? $inner : '(' . $inner . ')') . ($t->alias ? ' AS ' . SqlDialect::quote($d, $t->alias) : '');
         }
         if ($t->subquery !== null) {
-            $sql = '(' . (new self($d))->render($t->subquery) . ')';
+            $sql = '(' . (new self($d, $this->odbc))->render($t->subquery) . ')';
         } else {
             $sql = ($t->schema !== null && $t->schema !== '' ? SqlDialect::quote($d, $t->schema) . '.' : '') . SqlDialect::quote($d, $t->name);
         }
@@ -324,6 +338,12 @@ final class SqlRenderer
             case SqlExpr::FUNC:
                 return $this->func($e);
             case SqlExpr::BINARY:
+                if ($this->odbc && $e->op === '=' && $e->right->type === SqlExpr::STRING && $e->left->type === SqlExpr::COLUMN
+                    && preg_match('/guid$/i', (string) $e->left->name)
+                    && preg_match('/^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$/', (string) $e->right->value)) {
+                    // Replication-ID columns return no rows for '=' through the ODBC driver: LIKE finds them
+                    return $this->expr($e->left) . " LIKE '%" . $e->right->value . "%'";
+                }
                 return $this->expr($e->left) . ' ' . $this->operator((string) $e->op) . ' ' . $this->operandRight($e);
             case SqlExpr::NOT:
                 return 'NOT ' . $this->expr($e->left);
@@ -334,14 +354,14 @@ final class SqlRenderer
             case SqlExpr::BETWEEN:
                 return $this->expr($e->left) . ($e->not ? ' NOT' : '') . ' BETWEEN ' . $this->expr($e->low) . ' AND ' . $this->expr($e->high);
             case SqlExpr::IN:
-                $inner = $e->select !== null ? (new self($d))->render($e->select) : implode(', ', array_map(fn($a) => $this->expr($a), $e->args));
+                $inner = $e->select !== null ? (new self($d, $this->odbc))->render($e->select) : implode(', ', array_map(fn($a) => $this->expr($a), $e->args));
                 return $this->expr($e->left) . ($e->not ? ' NOT' : '') . ' IN (' . $inner . ')';
             case SqlExpr::ISNULL:
                 return $this->expr($e->left) . ' IS ' . ($e->not ? 'NOT ' : '') . 'NULL';
             case SqlExpr::SUBQUERY:
-                return '(' . (new self($d))->render($e->select) . ')';
+                return '(' . (new self($d, $this->odbc))->render($e->select) . ')';
             case SqlExpr::EXISTS:
-                return 'EXISTS (' . (new self($d))->render($e->select) . ')';
+                return 'EXISTS (' . (new self($d, $this->odbc))->render($e->select) . ')';
             case SqlExpr::CASE:
                 return $this->caseExpr($e);
         }
@@ -355,6 +375,9 @@ final class SqlRenderer
     private function operandRight(SqlExpr $e): string
     {
         $r = $e->right;
+        if ($this->odbc && in_array($e->op, ['=', '<>'], true) && $r->type === SqlExpr::BOOL) {
+            return $r->value === 'true' ? '-1' : '0';   // True is -1 in Access; the ODBC driver does not know the word in a comparison
+        }
         if ($this->d !== SqlDialect::ACCESS && in_array($e->op, ['=', '<>'], true) && $r->type === SqlExpr::NEG
             && $r->left->type === SqlExpr::NUMBER && $r->left->value === '1') {
             return $this->d === SqlDialect::POSTGRES ? 'TRUE' : '1';
@@ -384,6 +407,9 @@ final class SqlRenderer
     {
         if ($this->d === SqlDialect::ACCESS) {
             $dt = \DateTime::createFromFormat(strlen($iso) > 10 ? 'Y-m-d H:i:s' : 'Y-m-d', $iso);
+            if ($this->odbc) {
+                return '#' . $iso . '#';   // #yyyy-mm-dd#: no month/day ambiguity for the driver
+            }
             return '#' . ($dt ? $dt->format(strlen($iso) > 10 ? 'm/d/Y H:i:s' : 'm/d/Y') : $iso) . '#';
         }
         // SQL Server reads 'yyyy-mm-dd' depending on the language of the login; CAST(.. AS DATETIME) is what processSQL() writes too
@@ -405,6 +431,28 @@ final class SqlRenderer
         $n = count($args);
         $access = $d === SqlDialect::ACCESS;
         $brackets = SqlDialect::bracketNames($d); // access and sqlserver
+
+        if ($access) {
+            // SQL Server spellings that Access knows under another name
+            if ($low === 'concat' && $n === 2) {
+                return $args[0] . ' & ' . $args[1];
+            }
+            if ($this->odbc && in_array($low, ['getdate', 'current_timestamp'], true) && $n === 0) {
+                return 'Date()';   // what processSQL() has always written for Access
+            }
+            if (in_array($low, ['dateadd', 'datediff'], true) && $n >= 1 && $e->args[0]->type === SqlExpr::RAW) {
+                // DATEADD(day, 1, x): Access wants the date part as text ('d')
+                $parts = ['year' => 'yyyy', 'yy' => 'yyyy', 'yyyy' => 'yyyy', 'quarter' => 'q', 'month' => 'm', 'mm' => 'm', 'day' => 'd', 'dd' => 'd',
+                    'dayofyear' => 'y', 'week' => 'ww', 'wk' => 'ww', 'hour' => 'h', 'hh' => 'h', 'minute' => 'n', 'mi' => 'n', 'second' => 's', 'ss' => 's'];
+                $code = $parts[strtolower((string) $e->args[0]->value)] ?? null;
+                if ($code !== null) {
+                    $args[0] = "'" . $code . "'";
+                }
+            }
+            if ($this->odbc && $low === 'iif') {
+                return 'IIF(' . implode(', ', $args) . ')';   // capitals: the driver reads IIf( as a parameter marker
+            }
+        }
 
         // functions whose translation processSQL() already has: one rule set
         if (!$access && in_array($low, self::LEGACY_FUNCTIONS[$d] ?? [], true) && class_exists('\\App\\Library\\SQL')) {
@@ -472,6 +520,15 @@ final class SqlRenderer
         return $name . '(' . ($e->distinct ? 'DISTINCT ' : '') . implode(', ', $args) . ')';
     }
 
+    /**
+     * `Field AS FIELD` (the alias is the column name, in any case): Access is case-insensitive, so the ODBC driver reads it as a circular
+     * reference and refuses. The alias adds nothing there, so it is left out. Only a plain column; `IIF(..) AS x` and `Count(*) AS n` keep theirs.
+     */
+    private function selfAlias(SqlColumn $c): bool
+    {
+        return $this->odbc && $c->expr->type === SqlExpr::COLUMN && $c->expr->name !== '*' && strcasecmp((string) $c->expr->name, (string) $c->alias) === 0;
+    }
+
     private function caseExpr(SqlExpr $e): string
     {
         if ($this->d === SqlDialect::ACCESS) {
@@ -479,7 +536,7 @@ final class SqlRenderer
             $out = $e->else !== null ? $this->expr($e->else) : 'Null';
             foreach (array_reverse($e->whens) as [$cond, $then]) {
                 $test = $e->left !== null ? $this->expr($e->left) . ' = ' . $this->expr($cond) : $this->expr($cond);
-                $out = 'IIf(' . $test . ', ' . $this->expr($then) . ', ' . $out . ')';
+                $out = ($this->odbc ? 'IIF(' : 'IIf(') . $test . ', ' . $this->expr($then) . ', ' . $out . ')';
             }
             return $out;
         }

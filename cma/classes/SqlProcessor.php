@@ -72,9 +72,9 @@ final class SqlProcessor
     }
 
     /** @param SqlSelect|\Cma\Sql\SqlUpdate|\Cma\Sql\SqlDelete $select */
-    public static function render($select, string $dialect = 'access'): string
+    public static function render($select, string $dialect = 'access', bool $odbc = false): string
     {
-        return SqlRenderer::toSql($select, $dialect);
+        return SqlRenderer::toSql($select, $dialect, $odbc);
     }
 
     /** Render with the warnings (what had to change to be valid in this dialect). @return array{0:string,1:string[]} */

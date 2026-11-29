@@ -41,6 +41,14 @@ class TableFromRecordsetTest extends TestCase
         $this->assertStringContainsString('Naam', $html);
     }
 
+    public function testTableIsWrappedInLibTable(): void
+    {
+        $html = Table::fromRecordset($this->makeRecordset([['Naam' => 'Alpha']]));
+        $this->assertTrue(strpos($html, '<lib-table><TABLE') === 0, 'de tabel staat in een <lib-table>');
+        $this->assertStringContainsString('</TABLE></lib-table>', $html);
+        $this->assertEquals(1, substr_count($html, '<lib-table>'));
+    }
+
     public function testSingleRowNotDropped(): void
     {
         $rs = $this->makeRecordset([['cnt' => 1796]]);

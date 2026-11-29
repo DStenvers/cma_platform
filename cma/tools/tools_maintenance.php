@@ -134,7 +134,8 @@ if ($isOn && $since) {
 echo '</lib-message>';
 
 echo '<p>Bezoekers van de <span class="cma-tool__strong">publieke site</span> krijgen dan de onderhoudspagina. '
-   . 'De CMA (<code>/cma/</code>) blijft voor jou bereikbaar, dus je kunt het hier altijd weer uitzetten.</p>';
+   . 'Zet je het hier zelf aan, dan blijft de CMA (<code>/cma/</code>) voor jou bereikbaar en kun je het altijd weer uitzetten. '
+   . 'Een deploy of <code>composer update</code> zet het óók aan (voor site en <code>/cma/</code>, want de cma-map wordt dan zelf verwisseld) en haalt het na afloop weg.</p>';
 
 // Turn ON (with message): het formulier links, het voorbeeld rechts ernaast (onder elkaar op een smal scherm).
 echo '<div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;">';

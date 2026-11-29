@@ -50,7 +50,7 @@ class DatabaseDialectEverywhereTest extends TestCase
         $waarde = Database::getFieldValue($conn,
             "SELECT fkEvalDocument from tblEvalDeelname where guid='" . self::GUID . "'", 'fkEvalDocument');
 
-        $this->assertStringContainsString("guid LIKE '%" . self::GUID . "%'", $this->sqlMet($conn),
+        $this->assertStringContainsString("[guid] LIKE '%" . self::GUID . "%'", $this->sqlMet($conn),
             'getFieldValue() prepareerde de ruwe SQL; op Access matcht een GUID-kolom niet met =');
         $this->assertEquals('2', $waarde);
     }

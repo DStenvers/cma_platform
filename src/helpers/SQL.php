@@ -502,6 +502,17 @@ class SQL
 
         $sql = self::skipUnchangedUpdate($sql, $dialect);
 
+        // Access through ODBC: the processor reads SELECT, UPDATE and DELETE and writes them the way the ODBC driver accepts (one line, IIF,
+        // = -1, LIKE for a GUID, no circular alias, ISO dates, DELETE *). Text between quotes is never touched, which the replace rules below
+        // could not promise. A statement it does not read (INSERT, a vendor construct) goes through those rules, as before.
+        if ($odbc && preg_match('/^\s*(SELECT|UPDATE|DELETE)\b/i', $sql) && self::loadSqlProcessor()) {
+            try {
+                return \Cma\SqlProcessor::render(\Cma\SqlProcessor::parseStatement($sql), self::DIALECT_ACCESS, true);
+            } catch (\Throwable $e) {
+                // not read: the rules below
+            }
+        }
+
         // A SELECT for another database than Access is read by the SQL processor and written in the dialect of the connection: a parser
         // that knows what is text, a [name] and a date, not a set of patterns. A statement it cannot read is translated by the rules in
         // SqlTranslator, as before.

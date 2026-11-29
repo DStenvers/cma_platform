@@ -483,7 +483,7 @@ echo '<div id="c" class="tools">';
     <div class="category" data-category="<?= htmlspecialchars($category) ?>">
         <cma-groupbox caption="<?= htmlspecialchars($category) ?>" count="<?= count($categoryEndpoints) ?>" storage-key="ep_<?= preg_replace('/[^a-z0-9]/i', '_', $category) ?>"></cma-groupbox>
         <div class="category-content">
-            <table class="listtable">
+            <lib-table><table class="listtable">
                 <thead>
                     <tr class="listheader">
                         <th style="width:25%;">Naam</th>
@@ -510,7 +510,7 @@ echo '<div id="c" class="tools">';
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
-            </table>
+            </table></lib-table>
         </div>
     </div>
     <?php endforeach; ?>

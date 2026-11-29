@@ -450,7 +450,7 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
             echo '<lib-message type="warning">' . $successCount . ' succesvol, ' . $failCount . ' mislukt</lib-message>';
         }
 
-        echo '<table class="listtable">';
+        echo '<lib-table><table class="listtable">';
         echo '<thead><tr><th>Database</th><th>Status</th><th>Bestand</th><th>Grootte</th></tr></thead>';
         echo '<tbody>';
         foreach ($results as $result) {
@@ -482,7 +482,7 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
             }
             echo '</tr>';
         }
-        echo '</tbody></table>';
+        echo '</tbody></table></lib-table>';
     }
 
     // Show database selection form

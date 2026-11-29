@@ -585,6 +585,11 @@ final class SqlSelectParser
 
     private function parsePrimary(): SqlExpr
     {
+        // dbo.instr(...): a SQL Server schema in front of a function; the function is what counts
+        if ($this->peek()->type === SqlToken::WORD && strcasecmp($this->peek()->value, 'dbo') === 0
+            && $this->peek(1)->is(SqlToken::PUNCT, '.') && $this->peek(2)->type === SqlToken::WORD && $this->peek(3)->is(SqlToken::PUNCT, '(')) {
+            $this->i += 2;
+        }
         $tok = $this->peek();
         switch ($tok->type) {
             case SqlToken::NUMBER:
@@ -765,8 +770,10 @@ final class SqlSelectParser
     public static function normalizeDate(string $raw): string
     {
         $raw = trim($raw);
-        // m/d/Y is what Access itself writes; d-m-Y (hyphens) is the Dutch form this platform's SQL uses (processSQL() turns it into ISO)
-        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'm/d/Y H:i:s', 'm/d/Y H:i', 'm/d/Y', 'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y'] as $fmt) {
+        // Access reads #01-02-2026# as January 2 (month first), with slashes or hyphens, and so did processSQL() always. Only when the first
+        // number cannot be a month (#15-02-2026#) is it the day: Access would refuse that one, here it is the Dutch writing of the date.
+        foreach (['Y-m-d H:i:s', 'Y-m-d H:i', 'Y-m-d', 'm/d/Y H:i:s', 'm/d/Y H:i', 'm/d/Y', 'm-d-Y H:i:s', 'm-d-Y H:i', 'm-d-Y',
+            'd-m-Y H:i:s', 'd-m-Y H:i', 'd-m-Y', 'd/m/Y H:i:s', 'd/m/Y H:i', 'd/m/Y'] as $fmt) {
             $d = \DateTime::createFromFormat('!' . $fmt, $raw);
             $err = \DateTime::getLastErrors();
             if ($d !== false && (!$err || ($err['warning_count'] === 0 && $err['error_count'] === 0))) {

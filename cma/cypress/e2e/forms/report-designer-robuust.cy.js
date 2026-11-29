@@ -71,7 +71,13 @@ describe('Report Designer: robuustheid en veiligheid', () => {
 
         it('leest het antwoord ook als er PHP-tekst voor de JSON staat', () => {
             cy.intercept({ method: 'GET', url: '**/api/report-schema.php?action=getTables*' }, (req) => {
-                req.continue((res) => { res.body = '\nDeprecated: iets in x.php on line 3\n' + res.body; });
+                req.continue((res) => {
+                    // Cypress levert een JSON-antwoord al als object: eerst weer tekst maken, dan de PHP-melding ervoor. Met content-type JSON
+                    // codeert Cypress een tekstantwoord nog eens als JSON; de designer leest toch response.text(), dus als tekst versturen.
+                    const tekst = typeof res.body === 'string' ? res.body : JSON.stringify(res.body);
+                    res.send({ statusCode: 200, headers: { 'content-type': 'text/plain; charset=utf-8' },
+                        body: '\nDeprecated: iets in x.php on line 3\n' + tekst });
+                });
             });
             openGeavanceerd();
             cy.get('.table-list-items .table-list-item', { timeout: 20000 }).should('have.length.greaterThan', 0);

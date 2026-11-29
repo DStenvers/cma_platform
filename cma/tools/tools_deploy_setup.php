@@ -135,14 +135,14 @@ echo '<p>Actief configuratiebestand: <code>' . htmlspecialchars($activeEnv ?? '(
 
 // --- Status table ---
 echo '<h3>Configuratie-status</h3>';
-echo '<table class="listtable"><thead><tr class="listheader"><th>Item</th><th>Status</th><th>Detail</th></tr></thead><tbody>';
+echo '<lib-table><table class="listtable"><thead><tr class="listheader"><th>Item</th><th>Status</th><th>Detail</th></tr></thead><tbody>';
 echo $checkRow('Env-bestand', $activeEnv !== null, $activeEnv !== null ? '<code>' . htmlspecialchars($activeEnv) . '</code>' : 'Geen <code>.env*</code> gevonden — wordt aangemaakt bij opslaan.');
 echo $checkRow('DEPLOY_SECRET', $secretSet, $secretSet ? 'Ingesteld (waarde wordt nooit getoond).' : 'Verplicht — vul hieronder in of gebruik de gegenereerde suggestie.');
 echo $checkRow('Env-bestand schrijfbaar', $envWritable, $envWritable ? 'OK' : 'IIS-user heeft geen schrijfrechten.');
 echo $checkRow('logs/ schrijfbaar', $logsWritable, $logsWritable ? '<code>' . htmlspecialchars($logsDir) . '</code>' : 'deploy.log kan niet geschreven worden.');
 echo $checkRow('git beschikbaar', $gitOk, $gitOk ? 'Op PATH van de web-user.' : 'git niet gevonden op de PATH van de app-pool-identity.');
 echo $checkRow('composer beschikbaar', $composerOk, $composerOk ? 'Gevonden.' : 'composer niet gevonden (PATH / ComposerSetup / composer.phar).');
-echo '</tbody></table>';
+echo '</tbody></table></lib-table>';
 
 echo '<p class="cma-tool__hint">Dezelfde read-only check is publiek op te vragen via <code>' . htmlspecialchars('https://' . $host . '/deploy_status.php?config=1') . '</code> (zonder waardes).</p>';
 
@@ -150,7 +150,7 @@ echo '<p class="cma-tool__hint">Dezelfde read-only check is publiek op te vragen
 echo '<h3>Configuratie aanvullen</h3>';
 echo '<form method="post" action="/cma/tools/tools_deploy_setup.php">';
 echo '<input type="hidden" name="action" value="save">';
-echo '<table class="listtable"><tbody>';
+echo '<lib-table><table class="listtable"><tbody>';
 
 echo '<tr><td><code>DEPLOY_SECRET</code></td><td>';
 if ($secretSet) {
@@ -169,7 +169,7 @@ echo '<tr><td><code>DEPLOY_RUN_TESTS</code></td><td><input type="text" name="DEP
 
 echo '<tr><td><code>DEPLOY_MIGRATE</code></td><td>' . '<select name="DEPLOY_MIGRATE">' . '<option value="1"' . ($migrate === '0' ? '' : ' selected') . '>Ja — migraties draaien bij elke deploy</option>' . '<option value="0"' . ($migrate === '0' ? ' selected' : '') . '>Nee — zelf toepassen in Beheer &rarr; Migraties</option>' . '</select>' . '<div class="cma-tool__hint">Draait <code>php cma/migrate.php</code> na de test-gate en vóór de recycle. Een mislukte migratie laat de deploy falen, zodat de pool niet omschakelt naar code die een schema verwacht dat er niet is.</div>' . '</td></tr>';
 
-echo '</tbody></table>';
+echo '</tbody></table></lib-table>';
 echo '<button type="submit" class="btn btn-primary">Opslaan in ' . htmlspecialchars($targetEnv) . '</button>';
 echo '</form>';
 
@@ -181,7 +181,7 @@ echo '</div>';
 
 echo '<p>Ga in je GitHub-repo naar <span class="cma-tool__strong">Settings → Webhooks → Add webhook</span> en vul de velden in:</p>';
 
-echo '<table class="listtable"><thead><tr class="listheader"><th>Veld in GitHub</th><th>Waarde</th><th>Waarom</th></tr></thead><tbody>';
+echo '<lib-table><table class="listtable"><thead><tr class="listheader"><th>Veld in GitHub</th><th>Waarde</th><th>Waarom</th></tr></thead><tbody>';
 echo '<tr><td>Payload URL</td><td><code>' . htmlspecialchars('https://' . $host . '/deploy.php') . '</code></td>'
    . '<td>Het endpoint dat de deploy uitvoert. Staat bewust in de site-root (niet onder <code>/cma/</code>) zodat het blijft werken als <code>/cma/</code> stuk is.</td></tr>';
 echo '<tr><td>Content type</td><td><code>application/json</code></td>'
@@ -192,7 +192,7 @@ echo '<tr><td>SSL verification</td><td><span class="cma-tool__strong">Enable SSL
    . '<td>Aan laten — de site draait op HTTPS.</td></tr>';
 echo '<tr><td>Which events…</td><td>Just the <code>push</code> event</td>'
    . '<td>Alleen pushes rollen uit; andere events (issues, stars, …) worden genegeerd.</td></tr>';
-echo '</tbody></table>';
+echo '</tbody></table></lib-table>';
 
 echo '<p>Klik <span class="cma-tool__strong">Add webhook</span>. GitHub stuurt meteen een test-ping — een groen vinkje onder <span class="cma-tool__strong">Recent Deliveries</span> betekent dat het bericht de site bereikt. Response-codes: <code>202</code> = geaccepteerd (deploy draait async), <code>403</code> = secret-mismatch, <code>503</code> = <code>DEPLOY_SECRET</code> nog niet opgeslagen.</p>';
 

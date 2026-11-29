@@ -169,7 +169,7 @@ echo '<div id="c" class="tools">';
 ?>
 
 <h2><span class="lnr lnr-cog"></span> Configuratie</h2>
-<table class="listtable">
+<lib-table><table class="listtable">
     <thead>
         <tr class="listheader">
             <th style="width:280px">Variabele</th>
@@ -183,7 +183,7 @@ echo '<div id="c" class="tools">';
         <tr><td><code>LLM_KEY</code></td><td><?= $llmKey !== '' ? '<lib-label type="success">set</lib-label>' : '<span class="text-muted">(unset)</span>' ?></td></tr>
         <tr><td><code>OCR_VISION_KEY</code> <span class="text-muted">(Anthropic-fallback)</span></td><td><?= $visionKey !== '' ? '<lib-label type="success">set</lib-label>' : '<span class="text-muted">(unset)</span>' ?></td></tr>
     </tbody>
-</table>
+</table></lib-table>
 
 <h2 style="margin-top:25px;"><span class="lnr lnr-database"></span> Lokale modellen <span class="text-muted" style="font-weight:normal;font-size:var(--font-size-sm);">(<?= htmlspecialchars($modelsDir) ?>)</span></h2>
 <?php if (!$installed): ?>
@@ -193,7 +193,7 @@ echo '<div id="c" class="tools">';
     <div style="margin-top:10px;"><a class="btn btn-primary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-brain"></span> Naar LLM-management</a></div>
 </lib-message>
 <?php else: ?>
-<table class="listtable">
+<lib-table><table class="listtable">
     <thead>
         <tr class="listheader">
             <th>Bestand</th>
@@ -208,7 +208,7 @@ echo '<div id="c" class="tools">';
         </tr>
         <?php endforeach; ?>
     </tbody>
-</table>
+</table></lib-table>
 <div style="margin-top:10px;"><a class="btn btn-secondary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-plus"></span> Meer modellen</a></div>
 <?php endif; ?>
 

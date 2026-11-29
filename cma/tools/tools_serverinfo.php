@@ -445,12 +445,12 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
     // its own icon so operators can scan the page by topic (mail/deploy/etc.).
     $renderTable = static function (string $icon, string $title, array $rows): void {
         echo '<h2><span class="lnr ' . $icon . '"></span> ' . htmlspecialchars($title) . '</h2>';
-        echo '<table class="listtable">';
+        echo '<lib-table><table class="listtable">';
         echo '<thead><tr class="listheader"><th style="width:260px">Instelling</th><th>Waarde</th></tr></thead><tbody>';
         foreach ($rows as [$label, $value]) {
             echo '<tr><td>' . htmlspecialchars($label) . '</td><td>' . $value . '</td></tr>';
         }
-        echo '</tbody></table>';
+        echo '</tbody></table></lib-table>';
     };
 
     $renderTable('lnr-cog', 'Omgeving', [

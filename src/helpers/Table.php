@@ -34,7 +34,8 @@ class Table
         $evenClass = $options['evenClass'] ?? 'even';
         $oddClass = $options['oddClass'] ?? 'odd';
 
-        $html = '<TABLE CELLSPACING="' . $cellspacing . '" CELLPADDING="' . $cellpadding . '"';
+        // Always a standard <lib-table> (filter, sort, export, sticky header), like every list in the CMA
+        $html = '<lib-table><TABLE CELLSPACING="' . $cellspacing . '" CELLPADDING="' . $cellpadding . '"';
         if ($id) {
             $html .= ' id="' . htmlspecialchars($id) . '"';
         }
@@ -141,7 +142,7 @@ class Table
 
             $html .= '</TR>';
         }
-        $html .= '</tbody></TABLE>';
+        $html .= '</tbody></TABLE></lib-table>';
         $html .= '<br>' . $rowCount . ' record' . ($rowCount != 1 ? 's' : '') . '<br>&nbsp;';
 
         return $html;
@@ -220,7 +221,7 @@ class Table
 
             $html .= '</TR>';
         }
-        $html .= '</tbody></TABLE>';
+        $html .= '</tbody></TABLE></lib-table>';
         $html .= '<br>' . $rowCount . ' record' . ($rowCount != 1 ? 's' : '') . '<br>&nbsp;';
 
         return $html;

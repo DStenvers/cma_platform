@@ -4999,7 +4999,7 @@ box-shadow: var(--shadow-md);</div>
         <div class="component-body">
             <div class="component-content">
                 <h4>Voorbeeld</h4>
-                <table class="listtable" style="width: 100%;">
+                <lib-table><table class="listtable" style="width: 100%;">
                     <thead>
                         <tr>
                             <th>Naam</th>
@@ -5014,7 +5014,7 @@ box-shadow: var(--shadow-md);</div>
                         <tr class="listrow odd active"><td>Project Gamma (actief)</td><td data-type="number">7</td><td data-type="date">01-03-2026</td><td><span class="badge badge-info">Nieuw</span></td></tr>
                         <tr class="listrow even"><td>Project Delta</td><td data-type="number">0</td><td data-type="date">28-01-2026</td><td><span class="badge badge-error">Gestopt</span></td></tr>
                     </tbody>
-                </table>
+                </table></lib-table>
 
                 <h4 style="margin-top: 20px;">Rij states</h4>
                 <table style="width: 100%; border-collapse: collapse; font-size: var(--font-size-sm);">

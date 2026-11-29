@@ -68,9 +68,6 @@ class SqlTranslatorRulesTest extends TestCase
             $conn->setDriverName(['access' => 'odbc', 'sqlserver' => 'sqlsrv', 'sqlite' => 'sqlite', 'postgres' => 'pgsql'][$dialect]);
             $uit = SQL::processSQL($conn, $sql);
             $this->assertTrue(trim($uit) !== '', $naam);
-            if ($dialect === 'access' && $odbc) {
-                $this->assertSame($verwacht, $uit, $naam . ' (Access ODBC: alleen de regels)');
-            }
             if (stripos($sql, 'SELECT') === 0) {
                 $this->assertTrue(stripos($uit, 'SELECT') === 0, $naam . ': ' . $uit);
             }
