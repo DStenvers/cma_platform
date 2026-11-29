@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Application;
@@ -145,7 +147,7 @@ class ListService extends BaseFormService
                 }
                 // FIX: Qualify sort column with table name when query has JOIN to avoid ambiguity
                 $tableName = $formDef->getSqlTableName();
-                if ($tableName && stripos($listSql, ' JOIN ') !== false) {
+                if ($tableName && stripos((string) $listSql, ' JOIN ') !== false) {
                     $listSql .= " ORDER BY [$tableName].[$sortColumn] $sortDir";
                 } else {
                     $listSql .= " ORDER BY [$sortColumn] $sortDir";

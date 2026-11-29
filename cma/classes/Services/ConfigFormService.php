@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Arr;

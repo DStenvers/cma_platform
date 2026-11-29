@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Arr;
@@ -621,7 +623,7 @@ class OptionsService extends BaseFormService
             if (!empty($recordContext)) {
                 foreach ($recordContext as $param => $value) {
                     // Replace [param] with value (case-insensitive)
-                    $sql = preg_replace('/\[' . preg_quote($param, '/') . '\]/i', (string)$value, $sql);
+                    $sql = preg_replace('/\[' . preg_quote($param, '/') . '\]/i', (string)$value, $sql) ?? $sql;
                 }
             }
 

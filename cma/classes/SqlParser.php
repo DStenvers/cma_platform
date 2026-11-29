@@ -183,13 +183,13 @@ class SqlParser
         elseif (preg_match('/\bAS\s+([\w]+)$/i', $expr, $aliasMatch)) {
             $alias = $aliasMatch[1];
             $expr = preg_replace('/\bAS\s+[\w]+$/i', '', $expr);
-            $expr = trim($expr);
+            $expr = trim((string) $expr);
         } elseif (preg_match('/\s+([\w]+)$/i', $expr, $aliasMatch)) {
             $potentialAlias = $aliasMatch[1];
             if (!preg_match('/^[\w\.]+$/', trim($expr))) {
                 $alias = $potentialAlias;
                 $expr = preg_replace('/\s+[\w]+$/i', '', $expr);
-                $expr = trim($expr);
+                $expr = trim((string) $expr);
             }
         }
 

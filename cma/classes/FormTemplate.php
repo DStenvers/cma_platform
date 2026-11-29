@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Application;
@@ -767,7 +769,7 @@ class FormTemplate
     {
         // Strip "Selecteer de " prefix (case-insensitive) and capitalize first letter
         $displayCaption = preg_replace('/^selecteer\s+de\s+/i', '', $filterCaption);
-        $displayCaption = ucfirst($displayCaption);
+        $displayCaption = ucfirst((string) $displayCaption);
 
         // Build placeholder text: "Selecteer een [caption]"
         $placeholder = 'Selecteer een ' . strtolower($displayCaption);

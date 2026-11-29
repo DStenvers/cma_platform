@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 /**
@@ -29,6 +31,7 @@ final class AssetVersion
     {
         $parts = [$salt];
         foreach ($files as $f) {
+            $f = (string) $f;
             clearstatcache(true, $f);
             $parts[] = $f . ':' . (is_file($f) ? (int) @filemtime($f) . ':' . (int) @filesize($f) : 'afwezig');
         }

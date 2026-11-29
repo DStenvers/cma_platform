@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Application;
@@ -118,7 +120,7 @@ class ToolbarHelper
         }
         // Replace environment placeholder
         if (stripos($href, '[omgeving]') !== false) {
-            switch (strtoupper(Application::get('omgeving', ''))) {
+            switch (strtoupper((string) (Application::get('omgeving', '')))) {
                 case 'T':
                     $href = str_replace('[omgeving]', 'test', $href);
                     break;
@@ -197,7 +199,7 @@ class ToolbarHelper
     {
         // Replace environment placeholder
         if (stripos($href, '[omgeving]') !== false) {
-            switch (strtoupper(Application::get('omgeving', ''))) {
+            switch (strtoupper((string) (Application::get('omgeving', '')))) {
                 case 'T':
                     $href = str_replace('[omgeving]', 'test', $href);
                     break;
@@ -288,7 +290,7 @@ class ToolbarHelper
      */
     public static function copyButton(bool $enabled): void
     {
-        $queryString = str_replace('&action=restore', '', Request::server('QUERY_STRING', ''));
+        $queryString = str_replace('&action=restore', '', (string) Request::server('QUERY_STRING', ''));
         self::button('form.php?' . $queryString . '&copy=Y', 'lnr-kopieer', $enabled, $lang_copy ?? 'Kopieer', $lang_tb_copy ?? 'Kopiëren', 'toolbar_copy');
     }
 
@@ -517,7 +519,7 @@ class ToolbarHelper
         }
         $domain = Request::currentDomain();
         $href = str_ireplace(['https://[domein]', 'http://[domein]'], $domain, $href);
-        return str_ireplace('[domein]', Request::server('SERVER_NAME', ''), $href);
+        return str_ireplace('[domein]', (string) Request::server('SERVER_NAME', ''), $href);
     }
 
     /**

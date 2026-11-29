@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Request;
@@ -72,7 +74,7 @@ final class FormRoute
             $route->parentId = self::nullIfEmpty(Request::query('formID', ''));
 
             $popupID = Request::query('popupID', '');
-            if (strtolower($popupID) === 'new') {
+            if (strtolower((string) $popupID) === 'new') {
                 $route->isNew = true;
             } elseif ($popupID !== '') {
                 $route->recordId = $popupID;

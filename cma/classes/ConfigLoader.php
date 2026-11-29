@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Arr;
@@ -414,7 +416,7 @@ class ConfigLoader
 
         // Replace [path] placeholder with actual path
         $basePath = \App\Library\Application::get('base_path', '');
-        $connString = str_replace('[path]', $basePath, $connString);
+        $connString = str_replace('[path]', (string) $basePath, $connString);
 
         return $connString;
     }

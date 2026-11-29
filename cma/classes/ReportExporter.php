@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Response;
@@ -467,7 +469,7 @@ class ReportExporter
     private static function sanitizeFilename(string $filename): string
     {
         // Remove or replace unsafe characters
-        $safe = preg_replace('/[^a-zA-Z0-9\-_\. ]/', '', $filename);
+        $safe = preg_replace('/[^a-zA-Z0-9\-_\. ]/', '', $filename) ?? '';
         // Replace spaces with underscores
         $safe = str_replace(' ', '_', $safe);
         // Limit length

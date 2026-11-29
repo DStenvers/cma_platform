@@ -8,6 +8,8 @@
  * hard-to-trace failures on these sites, so the dashboard must not nudge anyone to it.
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 class PhpAdvice

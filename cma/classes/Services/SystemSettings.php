@@ -12,6 +12,8 @@
  * same defaults — keep the two in step when adding a setting.
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\EnvFile;

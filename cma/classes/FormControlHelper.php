@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Application;
@@ -193,8 +195,8 @@ class FormControlHelper
         if ($currentValue !== '') {
             $sqlDefault = SQL::addWhere($sql, ($tableName !== '' ? $tableName . '.' : '') . $idField . '=' . (is_numeric($currentValue) ? $currentValue : SQL::postString($currentValue)));
             $defaultValue = Database::getFieldValue($conn, $sqlDefault, $displayField);
-            if ($bGrouping && stripos($defaultValue, '|') !== false) {
-                $defaultValue = substr($defaultValue, stripos($defaultValue, '|') + 1);
+            if ($bGrouping && stripos((string) $defaultValue, '|') !== false) {
+                $defaultValue = substr((string) $defaultValue, stripos((string) $defaultValue, '|') + 1);
             }
         }
 
@@ -250,10 +252,10 @@ class FormControlHelper
                 Cache::set($cacheId, $completeCombo);
             }
             if ($currentValue !== '') {
-                $completeCombo = str_replace('value="' . Server::htmlEncode($currentValue) . '">', 'value="' . Server::htmlEncode($currentValue) . '" selected>', $completeCombo);
+                $completeCombo = str_replace('value="' . Server::htmlEncode($currentValue) . '">', 'value="' . Server::htmlEncode($currentValue) . '" selected>', (string) $completeCombo);
             }
             if ($debugCombo) {
-                echo "<!-- COMBO OUTPUT len=" . strlen($completeCombo) . " -->\n";
+                echo "<!-- COMBO OUTPUT len=" . strlen((string) $completeCombo) . " -->\n";
             }
             echo $completeCombo . PHP_EOL;
         }
@@ -275,10 +277,10 @@ class FormControlHelper
     {
         // Convert to proper booleans
         $required = ($required === true || $required === 1 || $required === '1' ||
-                     strtolower($required ?? '') === 'true' || strtolower($required ?? '') === 'yes' ||
+                     strtolower((string) ($required ?? '')) === 'true' || strtolower((string) ($required ?? '')) === 'yes' ||
                      $required === -1 || $required === '-1');
         $readonly = ($readonly === true || $readonly === 1 || $readonly === '1' ||
-                     strtolower($readonly ?? '') === 'true' || strtolower($readonly ?? '') === 'yes' ||
+                     strtolower((string) ($readonly ?? '')) === 'true' || strtolower((string) ($readonly ?? '')) === 'yes' ||
                      $readonly === -1 || $readonly === '-1');
 
         $recordCount = count($values);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Application;
@@ -130,7 +132,7 @@ class EmailLogService
                 $attachments = json_decode($record['mail_attachments'], true);
                 if (Arr::isArray($attachments)) {
                     foreach ($attachments as $path) {
-                        if (file_exists($path)) {
+                        if (file_exists((string) $path)) {
                             $email->addAttachment($path);
                         }
                     }

@@ -6,6 +6,8 @@
  * Maintains a backups.json file with metadata for all backups.
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Database;

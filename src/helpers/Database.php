@@ -3136,9 +3136,9 @@ SQL: " . $sql : ''));
         return '';
     }
 
-    private static function isOleDbConnectionString(string $str): bool
+    private static function isOleDbConnectionString($str): bool   // untyped on purpose: callers pass whatever a "connection" is (name, PDO, id)
     {
-        $lower = strtolower($str);
+        $lower = strtolower((string) $str);
         return (
             strpos($lower, 'provider=') !== false ||
             strpos($lower, 'data source=') !== false ||

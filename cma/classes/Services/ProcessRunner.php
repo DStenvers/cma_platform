@@ -9,6 +9,8 @@
  * - Output to file for persistence
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 class ProcessRunner
@@ -156,7 +158,7 @@ class ProcessRunner
             escapeshellarg($outputFile)
         );
 
-        $pid = trim(shell_exec($wrappedCommand));
+        $pid = trim((string) shell_exec($wrappedCommand));
 
         file_put_contents($pidFile, $pid);
 

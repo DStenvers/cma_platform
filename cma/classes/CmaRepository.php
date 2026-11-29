@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Application;
@@ -374,7 +376,7 @@ class CmaRepository
         $html .= '</SELECT>';
 
         if (!$enabled) {
-            $html .= '<input type="hidden" value="' . htmlspecialchars($defaultId) . '" name="database">';
+            $html .= '<input type="hidden" value="' . htmlspecialchars((string) $defaultId) . '" name="database">';
         }
 
         return $html;

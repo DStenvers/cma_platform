@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Arr;
@@ -2064,7 +2066,7 @@ class RecordService extends BaseFormService
                     $fields = $formDef['fields'] ?? [];
 
                     foreach ($fields as $field) {
-                        $sourceTable = strtoupper($field['sourceTable'] ?? '');
+                        $sourceTable = strtoupper((string) ($field['sourceTable'] ?? ''));
                         if ($sourceTable !== '') {
                             if (!isset($sourceTableCache[$sourceTable])) {
                                 $sourceTableCache[$sourceTable] = [];

@@ -7,6 +7,8 @@
  * pending migrations to keep the database schema in sync.
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Arr;
@@ -1099,7 +1101,7 @@ class MigrationService
 
             // Zoek naar foreign key kolommen in andere tabellen
             foreach ($tables as $otherTable) {
-                if (strcasecmp($otherTable, $table) === 0) continue;
+                if (strcasecmp((string) $otherTable, $table) === 0) continue;
 
                 try {
                     // Probeer schema info te krijgen

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Database;
@@ -82,7 +84,7 @@ class SchemaHelper
         if ($dsn === '') return null;
 
         $nativeDsn = preg_replace('/^odbc:/i', '', $dsn);
-        return @odbc_connect($nativeDsn, '', '', SQL_CUR_USE_ODBC) ?: null;
+        return @odbc_connect((string) $nativeDsn, '', '', SQL_CUR_USE_ODBC) ?: null;
     }
 
 
@@ -141,7 +143,7 @@ class SchemaHelper
                             if (!empty($def['table'])) {
                                 $tbl = $def['table'];
                                 if (!in_array($tbl, array_column($tables, 'name'))) {
-                                    if (!$includeHidden && substr($tbl, 0, 1) === '_') continue;
+                                    if (!$includeHidden && substr((string) $tbl, 0, 1) === '_') continue;
                                     $tables[] = ['name' => $tbl, 'type' => 'TABLE'];
                                 }
                             }
@@ -152,15 +154,15 @@ class SchemaHelper
                 $stmt = $pdo->query("SELECT TABLE_NAME, TABLE_TYPE FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE IN ('BASE TABLE','VIEW') ORDER BY TABLE_NAME");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                     $name = $row['TABLE_NAME'];
-                    if (!$includeHidden && substr($name, 0, 1) === '_') continue;
+                    if (!$includeHidden && substr((string) $name, 0, 1) === '_') continue;
                     $tables[] = ['name' => $name, 'type' => $row['TABLE_TYPE'] === 'VIEW' ? 'VIEW' : 'TABLE'];
                 }
             } elseif ($dbType === 'sqlite') {
                 $stmt = $pdo->query("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                     $name = $row['name'];
-                    if (!$includeHidden && substr($name, 0, 1) === '_') continue;
-                    $tables[] = ['name' => $name, 'type' => strtoupper($row['type'])];
+                    if (!$includeHidden && substr((string) $name, 0, 1) === '_') continue;
+                    $tables[] = ['name' => $name, 'type' => strtoupper((string) $row['type'])];
                 }
             }
 
@@ -281,7 +283,7 @@ class SchemaHelper
                 $stmt->execute([$tableName]);
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                     $colName = $row['COLUMN_NAME'];
-                    if (!$includeHidden && substr($colName, 0, 1) === '_') continue;
+                    if (!$includeHidden && substr((string) $colName, 0, 1) === '_') continue;
                     $typeName = $row['DATA_TYPE'] ?? '';
                     $length = $row['CHARACTER_MAXIMUM_LENGTH'] ?? null;
                     $dataType = self::sqlServerTypeToAdoType($typeName);
@@ -303,8 +305,8 @@ class SchemaHelper
                 $stmt = $pdo->query("PRAGMA table_info(" . $pdo->quote($tableName) . ")");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                     $colName = $row['name'];
-                    if (!$includeHidden && substr($colName, 0, 1) === '_') continue;
-                    $typeName = strtolower($row['type'] ?? 'text');
+                    if (!$includeHidden && substr((string) $colName, 0, 1) === '_') continue;
+                    $typeName = strtolower((string) ($row['type'] ?? 'text'));
                     $dataType = self::sqliteTypeToAdoType($typeName);
                     $columns[] = [
                         'name' => $colName,

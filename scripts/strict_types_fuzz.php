@@ -40,4 +40,4 @@ foreach (array_slice($argv, 2) as $cls) {
         }
     }
 }
-echo json_encode($out);
+echo "\n@@JSON@@" . json_encode($out) . "\n";   // met een markering: sommige klassen schrijven zelf naar stdout

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Cma;
 
 use App\Library\Application;
@@ -1738,7 +1740,7 @@ class JsonFormLoader
         // Replace spaces and special chars with underscores
         $name = preg_replace('/[^a-z0-9]+/', '_', $name);
         // Remove leading/trailing underscores
-        $name = trim($name, '_');
+        $name = trim((string) $name, '_');
         // Limit length
         if (strlen($name) > 50) {
             $name = substr($name, 0, 50);

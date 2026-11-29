@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/TestRunner.php';
+require_once dirname(__DIR__) . '/autoload.php';
 
 use App\Library\Arr;
 use App\Library\SQL;
@@ -18,15 +19,22 @@ class StrictTypesTest extends TestCase
 {
     /** Mappen/bestanden die strikt zijn (patronen relatief aan de repo-root). Een nieuwe omgezette map komt hier bij. */
     private const STRICT = [
+        'cma/classes/*.php',
+        'cma/classes/Services/*.php',
         'cma/classes/Sql/*.php',
-        'cma/classes/SqlProcessor.php',
-        'cma/classes/SqlParser.php',
-        'cma/classes/QueryBuilder.php',
         'src/helpers/*.php',
     ];
 
     /** Bewust niet strikt, met reden. */
     private const UITZONDERINGEN = [
+        'cma/classes/form_constants.php' => 'alleen define()-regels, geen functies of klassen: strict_types heeft hier geen werking',
+        // Tijdelijk: de lijstrenderaars worden nog opgedeeld (punt 7 van de analyse); strict erbij tijdens die refactor geeft conflicten. Eerste
+        // proef: ze geven htmlspecialchars() een int uit SQLite/MySQL-kolommen (Access levert strings); die casts horen bij de refactor.
+        'cma/classes/Services/JsonFormService.php' => 'tijdelijk: wordt opgedeeld door de refactor van de lijstrenderaars; htmlspecialchars() krijgt ints uit niet-Access-kolommen',
+        'cma/classes/Services/TableService.php' => 'tijdelijk: idem',
+        'cma/classes/Services/SubformService.php' => 'tijdelijk: idem',
+        'cma/classes/Services/TreeService.php' => 'tijdelijk: idem',
+        'cma/classes/FormDataProvider.php' => 'tijdelijk: saveJsonFormRecord wordt opgedeeld; daarna omzetten',
         'src/helpers/ErrorHandler.php' => 'rendert fouten terwijl het systeem faalt: een TypeError daarbinnen (bv. preg_replace() dat null geeft op kapotte invoer) zou de oorspronkelijke fout maskeren',
     ];
 
@@ -90,6 +98,24 @@ class StrictTypesTest extends TestCase
         $this->assertSame('x', $rij[0]);
         $this->assertTrue(isset($rij['naam']));
         $this->assertTrue(isset($rij[0]));
+    }
+
+    public function testAssetVersionAccepteertOokGetallenInDeBestandslijst(): void
+    {
+        // clearstatcache() kreeg een int uit een lijst die uit JSON kwam (het harnas vond dit)
+        $this->assertTrue(is_string(\Cma\AssetVersion::compute([1, 2, '/niet/aanwezig'])));
+        $this->assertSame(\Cma\AssetVersion::compute(['1', '2']), \Cma\AssetVersion::compute([1, 2]));
+    }
+
+    public function testEenConnectieNaamAlsGetalGeeftDezelfdeFoutAlsVroeger(): void
+    {
+        // Een getal als verbindingsnaam was nooit geldig: 'niet geconfigureerd' (PDOException), geen TypeError uit de OLEDB-herkenning
+        try {
+            \App\Library\Database::getConnection(6);
+            $this->fail('verwacht een uitzondering');
+        } catch (\Throwable $e) {
+            $this->assertFalse($e instanceof \TypeError, get_class($e) . ': ' . $e->getMessage());
+        }
     }
 
     public function testEenNullUitEenRegexFoutWordtGeenTypeError(): void

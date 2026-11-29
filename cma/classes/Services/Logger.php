@@ -11,6 +11,8 @@
  *   Logger::debug('Query result', ['count' => $count]);
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Application;

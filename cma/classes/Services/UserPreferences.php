@@ -9,6 +9,8 @@
  * (developer switches, next to the site-wide settings).
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use App\Library\Cookie;

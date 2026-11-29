@@ -6,6 +6,8 @@
  * Use for analyzing slow queries, page loads, and bottlenecks.
  */
 
+declare(strict_types=1);
+
 namespace Cma\Services;
 
 use Cma\Services\SystemSettings;
@@ -272,8 +274,8 @@ class PerformanceLogger
         // Long SQL is cut only when PERF_SQL_MAX_LENGTH asks for it (0 = never): a cut-off query cannot be analysed or replayed
         $max = (int) \App\Library\Settings::get('perf_sql_max_length');
         $sqlTrunc = preg_replace('/\s+/', ' ', trim($sql));
-        if ($max > 0 && strlen($sqlTrunc) > $max) {
-            $sqlTrunc = substr($sqlTrunc, 0, $max) . '...';
+        if ($max > 0 && strlen((string) $sqlTrunc) > $max) {
+            $sqlTrunc = substr((string) $sqlTrunc, 0, $max) . '...';
         }
 
         $context['sql'] = $sqlTrunc;
