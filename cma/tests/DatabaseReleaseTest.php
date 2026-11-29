@@ -120,6 +120,9 @@ class DatabaseReleaseTest extends TestCase
         putenv('DB_PERSISTENT=on');
         $dsn = self::ACCESS . 'C:\\x\\data.mdb';
         $this->assertTrue(Database::usePersistentConnection($dsn), 'on: persistent');
+        putenv('DB_PERSISTENT');
+        $this->assertTrue(Database::usePersistentConnection($dsn), 'zonder instelling: de standaard is on');
+        putenv('DB_PERSISTENT=on');
         file_put_contents($this->dir . '/maintenance.flag', '{"manual":true}');
         $this->assertFalse(Database::usePersistentConnection($dsn), 'in onderhoud: de database wordt na het request vrijgegeven');
         $this->assertTrue(Database::usePersistentConnection('pgsql:host=x;dbname=y'), 'andere drivers blijven zoals ze staan');

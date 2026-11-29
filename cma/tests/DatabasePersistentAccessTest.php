@@ -5,8 +5,8 @@
  * De Access-driver (Jet/ACE) houdt per verbinding een leescache vast. Een persistente
  * PDO leeft door in het php-cgi-proces, dus een schrijfactie uit proces A bleef voor
  * proces B lang onzichtbaar (lokaal >30 s; een geüpload IOP verscheen pas na opnieuw
- * inloggen). Instelling db_persistent (DB_PERSISTENT): auto (standaard) = uit voor
- * Access, aan voor de rest; on = altijd; off = nooit. Binnen één request blijft de pool
+ * inloggen). Instelling db_persistent (DB_PERSISTENT): on (standaard) = altijd;
+ * auto = uit voor Access, aan voor de rest; off = nooit. Binnen één request blijft de pool
  * per naam één handle geven.
  *
  * De verbindingstests draaien op pdo_sqlite (Windows-PHP). De Access-proef draait alleen
@@ -63,13 +63,14 @@ class DatabasePersistentAccessTest extends TestCase
         Settings::reset();
     }
 
-    public function testInstellingBestaatMetAutoAlsStandaard(): void
+    public function testInstellingBestaatMetOnAlsStandaard(): void
     {
-        $this->assertSame('auto', Settings::get('db_persistent'));
+        $this->assertSame('on', Settings::get('db_persistent'));
         $def = Settings::definitions()['db_persistent'];
-        $this->assertSame(['auto', 'on', 'off'], array_keys($def['options']));
+        $this->assertSame(['on', 'auto', 'off'], array_keys($def['options']));
+        $this->assertTrue(Database::usePersistentConnection(self::ACCESS), 'standaard: ook Access persistent');
         $this->zetModus('onzin');
-        $this->assertSame('auto', Settings::get('db_persistent'), 'onbekende waarde valt terug op auto');
+        $this->assertSame('on', Settings::get('db_persistent'), 'onbekende waarde valt terug op de standaard (on)');
     }
 
     public function testHerkentAccessDsns(): void
@@ -90,7 +91,12 @@ class DatabasePersistentAccessTest extends TestCase
         $mysql = 'mysql:host=localhost;dbname=cma';
         $sqlsrv = 'sqlsrv:Server=.;Database=cma';
 
+        // standaard (on): alles persistent
+        $this->assertTrue(Database::usePersistentConnection(self::ACCESS), 'standaard: Access persistent');
+        $this->assertTrue(Database::usePersistentConnection($mysql));
+
         // auto: Access uit, de rest aan.
+        $this->zetModus('auto');
         $this->assertFalse(Database::usePersistentConnection(self::ACCESS), 'auto: Access niet persistent');
         $this->assertTrue(Database::usePersistentConnection($mysql), 'auto: mysql persistent');
         $this->assertTrue(Database::usePersistentConnection($sqlsrv), 'auto: sqlsrv persistent');
@@ -125,6 +131,7 @@ class DatabasePersistentAccessTest extends TestCase
 
     public function testAutoLaatAndereDriversPersistent(): void
     {
+        $this->zetModus('auto');
         $this->sqlite();
         $a = Database::getConnection('data');
         $this->assertTrue((bool)$a->getAttribute(\PDO::ATTR_PERSISTENT), 'auto: sqlite blijft persistent');
@@ -137,9 +144,10 @@ class DatabasePersistentAccessTest extends TestCase
         if ($mdb === '' || !is_file($mdb)) {
             $this->markTestSkipped('zet CMA_TEST_ACCESS_MDB op een .mdb om tegen Access te proeven');
         }
+        $this->zetModus('auto');
         Database::initConnections(['data' => 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $mdb]);
         $a = Database::getConnection('data');
-        $this->assertFalse((bool)$a->getAttribute(\PDO::ATTR_PERSISTENT), 'Access: niet persistent');
+        $this->assertFalse((bool)$a->getAttribute(\PDO::ATTR_PERSISTENT), 'Access met auto: niet persistent');
         $this->assertSame($a, Database::getConnection('data'), 'binnen het request dezelfde handle');
         $this->assertSame('odbc', $a->getAttribute(\PDO::ATTR_DRIVER_NAME));
     }

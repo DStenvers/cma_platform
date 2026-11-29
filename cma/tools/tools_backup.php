@@ -458,7 +458,7 @@ if ($dbStatus !== []) {
     $rootLen = strlen(rtrim($siteRoot, '/\\')) + 1;
     echo '<h2 style="margin:.5rem 0 .5rem;">Database vrijgeven</h2>';
     echo '<p>Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
-       . 'Met <code>DB_PERSISTENT=on</code> houdt elk php-cgi-proces zijn verbinding vast, ook zonder bezoekers. '
+       . 'Met persistente verbindingen (<code>DB_PERSISTENT=on</code>, de standaard) houdt elk php-cgi-proces zijn verbinding vast, ook zonder bezoekers. '
        . '<span class="cma-tool__strong">Stilzetten en vrijgeven</span> zet de site in onderhoud, laat IIS de werkprocessen herstarten en toont hieronder wanneer het '
        . 'vergrendelingsbestand (<code>.ldb</code>) weg is. Zolang het onderhoud aan staat houdt ook de CMA de database na een request niet meer vast.</p>';
     echo '<lib-table export="n"><table class="listtable"><thead><tr class="listheader"><th>Verbinding</th><th>Bestand</th><th>Status</th></tr></thead><tbody>';
