@@ -656,3 +656,17 @@ Drie punten die bewust nog niet zijn uitgevoerd. Bij elk staat wat er is vastges
 ## Bewust geen actie
 
 - **`form-controller.js` (13.503 regels, één klasse).** Het bestand laadt eenmalig en wordt gecachet (ETag, `max-age` 28 dagen, gzip), dus de omvang kost de gebruiker één keer bandbreedte. Splitsen is alleen nog een onderhoudsvraag, geen performancevraag. (Besluit gebruiker, 29-11-2026.)
+
+## Lijstrenderaars: één DataController, één DataPresentation, vier gegevensvarianten
+
+**Stand.** `TableService`, `JsonFormService`, `SubformService` en `TreeService` bouwen elk hun eigen tabel-HTML en JSON. Letterlijk gedeelde regels zijn beperkt (10–20%), maar het is dezelfde functie vier keer. Agent 1 heeft de methoden in `JsonFormService` (`getTableHtml` 826 → 242 regels, `getRowHtml`), `TreeService::getJsonFormTreeHtml` en `FormDataProvider::saveJsonFormRecord` opgedeeld, met snapshottests (`ListRenderSnapshotTest`, `RowRenderSnapshotTest`, `TreeRenderSnapshotTest`, `SaveRecordSnapshotTest`). `SubformService` (434 regels) en `TableService` (459) zijn nog niet aangeraakt: ze hebben geen testharnas.
+
+**Doel (gebruiker, 29-11-2026).** Splitsen in een **DataController** (welke gegevens: query, filter, sortering, rechten, paginering, het ophalen en wegschrijven) en een **DataPresentation** (hoe ze eruitzien: tabel-HTML, JSON voor `lib-data-table`, boomweergave, rijen, cellen), en daarna de **vier varianten van data** (tabel, formulierlijst, subformulier, boom) als implementaties daarvan.
+
+**Aanpak.**
+1. Eerst karakteriseren: snapshottests voor `TableService` en `SubformService`, zoals die er nu voor de andere twee zijn. Zonder dat geen enkele stap.
+2. De gedeelde delen eruit halen: kolomdefinitie, celopmaak per veldtype, rijattributen (`data-id`, `data-row-link`), de `lib-table`-wikkel en het JSON-formaat. Eén `DataPresentation` met een HTML- en een JSON-uitvoer.
+3. Per variant een `DataController` die alleen weet welke rijen en kolommen er zijn, en niets over HTML. De vier services worden dunne implementaties die een controller en een presentatie samenvoegen.
+4. De CMA is nog niet live (zie het plan voor statische klassen), dus dit mag zonder compatibiliteitslaag: nieuwe instanties met constructors in `Cma\`, aanroepers direct meeveranderen.
+
+**Samenhang.** Hoort bij `plans/statische-klassen.md` (fase 6, nieuwe services als instanties) en bij de test-uitbreiding voor `ListService`. Eerst de tests (stap 1), dan pas de omvorming.
