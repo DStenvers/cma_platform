@@ -128,6 +128,7 @@ use Cma\FormDataProvider;
 // Load helper classes
 require_once __DIR__ . '/classes/CmaRepository.php';
 require_once __DIR__ . '/classes/SecurityHelper.php';
+require_once __DIR__ . '/classes/OriginGuard.php';
 require_once __DIR__ . '/classes/ToolbarHelper.php';
 require_once __DIR__ . '/classes/FormControlHelper.php';
 require_once __DIR__ . '/classes/SqlHelper.php';
@@ -1653,6 +1654,9 @@ if ($_testToken === 'cma_endpoint_test_2025' && in_array(strtoupper($_cmaEnv), [
         SecurityHelper::assumeSessionForRequest(1, '');
     }
 }
+
+// CSRF, tweede laag naast SameSite=Lax: een schrijvend request moet van de eigen site komen (modus csrf_origin_check: off/report/on).
+\Cma\OriginGuard::guard();
 
 // Login check: redirect unauthenticated users to login page. Only SecurityHelper::isLoggedIn()
 // counts (CMAU + CMAG against the database); a bare CMAU cookie is not a session.
