@@ -1163,6 +1163,12 @@ parameters:
 		-
 			message: '#^Call to method fetch\(\) on an unknown class App\\Library\\PDOStatement\.$#'
 			identifier: class.notFound
+			count: 2
+			path: src/helpers/RecordSet.php
+
+		-
+			message: '#^Call to method fetch\(\) on an unknown class App\\Library\\ArrayIterator\.$#'
+			identifier: class.notFound
 			count: 1
 			path: src/helpers/RecordSet.php
 
