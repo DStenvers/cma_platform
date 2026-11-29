@@ -38,6 +38,8 @@ class ContextTest extends TestCase
             'userId' => static fn(): string => '42',
             'isAdmin' => static fn(): bool => true,
             'now' => static fn(): int => 1234,
+            'userData' => static fn(): ?array => ['userFullName' => 'Jan'],
+            'application' => static fn(string $k, mixed $d = null): mixed => $k === 'omgeving' ? 'T' : $d,
         ]);
         $this->assertSame($pdo, $c->connection('data'));
         $this->assertSame('bar', $c->setting('foo'));
@@ -45,6 +47,10 @@ class ContextTest extends TestCase
         $this->assertSame('42', $c->userId());
         $this->assertTrue($c->isAdmin());
         $this->assertSame(1234, $c->now());
+        $this->assertSame(['userFullName' => 'Jan'], $c->userData());
+        $this->assertSame('T', $c->application('omgeving'));
+        $this->assertNull(Context::forTest()->userData());
+        $this->assertSame('x', Context::forTest()->application('omgeving', 'x'));
     }
 
     public function testEenLegeTestcontextIsVeiligLeegEnGooitBijEenVerbinding(): void

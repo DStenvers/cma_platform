@@ -12,6 +12,9 @@
     "Cma\\Services\\DirectoryUrlService": [
         "static resolve(string $path): ?string"
     ],
+    "Cma\\Services\\EmailLogService": [
+        "static log(array $data): void"
+    ],
     "Cma\\Services\\SystemSettings": [
         "static updateEnvSetting(string $key, string $value): bool"
     ]

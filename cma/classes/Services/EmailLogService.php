@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Cma\Services;
 
-use App\Library\Application;
+require_once __DIR__ . '/../../autoload.php';   // dit bestand wordt ook rechtstreeks geladen (de mail-hook van App\Library\Bootstrap), zonder CMA-bootstrap
+
 use App\Library\Arr;
-use App\Library\Database;
 use App\Library\Email;
+use Cma\Context;
 
 /**
  * EmailLogService
@@ -15,19 +16,35 @@ use App\Library\Email;
  * Logs all sent emails to tblEmailLog and provides resend/delete functionality.
  * Records are automatically cleaned up after 30 days.
  */
-class EmailLogService
+final class EmailLogService
 {
-    private static int $cleanupCounter = 0;
+    private int $cleanupCounter = 0;
+
+    /** @var self|null the instance behind the static hook entry (see log()), so the cleanup counter survives between mails */
+    private static ?self $hook = null;
+
+    public function __construct(private Context $context)
+    {
+    }
+
+    /**
+     * The entry point of the mail hook (App\Library\Bootstrap::registerEmailLog calls this statically, also on a site that has no CMA bootstrap).
+     * Builds the service on the context of this request.
+     */
+    public static function log(array $data): void
+    {
+        (self::$hook ??= new self(Context::current()))->record($data);
+    }
 
     /**
      * Log an email send attempt
      *
      * @param array $data Email data from the afterSend hook
      */
-    public static function log(array $data): void
+    public function record(array $data): void
     {
         try {
-            $conn = Database::getConnection('data');
+            $conn = $this->context->connection('data');
             if ($conn === null) return;
 
             // Format recipients as readable strings
@@ -45,19 +62,17 @@ class EmailLogService
 
             // Get current CMA user if available
             $user = '';
-            if (class_exists('\\Cma\\SecurityHelper')) {
-                try {
-                    $userData = \Cma\SecurityHelper::getCurrentUserData();
-                    if ($userData) {
-                        $user = $userData['userFullName'] ?? $userData['userLogin'] ?? '';
-                    }
-                } catch (\Exception $e) {
-                    // Not logged in or security not available
+            try {
+                $userData = $this->context->userData();
+                if ($userData) {
+                    $user = $userData['userFullName'] ?? $userData['userLogin'] ?? '';
                 }
+            } catch (\Exception $e) {
+                // Not logged in or security not available
             }
 
             // Get environment
-            $environment = Application::get('omgeving', '');
+            $environment = $this->context->application('omgeving', '');
 
             // Format attachments
             $attachments = '';
@@ -84,9 +99,9 @@ class EmailLogService
             ]);
 
             // Cleanup old records periodically (every 10th insert)
-            self::$cleanupCounter++;
-            if (self::$cleanupCounter % 10 === 0) {
-                self::cleanup($conn);
+            $this->cleanupCounter++;
+            if ($this->cleanupCounter % 10 === 0) {
+                $this->cleanup($conn);
             }
         } catch (\Exception $e) {
             \App\Library\ErrorHandler::report($e, 'E-mail niet in de e-mail log opgeslagen');
@@ -99,10 +114,10 @@ class EmailLogService
      * @param int $id Email log record ID
      * @return array ['success' => bool, 'error' => string]
      */
-    public static function resend(int $id): array
+    public function resend(int $id): array
     {
         try {
-            $record = self::getById($id);
+            $record = $this->getById($id);
             if (!$record) {
                 return ['success' => false, 'error' => 'E-mail niet gevonden'];
             }
@@ -163,10 +178,10 @@ class EmailLogService
      * @param int $id Email log record ID
      * @return bool
      */
-    public static function delete(int $id): bool
+    public function delete(int $id): bool
     {
         try {
-            $conn = Database::getConnection('data');
+            $conn = $this->context->connection('data');
             if ($conn === null) return false;
 
             $stmt = $conn->prepare("DELETE FROM tblEmailLog WHERE ID = ?");
@@ -184,10 +199,10 @@ class EmailLogService
      * @param int $id
      * @return array|null
      */
-    public static function getById(int $id): ?array
+    public function getById(int $id): ?array
     {
         try {
-            $conn = Database::getConnection('data');
+            $conn = $this->context->connection('data');
             if ($conn === null) return null;
 
             $stmt = $conn->prepare("SELECT ID, datestamp, mail_from, mail_from_name, mail_subject, mail_status, mail_environment, mail_user, mail_to, mail_cc, mail_bcc, mail_body, mail_attachments, mail_error FROM tblEmailLog WHERE ID = ?");
@@ -205,15 +220,15 @@ class EmailLogService
      *
      * @param \PDO|null $conn Optional connection (reuse existing)
      */
-    public static function cleanup(?\PDO $conn = null): void
+    public function cleanup(?\PDO $conn = null): void
     {
         try {
             if ($conn === null) {
-                $conn = Database::getConnection('data');
+                $conn = $this->context->connection('data');
             }
             if ($conn === null) return;
 
-            $days = (int) \App\Library\Settings::get('email_log_retention_days');
+            $days = (int) $this->context->setting('email_log_retention_days');
             $conn->exec("DELETE FROM tblEmailLog WHERE datestamp < DateAdd('d', -{$days}, Now())");
         } catch (\Exception $e) {
             error_log('EmailLogService::cleanup failed: ' . $e->getMessage());

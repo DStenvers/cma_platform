@@ -9,7 +9,7 @@ declare(strict_types=1);
  *    Cookie, Settings, ...). Een methode die verdwijnt of een andere handtekening krijgt is rood. Er bijkomen mag.
  *  - cma_site_api.json: de vijf Cma\-klassen die de site rechtstreeks aanroept en precies de aanroepvormen die in mijnrino_php voorkomen
  *    (SecurityHelper::isAdmin/isLoggedIn/getCurrentUserName/getCurrentUserId, JsonFormLoader::getFormNameBySourceId, DirectoryUrlService::resolve,
- *    SystemSettings::updateEnvSetting). Die moeten blijven bestaan, ook als erachter objecten komen.
+ *    SystemSettings::updateEnvSetting) en de ene aanroep die App\Library zelf doet (EmailLogService::log, de mail-hook). Die moeten blijven bestaan, ook als erachter objecten komen.
  *
  * Een bewuste wijziging: UPDATE_API_SNAPSHOT=1 php cma/tests/TestRunner.php PublicApiSnapshotTest schrijft de fixtures opnieuw; de diff in git laat
  * dan zien wat er in de publieke API veranderde.
@@ -33,6 +33,7 @@ class PublicApiSnapshotTest extends TestCase
         'Cma\\JsonFormLoader' => ['getFormNameBySourceId'],
         'Cma\\Services\\DirectoryUrlService' => ['resolve'],
         'Cma\\Services\\SystemSettings' => ['updateEnvSetting'],
+        'Cma\\Services\\EmailLogService' => ['log'],   // de mail-hook van App\Library\Bootstrap::registerEmailLog (ook op de site)
         'Cma\\CmaRepository' => [],
     ];
 

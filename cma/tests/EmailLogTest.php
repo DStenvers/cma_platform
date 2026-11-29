@@ -84,7 +84,7 @@ class EmailLogTest extends TestCase
     public function testGetById(): void
     {
         $this->assertNotNull(self::$testEmailId, 'Geen test e-mail ID (testSendAndLog gefaald?)');
-        $record = EmailLogService::getById(self::$testEmailId);
+        $record = (new EmailLogService(\Cma\Context::current()))->getById(self::$testEmailId);
         $this->assertNotNull($record, 'Record niet gevonden via getById');
         $this->assertEquals(self::$testEmailId, (int)$record['ID']);
     }
@@ -92,7 +92,7 @@ class EmailLogTest extends TestCase
     public function testResend(): void
     {
         $this->assertNotNull(self::$testEmailId, 'Geen test e-mail ID');
-        $result = EmailLogService::resend(self::$testEmailId);
+        $result = (new EmailLogService(\Cma\Context::current()))->resend(self::$testEmailId);
         // In simulation mode the result depends on environment, but it shouldn't crash
         $this->assertIsArray($result, 'Resend gaf geen array terug');
         $this->assertArrayHasKey('success', $result);
@@ -101,7 +101,7 @@ class EmailLogTest extends TestCase
 
     public function testResendInvalidId(): void
     {
-        $result = EmailLogService::resend(999999);
+        $result = (new EmailLogService(\Cma\Context::current()))->resend(999999);
         $this->assertFalse($result['success'], 'Resend van ongeldig ID zou moeten falen');
         $this->assertNotEmpty($result['error'], 'Foutmelding ontbreekt');
     }
@@ -109,16 +109,16 @@ class EmailLogTest extends TestCase
     public function testDelete(): void
     {
         $this->assertNotNull(self::$testEmailId, 'Geen test e-mail ID');
-        $success = EmailLogService::delete(self::$testEmailId);
+        $success = (new EmailLogService(\Cma\Context::current()))->delete(self::$testEmailId);
         $this->assertTrue($success, 'Delete gaf false terug');
-        $record = EmailLogService::getById(self::$testEmailId);
+        $record = (new EmailLogService(\Cma\Context::current()))->getById(self::$testEmailId);
         $this->assertNull($record, 'Record bestaat nog na delete');
     }
 
     public function testCleanup(): void
     {
         // Just verify cleanup runs without errors
-        EmailLogService::cleanup();
+        (new EmailLogService(\Cma\Context::current()))->cleanup();
         $this->assertTrue(true);
     }
 
@@ -186,6 +186,7 @@ class EmailLogTest extends TestCase
  *    null-connection / not-found error paths.
  */
 require_once __DIR__ . '/StubConnection.php';
+require_once dirname(__DIR__) . '/autoload.php';
 require_once dirname(__DIR__) . '/classes/Services/EmailLogService.php';
 
 use Cma\Services\EmailLogService;
@@ -193,28 +194,16 @@ use Cma\Services\EmailLogService;
 class EmailLogServiceUnitTest extends TestCase
 {
     private StubConnection $conn;
-    /** @var array [\ReflectionProperty, originalValue] for namedConnections restore. */
-    private array $poolRestore = [];
+    private EmailLogService $svc;
 
     public function setUp(): void
     {
+        // No global state: the service gets its own connection and retention setting through a test context
         $this->conn = StubConnection::create();
-        $ref = new \ReflectionClass(\App\Library\Database::class);
-        $prop = $ref->getProperty('namedConnections');
-        $prop->setAccessible(true);
-        $this->poolRestore = [$prop, $prop->getValue()];
-        $current = $prop->getValue();
-        $current['data'] = $this->conn;
-        $prop->setValue(null, $current);
-    }
-
-    public function tearDown(): void
-    {
-        if ($this->poolRestore) {
-            [$prop, $original] = $this->poolRestore;
-            $prop->setValue(null, $original);
-            $this->poolRestore = [];
-        }
+        $this->svc = new EmailLogService(\Cma\Context::forTest([
+            'connection' => fn(string $naam): \PDO => $this->conn,
+            'setting' => static fn(string $k, mixed $d = null): mixed => $k === 'email_log_retention_days' ? 30 : $d,
+        ]));
     }
 
     private function callPrivate(string $method, array $args): mixed
@@ -283,7 +272,7 @@ class EmailLogServiceUnitTest extends TestCase
     public function testGetByIdReturnsRowWhenFound(): void
     {
         $this->conn->enqueueResult([['ID' => 5, 'mail_subject' => 'Hi']]);
-        $row = EmailLogService::getById(5);
+        $row = $this->svc->getById(5);
         $this->assertNotNull($row);
         $this->assertEquals('Hi', $row['mail_subject']);
 
@@ -296,12 +285,12 @@ class EmailLogServiceUnitTest extends TestCase
     public function testGetByIdReturnsNullWhenNotFound(): void
     {
         $this->conn->enqueueResult([]); // no rows
-        $this->assertNull(EmailLogService::getById(123));
+        $this->assertNull($this->svc->getById(123));
     }
 
     public function testDeleteIssuesParameterisedDeleteAndReturnsTrue(): void
     {
-        $ok = EmailLogService::delete(7);
+        $ok = $this->svc->delete(7);
         $this->assertTrue($ok);
         $call = $this->conn->getLastCall();
         $this->assertStringContainsString('DELETE FROM tblEmailLog WHERE ID = ?', $call['sql']);
@@ -313,12 +302,12 @@ class EmailLogServiceUnitTest extends TestCase
         // A thrown driver error is caught and reported as a boolean false,
         // never bubbles up as a fatal.
         $this->conn->enqueueException(new \PDOException('locked'));
-        $this->assertFalse(EmailLogService::delete(7));
+        $this->assertFalse($this->svc->delete(7));
     }
 
     public function testCleanupRunsExecWithoutThrowing(): void
     {
-        EmailLogService::cleanup($this->conn);
+        $this->svc->cleanup($this->conn);
         $call = $this->conn->getLastCall();
         $this->assertEquals('exec', $call['type']);
         $this->assertStringContainsString("DELETE FROM tblEmailLog", $call['sql']);
@@ -330,7 +319,7 @@ class EmailLogServiceUnitTest extends TestCase
         // getById → empty result → resend must return a friendly failure and
         // never attempt to construct/send an email.
         $this->conn->enqueueResult([]);
-        $result = EmailLogService::resend(999999);
+        $result = $this->svc->resend(999999);
         $this->assertFalse($result['success']);
         $this->assertStringContainsString('niet gevonden', $result['error']);
     }

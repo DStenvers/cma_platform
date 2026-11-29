@@ -93,11 +93,12 @@ Gemeten in `/mnt/c/repos/adam/mijnrino_php` buiten `vendor` en `cma`; `rino/webs
 | `src/global_functions.php:240-247` (`cma_form_json_naam`) | `\Cma\JsonFormLoader::getFormNameBySourceId($id)` | `require_once cma/classes/JsonFormLoader.php` rechtstreeks |
 | `src/includes/notfound_lookup.inc:36-38` | `\Cma\Services\DirectoryUrlService::resolve($path)` | `class_exists` |
 | `data/migrations/0.24.0_locatie_tonen.php:36` | `\Cma\Services\SystemSettings::updateEnvSetting($k,$v)` | via `cma/bootstrap.inc` |
+| **`src/helpers/Bootstrap.php:602-613` (App\Library zelf, dus ook op de site)** | `\Cma\Services\EmailLogService::log($data)`, de mail-hook (`Email::$afterSend`) | `require_once cma/classes/Services/EmailLogService.php` rechtstreeks, zonder CMA-bootstrap |
 | `_bootstrap.php:635-637` | `Cma\CmaRepository` (laadt het bestand voor `cma_connect.inc`) | `require_once` rechtstreeks |
 
 **Gevolg voor het plan.** De site laadt `SecurityHelper.php`, `JsonFormLoader.php` en `CmaRepository.php` met `require_once`, zonder `cma/autoload.php` (op een front-endverzoek is `cma/bootstrap.inc` niet geladen). Elk van die bestanden mag dus alleen leunen op `App\Library` en op wat het zelf laadt. Daarom:
 
-- Deze vijf klassen (`SecurityHelper`, `JsonFormLoader`, `CmaRepository`, `DirectoryUrlService`, `SystemSettings`) zijn de **site-API**. Hun publieke statische methoden (hierboven) blijven bestaan en blijven delegeren, ook als erachter objecten komen.
+- Deze zes klassen (`SecurityHelper`, `JsonFormLoader`, `CmaRepository`, `DirectoryUrlService`, `SystemSettings` en `EmailLogService::log`) zijn de **site-API**. Hun publieke statische methoden (hierboven) blijven bestaan en blijven delegeren, ook als erachter objecten komen.
 - Hun bestanden laden `cma/autoload.php` zelf (idempotent, geen afhankelijkheden), zodat de site de handmatige `require_once`-bochten kan laten vallen en een afhankelijkheid van een andere `Cma\`-klasse (nu bijvoorbeeld `SecurityHelper` naar `Services\PerformanceLogger`, `JsonFormLoader` naar `Services\Logger`) ook zonder bootstrap werkt.
 - Een test (`SiteApiSnapshotTest`) legt die tien aanroepvormen vast.
 

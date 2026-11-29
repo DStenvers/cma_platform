@@ -11,6 +11,7 @@ declare(strict_types=1);
 use App\Library\Request;
 use App\Library\Response;
 use Cma\SecurityHelper;
+use Cma\Context;
 use Cma\Services\EmailLogService;
 
 require_once __DIR__ . '/../bootstrap.inc';
@@ -35,12 +36,12 @@ if ($id <= 0) {
 
 switch ($action) {
     case 'resend':
-        $result = EmailLogService::resend($id);
+        $result = (new EmailLogService(Context::current()))->resend($id);
         echo json_encode($result);
         break;
 
     case 'delete':
-        $success = EmailLogService::delete($id);
+        $success = (new EmailLogService(Context::current()))->delete($id);
         echo json_encode(['success' => $success, 'error' => $success ? '' : 'Verwijderen mislukt']);
         break;
 

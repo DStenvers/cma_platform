@@ -29,6 +29,8 @@ final class Context
      * @param \Closure():string      $userId          id van de ingelogde gebruiker ('' = niemand)
      * @param \Closure():bool        $isAdmin         is de ingelogde gebruiker beheerder
      * @param \Closure():int         $now             unix-tijd
+     * @param \Closure():?array     $userData        de gegevens van de ingelogde gebruiker (null = niemand of niet te lezen)
+     * @param \Closure(string,mixed):mixed $application een Application-waarde (bv. 'omgeving')
      */
     private function __construct(
         private \Closure $connection,
@@ -37,6 +39,8 @@ final class Context
         private \Closure $userId,
         private \Closure $isAdmin,
         private \Closure $now,
+        private \Closure $userData,
+        private \Closure $application,
     ) {
     }
 
@@ -50,6 +54,8 @@ final class Context
             static fn(): string => (string) SecurityHelper::getCurrentUserId(),
             static fn(): bool => SecurityHelper::isAdmin(),
             static fn(): int => time(),
+            static fn(): ?array => SecurityHelper::getCurrentUserData(),
+            static fn(string $sleutel, mixed $standaard = null): mixed => \App\Library\Application::get($sleutel, $standaard),
         );
     }
 
@@ -69,7 +75,7 @@ final class Context
      * Een testcontext. Wat niet wordt meegegeven is veilig leeg: geen verbinding (een LogicException), geen instellingen (de standaard),
      * niemand ingelogd, een vaste klok.
      *
-     * @param array{connection?:\Closure,formConnection?:\Closure,setting?:\Closure,userId?:\Closure,isAdmin?:\Closure,now?:\Closure} $delen
+     * @param array{connection?:\Closure,formConnection?:\Closure,setting?:\Closure,userId?:\Closure,isAdmin?:\Closure,now?:\Closure,userData?:\Closure,application?:\Closure} $delen
      */
     public static function forTest(array $delen = []): self
     {
@@ -84,6 +90,8 @@ final class Context
             $delen['userId'] ?? static fn(): string => '',
             $delen['isAdmin'] ?? static fn(): bool => false,
             $delen['now'] ?? static fn(): int => 1_700_000_000,
+            $delen['userData'] ?? static fn(): ?array => null,
+            $delen['application'] ?? static fn(string $sleutel, mixed $standaard = null): mixed => $standaard,
         );
     }
 
@@ -97,6 +105,8 @@ final class Context
             $delen['userId'] ?? $this->userId,
             $delen['isAdmin'] ?? $this->isAdmin,
             $delen['now'] ?? $this->now,
+            $delen['userData'] ?? $this->userData,
+            $delen['application'] ?? $this->application,
         );
     }
 
@@ -128,5 +138,16 @@ final class Context
     public function now(): int
     {
         return ($this->now)();
+    }
+
+    /** @return array<string,mixed>|null */
+    public function userData(): ?array
+    {
+        return ($this->userData)();
+    }
+
+    public function application(string $sleutel, mixed $standaard = null): mixed
+    {
+        return ($this->application)($sleutel, $standaard);
     }
 }
