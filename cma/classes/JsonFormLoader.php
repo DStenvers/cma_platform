@@ -1049,22 +1049,6 @@ class JsonFormLoader
     }
 
     /**
-     * Get parent form ID for a subform by form name
-     * Returns null if the form is not a subform
-     *
-     * @param string $formName Form name (without .json extension)
-     * @return int|null Parent form ID or null if not a subform
-     */
-    public static function getParentFormIdByName(string $formName): ?int
-    {
-        $formId = self::getFormIdByName($formName);
-        if ($formId === null) {
-            return null;
-        }
-        return self::getParentFormId($formId);
-    }
-
-    /**
      * Get table-to-form mapping from JSON definitions
      * Used to find which form handles a specific database table
      *

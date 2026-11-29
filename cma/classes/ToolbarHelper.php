@@ -27,47 +27,6 @@ class ToolbarHelper
     }
 
     /**
-     * Write the standard CMA CSS link tag
-     * Use this for pages that don't use cma_html_header()
-     */
-    public static function writeCSS(): void
-    {
-        cma_css();
-    }
-
-    /**
-     * Write both CSS and JS includes
-     * Convenience method for pages that build their own HTML structure
-     * Note: cma_js() already includes cma.js, so no need to call writeJS()
-     */
-    public static function writeAssets(): void
-    {
-        self::writeCSS();
-        cma_js();
-    }
-
-    /**
-     * Render record action buttons (new, save, delete, etc.)
-     */
-    public static function recordButtons(string $formId, bool $newAllowed, bool $saveAllowed, bool $saveCloseAllowed, bool $deleteAllowed, bool $cancelAllowed, bool $copyAllowed): void
-    {
-        self::newButton($formId, $newAllowed);
-        if ($saveCloseAllowed) {
-            self::saveCloseButton($saveAllowed, Request::query('ID', '') === '');
-        }
-        if ($saveAllowed) {
-            self::saveButton($saveAllowed, Request::query('ID', '') === '');
-        }
-        if ($copyAllowed) {
-            self::copyButton($copyAllowed);
-        }
-        if ($deleteAllowed) {
-            self::deleteButton($deleteAllowed);
-        }
-        self::cancelButton($cancelAllowed);
-    }
-
-    /**
      * Render tree view expand/collapse buttons
      */
     public static function treeButtons(): void
@@ -308,25 +267,6 @@ class ToolbarHelper
     }
 
     /**
-     * Render new record button
-     */
-    public static function newButton(string $formId, bool $enabled): void
-    {
-        $script = Request::scriptName();
-        if (stripos(strtolower($script), 'detailsrepnew.php') !== false) {
-            $script = 'form.php?FormID=' . $formId . '&New=Y';
-        } elseif (stripos(strtolower($script), 'details.php') !== false) {
-            $script = 'form.php?FormID=' . $formId . '&New=Y';
-        } else {
-            $script = Request::addToURL($script, 'FormID', $formId);
-            $script = Request::addToURL($script, 'New', 'Y');
-        }
-        $script = Request::addToURL($script, 'parentID', Request::query('parentID', ''));
-        $script = Request::addToURL($script, 'parentField', Request::query('parentField', ''));
-        self::button($script, 'lnr-file-add', $enabled, $lang_add ?? 'Nieuw', $lang_tb_add ?? 'Nieuw record', 'toolbar_new');
-    }
-
-    /**
      * Render cancel button
      */
     public static function cancelButton(bool $enabled): void
@@ -358,14 +298,6 @@ class ToolbarHelper
     public static function saveButton(bool $enabled, bool $isNew = false): void
     {
         self::button('javascript:tb_DoSave(false)', 'lnr-save', $enabled, $lang_save ?? 'Opslaan', $lang_tb_save ?? 'Opslaan', 'toolbar_save');
-    }
-
-    /**
-     * Render save and close button
-     */
-    public static function saveCloseButton(bool $enabled, bool $isNew = false): void
-    {
-        self::button('javascript:tb_DoSave(true)', 'lnr-save', $enabled, $lang_save_and_close ?? 'Opslaan & Sluiten', $lang_tb_save ?? 'Opslaan en sluiten', 'toolbar_saveclose');
     }
 
     /**

@@ -87,23 +87,6 @@ abstract class BaseFormService
     }
 
     /**
-     * Clear form definition cache for a specific form
-     *
-     * Call this after modifying a form definition (e.g., in form designer).
-     *
-     * @param int $formId Form ID to clear
-     */
-    public static function clearFormDefCache(int $formId): void
-    {
-        // Clear memory cache
-        unset(self::$formDefCache[$formId]);
-
-        // Clear persistent cache
-        $cacheKey = 'formdef_' . $formId;
-        Cache::delete($cacheKey);
-    }
-
-    /**
      * Clear all form definition caches
      *
      * Call this to invalidate all cached form definitions across all PHP instances.
@@ -311,20 +294,4 @@ abstract class BaseFormService
         return $result;
     }
 
-    /**
-     * Open database connection for a form and return global $conn
-     *
-     * Consolidates the common pattern:
-     *   CmaRepository::openConnectionById($formDef->getDatabaseId());
-     *   global $conn;
-     *
-     * @param FormDefinition $formDef Form definition
-     * @return mixed Database connection
-     */
-    protected static function openFormConnection(FormDefinition $formDef)
-    {
-        CmaRepository::openConnectionById($formDef->getDatabaseId());
-        global $conn;
-        return $conn;
-    }
 }

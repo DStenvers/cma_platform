@@ -62,23 +62,6 @@ class MigrationService
     }
 
     /**
-     * Enable or disable auto-backup before migrations
-     */
-    public function setAutoBackup(bool $enabled): self
-    {
-        $this->autoBackup = $enabled;
-        return $this;
-    }
-
-    /**
-     * Check if auto-backup is enabled
-     */
-    public function isAutoBackupEnabled(): bool
-    {
-        return $this->autoBackup;
-    }
-
-    /**
      * Get the BackupService instance (lazy loaded)
      */
     private function getBackupService(): BackupService
@@ -1935,22 +1918,6 @@ class MigrationService
     public function getWarnings(): array
     {
         return $this->warnings;
-    }
-
-    /**
-     * Get log
-     */
-    public function getLog(): array
-    {
-        return $this->log;
-    }
-
-    /**
-     * Check if there are pending migrations
-     */
-    public function hasPendingMigrations(): bool
-    {
-        return count($this->getPendingMigrations()) > 0;
     }
 
     /**

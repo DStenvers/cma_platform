@@ -446,35 +446,6 @@ class FormTemplate
     }
 
     /**
-     * Invalidate a specific JSON form template
-     *
-     * @param string $formName JSON form name
-     */
-    public static function invalidateJsonForm(string $formName): void
-    {
-        // Invalidate all access level variants
-        foreach ([
-            SecurityHelper::ACCESS_NONE,
-            SecurityHelper::ACCESS_READ,
-            SecurityHelper::ACCESS_CHANGE_OWN_DATA,
-            SecurityHelper::ACCESS_FULL,
-            SecurityHelper::ACCESS_FULL_BEHEER
-        ] as $level) {
-            // Every combination of visible extra buttons (0..31)
-            for ($mask = 0; $mask <= SecurityHelper::EXTRA_BUTTONS_ALL; $mask++) {
-                Cache::delete(self::jsonCacheKey($formName, $level, $mask));
-                $filePath = self::jsonTemplateFile($formName, $level, $mask);
-                if (file_exists($filePath)) {
-                    @unlink($filePath);
-                }
-            }
-        }
-
-        // Also invalidate the cache group
-        Cache::invalidateGroup(self::CACHE_GROUP);
-    }
-
-    /**
      * APCu key for a rendered JSON form template. It carries the asset version
      * because the template embeds the bundle URLs: an entry that survived a
      * deploy (app pool not recycled) would otherwise keep pointing browsers at
@@ -2467,11 +2438,4 @@ class FormTemplate
         return ListServiceHelper::toBool($value);
     }
 
-    /**
-     * Clear all cached templates
-     */
-    public static function clearAllCache(): void
-    {
-        self::invalidateAll();
-    }
 }

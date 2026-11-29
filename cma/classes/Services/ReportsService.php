@@ -89,38 +89,6 @@ class ReportsService
     }
 
     /**
-     * Get reports as options for dropdown/checklist
-     * Returns array with id, title, and module for display
-     *
-     * @param bool $visibleOnly Only return visible reports
-     * @return array
-     */
-    public static function getAsOptions(bool $visibleOnly = true): array
-    {
-        $reports = self::getAll($visibleOnly);
-        $options = [];
-
-        foreach ($reports as $report) {
-            $options[] = [
-                'id' => $report['id'],
-                'title' => $report['title'],
-                'module' => $report['module'] ?? '',
-            ];
-        }
-
-        // Sort by module, then title
-        usort($options, function($a, $b) {
-            $moduleCompare = strcasecmp($a['module'], $b['module']);
-            if ($moduleCompare !== 0) {
-                return $moduleCompare;
-            }
-            return strcasecmp($a['title'], $b['title']);
-        });
-
-        return $options;
-    }
-
-    /**
      * Get sub-reports for a parent report
      *
      * @param int $parentReportId Parent report ID

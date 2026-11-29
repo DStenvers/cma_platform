@@ -55,18 +55,6 @@ class MenuService
     }
 
     /**
-     * Get the save path (always the new data/cma_menu.json for new saves)
-     */
-    private static function getSavePath(): string
-    {
-        $dir = dirname(self::CONFIG_PATH);
-        if (!is_dir($dir)) {
-            @mkdir($dir, 0755, true);
-        }
-        return self::CONFIG_PATH;
-    }
-
-    /**
      * Haal applicatie configuratie op (logo, kleuren, etc.)
      * Reads from config/app.json
      *
@@ -333,17 +321,6 @@ class MenuService
     }
 
     /**
-     * Check if current user has access to a form (convenience method)
-     *
-     * @param string $formName Form name to check
-     * @return bool True if user has at least readonly access
-     */
-    public static function hasAccessToForm(string $formName): bool
-    {
-        return self::getFormAccessLevel($formName) > SecurityHelper::ACCESS_NONE;
-    }
-
-    /**
      * Find menu item by form name (JSON filename without .json)
      *
      * @param string $formName
@@ -365,17 +342,6 @@ class MenuService
             }
         }
         return null;
-    }
-
-    /**
-     * Check if a form name exists in any menu item
-     *
-     * @param string $formName
-     * @return bool
-     */
-    public static function formExistsInMenu(string $formName): bool
-    {
-        return self::findMenuItemByFormName($formName) !== null;
     }
 
     /**
@@ -407,42 +373,6 @@ class MenuService
             }
         }
         return $items;
-    }
-
-    /**
-     * Get menu data for rendering
-     *
-     * @return array Array of rows with mName, formName, miID, iName, Href
-     */
-    public static function getMenuDataForRendering(): array
-    {
-        self::loadMenuData();
-        $rows = [];
-
-        foreach (self::$menuData['menus'] ?? [] as $menu) {
-            // Skip disabled menus
-            if (isset($menu['enabled']) && $menu['enabled'] === false) {
-                continue;
-            }
-            foreach ($menu['items'] ?? [] as $item) {
-                // Skip disabled or invisible items
-                if (isset($item['enabled']) && $item['enabled'] === false) {
-                    continue;
-                }
-                if (isset($item['visible']) && $item['visible'] === false) {
-                    continue;
-                }
-                $rows[] = [
-                    'mName' => $menu['name'] ?? '',
-                    'formName' => $item['formName'] ?? null,
-                    'miID' => $item['id'] ?? 0,
-                    'iName' => $item['name'] ?? '',
-                    'Href' => $item['href'] ?? ''
-                ];
-            }
-        }
-
-        return $rows;
     }
 
     /**
@@ -496,68 +426,4 @@ class MenuService
         Cache::delete('menu_config');
     }
 
-    /**
-     * Save menu data to JSON file
-     *
-     * Always saves to external path (/site/config/menu.json)
-     * Note: Application config is stored in app.json, not menu.json
-     *
-     * @param array $menus
-     * @return bool
-     */
-    public static function saveMenus(array $menus): bool
-    {
-        // Load existing data to preserve version
-        self::loadMenuData();
-
-        $data = [
-            '$schema' => 'schema/menu.schema.json',
-            'version' => self::$menuData['version'] ?? '1.0.0',
-            'menus' => $menus
-        ];
-
-        $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            return false;
-        }
-
-        $savePath = self::getSavePath();
-        $result = file_put_contents($savePath, $json);
-        if ($result !== false) {
-            self::clearCache();
-            return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Save full menu data to JSON file
-     * Note: Application config is stored in app.json, not menu.json
-     *
-     * @param array $data Full menu data including 'menus'
-     * @return bool
-     */
-    public static function saveFullData(array $data): bool
-    {
-        $fullData = [
-            '$schema' => 'schema/menu.schema.json',
-            'version' => $data['version'] ?? '1.0.0',
-            'menus' => $data['menus'] ?? []
-        ];
-
-        $json = json_encode($fullData, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        if ($json === false) {
-            return false;
-        }
-
-        $savePath = self::getSavePath();
-        $result = file_put_contents($savePath, $json);
-        if ($result !== false) {
-            self::clearCache();
-            return true;
-        }
-
-        return false;
-    }
 }

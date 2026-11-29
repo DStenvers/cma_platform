@@ -129,6 +129,7 @@ class Installer
         'library/lib_keyword.inc',
         'library/lib_textbuttons.inc',
         'library/lib_combobox.inc',
+        'cma/api/contentblocks_api.php',
         'library/reset.css',
         // Retired: the editable-pages tool (page templates with <!-- #beginedit --> regions, indexed in
         // tblSiteFiles). Self-contained and unused: the tool, its handlers and its service go; the table stays.

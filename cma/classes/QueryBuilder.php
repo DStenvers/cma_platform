@@ -90,18 +90,6 @@ class QueryBuilder
     }
 
     /**
-     * Set the report definition
-     *
-     * @param array $definition Report definition
-     * @return self
-     */
-    public function setDefinition(array $definition): self
-    {
-        $this->definition = $definition;
-        return $this;
-    }
-
-    /**
      * Set runtime parameters
      *
      * @param array $parameters Associative array of parameter values
@@ -1124,17 +1112,6 @@ class QueryBuilder
     public function getErrors(): array
     {
         return $this->errors;
-    }
-
-    /**
-     * Clear errors
-     *
-     * @return self
-     */
-    public function clearErrors(): self
-    {
-        $this->errors = [];
-        return $this;
     }
 
     /**

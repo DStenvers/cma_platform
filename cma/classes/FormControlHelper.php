@@ -53,57 +53,6 @@ class FormControlHelper
     public const TYPE_VIDEO = 25;
 
     /**
-     * Initialize Select2 dropdowns
-     * Note: Uses jQuery explicitly (not $ shorthand) for Select2 initialization
-     */
-    public static function initSelect2JS(): void
-    {
-        echo <<<'JS'
-        jQuery('.select2').each(function() {
-            var $el = jQuery(this);
-            var settings = {
-                minimumResultsForSearch: 20,
-                allowClear: true
-            };
-
-            // Check if required
-            var required = $el.attr('data-required');
-            if (required && (required.toLowerCase() === 'j' || required.toLowerCase() === 'y')) {
-                settings.allowClear = false;
-            }
-
-            // Check for AJAX mode
-            if ($el.attr('data-ajax')) {
-                if ($el.attr('data-default_id')) {
-                    settings.initSelection = function(element, callback) {
-                        callback({
-                            id: element.attr('data-default_id'),
-                            text: element.attr('data-default_value')
-                        });
-                    };
-                }
-                settings.minimumInputLength = 2;
-                settings.ajax = {
-                    dataType: 'json',
-                    quietMillis: 150,
-                    url: $el.attr('data-ajax'),
-                    data: function(term, page) { return { q: term }; },
-                    results: function(data, page) { return { results: data.data }; }
-                };
-            }
-
-            $el.select2(settings);
-
-            // Handle readonly
-            var readonly = $el.attr('data-readonly');
-            if (readonly && readonly.toLowerCase() === 'y') {
-                $el.select2('readonly', true);
-            }
-        });
-JS;
-    }
-
-    /**
      * Write a repository-based combo box
      */
     public static function comboBox(array|\ArrayAccess $arrRep, string $formId, int $recordIndex, string $fieldName, string $defaultValue, string $recordId): void

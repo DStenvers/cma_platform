@@ -56,35 +56,6 @@ class FormMetadataService
     }
 
     /**
-     * Get form metadata by form name
-     *
-     * @param string $formName Form name
-     * @return array|null
-     */
-    public static function getByName(string $formName): ?array
-    {
-        self::loadForms();
-
-        foreach (self::$formsCache as $form) {
-            if (($form['name'] ?? '') === $formName) {
-                return $form;
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Get forms that have security by user enabled
-     *
-     * @return array
-     */
-    public static function getFormsWithSecurityByUser(): array
-    {
-        return array_filter(self::getAll(), fn($f) => $f['securityByUser'] ?? false);
-    }
-
-    /**
      * Clear cache
      */
     public static function clearCache(): void

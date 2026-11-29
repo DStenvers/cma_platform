@@ -276,40 +276,6 @@ class FormDataProvider
     }
 
     /**
-     * Apply pagination to SQL
-     * Returns array with 'sql' and 'php_offset' (for Access manual offset handling)
-     */
-    private static function applyPagination(string $sql, int $offset, int $limit, string $sortColumn, string $sortDir): array
-    {
-        $phpOffset = 0;
-
-        if (Database::isSQLServer()) {
-            // SQL Server 2012+ syntax with OFFSET/FETCH
-            if ($sortColumn !== '') {
-                $sql .= " ORDER BY [$sortColumn] $sortDir";
-            } else {
-                // Need ORDER BY for OFFSET
-                $sql .= " ORDER BY 1";
-            }
-            $sql .= " OFFSET $offset ROWS FETCH NEXT $limit ROWS ONLY";
-        } else {
-            // Access: Use TOP and handle offset in PHP
-            // Handle DISTINCT properly when adding TOP
-            $topCount = $offset + $limit;
-            $sql = SQL::addTop($sql, $topCount);
-
-            if ($sortColumn !== '') {
-                $sql .= " ORDER BY [$sortColumn] $sortDir";
-            }
-
-            // Tell caller to skip $offset rows in PHP
-            $phpOffset = $offset;
-        }
-
-        return ['sql' => $sql, 'php_offset' => $phpOffset];
-    }
-
-    /**
      * Find field index by name
      */
     private static function findFieldIndex(array|\ArrayAccess $arrRep, string $fieldName): int

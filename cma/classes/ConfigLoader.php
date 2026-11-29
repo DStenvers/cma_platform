@@ -445,31 +445,6 @@ class ConfigLoader
         });
     }
 
-    /**
-     * Get a specific module by name or ID
-     */
-    public static function getModule($nameOrId): ?array
-    {
-        foreach (self::getModules() as $module) {
-            if ($module['name'] === $nameOrId || (string)$module['id'] === (string)$nameOrId) {
-                return $module;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Get modules for a specific database
-     */
-    public static function getModulesForDatabase($databaseId): array
-    {
-        return array_filter(self::getActiveModules(), function($m) use ($databaseId) {
-            $dbName = $m['database'] ?? '';
-            $db = self::getDatabase($dbName);
-            return $db !== null && (string)$db['id'] === (string)$databaseId;
-        });
-    }
-
     // =========================================================================
     // Menu Configuration
     // =========================================================================
@@ -532,44 +507,6 @@ class ConfigLoader
     // Control Types Configuration
     // =========================================================================
 
-    /**
-     * Get all control type definitions
-     */
-    public static function getControlTypes(): array
-    {
-        try {
-            return self::load('control-types')['controlTypes'] ?? [];
-        } catch (\RuntimeException $e) {
-            return [];
-        }
-    }
-
-    /**
-     * Get control type by ID
-     */
-    public static function getControlType(int $id): ?array
-    {
-        foreach (self::getControlTypes() as $type) {
-            if (($type['id'] ?? 0) === $id) {
-                return $type;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Get control type by name
-     */
-    public static function getControlTypeByName(string $name): ?array
-    {
-        foreach (self::getControlTypes() as $type) {
-            if (($type['name'] ?? '') === $name) {
-                return $type;
-            }
-        }
-        return null;
-    }
-
     // =========================================================================
     // Reports Configuration
     // =========================================================================
@@ -584,32 +521,6 @@ class ConfigLoader
         } catch (\RuntimeException $e) {
             return [];
         }
-    }
-
-    /**
-     * Get visible reports only
-     */
-    public static function getVisibleReports(): array
-    {
-        return array_filter(self::getReports(), function($r) {
-            return ($r['visible'] ?? true) === true;
-        });
-    }
-
-    /**
-     * Get reports grouped by module
-     */
-    public static function getReportsByModule(): array
-    {
-        $grouped = [];
-        foreach (self::getVisibleReports() as $report) {
-            $module = $report['module'] ?? 'Other';
-            if (!isset($grouped[$module])) {
-                $grouped[$module] = [];
-            }
-            $grouped[$module][] = $report;
-        }
-        return $grouped;
     }
 
     // =========================================================================
@@ -650,19 +561,6 @@ class ConfigLoader
         return $names;
     }
 
-    /**
-     * Get data source by name
-     */
-    public static function getDataSource(string $name): ?array
-    {
-        foreach (self::getDataSources() as $source) {
-            if (($source['name'] ?? '') === $name) {
-                return $source;
-            }
-        }
-        return null;
-    }
-
     // =========================================================================
     // Application Configuration
     // =========================================================================
@@ -679,35 +577,9 @@ class ConfigLoader
         }
     }
 
-    /**
-     * Get company configuration (branding)
-     */
-    public static function getCompanyConfig(): array
-    {
-        return self::getAppConfig()['company'] ?? [];
-    }
-
     // =========================================================================
     // Utility Methods
     // =========================================================================
-
-    /**
-     * Get all available config files
-     */
-    public static function getAvailableConfigs(): array
-    {
-        $configs = [];
-        $path = self::getConfigPath();
-
-        if (is_dir($path)) {
-            foreach (glob($path . '*.json') as $file) {
-                $name = basename($file, '.json');
-                $configs[] = $name;
-            }
-        }
-
-        return $configs;
-    }
 
     /**
      * Validate a config against its schema
@@ -745,19 +617,4 @@ class ConfigLoader
         return $errors;
     }
 
-    /**
-     * Export all configs as a single array (for backup/migration)
-     */
-    public static function exportAll(): array
-    {
-        $export = [];
-        foreach (self::getAvailableConfigs() as $name) {
-            try {
-                $export[$name] = self::load($name);
-            } catch (\RuntimeException $e) {
-                $export[$name] = ['_error' => $e->getMessage()];
-            }
-        }
-        return $export;
-    }
 }

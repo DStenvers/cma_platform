@@ -392,15 +392,6 @@ class SecurityHelper
     }
 
     /**
-     * Get the current user's email from database
-     */
-    public static function getCurrentUserEmail(): string
-    {
-        $userData = self::getCurrentUserData();
-        return $userData['userEmail'] ?? '';
-    }
-
-    /**
      * Check if current user has skip notifications setting enabled
      */
     public static function skipNotifyOwnRecords(): bool

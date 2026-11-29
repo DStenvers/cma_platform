@@ -536,34 +536,6 @@ function cma_html_header($title = '', $extraHead = '', $closeHead = true) {
 }
 
 /**
- * Output the HTML body tag with appropriate classes
- * In nomenu mode, outputs a div wrapper instead of body tag
- *
- * @param string $class Optional CSS class for the body/div
- * @param string $extra Optional extra attributes
- */
-function cma_body_start($class = '', $extra = '') {
-    // Get user level for tips/tours system
-    $userLevel = 'U'; // Default to User
-    if (SecurityHelper::isLoggedIn()) {
-        $level = SecurityHelper::getUserLevel();
-        if ($level >= SecurityHelper::LEVEL_DEVELOPER) {
-            $userLevel = 'D';
-        } elseif ($level >= SecurityHelper::LEVEL_ADMIN) {
-            $userLevel = 'A';
-        }
-    }
-    $userLevelAttr = ' data-user-level="' . $userLevel . '"';
-
-    if (defined('CMA_NOMENU_MODE') && CMA_NOMENU_MODE) {
-        // In nomenu mode, use a div wrapper instead of body
-        echo '<div class="cma-ajax-content ' . htmlspecialchars($class) . '"' . $userLevelAttr . ($extra ? ' ' . $extra : '') . '>' . PHP_EOL;
-    } else {
-        echo '<body class="' . htmlspecialchars($class) . '"' . $userLevelAttr . ($extra ? ' ' . $extra : '') . '>' . PHP_EOL;
-    }
-}
-
-/**
  * Output the closing body/html tags
  * In nomenu mode, closes the div wrapper instead
  */
@@ -826,11 +798,6 @@ function cma_asset_version(): string {
     }
     return $version;
 }
-
-// Legacy aliases for backward compatibility
-function cma_minify_url($files): string { return minify_asset($files); }
-function cma_minify_js($files): string { return minify_asset($files); }
-function cma_minify_css($files): string { return minify_asset($files); }
 
 /**
  * Get application logo configuration (cached)
