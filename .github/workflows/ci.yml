@@ -50,6 +50,7 @@ jobs:
         working-directory: cma
         env:
           CYPRESS_INSTALL_BINARY: '0'
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        # Alleen jsdom (voor de JS-tests): package-lock.json is niet bijgewerkt voor jsdom, en de rest (cypress, lightningcss, terser) is hier niet nodig
+        run: npm install --no-save --no-package-lock --ignore-scripts --no-audit --no-fund jsdom@^30.0.1
       - name: JS-tests
         run: node cma/tests/js/run.js
