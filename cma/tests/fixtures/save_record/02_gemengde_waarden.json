@@ -1,0 +1,14 @@
+{
+    "result": {
+        "success": true,
+        "id": "1",
+        "isNew": false,
+        "message": "Record opgeslagen",
+        "warnings": []
+    },
+    "sql": [
+        "SELECT * FROM [tblTest] WHERE [ID] = 1",
+        "UPDATE [tblTest] SET [naam] = 'O' || char(39) || 'Brien \"x\"', [prijs] = 12.50, [actief] = 1, [datum] = '2026-03-15', [notitie] = 'a b' WHERE [ID] = 1",
+        "SELECT COUNT(*) AS [cnt] FROM [tblTest] WHERE [ID] = 1"
+    ]
+}

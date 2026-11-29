@@ -1,0 +1,10 @@
+{
+    "result": {
+        "success": false,
+        "error": "Record verificatie mislukt - record niet gevonden na opslaan (ID: 1)"
+    },
+    "sql": [
+        "INSERT INTO [tblTest] ([naam], [prijs], [actief]) VALUES ('Nieuw', 9.99, 1)",
+        "SELECT COUNT(*) AS [cnt] FROM [tblTest] WHERE [ID] = 1"
+    ]
+}

@@ -1,0 +1,10 @@
+{
+    "result": {
+        "success": false,
+        "error": "Controleer de invoer: Naam is verplicht",
+        "validation": {
+            "naam": "Naam is verplicht"
+        }
+    },
+    "sql": []
+}

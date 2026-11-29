@@ -1,0 +1,11 @@
+{
+    "result": {
+        "success": false,
+        "error": "Record verificatie mislukt - record niet gevonden na opslaan (ID: 999)"
+    },
+    "sql": [
+        "SELECT * FROM [tblTest] WHERE [ID] = 999",
+        "UPDATE [tblTest] SET [naam] = 'Bob' WHERE [ID] = 999 AND ([naam] <> 'Bob' OR [naam] IS NULL)",
+        "SELECT COUNT(*) AS [cnt] FROM [tblTest] WHERE [ID] = 999"
+    ]
+}

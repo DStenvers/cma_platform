@@ -1,0 +1,16 @@
+{
+    "result": {
+        "success": true,
+        "id": "1",
+        "isNew": false,
+        "message": "Record opgeslagen",
+        "warnings": [],
+        "lastModifiedUser": "testuser",
+        "lastModifiedDate": "VANDAAG"
+    },
+    "sql": [
+        "SELECT * FROM [tblTest] WHERE [ID] = 1",
+        "UPDATE [tblTest] SET [naam] = 'Bob', [LastModifiedUser] = 1, [LastModifiedDate] = 'VANDAAG' WHERE [ID] = 1 AND (([naam] <> 'Bob' OR [naam] IS NULL) OR ([LastModifiedUser] <> 1 OR [LastModifiedUser] IS NULL) OR ([LastModifiedDate] <> 'VANDAAG' OR [LastModifiedDate] IS NULL))",
+        "SELECT COUNT(*) AS [cnt] FROM [tblTest] WHERE [ID] = 1"
+    ]
+}

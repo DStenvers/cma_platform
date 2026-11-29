@@ -1,0 +1,14 @@
+{
+    "result": {
+        "success": true,
+        "id": "1",
+        "isNew": false,
+        "message": "Record opgeslagen",
+        "warnings": []
+    },
+    "sql": [
+        "SELECT * FROM [tblTest] WHERE [ID] = 1",
+        "UPDATE [tblTest] SET [naam] = 'Alice' WHERE [ID] = 1 AND ([naam] <> 'Alice' OR [naam] IS NULL)",
+        "SELECT COUNT(*) AS [cnt] FROM [tblTest] WHERE [ID] = 1"
+    ]
+}

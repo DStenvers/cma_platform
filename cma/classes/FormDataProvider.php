@@ -810,52 +810,14 @@ class FormDataProvider
             $numericFields = [];
             // ADO numeric type codes (smallint/int/single/double/currency/decimal/numeric/bigint…)
             $numericAdoTypes = ['2','3','4','5','6','14','16','17','18','19','20','21','131','139'];
-            $checklistFields = []; // many-to-many (checklist/sortlist) fields -> own junction table
-            foreach ($jsonData['fields'] ?? [] as $fieldDef) {
-                $fieldName = $fieldDef['name'] ?? '';
-                $fieldType = $fieldDef['type'] ?? '';
-                // Checklist/sortlist fields are many-to-many relations stored in their OWN
-                // junction table (sourceTable/idField/displayField), not columns on the main
-                // table. Collect them for separate persistence and keep them OUT of
-                // validFields, so the column INSERT/UPDATE + missing-column check skip them
-                // (2+ selected values arrive as an array and would trip "Array to string").
-                if ($fieldName && ($fieldType === 'checklist' || $fieldType === 'sortlist')) {
-                    $checklistFields[$fieldName] = $fieldDef;
-                    continue;
-                }
-                // Skip custom renderers and non-database fields
-                if ($fieldName && $fieldType !== 'custom' && $fieldType !== 'label' && $fieldType !== 'separator') {
-                    $validFields[strtolower($fieldName)] = $fieldName;
-                    $fieldTypeMap[strtolower($fieldName)] = strtolower($fieldType);
-                    // Track numeric fields (by reported precision or numeric ADO
-                    // data-type) so the INSERT/UPDATE branches below write them as
-                    // INLINE bare period-decimal literals — never bound or quoted.
-                    // A bound/quoted decimal is sent to Access ODBC as TEXT and the
-                    // connection locale (LCID 1043) re-reads '.' as a thousands
-                    // separator, mangling 10.5 -> 1050. A bare numeric literal is
-                    // parsed by the Jet/ACE engine with '.' as the decimal point
-                    // regardless of locale. (Verified by FormSavePipelineTest.)
-                    if (($fieldDef['numericPrecision'] ?? '') !== ''
-                        || in_array((string)($fieldDef['dataType'] ?? ''), $numericAdoTypes, true)) {
-                        $numericFields[strtolower($fieldName)] = true;
-                    }
-                }
-            }
+            [$checklistFields, $validFields, $fieldTypeMap, $numericFields] = self::collectSaveFieldTypes($jsonData, $validFields, $fieldTypeMap, $numericAdoTypes, $numericFields);
 
             // Read-only fields are shown, not edited: never write what the client posts for
             // them (the input is `readonly`, not `disabled`, so its display-formatted value
             // does arrive). On INSERT a definition default still applies.
             $readOnlyFields = [];
             $readOnlyDefaults = [];
-            foreach ($jsonData['fields'] ?? [] as $fieldDef) {
-                $lcName = strtolower((string)($fieldDef['name'] ?? ''));
-                if ($lcName !== '' && JsonFormLoader::isReadonly($fieldDef)) {
-                    $readOnlyFields[$lcName] = true;
-                    if (array_key_exists('defaultValue', $fieldDef) && (string)$fieldDef['defaultValue'] !== '') {
-                        $readOnlyDefaults[$lcName] = $fieldDef['defaultValue'];
-                    }
-                }
-            }
+            [$readOnlyFields, $readOnlyDefaults] = self::collectReadOnlyDefaults($jsonData, $readOnlyFields, $readOnlyDefaults);
 
             // Server-side validation and normalisation (required, numeric, date/time,
             // e-mail, URL, directory, length) — the client validates too, but the API is
@@ -893,139 +855,20 @@ class FormDataProvider
 
             $isNew = $recordId === null || $recordId === '';
 
-            // Server-side changelog: fetch old record state BEFORE update so we
-            // can diff old vs new and render a changelog if the client failed
-            // to ship one. Pre-1.20.1 the Notificatie field in tblCMAMonitoring
-            // was empty for any edit where the client-side JS that builds
-            // _changelog had errored, leaving the operator with no audit
-            // trail. The fetch is bounded by try/throwable so a read failure
-            // never blocks the save itself.
-            $oldFields = [];
-            if (!$isNew) {
-                $idValueQ = is_numeric($recordId) ? SQL::postNumber($recordId) : SQL::postString($recordId);
-                $oldSql = "SELECT * FROM " . self::quoteIdentifier($tableName, $isSqlite)
-                        . " WHERE " . self::quoteIdentifier($idField, $isSqlite) . " = " . $idValueQ;
-                try {
-                    $oldRs = Database::openRS($oldSql, $conn);
-                    if ($oldRs && !$oldRs->EOF) {
-                        $oldFields = (array)$oldRs->fields;
-                    }
-                } catch (\Throwable $e) {
-                    // The save goes on, but without the old values there is no
-                    // changelog in the audit trail.
-                    \App\Library\ErrorHandler::report($e, 'Oude waarden voor de changelog niet gelezen');
-                }
-            }
+            $oldFields = self::readOldRecord($isNew, $recordId, $tableName, $isSqlite, $idField, $conn);
 
             $params = []; // bound values for numeric fields (see numericBindValue)
 
             // storeLastModified: who saved this record and when (LastModifiedUser = CMA
             // user id, LastModifiedDate = today), as the classic CMA stamped it.
             $stampLastModified = !empty($jsonData['storeLastModified']);
+            $stampUser = null;   // alleen gelezen als $stampLastModified waar is (zie buildSaveSql)
+            $stampDate = null;
             if ($stampLastModified) {
                 $stampUser = (int)((SecurityHelper::getCurrentUserData()['ID'] ?? SecurityHelper::getCurrentUserId()) ?: 0);
                 $stampDate = $isSqlite ? SQL::postString(date('Y-m-d')) : SQL::postDateOnly(date('Y-m-d'));
             }
-            if ($isNew) {
-                // INSERT
-                $fields = [];
-                $values = [];
-                foreach ($data as $field => $value) {
-                    // Skip virtual __label fields - they're for display only, not database columns
-                    if (str_ends_with($field, '__label')) {
-                        continue;
-                    }
-                    // Skip fields not defined in form (e.g., actie, required, user_groups[])
-                    if (!isset($validFields[strtolower($field)])) {
-                        continue;
-                    }
-                    $lc = strtolower($field);
-                    if (isset($readOnlyFields[$lc])) {
-                        if (!array_key_exists($lc, $readOnlyDefaults)) {
-                            continue;
-                        }
-                        $value = $readOnlyDefaults[$lc];
-                    }
-                    // An empty value on a NEW record is left out of the INSERT instead of
-                    // being written as NULL, so the column's own default applies — in
-                    // Access that is where GenGUID(), Now(), Date()+60 and the like live
-                    // (the classic CMA pre-filled those from the schema). An UPDATE still
-                    // writes NULL: there the user emptied the field on purpose.
-                    if ($value === null || $value === '') {
-                        continue;
-                    }
-                    $fields[] = self::quoteIdentifier($field, $isSqlite);
-                    $norm = ($value === null || $value === '') ? null : SQL::normalizeDecimal((string)$value);
-                    if (($fieldTypeMap[$lc] ?? '') === 'date') {
-                        $values[] = self::formatDateValueForSql((string)$value, $isSqlite);
-                    } elseif ($norm !== null && is_numeric($norm) && (isset($numericFields[$lc]) || strpos($norm, '.') !== false)) {
-                        // Write the number as an UNQUOTED period-decimal SQL literal.
-                        // Binding or quoting sends the value to Access ODBC as TEXT,
-                        // and the connection locale (LCID 1043) re-parses '.' as a
-                        // thousands separator (10.5 -> 105). A bare numeric literal is
-                        // parsed by the Jet/ACE query engine with '.' as the decimal
-                        // point regardless of locale — the Classic-ASP-era behaviour.
-                        // $norm is validated is_numeric, so inlining is injection-safe.
-                        $values[] = $norm;
-                    } else {
-                        $values[] = self::formatValueForSql($value);
-                    }
-                }
-                if ($stampLastModified) {
-                    $fields[] = self::quoteIdentifier('LastModifiedUser', $isSqlite);
-                    $values[] = (string)$stampUser;
-                    $fields[] = self::quoteIdentifier('LastModifiedDate', $isSqlite);
-                    $values[] = $stampDate;
-                }
-                if ($fields === []) {
-                    // Every posted value was empty: insert the first valid column as NULL so
-                    // the row still comes into being (Jet has no DEFAULT VALUES clause).
-                    foreach ($data as $field => $value) {
-                        if (isset($validFields[strtolower($field)]) && !str_ends_with($field, '__label')) {
-                            $fields[] = self::quoteIdentifier($field, $isSqlite);
-                            $values[] = 'NULL';
-                            break;
-                        }
-                    }
-                }
-                $sql = "INSERT INTO " . self::quoteIdentifier($tableName, $isSqlite) . " (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $values) . ")";
-            } else {
-                // UPDATE
-                $sets = [];
-                foreach ($data as $field => $value) {
-                    // Skip virtual __label fields - they're for display only, not database columns
-                    if (str_ends_with($field, '__label')) {
-                        continue;
-                    }
-                    // Skip fields not defined in form (e.g., actie, required, user_groups[])
-                    if (!isset($validFields[strtolower($field)])) {
-                        continue;
-                    }
-                    $lc = strtolower($field);
-                    if (isset($readOnlyFields[$lc])) {
-                        continue;
-                    }
-                    $norm = ($value === null || $value === '') ? null : SQL::normalizeDecimal((string)$value);
-                    if (($fieldTypeMap[$lc] ?? '') === 'date') {
-                        $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . self::formatDateValueForSql((string)$value, $isSqlite);
-                    } elseif ($norm !== null && is_numeric($norm) && (isset($numericFields[$lc]) || strpos($norm, '.') !== false)) {
-                        // Unquoted period-decimal literal (see the INSERT branch): a
-                        // bound/quoted decimal is sent to Access ODBC as text and the
-                        // locale (LCID 1043) mangles '.' to thousands (10.5 -> 105).
-                        // $norm is validated is_numeric → injection-safe.
-                        $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . $norm;
-                    } else {
-                        $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . self::formatValueForSql($value);
-                    }
-                }
-                // Handle both numeric and GUID IDs - use string quoting for non-numeric IDs
-                if ($stampLastModified && $sets !== []) {
-                    $sets[] = self::quoteIdentifier('LastModifiedUser', $isSqlite) . ' = ' . (string)$stampUser;
-                    $sets[] = self::quoteIdentifier('LastModifiedDate', $isSqlite) . ' = ' . $stampDate;
-                }
-                $idValue = is_numeric($recordId) ? SQL::postNumber($recordId) : SQL::postString($recordId);
-                $sql = "UPDATE " . self::quoteIdentifier($tableName, $isSqlite) . " SET " . implode(', ', $sets) . " WHERE " . self::quoteIdentifier($idField, $isSqlite) . " = " . $idValue;
-            }
+            [$fields, $sql, $sets] = self::buildSaveSql($isNew, $data, $validFields, $readOnlyFields, $readOnlyDefaults, $isSqlite, $fieldTypeMap, $numericFields, $stampLastModified, $stampUser, $stampDate, $tableName, $recordId, $idField);
 
             // Debug: Log the SQL being executed
             Logger::debug("SAVE: SQL", ['sql' => $sql]);
@@ -1149,32 +992,7 @@ class FormDataProvider
                 }
             }
 
-            // Persist checklist (many-to-many) fields to their junction tables: clear the
-            // record's existing rows, then insert the selected option IDs. sourceTable /
-            // idField (record FK) / displayField (value FK) come from the form definition.
-            // Values are cast to int (injection-safe); identifiers come from trusted JSON.
-            foreach ($checklistFields as $clName => $clDef) {
-                if (!array_key_exists($clName, $data)) { continue; }
-                $junction = (string)($clDef['sourceTable'] ?? '');
-                $recFk    = (string)($clDef['idField'] ?? '');
-                $valFk    = (string)($clDef['displayField'] ?? '');
-                if ($junction === '' || $recFk === '' || $valFk === '') { continue; }
-                $raw = $data[$clName];
-                $ids = is_array($raw) ? $raw : ($raw === '' || $raw === null ? [] : explode(',', (string)$raw));
-                try {
-                    $conn->exec("DELETE FROM " . self::quoteIdentifier($junction, $isSqlite)
-                        . " WHERE " . self::quoteIdentifier($recFk, $isSqlite) . " = " . (int)$recordId);
-                    foreach ($ids as $vid) {
-                        $vid = trim((string)$vid);
-                        if ($vid === '' || !is_numeric($vid)) { continue; }
-                        $conn->exec("INSERT INTO " . self::quoteIdentifier($junction, $isSqlite)
-                            . " (" . self::quoteIdentifier($recFk, $isSqlite) . ", " . self::quoteIdentifier($valFk, $isSqlite) . ")"
-                            . " VALUES (" . (int)$recordId . ", " . (int)$vid . ")");
-                    }
-                } catch (\Throwable $e) {
-                    Logger::error("SAVE: checklist persist failed for '$clName'", ['error' => $e->getMessage()]);
-                }
-            }
+            self::saveChecklistFields($checklistFields, $data, $conn, $isSqlite, $recordId);
 
             // VERIFY the save by reading back the record using a simple COUNT query
             // Skip verification for Access databases - they have timing/locking issues with immediate read-back
@@ -1204,19 +1022,7 @@ class FormDataProvider
                 RecordService::saveCustomRendererValues($formDefObj, $recordId, $data);
             }
 
-            // Server-side changelog fallback for edits. When the
-            // client-side JS that builds _changelog erred, the POST arrives
-            // without it; pre-1.20.1 the Notificatie ended up empty. Now we
-            // diff the pre-update $oldFields vs the saved $data and render a
-            // changelog table — but only when the client hasn't already shipped
-            // one (so we never overwrite the operator's richer client-side
-            // diff with our server-side approximation).
-            if (!$isNew && empty($changelog['_changelog']) && !empty($oldFields)) {
-                $generated = self::buildEditChangelog($formDef, $oldFields, $data);
-                if ($generated !== '') {
-                    $changelog['_changelog'] = $generated;
-                }
-            }
+            $changelog = self::generateAutomaticChangelog($isNew, $changelog, $oldFields, $formDef, $data);
 
             // Log to CMA Monitoring with changelog
             $formTitle = $jsonData['title'] ?? $formName;
@@ -1246,6 +1052,258 @@ class FormDataProvider
         } catch (\Exception $e) {
             return self::error($e->getMessage());
         }
+    }
+
+    /**
+     * De bewerkbare velden, hun type en de checklistvelden uit de definitie verzamelen.
+     */
+    private static function collectSaveFieldTypes($jsonData, $validFields, $fieldTypeMap, $numericAdoTypes, $numericFields): array
+    {
+        $checklistFields = []; // many-to-many (checklist/sortlist) fields -> own junction table
+        foreach ($jsonData['fields'] ?? [] as $fieldDef) {
+            $fieldName = $fieldDef['name'] ?? '';
+            $fieldType = $fieldDef['type'] ?? '';
+            // Checklist/sortlist fields are many-to-many relations stored in their OWN
+            // junction table (sourceTable/idField/displayField), not columns on the main
+            // table. Collect them for separate persistence and keep them OUT of
+            // validFields, so the column INSERT/UPDATE + missing-column check skip them
+            // (2+ selected values arrive as an array and would trip "Array to string").
+            if ($fieldName && ($fieldType === 'checklist' || $fieldType === 'sortlist')) {
+                $checklistFields[$fieldName] = $fieldDef;
+                continue;
+            }
+            // Skip custom renderers and non-database fields
+            if ($fieldName && $fieldType !== 'custom' && $fieldType !== 'label' && $fieldType !== 'separator') {
+                $validFields[strtolower($fieldName)] = $fieldName;
+                $fieldTypeMap[strtolower($fieldName)] = strtolower($fieldType);
+                // Track numeric fields (by reported precision or numeric ADO
+                // data-type) so the INSERT/UPDATE branches below write them as
+                // INLINE bare period-decimal literals — never bound or quoted.
+                // A bound/quoted decimal is sent to Access ODBC as TEXT and the
+                // connection locale (LCID 1043) re-reads '.' as a thousands
+                // separator, mangling 10.5 -> 1050. A bare numeric literal is
+                // parsed by the Jet/ACE engine with '.' as the decimal point
+                // regardless of locale. (Verified by FormSavePipelineTest.)
+                if (($fieldDef['numericPrecision'] ?? '') !== ''
+                    || in_array((string)($fieldDef['dataType'] ?? ''), $numericAdoTypes, true)) {
+                    $numericFields[strtolower($fieldName)] = true;
+                }
+            }
+        }
+        return [$checklistFields, $validFields, $fieldTypeMap, $numericFields];
+    }
+
+    /**
+     * De alleen-lezen velden met een standaardwaarde verzamelen.
+     */
+    private static function collectReadOnlyDefaults($jsonData, $readOnlyFields, $readOnlyDefaults): array
+    {
+        foreach ($jsonData['fields'] ?? [] as $fieldDef) {
+            $lcName = strtolower((string)($fieldDef['name'] ?? ''));
+            if ($lcName !== '' && JsonFormLoader::isReadonly($fieldDef)) {
+                $readOnlyFields[$lcName] = true;
+                if (array_key_exists('defaultValue', $fieldDef) && (string)$fieldDef['defaultValue'] !== '') {
+                    $readOnlyDefaults[$lcName] = $fieldDef['defaultValue'];
+                }
+            }
+        }
+        return [$readOnlyFields, $readOnlyDefaults];
+    }
+
+    /**
+     * Het oude record lezen (bij wijzigen), voor het wijzigingslogboek.
+     */
+    private static function readOldRecord($isNew, $recordId, $tableName, $isSqlite, $idField, $conn)
+    {
+        // Server-side changelog: fetch old record state BEFORE update so we
+        // can diff old vs new and render a changelog if the client failed
+        // to ship one. Pre-1.20.1 the Notificatie field in tblCMAMonitoring
+        // was empty for any edit where the client-side JS that builds
+        // _changelog had errored, leaving the operator with no audit
+        // trail. The fetch is bounded by try/throwable so a read failure
+        // never blocks the save itself.
+        $oldFields = [];
+        if (!$isNew) {
+            $idValueQ = is_numeric($recordId) ? SQL::postNumber($recordId) : SQL::postString($recordId);
+            $oldSql = "SELECT * FROM " . self::quoteIdentifier($tableName, $isSqlite)
+                    . " WHERE " . self::quoteIdentifier($idField, $isSqlite) . " = " . $idValueQ;
+            try {
+                $oldRs = Database::openRS($oldSql, $conn);
+                if ($oldRs && !$oldRs->EOF) {
+                    $oldFields = (array)$oldRs->fields;
+                }
+            } catch (\Throwable $e) {
+                // The save goes on, but without the old values there is no
+                // changelog in the audit trail.
+                \App\Library\ErrorHandler::report($e, 'Oude waarden voor de changelog niet gelezen');
+            }
+        }
+        return $oldFields;
+    }
+
+    /**
+     * De INSERT- of UPDATE-opdracht opbouwen uit de ontvangen gegevens.
+     */
+    private static function buildSaveSql($isNew, $data, $validFields, $readOnlyFields, $readOnlyDefaults, $isSqlite, $fieldTypeMap, $numericFields, $stampLastModified, $stampUser, $stampDate, $tableName, $recordId, $idField): array
+    {
+        $fields = null;
+        $sql = null;
+        $sets = null;
+        if ($isNew) {
+            // INSERT
+            $fields = [];
+            $values = [];
+            foreach ($data as $field => $value) {
+                // Skip virtual __label fields - they're for display only, not database columns
+                if (str_ends_with($field, '__label')) {
+                    continue;
+                }
+                // Skip fields not defined in form (e.g., actie, required, user_groups[])
+                if (!isset($validFields[strtolower($field)])) {
+                    continue;
+                }
+                $lc = strtolower($field);
+                if (isset($readOnlyFields[$lc])) {
+                    if (!array_key_exists($lc, $readOnlyDefaults)) {
+                        continue;
+                    }
+                    $value = $readOnlyDefaults[$lc];
+                }
+                // An empty value on a NEW record is left out of the INSERT instead of
+                // being written as NULL, so the column's own default applies — in
+                // Access that is where GenGUID(), Now(), Date()+60 and the like live
+                // (the classic CMA pre-filled those from the schema). An UPDATE still
+                // writes NULL: there the user emptied the field on purpose.
+                if ($value === null || $value === '') {
+                    continue;
+                }
+                $fields[] = self::quoteIdentifier($field, $isSqlite);
+                $norm = ($value === null || $value === '') ? null : SQL::normalizeDecimal((string)$value);
+                if (($fieldTypeMap[$lc] ?? '') === 'date') {
+                    $values[] = self::formatDateValueForSql((string)$value, $isSqlite);
+                } elseif ($norm !== null && is_numeric($norm) && (isset($numericFields[$lc]) || strpos($norm, '.') !== false)) {
+                    // Write the number as an UNQUOTED period-decimal SQL literal.
+                    // Binding or quoting sends the value to Access ODBC as TEXT,
+                    // and the connection locale (LCID 1043) re-parses '.' as a
+                    // thousands separator (10.5 -> 105). A bare numeric literal is
+                    // parsed by the Jet/ACE query engine with '.' as the decimal
+                    // point regardless of locale — the Classic-ASP-era behaviour.
+                    // $norm is validated is_numeric, so inlining is injection-safe.
+                    $values[] = $norm;
+                } else {
+                    $values[] = self::formatValueForSql($value);
+                }
+            }
+            if ($stampLastModified) {
+                $fields[] = self::quoteIdentifier('LastModifiedUser', $isSqlite);
+                $values[] = (string)$stampUser;
+                $fields[] = self::quoteIdentifier('LastModifiedDate', $isSqlite);
+                $values[] = $stampDate;
+            }
+            if ($fields === []) {
+                // Every posted value was empty: insert the first valid column as NULL so
+                // the row still comes into being (Jet has no DEFAULT VALUES clause).
+                foreach ($data as $field => $value) {
+                    if (isset($validFields[strtolower($field)]) && !str_ends_with($field, '__label')) {
+                        $fields[] = self::quoteIdentifier($field, $isSqlite);
+                        $values[] = 'NULL';
+                        break;
+                    }
+                }
+            }
+            $sql = "INSERT INTO " . self::quoteIdentifier($tableName, $isSqlite) . " (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $values) . ")";
+        } else {
+            // UPDATE
+            $sets = [];
+            foreach ($data as $field => $value) {
+                // Skip virtual __label fields - they're for display only, not database columns
+                if (str_ends_with($field, '__label')) {
+                    continue;
+                }
+                // Skip fields not defined in form (e.g., actie, required, user_groups[])
+                if (!isset($validFields[strtolower($field)])) {
+                    continue;
+                }
+                $lc = strtolower($field);
+                if (isset($readOnlyFields[$lc])) {
+                    continue;
+                }
+                $norm = ($value === null || $value === '') ? null : SQL::normalizeDecimal((string)$value);
+                if (($fieldTypeMap[$lc] ?? '') === 'date') {
+                    $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . self::formatDateValueForSql((string)$value, $isSqlite);
+                } elseif ($norm !== null && is_numeric($norm) && (isset($numericFields[$lc]) || strpos($norm, '.') !== false)) {
+                    // Unquoted period-decimal literal (see the INSERT branch): a
+                    // bound/quoted decimal is sent to Access ODBC as text and the
+                    // locale (LCID 1043) mangles '.' to thousands (10.5 -> 105).
+                    // $norm is validated is_numeric → injection-safe.
+                    $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . $norm;
+                } else {
+                    $sets[] = self::quoteIdentifier($field, $isSqlite) . " = " . self::formatValueForSql($value);
+                }
+            }
+            // Handle both numeric and GUID IDs - use string quoting for non-numeric IDs
+            if ($stampLastModified && $sets !== []) {
+                $sets[] = self::quoteIdentifier('LastModifiedUser', $isSqlite) . ' = ' . (string)$stampUser;
+                $sets[] = self::quoteIdentifier('LastModifiedDate', $isSqlite) . ' = ' . $stampDate;
+            }
+            $idValue = is_numeric($recordId) ? SQL::postNumber($recordId) : SQL::postString($recordId);
+            $sql = "UPDATE " . self::quoteIdentifier($tableName, $isSqlite) . " SET " . implode(', ', $sets) . " WHERE " . self::quoteIdentifier($idField, $isSqlite) . " = " . $idValue;
+        }
+        return [$fields, $sql, $sets];
+    }
+
+    /**
+     * De checklistvelden (koppeltabellen) van het record opslaan.
+     */
+    private static function saveChecklistFields($checklistFields, $data, $conn, $isSqlite, $recordId)
+    {
+        // Persist checklist (many-to-many) fields to their junction tables: clear the
+        // record's existing rows, then insert the selected option IDs. sourceTable /
+        // idField (record FK) / displayField (value FK) come from the form definition.
+        // Values are cast to int (injection-safe); identifiers come from trusted JSON.
+        foreach ($checklistFields as $clName => $clDef) {
+            if (!array_key_exists($clName, $data)) { continue; }
+            $junction = (string)($clDef['sourceTable'] ?? '');
+            $recFk    = (string)($clDef['idField'] ?? '');
+            $valFk    = (string)($clDef['displayField'] ?? '');
+            if ($junction === '' || $recFk === '' || $valFk === '') { continue; }
+            $raw = $data[$clName];
+            $ids = is_array($raw) ? $raw : ($raw === '' || $raw === null ? [] : explode(',', (string)$raw));
+            try {
+                $conn->exec("DELETE FROM " . self::quoteIdentifier($junction, $isSqlite)
+                    . " WHERE " . self::quoteIdentifier($recFk, $isSqlite) . " = " . (int)$recordId);
+                foreach ($ids as $vid) {
+                    $vid = trim((string)$vid);
+                    if ($vid === '' || !is_numeric($vid)) { continue; }
+                    $conn->exec("INSERT INTO " . self::quoteIdentifier($junction, $isSqlite)
+                        . " (" . self::quoteIdentifier($recFk, $isSqlite) . ", " . self::quoteIdentifier($valFk, $isSqlite) . ")"
+                        . " VALUES (" . (int)$recordId . ", " . (int)$vid . ")");
+                }
+            } catch (\Throwable $e) {
+                Logger::error("SAVE: checklist persist failed for '$clName'", ['error' => $e->getMessage()]);
+            }
+        }
+    }
+
+    /**
+     * Zonder meegestuurd wijzigingslogboek er zelf een maken uit het oude en het nieuwe record.
+     */
+    private static function generateAutomaticChangelog($isNew, $changelog, $oldFields, $formDef, $data)
+    {
+        // Server-side changelog fallback for edits. When the
+        // client-side JS that builds _changelog erred, the POST arrives
+        // without it; pre-1.20.1 the Notificatie ended up empty. Now we
+        // diff the pre-update $oldFields vs the saved $data and render a
+        // changelog table — but only when the client hasn't already shipped
+        // one (so we never overwrite the operator's richer client-side
+        // diff with our server-side approximation).
+        if (!$isNew && empty($changelog['_changelog']) && !empty($oldFields)) {
+            $generated = self::buildEditChangelog($formDef, $oldFields, $data);
+            if ($generated !== '') {
+                $changelog['_changelog'] = $generated;
+            }
+        }
+        return $changelog;
     }
 
     /**
