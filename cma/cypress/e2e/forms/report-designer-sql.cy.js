@@ -247,9 +247,15 @@ describe('Report Designer - SQL Editing', () => {
         });
 
         it('should copy SQL when clicking copy button', () => {
-            // The component uses navigator.clipboard with a fallback to execCommand.
-            // In headless mode, clipboard may be undefined so the fallback runs.
-            // Either way, the button text changes to "Gekopieerd!" on success.
+            // The component uses navigator.clipboard with a fallback to execCommand. On http:// (no secure context) there is no
+            // navigator.clipboard, and a Cypress run has no document focus, so the real copy cannot work there. What is tested is the
+            // component: on success the button text changes to "Gekopieerd!". Both ways of copying are made to succeed.
+            cy.window().then((win) => {
+                if (win.navigator.clipboard) {
+                    cy.stub(win.navigator.clipboard, 'writeText').resolves();
+                }
+                cy.stub(win.document, 'execCommand').returns(true);
+            });
             cy.get('cma-query-preview#resultsQueryPreview #copyBtn a').click();
 
             cy.get('cma-query-preview#resultsQueryPreview #copyBtn', { timeout: 5000 })
@@ -463,12 +469,13 @@ describe('Report Designer - SQL Editing', () => {
         });
 
         it('should parse deeply nested JOINs (more than 2 levels)', () => {
-            // MS Access style deeply nested JOINs with >2 levels of parentheses
+            // MS Access style deeply nested JOINs with >2 levels of parentheses (with the real table names: a column that points at an
+            // alias that does not exist is refused by the designer mapper, not shown without it)
             cy.request({
                 method: 'POST',
                 url: 'api/report-query.php?action=parseSql',
                 body: {
-                    sql: 'SELECT a.id FROM ((([tblA] INNER JOIN [tblB] ON a.id = b.aid) INNER JOIN [tblC] ON b.id = c.bid) INNER JOIN [tblD] ON c.id = d.cid)',
+                    sql: 'SELECT [tblA].[id] FROM ((([tblA] INNER JOIN [tblB] ON [tblA].[id] = [tblB].[aid]) INNER JOIN [tblC] ON [tblB].[id] = [tblC].[bid]) INNER JOIN [tblD] ON [tblC].[id] = [tblD].[cid])',
                     database: 1
                 },
                 headers: {
