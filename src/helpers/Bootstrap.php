@@ -8,6 +8,8 @@
  * @package App\Library
  */
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 class Bootstrap
@@ -500,7 +502,7 @@ class Bootstrap
         );
 
         $environment = $_ENV['APP_ENVIRONMENT'] ?? $GLOBALS['Application']['omgeving'] ?? 'P';
-        $skipFlag = in_array(strtoupper($environment), ['O', 'L']);
+        $skipFlag = in_array(strtoupper((string) $environment), ['O', 'L']);
 
         $appStarted = false;
 
@@ -920,7 +922,7 @@ class Bootstrap
             return;
         }
 
-        $migrationsData = json_decode(file_get_contents($migrationsFile), true);
+        $migrationsData = json_decode((string) file_get_contents($migrationsFile), true);
         $targetVersion = $migrationsData['targetVersion'] ?? '0.0.0';
 
         // Applied version = the latest row in the _cma_version tracking table
@@ -938,7 +940,7 @@ class Bootstrap
         $pending = [];
         foreach ($migrationsData['migrations'] ?? [] as $migration) {
             if (isset($migration['version'])
-                && version_compare($currentVersion, $migration['version'], '<')) {
+                && version_compare((string) $currentVersion, (string) $migration['version'], '<')) {
                 $pending[] = $migration['version'];
             }
         }

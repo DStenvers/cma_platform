@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -84,7 +86,7 @@ class LibUpload
         }
 
         // Get original filename
-        $originalFilename = basename($uploadedFile['name']);
+        $originalFilename = basename((string) $uploadedFile['name']);
         // dubbele punten (bv. "def..docx") geven een ongeldig pad bij openen
         $originalFilename = preg_replace('/\.{2,}/', '.', $originalFilename);
 
@@ -95,7 +97,7 @@ class LibUpload
         //     Filename to the target before calling Save(). Don't clobber it.
         //   - Otherwise: use the uploaded file's original name.
         if ($this->Random) {
-            $extension = pathinfo($originalFilename, PATHINFO_EXTENSION);
+            $extension = pathinfo((string) $originalFilename, PATHINFO_EXTENSION);
             $this->Filename = uniqid('upload_', true) . '.' . $extension;
         } elseif ($this->Filename === '') {
             $this->Filename = $originalFilename;

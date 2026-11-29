@@ -22,31 +22,13 @@ class StrictTypesTest extends TestCase
         'cma/classes/SqlProcessor.php',
         'cma/classes/SqlParser.php',
         'cma/classes/QueryBuilder.php',
-        'src/helpers/SQL.php',
-        'src/helpers/SqlTranslator.php',
-        'src/helpers/DatabaseRelease.php',
-        'src/helpers/Settings.php',
-        'src/helpers/Str.php',
-        'src/helpers/Arr.php',
-        'src/helpers/ColumnMajorArray.php',
-        'src/helpers/DatabaseException.php',
-        'src/helpers/Date.php',
-        'src/helpers/Encryption.php',
-        'src/helpers/EnvFile.php',
-        'src/helpers/FormControls.php',
-        'src/helpers/Hilight.php',
-        'src/helpers/Html.php',
-        'src/helpers/JsonSchema.php',
-        'src/helpers/RecordSet.php',
-        'src/helpers/Regexp.php',
-        'src/helpers/Request.php',
-        'src/helpers/Server.php',
-        'src/helpers/Table.php',
-        'src/helpers/Upload.php',
+        'src/helpers/*.php',
     ];
 
     /** Bewust niet strikt, met reden. */
-    private const UITZONDERINGEN = [];
+    private const UITZONDERINGEN = [
+        'src/helpers/ErrorHandler.php' => 'rendert fouten terwijl het systeem faalt: een TypeError daarbinnen (bv. preg_replace() dat null geeft op kapotte invoer) zou de oorspronkelijke fout maskeren',
+    ];
 
     public function testElkBestandInDeOmgezetteMappenIsStrikt(): void
     {

@@ -15,6 +15,8 @@
  * https://github.com/anthropics/claude-code
  */
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 class Application

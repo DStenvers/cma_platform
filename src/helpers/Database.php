@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 use PDO;
@@ -550,7 +552,7 @@ class Database
         $conn = preg_replace_callback('/\[env:([A-Za-z0-9_]+)\]/', static function ($m) {
             $v = $_ENV[$m[1]] ?? $_SERVER[$m[1]] ?? getenv($m[1]);
             return $v === false ? '' : (string)$v;
-        }, $conn);
+        }, $conn) ?? $conn;
 
         // [relative/path] → absolute filesystem path under the site root.
         $root = rtrim(str_replace('\\', '/', $siteRoot), '/');
@@ -560,7 +562,7 @@ class Database
                 return $root . '/';
             }
             return $root . '/' . ltrim($inner, '/');
-        }, $conn);
+        }, $conn) ?? $conn;
 
         // Already a PDO DSN — use as-is.
         if (preg_match('/^(sqlite|odbc|mysql|sqlsrv|pgsql):/i', $conn)) {
@@ -982,7 +984,7 @@ class Database
         }
 
         // Normalize SQL for logging (collapse whitespace, trim)
-        $logSql = trim(preg_replace('/\s+/', ' ', $sql));
+        $logSql = trim(preg_replace('/\s+/', ' ', $sql) ?? $sql);
 
         // Build CSV line: timestamp;duration_ms;connection;page;error;sql
         $page = $_SERVER['REQUEST_URI'] ?? 'CLI';
@@ -1179,7 +1181,7 @@ class Database
             return null;
         }
         $sqlLogStart = self::$sqlLogEnabled ? microtime(true) : null;
-        $sqlSnippet = substr(preg_replace('/\s+/', ' ', $sql), 0, 100);
+        $sqlSnippet = substr(preg_replace('/\s+/', ' ', $sql) ?? $sql, 0, 100);
         // SELECT * is discouraged: with the Access ODBC driver a MEMO column is
         // only returned in full when it is the LAST column, so SELECT * can
         // truncate long content and couples callers to column order.
@@ -2029,19 +2031,19 @@ SQL: " . $sql : ''));
     public static function cleanErrorMessage(string $message): string
     {
         // Strip SQLSTATE prefix: "SQLSTATE[HY000]: ..." or "SQLSTATE[42S02]"
-        $message = preg_replace('/^SQLSTATE\[[A-Z0-9]+\]:\s*/', '', $message);
+        $message = preg_replace('/^SQLSTATE\[[A-Z0-9]+\]:\s*/', '', $message) ?? $message;
         // Strip PDO/driver prefix: "PDO::prepare(): ..." or "ODBC: ..."
-        $message = preg_replace('/^(?:PDO|ODBC|pdo_\w+)(?:::\w+\(\))?:\s*/i', '', $message);
+        $message = preg_replace('/^(?:PDO|ODBC|pdo_\w+)(?:::\w+\(\))?:\s*/i', '', $message) ?? $message;
         // Strip "[Microsoft][ODBC Driver ...]" style prefixes
-        $message = preg_replace('/\[Microsoft\]\[.*?\]\s*/i', '', $message);
+        $message = preg_replace('/\[Microsoft\]\[.*?\]\s*/i', '', $message) ?? $message;
         // Strip connection string details (DSN paths, server names)
-        $message = preg_replace('/\s*\((?:SQL|DSN|Server|DBQ)[^)]*\)/i', '', $message);
+        $message = preg_replace('/\s*\((?:SQL|DSN|Server|DBQ)[^)]*\)/i', '', $message) ?? $message;
         // Strip "General error: " prefix
-        $message = preg_replace('/^General error:\s*\d*\s*/i', '', $message);
+        $message = preg_replace('/^General error:\s*\d*\s*/i', '', $message) ?? $message;
         // Strip English PDO category prefixes with error codes (e.g. "Base table or view not found: -1305")
-        $message = preg_replace('/^[A-Z][a-z]+(?: [a-z]+)* (?:not found|failed|denied|refused):\s*-?\d+\s*/i', '', $message);
+        $message = preg_replace('/^[A-Z][a-z]+(?: [a-z]+)* (?:not found|failed|denied|refused):\s*-?\d+\s*/i', '', $message) ?? $message;
         // Strip "De Microsoft Access-database-engine " prefix
-        $message = preg_replace('/^De Microsoft Access-database-engine\s*/i', '', $message);
+        $message = preg_replace('/^De Microsoft Access-database-engine\s*/i', '', $message) ?? $message;
         // Capitalize first letter after cleanup
         $message = trim($message);
         if ($message !== '') {
@@ -2480,7 +2482,7 @@ SQL: " . $sql : ''));
 
             $driver = $conn->getAttribute(PDO::ATTR_DRIVER_NAME);
 
-            switch (strtolower($driver)) {
+            switch (strtolower((string) $driver)) {
                 case 'sqlsrv':
                 case 'mssql':
                 case 'dblib':
@@ -2563,7 +2565,7 @@ SQL: " . $sql : ''));
 
         try {
             $driver = $connection->getAttribute(\PDO::ATTR_DRIVER_NAME);
-            return strtolower($driver) === 'sqlite';
+            return strtolower((string) $driver) === 'sqlite';
         } catch (\Exception $e) {
             return false;
         }
@@ -3423,7 +3425,7 @@ SQL: " . $sql : ''));
                 $isYesNo = strtoupper($dataType) === 'YESNO';
                 $defaultVal = is_numeric($default) || $isYesNo
                     ? $default
-                    : "'" . str_replace("'", "''", $default) . "'";
+                    : "'" . str_replace("'", "''", (string) $default) . "'";
                 // A new YESNO column is False everywhere (never NULL): set all rows.
                 $conn->exec("UPDATE [$table] SET [$column] = $defaultVal" . ($isYesNo ? '' : " WHERE [$column] IS NULL"));
             }

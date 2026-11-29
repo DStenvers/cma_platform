@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -172,6 +174,7 @@ final class NotFoundLists
     public static function isCovered(string $pattern, array $others): bool
     {
         foreach ($others as $other) {
+            $other = (string) $other;   // een lijst uit JSON kan een getal bevatten
             if (strcasecmp($other, $pattern) !== 0 && self::matches($other, $pattern) && !self::matches($pattern, $other)) {
                 return true;
             }

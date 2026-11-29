@@ -15,6 +15,8 @@
  * https://github.com/anthropics/claude-code
  */
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 class Cookie
@@ -151,7 +153,7 @@ class Cookie
             case 'bool':
                 return filter_var($value, FILTER_VALIDATE_BOOLEAN);
             case 'array':
-                return json_decode($value, true) ?? $default;
+                return json_decode((string) $value, true) ?? $default;
             default:
                 return $value;
         }

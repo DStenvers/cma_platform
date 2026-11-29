@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -47,12 +49,12 @@ class Error
 
         // Enable verbose mode in test/development environments
         $env = Application::get('omgeving', 'P');
-        self::$verbose = in_array(strtoupper($env), ['L', 'O', 'T']);
+        self::$verbose = in_array(strtoupper((string) $env), ['L', 'O', 'T']);
 
         // Check if we're in a test environment path (for legacy compatibility)
         if (!self::$verbose) {
             $phpSelf = Request::server('PHP_SELF', '');
-            self::$verbose = stripos($phpSelf, '/cma/') !== false;
+            self::$verbose = stripos((string) $phpSelf, '/cma/') !== false;
         }
 
         // Same switch as ErrorHandler's mail: Beheerstools → Systeeminstellingen.

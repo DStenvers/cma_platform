@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 /**
@@ -23,7 +25,7 @@ class Debug
     public static function init()
     {
         $env = Application::get('omgeving', '');
-        static::$enabled = in_array(strtoupper($env), ['L', 'O', 'T']); // Local, Ontwikkel, Test
+        static::$enabled = in_array(strtoupper((string) $env), ['L', 'O', 'T']); // Local, Ontwikkel, Test
         static::$fileName = __DIR__ . '/../../debug.log';
     }
 
@@ -100,7 +102,7 @@ class Debug
                 // Non-HTML response (JSON, plain text, etc.) - write to file instead
                 static::writeToFile($output);
             } elseif (static::$toScreen) {
-                echo "\n" . htmlspecialchars($output) . "<br>\n";
+                echo "\n" . htmlspecialchars((string) $output) . "<br>\n";
             } else {
                 echo "\n<script>console.log(" . json_encode($output) . ");</script>\n";
             }
@@ -173,7 +175,7 @@ class Debug
     {
         $output = '<table><tr><th colspan="2" align="left">Form POST</th></tr>';
         foreach ($_POST as $name => $value) {
-            $output .= '<tr><td>' . htmlspecialchars($name) . '&nbsp;</td><td>' . htmlspecialchars(print_r($value, true)) . '</td></tr>';
+            $output .= '<tr><td>' . htmlspecialchars((string) $name) . '&nbsp;</td><td>' . htmlspecialchars(print_r($value, true)) . '</td></tr>';
         }
         $output .= '</table>';
         return $output;
@@ -186,7 +188,7 @@ class Debug
     {
         $output = '<table><tr><th colspan="2" align="left">Parameters</th></tr>';
         foreach ($_GET as $name => $value) {
-            $output .= '<tr><td>' . htmlspecialchars($name) . '&nbsp;</td><td>' . htmlspecialchars(print_r($value, true)) . '</td></tr>';
+            $output .= '<tr><td>' . htmlspecialchars((string) $name) . '&nbsp;</td><td>' . htmlspecialchars(print_r($value, true)) . '</td></tr>';
         }
         $output .= '</table>';
         return $output;
@@ -207,7 +209,7 @@ class Debug
     {
         $output = '<table><tr><th colspan="2" align="left">Cookies</th></tr>';
         foreach ($_COOKIE as $name => $value) {
-            $output .= '<tr><td>' . htmlspecialchars($name) . '&nbsp;</td><td>' . htmlspecialchars($value) . '</td></tr>';
+            $output .= '<tr><td>' . htmlspecialchars((string) $name) . '&nbsp;</td><td>' . htmlspecialchars((string) $value) . '</td></tr>';
         }
         $output .= '</table>';
         return $output;
@@ -228,7 +230,7 @@ class Debug
                 if (is_array($value)) {
                     echo htmlspecialchars(print_r($value, true)) . '<br/>';
                 } else {
-                    echo htmlspecialchars($value) . '<br/>';
+                    echo htmlspecialchars((string) $value) . '<br/>';
                 }
             }
         } else {
@@ -251,7 +253,7 @@ class Debug
                 if (is_array($row)) {
                     echo htmlspecialchars(implode(' - ', $row)) . '<br/>';
                 } else {
-                    echo htmlspecialchars($row) . '<br/>';
+                    echo htmlspecialchars((string) $row) . '<br/>';
                 }
             }
         } else {
@@ -270,7 +272,7 @@ class Debug
 
         echo "\n<!-- Collection dump\n";
         foreach ($collection as $key => $value) {
-            echo htmlspecialchars($key) . ' = ' . htmlspecialchars($value) . "\n";
+            echo htmlspecialchars((string) $key) . ' = ' . htmlspecialchars((string) $value) . "\n";
         }
         echo "-->\n";
     }
@@ -302,7 +304,7 @@ class Debug
             // Header row
             echo '<tr>';
             foreach (array_keys($data[0]) as $field) {
-                echo '<th>' . htmlspecialchars($field) . '</th>';
+                echo '<th>' . htmlspecialchars((string) $field) . '</th>';
             }
             echo '</tr>';
 
@@ -310,7 +312,7 @@ class Debug
             foreach ($data as $row) {
                 echo '<tr valign="top">';
                 foreach ($row as $value) {
-                    echo '<td>' . htmlspecialchars($value ?? '') . '</td>';
+                    echo '<td>' . htmlspecialchars((string) ($value ?? '')) . '</td>';
                 }
                 echo '</tr>';
             }

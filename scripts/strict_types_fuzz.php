@@ -11,6 +11,7 @@
  */
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_WARNING & ~E_NOTICE); ini_set('display_errors', '0');
 $root = $argv[1];
+$tmp = sys_get_temp_dir() . '/strictfuzz_' . getmypid(); @mkdir($tmp); chdir($tmp);   // schrijfacties van de geteste klassen landen in een wegwerpmap
 require $root . '/vendor/autoload.php';
 if (is_file($root . '/cma/autoload.php')) { require $root . '/cma/autoload.php'; }
 @set_error_handler(fn() => true);

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Library;
 
 use Redis;
@@ -705,7 +707,7 @@ class Cache
                         return false;
                     }
                     // Check if expired
-                    $data = @unserialize(file_get_contents($filepath), ['allowed_classes' => false]);
+                    $data = @unserialize((string) file_get_contents($filepath), ['allowed_classes' => false]);
                     if ($data === false) {
                         return false;
                     }
@@ -738,7 +740,7 @@ class Cache
             return $default;
         }
 
-        return unserialize($value, ['allowed_classes' => false]);
+        return unserialize((string) $value, ['allowed_classes' => false]);
     }
 
     /**
@@ -797,7 +799,7 @@ class Cache
             return $default;
         }
 
-        $data = @unserialize(file_get_contents($filepath), ['allowed_classes' => false]);
+        $data = @unserialize((string) file_get_contents($filepath), ['allowed_classes' => false]);
 
         if ($data === false) {
             return $default;
@@ -1164,7 +1166,7 @@ class Cache
         $cacheDir = ((string) \App\Library\Settings::get('cache_directory') ?: sys_get_temp_dir() . '/cma_cache');
 
         // Sanitize filename (remove invalid characters)
-        $safeIdentifier = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $identifier);
+        $safeIdentifier = preg_replace('/[^a-zA-Z0-9_\-]/', '_', $identifier) ?? '';
         $safeIdentifier = substr($safeIdentifier, 0, 240); // Limit length
 
         return $cacheDir . '/' . $safeIdentifier . '.cache';
@@ -1658,7 +1660,7 @@ class Cache
         }
 
         if (flock($fp, LOCK_EX)) {
-            fwrite($fp, json_encode($data, JSON_PRETTY_PRINT));
+            fwrite($fp, (string) json_encode($data, JSON_PRETTY_PRINT));
             flock($fp, LOCK_UN);
             fclose($fp);
             return true;
