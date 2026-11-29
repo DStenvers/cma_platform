@@ -1,0 +1,25 @@
+{
+    "result": {
+        "success": true,
+        "html": "<div id=\"simpletree\"><div class=\"titel\">Producten</div><a href=\"javascript:void(0)\" class=\"snaptree_limiet has-thumb\" target=\"R\" data-id=\"1\"><img class=\"cma-list-thumb cma-tree-thumb\" src=\"/images/producten/appel.jpg\" data-full=\"/images/producten/appel.jpg\" alt=\"\" loading=\"lazy\">Appel &lt;b&gt;&amp;&lt;/b&gt;</a><a href=\"javascript:void(0)\" class=\"snaptree_limiet\" target=\"R\" data-id=\"2\">Peer</a><div class=\"no-data tree-truncated\">Alleen de eerste 2 records worden getoond; gebruik het zoekveld om verder te kijken.</div></div>",
+        "count": 2,
+        "displayMode": 1,
+        "hasGrouping": false,
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        }
+    },
+    "sql": [
+        "SELECT [ID], [naam] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat], [parent] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [parent] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] WHERE ([naam] LIKE '%Pe%' OR [categorie] LIKE '%Pe%' OR [subcat] LIKE '%Pe%' OR [parent] LIKE '%Pe%' OR [foto] LIKE '%Pe%') LIMIT 801",
+        "SELECT [ID], [naam] FROM [tblProducts] LIMIT 3"
+    ]
+}

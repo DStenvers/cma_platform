@@ -1,0 +1,35 @@
+{
+    "result": {
+        "success": true,
+        "html": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>x</td><td data-field=\"soort\" data-type=\"combobox\" data-fk-value=\"2\">Twee</td></tr>",
+        "displayText": "x",
+        "rowHtml": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>x</td><td data-field=\"soort\" data-type=\"combobox\" data-fk-value=\"2\">Twee</td></tr>",
+        "_debug": {
+            "form": "snaprow_h",
+            "recordId": "7",
+            "requestedColumns": [
+                "naam",
+                "soort"
+            ],
+            "matchedListColumns": 2,
+            "dbFieldNames": [
+                "ID",
+                "naam",
+                "soort"
+            ],
+            "totalTds": 2,
+            "emptyTds": 0
+        }
+    },
+    "sql": [
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 999",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT [ID], [Omschrijving] FROM [tblSoort]"
+    ]
+}

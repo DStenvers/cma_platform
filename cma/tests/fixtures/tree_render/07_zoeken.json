@@ -1,0 +1,40 @@
+{
+    "result": {
+        "success": true,
+        "html": "",
+        "count": 1,
+        "displayMode": 1,
+        "hasGrouping": true,
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "treeData": [
+            {
+                "type": "folder",
+                "label": "Fruit",
+                "children": [
+                    {
+                        "type": "item",
+                        "label": "Peer",
+                        "id": 2,
+                        "href": "javascript:void(0)",
+                        "target": "R"
+                    }
+                ]
+            }
+        ],
+        "treeTitle": "Producten"
+    },
+    "sql": [
+        "SELECT [ID], [naam] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat], [parent] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [parent] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] WHERE ([naam] LIKE '%Pe%' OR [categorie] LIKE '%Pe%' OR [subcat] LIKE '%Pe%' OR [parent] LIKE '%Pe%' OR [foto] LIKE '%Pe%') LIMIT 801"
+    ]
+}

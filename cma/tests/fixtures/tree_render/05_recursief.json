@@ -1,0 +1,55 @@
+{
+    "result": {
+        "success": true,
+        "html": "",
+        "count": 4,
+        "displayMode": 1,
+        "hasGrouping": false,
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "treeData": [
+            {
+                "type": "folder",
+                "label": "Appel <b>&</b>",
+                "id": "1",
+                "href": "javascript:void(0)",
+                "image": "/images/producten/appel.jpg",
+                "children": [
+                    {
+                        "type": "item",
+                        "label": "Peer",
+                        "id": "2",
+                        "href": "javascript:void(0)"
+                    }
+                ]
+            },
+            {
+                "type": "folder",
+                "label": "Wortel",
+                "id": "3",
+                "href": "javascript:void(0)",
+                "children": [
+                    {
+                        "type": "item",
+                        "label": "Prei",
+                        "id": "4",
+                        "href": "javascript:void(0)",
+                        "image": "/images/producten/prei.png"
+                    }
+                ]
+            }
+        ],
+        "treeTitle": "Producten"
+    },
+    "sql": [
+        "SELECT [ID], [naam] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat], [parent] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [parent] FROM [tblProducts] LIMIT 801"
+    ]
+}

@@ -1,0 +1,12 @@
+{
+    "result": {
+        "success": false,
+        "error": "Record niet gevonden"
+    },
+    "sql": [
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 999"
+    ]
+}

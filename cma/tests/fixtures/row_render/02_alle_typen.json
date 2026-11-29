@@ -1,0 +1,36 @@
+{
+    "result": {
+        "success": true,
+        "html": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>Appel &lt;i&gt;&amp;&lt;/i&gt;</td><td data-field=\"prijs\" data-type=\"number\">1.5</td><td data-field=\"actief\" data-type=\"boolean\" data-value=\"1\"><lib-switch data-field=\"actief\" checked></lib-switch></td><td data-field=\"omschrijving\" data-type=\"text\">een\ntwee</td><td data-field=\"datum\" data-type=\"date\">04-03-2026</td><td data-field=\"status\" data-type=\"radiogroup\">Beëindigd</td></tr>",
+        "displayText": "Appel <i>&</i>",
+        "rowHtml": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>Appel &lt;i&gt;&amp;&lt;/i&gt;</td><td data-field=\"prijs\" data-type=\"number\">1.5</td><td data-field=\"actief\" data-type=\"boolean\" data-value=\"1\"><lib-switch data-field=\"actief\" checked></lib-switch></td><td data-field=\"omschrijving\" data-type=\"text\">een\ntwee</td><td data-field=\"datum\" data-type=\"date\">04-03-2026</td><td data-field=\"status\" data-type=\"radiogroup\">Beëindigd</td></tr>",
+        "_debug": {
+            "form": "snaprow_b",
+            "recordId": "7",
+            "requestedColumns": [
+                "naam",
+                "prijs",
+                "actief",
+                "omschrijving",
+                "datum",
+                "status"
+            ],
+            "matchedListColumns": 6,
+            "dbFieldNames": [
+                "ID",
+                "naam",
+                "prijs",
+                "actief",
+                "omschrijving",
+                "datum",
+                "status"
+            ],
+            "totalTds": 6,
+            "emptyTds": 0
+        }
+    },
+    "sql": [
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7"
+    ]
+}

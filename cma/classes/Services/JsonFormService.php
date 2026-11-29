@@ -1067,136 +1067,9 @@ class JsonFormService extends BaseFormService
                 return self::getJsonConfigRowHtml($formName, $recordId, $displayMode, $jsonData, $formDef);
             }
 
-            // Build field lookup for type detection
-            $fieldsByName = [];
-            $fieldCount = count($formDef[Q_FIELDNAME] ?? []);
-            for ($i = 0; $i < $fieldCount; $i++) {
-                $fieldName = $formDef[Q_FIELDNAME][$i] ?? '';
-                if ($fieldName) {
-                    $fieldsByName[strtolower($fieldName)] = [
-                        'name' => $fieldName,
-                        'type' => self::controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
-                        'caption' => $formDef[Q_CAPTION][$i] ?? self::fieldNameCaption($fieldName),
-                        'dataType' => $formDef[Q_SCHEMA_DATATYPE][$i] ?? '',
-                    ];
-                }
-            }
+            $fieldsByName = self::buildRowFieldsByName($formDef, $jsonData);
 
-            // Also populate from JSON fields (for fields not in legacy format)
-            foreach ($jsonData['fields'] ?? [] as $field) {
-                $fieldName = $field['name'] ?? '';
-                if (!$fieldName) continue;
-                $lcFieldName = strtolower($fieldName);
-                if (!isset($fieldsByName[$lcFieldName])) {
-                    $fieldsByName[$lcFieldName] = [
-                        'name' => $fieldName,
-                        'type' => $field['type'] ?? 'textbox',
-                        'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
-                        'dataType' => $field['dataType'] ?? '',
-                    ];
-                }
-                // Backfill the image base path from the JSON definition (the legacy
-                // lookup above doesn't carry it) so image cells can build their src.
-                if (!empty($field['path']) && empty($fieldsByName[$lcFieldName]['path'])) {
-                    $fieldsByName[$lcFieldName]['path'] = $field['path'];
-                }
-            }
-
-            // If caller passed explicit columns, use those (e.g. from inline edit refresh)
-            if (!empty($columns)) {
-                $listColumns = [];
-                foreach ($columns as $colName) {
-                    $lcName = strtolower($colName);
-                    $field = $fieldsByName[$lcName] ?? null;
-                    if ($field === null) {
-                        continue;
-                    }
-
-                    $colType = self::detectColumnType($field);
-                    $listColumns[] = [
-                        'field' => $colName,
-                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
-                        'type' => $colType,
-                        'path' => $field['path'] ?? '',
-                    ];
-                }
-            }
-
-            // Get column preferences if no explicit columns and no listColumns from definition
-            if (empty($listColumns)) {
-                $selectedColumns = TableService::getColumnPreferences($formName);
-                if (!empty($selectedColumns)) {
-                    $memoSkipTypes = ['memo', 'htmlstrip'];
-                    foreach ($selectedColumns as $colName) {
-                        $lcName = strtolower($colName);
-                        $field = $fieldsByName[$lcName] ?? null;
-                        if ($field === null) continue;
-
-                        // Skip memo fields - can't be queried alongside other columns in Access ODBC
-                        $fieldType = $field['type'] ?? 'textbox';
-                        if (in_array($fieldType, $memoSkipTypes)) continue;
-
-                        $colType = self::detectColumnType($field);
-                        $listColumns[] = [
-                            'field' => $colName,
-                            'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
-                            'type' => $colType,
-                            'path' => $field['path'] ?? '',
-                        ];
-                    }
-                }
-
-                // Build from fields if no columns defined
-                if (empty($listColumns) && !empty($jsonData['fields'])) {
-                    $skipTypes = ['groupseparator', 'label', 'checklist', 'sortlist', 'image', 'video', 'file', 'thumbnail', 'directory', 'memo', 'xmlstore', 'custom', 'password', 'ignorefield'];
-                    // Skip the filter field in default columns
-                    // Check both filterIdName (legacy) and filter.field (new format)
-                    $filterIdName = strtolower($jsonData['filterIdName'] ?? '');
-                    if ($filterIdName === '' && isset($jsonData['filter']['field'])) {
-                        $filterIdName = strtolower($jsonData['filter']['field']);
-                    }
-                    $colCount = 0;
-                    foreach ($jsonData['fields'] as $field) {
-                        $fieldType = $field['type'] ?? 'textbox';
-                        $fieldName = $field['name'] ?? '';
-                        if (empty($fieldName) || strpos($fieldName, '_group') === 0) continue;
-                        // Normally-skipped types (image, etc.) can opt back in with showInTableView
-                        if (in_array($fieldType, $skipTypes) && empty($field['showInTableView'])) continue;
-                        if (strtolower($fieldName) === strtolower($idField)) continue;
-                        // Respect skipInTableView property from form definition
-                        if (!empty($field['skipInTableView'])) continue;
-                        // Skip filter field - not useful in table view when filtering is required
-                        if ($filterIdName !== '' && strtolower($fieldName) === $filterIdName) continue;
-
-                        $colType = self::detectColumnType($field);
-                        $listColumns[] = [
-                            'field' => $fieldName,
-                            'title' => self::columnTitle($field['caption'] ?? null, ucfirst($fieldName)),
-                            'type' => $colType,
-                            'path' => $field['path'] ?? '',
-                        ];
-                        $colCount++;
-                    }
-                }
-
-                // Fallback: derive columns from listQuery (see getTableHtml). The
-                // row is then read through that query too, so aliases resolve.
-                if (empty($listColumns) && !empty($listQuery)) {
-                    $columnsFromListQuery = true;
-                    $tables = SqlParser::extractTables($listQuery) ?? [];
-                    $parsedFields = SqlParser::extractFields($listQuery, $tables) ?? [];
-                    foreach ($parsedFields as $pf) {
-                        $colName = $pf['alias'] ?? $pf['field'] ?? '';
-                        if (empty($colName)) continue;
-                        if (strtolower($colName) === strtolower($idField)) continue;
-                        $listColumns[] = [
-                            'field' => $colName,
-                            'title' => ucfirst(str_replace('_', ' ', $colName)),
-                            'type' => 'text',
-                        ];
-                    }
-                }
-            }
+            [$listColumns, $columnsFromListQuery] = self::selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField);
 
             // Get database connection and fetch the record
             $conn = ListServiceHelper::getJsonFormConnection($database);
@@ -1217,186 +1090,17 @@ class JsonFormService extends BaseFormService
                 return self::error('Record niet gevonden');
             }
 
-            $fields = $rs->fields;
+            [$fieldsLower, $debugFieldKeys] = self::lowercaseRowFields($rs);
 
-            // Build case-insensitive field lookup (DB returns PascalCase like Titel, Code
-            // but column names from TH data-field may be lowercase like titel, code)
-            $fieldsLower = [];
-            $debugFieldKeys = [];
-            foreach ($fields as $key => $val) {
-                if (!is_numeric($key)) {
-                    $fieldsLower[strtolower($key)] = $val;
-                    $debugFieldKeys[] = $key;
-                }
-            }
-
-            // Build FK lookup for combobox fields
-            $comboColumns = [];
-            $fkLookup = [];
-            // Build radiogroup lookup
-            $radioColumns = [];
-            $radioLookup = [];
-
-            // Load raw form definition for radiogroup options
-            $rawFormDef = JsonFormLoader::loadRaw($formName);
-
-            foreach ($listColumns as $col) {
-                $fieldName = $col['field'] ?? '';
-                $fieldLower = strtolower($fieldName);
-                $fieldInfo = $fieldsByName[$fieldLower] ?? null;
-
-                if (($col['type'] ?? '') === 'combobox') {
-                    $comboColumns[$fieldName] = true;
-                }
-
-                // Check for radiogroup/radio fields
-                $fieldType = $fieldInfo['type'] ?? '';
-                if ($fieldInfo && ($fieldType === 'radiogroup' || $fieldType === 'radio')) {
-                    $radioColumns[$fieldName] = true;
-                    // Build lookup from options in raw form definition
-                    if ($rawFormDef) {
-                        foreach ($rawFormDef['fields'] ?? [] as $f) {
-                            if (strtolower($f['name'] ?? '') === $fieldLower) {
-                                $radioLookup[$fieldName] = [];
-                                foreach ($f['options'] ?? [] as $opt) {
-                                    $optValue = (string)($opt['value'] ?? '');
-                                    $optText = $opt['text'] ?? $opt['label'] ?? $optValue;
-                                    $radioLookup[$fieldName][$optValue] = $optText;
-                                }
-                                break;
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Load combo options for FK fields
-            if (!empty($comboColumns)) {
-                foreach ($jsonData['fields'] ?? [] as $field) {
-                    $fieldName = $field['name'] ?? '';
-                    if (!isset($comboColumns[$fieldName])) continue;
-                    if (($field['type'] ?? '') !== 'combobox') continue;
-
-                    $options = [];
-                    // Support both valueField (legacy) and idField (JSON forms)
-                    $valueField = $field['valueField'] ?? $field['idField'] ?? 'ID';
-                    $displayField = $field['displayField'] ?? $valueField;
-
-                    // Use custom SQL if provided (may contain calculated/aliased columns)
-                    $optSql = $field['sql'] ?? $field['dataSource'] ?? '';
-                    if (empty($optSql) && !empty($field['sourceTable'])) {
-                        // Build SQL from sourceTable, idField, displayField
-                        $optSql = "SELECT [$valueField], [$displayField] FROM [{$field['sourceTable']}]";
-                        if (!empty($field['filter'])) $optSql .= " WHERE {$field['filter']}";
-                        if (!empty($field['orderBy'])) $optSql .= " ORDER BY {$field['orderBy']}";
-                    }
-
-                    if (!empty($optSql)) {
-                        try {
-                            $optRs = Database::openRS($optSql, $conn);
-                            while ($optRs && !$optRs->EOF) {
-                                // Case-insensitive field access (database may return different case)
-                                $id = (string)($optRs->fields[$valueField] ?? $optRs->fields[strtolower($valueField)] ?? $optRs->fields[strtoupper($valueField)] ?? '');
-                                $text = $optRs->fields[$displayField] ?? $optRs->fields[strtolower($displayField)] ?? $optRs->fields[strtoupper($displayField)] ?? null;
-                                // Show placeholder if text is null (can happen with NULL values in database)
-                                if ($text === null || $text === '') {
-                                    $text = '[Geen omschrijving beschikbaar]';
-                                }
-                                if ($id !== '') {
-                                    $fkLookup[$fieldName][$id] = trim($text);
-                                }
-                                $optRs->MoveNext();
-                            }
-                        } catch (\Exception $e) {
-                            \App\Library\ErrorHandler::report($e, 'Omschrijvingen van gekoppelde records niet geladen (' . $fieldName . ')');
-                        }
-                    }
-                }
-            }
+            [$comboColumns, $fkLookup, $radioColumns, $radioLookup] = self::loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn);
 
             // Render the row
             $hasFullAccess = SecurityHelper::canWriteAtLevel(SecurityHelper::currentUserFormRights(0, $formName), !empty($jsonData['securityByUser']));
-            $html = '<tr class="listrow" data-id="' . htmlspecialchars($recordId) . '">';
+            $html = self::renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup);
 
-            // Menu trigger goes inside the first data cell
-            $menuTrigger = '<span class="row-menu-trigger" data-id="' . htmlspecialchars($recordId) . '">&#8942;</span>';
-            $isFirstCol = true;
+            $displayText = self::findRowDisplayText($jsonData, $fieldsLower, $listColumns);
 
-            foreach ($listColumns as $col) {
-                $fieldName = $col['field'] ?? '';
-                // Get value via case-insensitive lookup (DB may return Titel for titel, Code for code, etc.)
-                $value = $fieldsLower[strtolower($fieldName)] ?? '';
-                $colType = $col['type'] ?? 'text';
-                $prefix = $isFirstCol ? $menuTrigger : '';
-                $isFirstCol = false;
-
-                if ($colType === 'boolean') {
-                    $boolVal = ListServiceHelper::toBool($value);
-                    if ($hasFullAccess) {
-                        $switchHtml = '<lib-switch data-field="' . htmlspecialchars($fieldName) . '"' .
-                            ($boolVal ? ' checked' : '') . '></lib-switch>';
-                        $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '">' . $prefix . $switchHtml . '</td>';
-                    } else {
-                        $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean">' . $prefix . ($boolVal ? 'Ja' : 'Nee') . '</td>';
-                    }
-                } elseif ($colType === 'image') {
-                    $html .= self::renderImageCell($fieldName, $value, $col, $prefix);
-                } elseif (isset($comboColumns[$fieldName])) {
-                    $fkValue = trim((string)$value);
-                    $displayValue = $fkLookup[$fieldName][$fkValue] ?? $fkValue;
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="combobox" data-fk-value="' . htmlspecialchars($fkValue) . '">' . $prefix . htmlspecialchars($displayValue) . '</td>';
-                } elseif (isset($radioColumns[$fieldName])) {
-                    // Radiogroup field: use lookup from options
-                    $radioValue = trim((string)$value);
-                    $displayValue = $radioLookup[$fieldName][$radioValue] ?? $radioValue;
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="radiogroup">' . $prefix . htmlspecialchars($displayValue) . '</td>';
-                } elseif ($colType === 'date' || $colType === 'datetime') {
-                    $value = \App\Library\Date::fixValue($value);
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($colType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
-                } elseif ($colType === 'number') {
-                    // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars(self::formatNumber($value)) . '</td>';
-                } else {
-                    $origValue = $value;
-                    $value = \App\Library\Date::fixValue($value);
-                    $detectedType = ($value !== $origValue && preg_match('/^\d{2}-\d{2}-\d{4}/', $value)) ? 'date' : $colType;
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
-                }
-            }
-
-            $html .= '</tr>';
-
-            // Get display text for tree view (first text column value or detailField)
-            $detailField = $jsonData['detailField'] ?? '';
-            $displayText = '';
-            if ($detailField && isset($fieldsLower[strtolower($detailField)])) {
-                $displayText = (string)$fieldsLower[strtolower($detailField)];
-            } elseif (!empty($listColumns)) {
-                // Fall back to first column value
-                $firstCol = $listColumns[0]['field'] ?? '';
-                if ($firstCol) {
-                    $displayText = (string)($fieldsLower[strtolower($firstCol)] ?? '');
-                }
-            }
-
-            // Count empty TDs in generated HTML for debugging
-            $emptyTdCount = 0;
-            $totalTdCount = 0;
-            if (preg_match_all('/<td[^>]*>(.*?)<\/td>/s', $html, $tdMatches)) {
-                $totalTdCount = count($tdMatches[1]);
-                foreach ($tdMatches[1] as $tdContent) {
-                    $stripped = strip_tags(trim($tdContent));
-                    if ($stripped === '' && strpos($tdContent, 'lib-switch') === false) {
-                        $emptyTdCount++;
-                    }
-                }
-            }
-            Logger::debug("getRowHtml: RESULT", [
-                'htmlLength' => strlen($html),
-                'totalTds' => $totalTdCount,
-                'emptyTds' => $emptyTdCount,
-                'htmlPreview' => substr($html, 0, 500),
-            ]);
+            [$emptyTdCount, $totalTdCount] = self::countEmptyCells($html);
 
             return [
                 'success' => true,
@@ -1417,6 +1121,366 @@ class JsonFormService extends BaseFormService
         } catch (\Exception $e) {
             return self::error($e->getMessage());
         }
+    }
+
+    /**
+     * De velden van de definitie op naam (kleine letters), uit de legacy-lijst en de JSON-velden.
+     */
+    private static function buildRowFieldsByName($formDef, $jsonData)
+    {
+        // Build field lookup for type detection
+        $fieldsByName = [];
+        $fieldCount = count($formDef[Q_FIELDNAME] ?? []);
+        for ($i = 0; $i < $fieldCount; $i++) {
+            $fieldName = $formDef[Q_FIELDNAME][$i] ?? '';
+            if ($fieldName) {
+                $fieldsByName[strtolower($fieldName)] = [
+                    'name' => $fieldName,
+                    'type' => self::controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
+                    'caption' => $formDef[Q_CAPTION][$i] ?? self::fieldNameCaption($fieldName),
+                    'dataType' => $formDef[Q_SCHEMA_DATATYPE][$i] ?? '',
+                ];
+            }
+        }
+
+        // Also populate from JSON fields (for fields not in legacy format)
+        foreach ($jsonData['fields'] ?? [] as $field) {
+            $fieldName = $field['name'] ?? '';
+            if (!$fieldName) continue;
+            $lcFieldName = strtolower($fieldName);
+            if (!isset($fieldsByName[$lcFieldName])) {
+                $fieldsByName[$lcFieldName] = [
+                    'name' => $fieldName,
+                    'type' => $field['type'] ?? 'textbox',
+                    'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
+                    'dataType' => $field['dataType'] ?? '',
+                ];
+            }
+            // Backfill the image base path from the JSON definition (the legacy
+            // lookup above doesn't carry it) so image cells can build their src.
+            if (!empty($field['path']) && empty($fieldsByName[$lcFieldName]['path'])) {
+                $fieldsByName[$lcFieldName]['path'] = $field['path'];
+            }
+        }
+        return $fieldsByName;
+    }
+
+    /**
+     * Bepalen welke kolommen de rij toont: de gevraagde kolommen, de listColumns van de definitie of de kolommen uit de listQuery.
+     */
+    private static function selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField): array
+    {
+        $columnsFromListQuery = null;
+        // If caller passed explicit columns, use those (e.g. from inline edit refresh)
+        if (!empty($columns)) {
+            $listColumns = [];
+            foreach ($columns as $colName) {
+                $lcName = strtolower($colName);
+                $field = $fieldsByName[$lcName] ?? null;
+                if ($field === null) {
+                    continue;
+                }
+
+                $colType = self::detectColumnType($field);
+                $listColumns[] = [
+                    'field' => $colName,
+                    'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
+                    'type' => $colType,
+                    'path' => $field['path'] ?? '',
+                ];
+            }
+        }
+
+        // Get column preferences if no explicit columns and no listColumns from definition
+        if (empty($listColumns)) {
+            $selectedColumns = TableService::getColumnPreferences($formName);
+            if (!empty($selectedColumns)) {
+                $memoSkipTypes = ['memo', 'htmlstrip'];
+                foreach ($selectedColumns as $colName) {
+                    $lcName = strtolower($colName);
+                    $field = $fieldsByName[$lcName] ?? null;
+                    if ($field === null) continue;
+
+                    // Skip memo fields - can't be queried alongside other columns in Access ODBC
+                    $fieldType = $field['type'] ?? 'textbox';
+                    if (in_array($fieldType, $memoSkipTypes)) continue;
+
+                    $colType = self::detectColumnType($field);
+                    $listColumns[] = [
+                        'field' => $colName,
+                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
+                        'type' => $colType,
+                        'path' => $field['path'] ?? '',
+                    ];
+                }
+            }
+
+            // Build from fields if no columns defined
+            if (empty($listColumns) && !empty($jsonData['fields'])) {
+                $skipTypes = ['groupseparator', 'label', 'checklist', 'sortlist', 'image', 'video', 'file', 'thumbnail', 'directory', 'memo', 'xmlstore', 'custom', 'password', 'ignorefield'];
+                // Skip the filter field in default columns
+                // Check both filterIdName (legacy) and filter.field (new format)
+                $filterIdName = strtolower($jsonData['filterIdName'] ?? '');
+                if ($filterIdName === '' && isset($jsonData['filter']['field'])) {
+                    $filterIdName = strtolower($jsonData['filter']['field']);
+                }
+                $colCount = 0;
+                foreach ($jsonData['fields'] as $field) {
+                    $fieldType = $field['type'] ?? 'textbox';
+                    $fieldName = $field['name'] ?? '';
+                    if (empty($fieldName) || strpos($fieldName, '_group') === 0) continue;
+                    // Normally-skipped types (image, etc.) can opt back in with showInTableView
+                    if (in_array($fieldType, $skipTypes) && empty($field['showInTableView'])) continue;
+                    if (strtolower($fieldName) === strtolower($idField)) continue;
+                    // Respect skipInTableView property from form definition
+                    if (!empty($field['skipInTableView'])) continue;
+                    // Skip filter field - not useful in table view when filtering is required
+                    if ($filterIdName !== '' && strtolower($fieldName) === $filterIdName) continue;
+
+                    $colType = self::detectColumnType($field);
+                    $listColumns[] = [
+                        'field' => $fieldName,
+                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($fieldName)),
+                        'type' => $colType,
+                        'path' => $field['path'] ?? '',
+                    ];
+                    $colCount++;
+                }
+            }
+
+            // Fallback: derive columns from listQuery (see getTableHtml). The
+            // row is then read through that query too, so aliases resolve.
+            if (empty($listColumns) && !empty($listQuery)) {
+                $columnsFromListQuery = true;
+                $tables = SqlParser::extractTables($listQuery) ?? [];
+                $parsedFields = SqlParser::extractFields($listQuery, $tables) ?? [];
+                foreach ($parsedFields as $pf) {
+                    $colName = $pf['alias'] ?? $pf['field'] ?? '';
+                    if (empty($colName)) continue;
+                    if (strtolower($colName) === strtolower($idField)) continue;
+                    $listColumns[] = [
+                        'field' => $colName,
+                        'title' => ucfirst(str_replace('_', ' ', $colName)),
+                        'type' => 'text',
+                    ];
+                }
+            }
+        }
+        return [$listColumns, $columnsFromListQuery];
+    }
+
+    /**
+     * De velden van de opgehaalde rij met kleine letters als sleutel (en de sleutels voor de debuglog).
+     */
+    private static function lowercaseRowFields($rs): array
+    {
+        $fields = $rs->fields;
+
+        // Build case-insensitive field lookup (DB returns PascalCase like Titel, Code
+        // but column names from TH data-field may be lowercase like titel, code)
+        $fieldsLower = [];
+        $debugFieldKeys = [];
+        foreach ($fields as $key => $val) {
+            if (!is_numeric($key)) {
+                $fieldsLower[strtolower($key)] = $val;
+                $debugFieldKeys[] = $key;
+            }
+        }
+        return [$fieldsLower, $debugFieldKeys];
+    }
+
+    /**
+     * De weergaveteksten van keuzelijsten en radiogroepen voor deze rij opzoeken.
+     */
+    private static function loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn): array
+    {
+        // Build FK lookup for combobox fields
+        $comboColumns = [];
+        $fkLookup = [];
+        // Build radiogroup lookup
+        $radioColumns = [];
+        $radioLookup = [];
+
+        // Load raw form definition for radiogroup options
+        $rawFormDef = JsonFormLoader::loadRaw($formName);
+
+        foreach ($listColumns as $col) {
+            $fieldName = $col['field'] ?? '';
+            $fieldLower = strtolower($fieldName);
+            $fieldInfo = $fieldsByName[$fieldLower] ?? null;
+
+            if (($col['type'] ?? '') === 'combobox') {
+                $comboColumns[$fieldName] = true;
+            }
+
+            // Check for radiogroup/radio fields
+            $fieldType = $fieldInfo['type'] ?? '';
+            if ($fieldInfo && ($fieldType === 'radiogroup' || $fieldType === 'radio')) {
+                $radioColumns[$fieldName] = true;
+                // Build lookup from options in raw form definition
+                if ($rawFormDef) {
+                    foreach ($rawFormDef['fields'] ?? [] as $f) {
+                        if (strtolower($f['name'] ?? '') === $fieldLower) {
+                            $radioLookup[$fieldName] = [];
+                            foreach ($f['options'] ?? [] as $opt) {
+                                $optValue = (string)($opt['value'] ?? '');
+                                $optText = $opt['text'] ?? $opt['label'] ?? $optValue;
+                                $radioLookup[$fieldName][$optValue] = $optText;
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Load combo options for FK fields
+        if (!empty($comboColumns)) {
+            foreach ($jsonData['fields'] ?? [] as $field) {
+                $fieldName = $field['name'] ?? '';
+                if (!isset($comboColumns[$fieldName])) continue;
+                if (($field['type'] ?? '') !== 'combobox') continue;
+
+                $options = [];
+                // Support both valueField (legacy) and idField (JSON forms)
+                $valueField = $field['valueField'] ?? $field['idField'] ?? 'ID';
+                $displayField = $field['displayField'] ?? $valueField;
+
+                // Use custom SQL if provided (may contain calculated/aliased columns)
+                $optSql = $field['sql'] ?? $field['dataSource'] ?? '';
+                if (empty($optSql) && !empty($field['sourceTable'])) {
+                    // Build SQL from sourceTable, idField, displayField
+                    $optSql = "SELECT [$valueField], [$displayField] FROM [{$field['sourceTable']}]";
+                    if (!empty($field['filter'])) $optSql .= " WHERE {$field['filter']}";
+                    if (!empty($field['orderBy'])) $optSql .= " ORDER BY {$field['orderBy']}";
+                }
+
+                if (!empty($optSql)) {
+                    try {
+                        $optRs = Database::openRS($optSql, $conn);
+                        while ($optRs && !$optRs->EOF) {
+                            // Case-insensitive field access (database may return different case)
+                            $id = (string)($optRs->fields[$valueField] ?? $optRs->fields[strtolower($valueField)] ?? $optRs->fields[strtoupper($valueField)] ?? '');
+                            $text = $optRs->fields[$displayField] ?? $optRs->fields[strtolower($displayField)] ?? $optRs->fields[strtoupper($displayField)] ?? null;
+                            // Show placeholder if text is null (can happen with NULL values in database)
+                            if ($text === null || $text === '') {
+                                $text = '[Geen omschrijving beschikbaar]';
+                            }
+                            if ($id !== '') {
+                                $fkLookup[$fieldName][$id] = trim($text);
+                            }
+                            $optRs->MoveNext();
+                        }
+                    } catch (\Exception $e) {
+                        \App\Library\ErrorHandler::report($e, 'Omschrijvingen van gekoppelde records niet geladen (' . $fieldName . ')');
+                    }
+                }
+            }
+        }
+        return [$comboColumns, $fkLookup, $radioColumns, $radioLookup];
+    }
+
+    /**
+     * De cellen van de rij als HTML.
+     */
+    private static function renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup)
+    {
+        $html = '<tr class="listrow" data-id="' . htmlspecialchars($recordId) . '">';
+
+        // Menu trigger goes inside the first data cell
+        $menuTrigger = '<span class="row-menu-trigger" data-id="' . htmlspecialchars($recordId) . '">&#8942;</span>';
+        $isFirstCol = true;
+
+        foreach ($listColumns as $col) {
+            $fieldName = $col['field'] ?? '';
+            // Get value via case-insensitive lookup (DB may return Titel for titel, Code for code, etc.)
+            $value = $fieldsLower[strtolower($fieldName)] ?? '';
+            $colType = $col['type'] ?? 'text';
+            $prefix = $isFirstCol ? $menuTrigger : '';
+            $isFirstCol = false;
+
+            if ($colType === 'boolean') {
+                $boolVal = ListServiceHelper::toBool($value);
+                if ($hasFullAccess) {
+                    $switchHtml = '<lib-switch data-field="' . htmlspecialchars($fieldName) . '"' .
+                        ($boolVal ? ' checked' : '') . '></lib-switch>';
+                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '">' . $prefix . $switchHtml . '</td>';
+                } else {
+                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean">' . $prefix . ($boolVal ? 'Ja' : 'Nee') . '</td>';
+                }
+            } elseif ($colType === 'image') {
+                $html .= self::renderImageCell($fieldName, $value, $col, $prefix);
+            } elseif (isset($comboColumns[$fieldName])) {
+                $fkValue = trim((string)$value);
+                $displayValue = $fkLookup[$fieldName][$fkValue] ?? $fkValue;
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="combobox" data-fk-value="' . htmlspecialchars($fkValue) . '">' . $prefix . htmlspecialchars($displayValue) . '</td>';
+            } elseif (isset($radioColumns[$fieldName])) {
+                // Radiogroup field: use lookup from options
+                $radioValue = trim((string)$value);
+                $displayValue = $radioLookup[$fieldName][$radioValue] ?? $radioValue;
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="radiogroup">' . $prefix . htmlspecialchars($displayValue) . '</td>';
+            } elseif ($colType === 'date' || $colType === 'datetime') {
+                $value = \App\Library\Date::fixValue($value);
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($colType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
+            } elseif ($colType === 'number') {
+                // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars(self::formatNumber($value)) . '</td>';
+            } else {
+                $origValue = $value;
+                $value = \App\Library\Date::fixValue($value);
+                $detectedType = ($value !== $origValue && preg_match('/^\d{2}-\d{2}-\d{4}/', $value)) ? 'date' : $colType;
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
+            }
+        }
+
+        $html .= '</tr>';
+        return $html;
+    }
+
+    /**
+     * De tekst waarmee de rij in de boom wordt getoond (detailveld of eerste kolom).
+     */
+    private static function findRowDisplayText($jsonData, $fieldsLower, $listColumns)
+    {
+        // Get display text for tree view (first text column value or detailField)
+        $detailField = $jsonData['detailField'] ?? '';
+        $displayText = '';
+        if ($detailField && isset($fieldsLower[strtolower($detailField)])) {
+            $displayText = (string)$fieldsLower[strtolower($detailField)];
+        } elseif (!empty($listColumns)) {
+            // Fall back to first column value
+            $firstCol = $listColumns[0]['field'] ?? '';
+            if ($firstCol) {
+                $displayText = (string)($fieldsLower[strtolower($firstCol)] ?? '');
+            }
+        }
+        return $displayText;
+    }
+
+    /**
+     * Tellen hoeveel cellen leeg zijn (voor de debuglog).
+     */
+    private static function countEmptyCells($html): array
+    {
+        // Count empty TDs in generated HTML for debugging
+        $emptyTdCount = 0;
+        $totalTdCount = 0;
+        if (preg_match_all('/<td[^>]*>(.*?)<\/td>/s', $html, $tdMatches)) {
+            $totalTdCount = count($tdMatches[1]);
+            foreach ($tdMatches[1] as $tdContent) {
+                $stripped = strip_tags(trim($tdContent));
+                if ($stripped === '' && strpos($tdContent, 'lib-switch') === false) {
+                    $emptyTdCount++;
+                }
+            }
+        }
+        Logger::debug("getRowHtml: RESULT", [
+            'htmlLength' => strlen($html),
+            'totalTds' => $totalTdCount,
+            'emptyTds' => $emptyTdCount,
+            'htmlPreview' => substr($html, 0, 500),
+        ]);
+        return [$emptyTdCount, $totalTdCount];
     }
 
     /**

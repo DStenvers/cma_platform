@@ -1,0 +1,32 @@
+{
+    "result": {
+        "success": true,
+        "html": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>Appel &lt;i&gt;&amp;&lt;/i&gt;</td></tr>",
+        "displayText": "Appel <i>&</i>",
+        "rowHtml": "<tr class=\"listrow\" data-id=\"7\"><td data-field=\"naam\" data-type=\"text\"><span class=\"row-menu-trigger\" data-id=\"7\">&#8942;</span>Appel &lt;i&gt;&amp;&lt;/i&gt;</td></tr>",
+        "_debug": {
+            "form": "snaprow_c",
+            "recordId": "7",
+            "requestedColumns": [
+                "naam"
+            ],
+            "matchedListColumns": 1,
+            "dbFieldNames": [
+                "ID",
+                "naam",
+                "prijs",
+                "actief",
+                "omschrijving",
+                "datum",
+                "status"
+            ],
+            "totalTds": 1,
+            "emptyTds": 0
+        }
+    },
+    "sql": [
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7",
+        "SELECT * FROM [tblProducts] WHERE [ID] = 7"
+    ]
+}

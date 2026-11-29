@@ -1,0 +1,89 @@
+{
+    "result": {
+        "success": true,
+        "html": "",
+        "count": 4,
+        "displayMode": 1,
+        "hasGrouping": true,
+        "permissions": {
+            "canAdd": true,
+            "canEdit": true,
+            "canCopy": true,
+            "canDelete": true
+        },
+        "treeData": [
+            {
+                "type": "folder",
+                "label": "Fruit",
+                "children": [
+                    {
+                        "type": "folder",
+                        "label": "Rond",
+                        "children": [
+                            {
+                                "type": "item",
+                                "label": "Appel <b>&</b>",
+                                "id": 1,
+                                "href": "javascript:void(0)",
+                                "target": "R",
+                                "image": "/images/producten/appel.jpg"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "folder",
+                        "label": "Peervormig",
+                        "children": [
+                            {
+                                "type": "item",
+                                "label": "Peer",
+                                "id": 2,
+                                "href": "javascript:void(0)",
+                                "target": "R"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "type": "folder",
+                "label": "Groente",
+                "children": [
+                    {
+                        "type": "folder",
+                        "label": "Wortel",
+                        "children": [
+                            {
+                                "type": "item",
+                                "label": "Wortel",
+                                "id": 3,
+                                "href": "javascript:void(0)",
+                                "target": "R"
+                            }
+                        ]
+                    },
+                    {
+                        "type": "folder",
+                        "label": "Stengel",
+                        "children": [
+                            {
+                                "type": "item",
+                                "label": "Prei",
+                                "id": 4,
+                                "href": "javascript:void(0)",
+                                "target": "R",
+                                "image": "/images/producten/prei.png"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "treeTitle": "Producten"
+    },
+    "sql": [
+        "SELECT [ID], [naam] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie] FROM [tblProducts] LIMIT 801",
+        "SELECT [ID], [naam], [categorie], [subcat] FROM [tblProducts] LIMIT 801"
+    ]
+}

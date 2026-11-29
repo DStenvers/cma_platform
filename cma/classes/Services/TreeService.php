@@ -304,15 +304,7 @@ class TreeService extends BaseFormService
                 return self::error("Formulier '$formName' niet gevonden");
             }
 
-            $jsonData = $formDef['_json'] ?? [];
-            $tableName = $jsonData['table'] ?? '';
-            $idField = $jsonData['idField'] ?? 'ID';
-            $database = $jsonData['database'] ?? '';
-            $listQuery = $jsonData['listQuery'] ?? '';
-            $listColumns = $jsonData['listColumns'] ?? [];
-            $title = $jsonData['title'] ?? $formName;
-            $groupFields = $jsonData['groupFields'] ?? [];
-            $detailField = $jsonData['detailField'] ?? '';
+            [$jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $title, $groupFields, $detailField] = self::readTreeDefinition($formDef, $formName);
 
             // Check access rights using sourceFormId if available
             $sourceFormId = $jsonData['sourceFormId'] ?? null;
@@ -366,58 +358,7 @@ class TreeService extends BaseFormService
                 return self::error('Database connectie mislukt');
             }
 
-            // Build query
-            // Self-referencing tree (old list.asp recurseTree): recurseField is the
-            // column holding the parent record's id; records with an empty parent
-            // are the roots, a record with children becomes a clickable folder.
-            $recurseField = trim((string)($jsonData['recurseField'] ?? ''));
-
-            if (!empty($listQuery)) {
-                $sql = $listQuery;
-            } else {
-                $columns = self::buildJsonColumnList($listColumns, $idField, $detailField, $recurseField !== '' ? array_merge($groupFields, [$recurseField]) : $groupFields);
-                $sql = "SELECT $columns FROM [$tableName]";
-            }
-
-            // Apply search filter (same fields and " en "-logic as the table view)
-            if ($search !== '') {
-                $fieldsByName = [];
-                foreach ($jsonData['fields'] ?? [] as $fieldDef) {
-                    if (!empty($fieldDef['name'])) {
-                        $fieldsByName[strtolower($fieldDef['name'])] = $fieldDef;
-                    }
-                }
-                foreach (ListServiceHelper::quickSearchTerms($search) as $term) {
-                    $searchConditions = ListServiceHelper::quickSearchConditions($term, $jsonData, $listColumns, $fieldsByName, $tableName, $idField);
-                    if (!empty($searchConditions)) {
-                        $sql = SQL::addWhere($sql, '(' . implode(' OR ', $searchConditions) . ')');
-                    }
-                }
-            }
-
-            // Apply field-specific filters
-            if (!empty($filters)) {
-                $rawFormDef = JsonFormLoader::loadRaw($formName);
-                if ($rawFormDef) {
-                    $sql = ListServiceHelper::applyJsonFormFilters($sql, $filters, $rawFormDef);
-                }
-            }
-            $sql = ListServiceHelper::applyOwnDataFilter($sql, $jsonData, $formName);
-
-            // Row limit, as the table mode and the classic list have: the form's own
-            // listLimit, else the request's, else the list_limit setting. Fetched one row
-            // beyond the limit to know whether it was hit; the tree then ends with a
-            // note instead of silently rendering every row of a large table.
-            $limit = (int)($jsonData['listLimit'] ?? $options['limit'] ?? ListMode::listLimit());
-            // A DISTINCT query is NOT limited with SELECT DISTINCT TOP n: with a join and an ORDER BY
-            // Access then returns the joined rows undistincted (measured: deelnemers, 1001 rows of which
-            // 409 distinct ids; the tree showed every name 3-5 times while the table view was fine).
-            // The limit is applied while reading instead, after dropping rows identical to an earlier one,
-            // which is what DISTINCT is meant to do.
-            $bDistinct = self::isDistinctQuery($sql);
-            if ($limit > 0 && !$bDistinct) {
-                $sql = SQL::addTop($sql, $limit + 1, $conn);
-            }
+            [$recurseField, $sql, $limit, $bDistinct] = self::buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn);
             // Execute query
             $rs = Database::openRS($sql, $conn);
             if ($rs === null) {
@@ -447,165 +388,11 @@ class TreeService extends BaseFormService
                 }
             }
 
-            // Identify an image column (e.g. a product photo) to show as a small
-            // thumbnail before the leaf label in the tree. Only renders when the
-            // query actually selected the column (a value is present per row).
-            $imageField = '';
-            $imagePath = '';
-            foreach ($jsonData['fields'] ?? [] as $imgF) {
-                if (($imgF['type'] ?? '') === 'image' && !empty($imgF['name'])) {
-                    $imageField = $imgF['name'];
-                    $imagePath = $imgF['path'] ?? '';
-                    break;
-                }
-            }
-            $imageBase = trim((string)$imagePath, '/');
-            // Full-size URL for a stored image value: external CDN as-is, but skip
-            // cloudfront (expired inkoop/auction links that 404 and flood the JS
-            // error log); otherwise base-path + encoded filename.
-            $buildTreeImgSrc = function ($file) use ($imageBase) {
-                $file = trim((string)$file);
-                if ($file === '') return '';
-                if (preg_match('#^(https?:)?//#i', $file)) {
-                    return stripos($file, 'cloudfront.net') !== false ? '' : $file;
-                }
-                return '/' . ($imageBase !== '' ? $imageBase . '/' : '') . rawurlencode($file);
-            };
-            // Thumbnail src: the smallest responsive WebP for a local image (the
-            // tree only shows a tiny thumb — the original is often multi-MB),
-            // falling back to the full image (or SVG/external).
-            $buildTreeThumbSrc = function ($file) use ($imageBase, $buildTreeImgSrc) {
-                $file = trim((string)$file);
-                if ($file === '' || preg_match('#^(https?:)?//#i', $file)) {
-                    return $buildTreeImgSrc($file);
-                }
-                return \App\Library\ResponsiveImage::smallestWebpThumb($imageBase, $file) ?? $buildTreeImgSrc($file);
-            };
+            [$imageField, $buildTreeImgSrc, $buildTreeThumbSrc] = self::readTreeImageSettings($jsonData);
 
-            // Build tree
-            $formClass = strtolower(str_replace(' ', '_', $formName ?? ''));
-            $htmlParts = [];
-            $bSimpleTree = empty($groupFields) && $recurseField === '';
+            [$htmlParts, $bSimpleTree, $flatItems, $count, $group1Field, $group2Field, $group3Field, $truncated] = self::collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId);
 
-            if ($bSimpleTree) {
-                $htmlParts[] = '<div id="simpletree"><div class="titel">' . Server::htmlEncode($title) . '</div>';
-            }
-
-            // For grouped trees, collect flat items then assemble into tree
-            $flatItems = [];
-
-            $count = 0;
-            $prevLevel1 = '';
-            $prevLevel2 = '';
-            $prevLevel3 = '';
-            $group1Field = $groupFields[0] ?? '';
-            $group2Field = $groupFields[1] ?? '';
-            $group3Field = $groupFields[2] ?? '';
-
-            $fieldMapBuilt = false;
-            $fieldMap = [];
-            $seenRows = [];   // rows already seen, for a DISTINCT query (see $bDistinct)
-
-            while (!$rs->EOF) {
-                if ($limit > 0 && $count >= $limit) {
-                    $truncated = true;
-                    break;
-                }
-                $fields = \App\Library\Str::toUtf8($rs->fetchAssoc());
-
-                if ($bDistinct) {
-                    $rowKey = self::distinctRowKey($fields);
-                    if (isset($seenRows[$rowKey])) {
-                        $rs->MoveNext();   // the loop advances at its end; skipping must too, or it never ends
-                        continue;
-                    }
-                    $seenRows[$rowKey] = true;
-                }
-
-                if (!$fieldMapBuilt) {
-                    foreach ($fields as $key => $value) {
-                        if (!is_int($key)) {
-                            $fieldMap[strtolower($key)] = $key;
-                        }
-                    }
-                    $fieldMapBuilt = true;
-                }
-
-                $getField = function($fieldName) use ($fields, $fieldMap) {
-                    if (!$fieldName) return '';
-                    if (isset($fields[$fieldName])) return $fields[$fieldName];
-                    $lower = strtolower($fieldName);
-                    if (isset($fieldMap[$lower]) && isset($fields[$fieldMap[$lower]])) {
-                        return $fields[$fieldMap[$lower]];
-                    }
-                    return '';
-                };
-
-                $recordId = $getField($idField) ?: ($fields[$idField] ?? '');
-
-                $display = '';
-                if ($displayFieldName) {
-                    $display = $getField($displayFieldName);
-                }
-                if ($display === '' && $detailField) {
-                    $display = $getField($detailField);
-                }
-                if ($display === '') {
-                    foreach ($fields as $key => $value) {
-                        if (!is_int($key) && strtolower($key) !== strtolower($idField)) {
-                            $display = $value;
-                            break;
-                        }
-                    }
-                }
-
-                $group1 = $group1Field ? $getField($group1Field) : '';
-                $group2 = $group2Field ? $getField($group2Field) : '';
-                $group3 = $group3Field ? $getField($group3Field) : '';
-
-                // Same clean-up the old list gave item labels: line breaks to spaces,
-                // ISO dates to dd-mm-yyyy and Access' English month abbreviations
-                // (oct, may) to Dutch (folders already had this)
-                $display = \App\Library\Date::fixMonthNames(\App\Library\Date::fixValue(str_replace(["\r\n", "\r", "\n"], ' ', (string)$display)));
-                $rawImg = $imageField ? (string)$getField($imageField) : '';
-                $imageSrc = $buildTreeImgSrc($rawImg);       // full-size (data-full)
-                $imageThumb = $buildTreeThumbSrc($rawImg);   // smallest WebP (src)
-
-                if ($bSimpleTree) {
-                    $activeClass = ($activeId !== null && $recordId == $activeId) ? ' active' : '';
-                    $hasThumb = $imageSrc !== '';
-                    $thumb = $hasThumb
-                        ? '<img class="cma-list-thumb cma-tree-thumb" src="' . htmlspecialchars($imageThumb) . '" data-full="' . htmlspecialchars($imageSrc) . '" alt="" loading="lazy">'
-                        : '';
-                    $htmlParts[] = '<a href="javascript:void(0)" class="' . $formClass . $activeClass . ($hasThumb ? ' has-thumb' : '') . '" target="R" data-id="' . htmlspecialchars($recordId) . '">' . $thumb . htmlspecialchars($display) . '</a>';
-                } else {
-                    // Collect flat item with group keys for later tree assembly
-                    $flatItems[] = [
-                        'label' => $display,
-                        'id' => $recordId,
-                        'g1' => $group1,
-                        'g2' => $group2,
-                        'g3' => $group3,
-                        'image' => $imageThumb,
-                        'parent' => $recurseField !== '' ? (string)$getField($recurseField) : '',
-                    ];
-                }
-
-                $count++;
-                $rs->MoveNext();
-            }
-
-            if ($bSimpleTree) {
-                if ($count === 0) {
-                    $htmlParts[] = '<div class="no-data">Geen gegevens gevonden</div>';
-                }
-                if ($truncated) {
-                    $htmlParts[] = '<div class="no-data tree-truncated">Alleen de eerste ' . $limit . ' records worden getoond; gebruik het zoekveld om verder te kijken.</div>';
-                }
-                $htmlParts[] = '</div>';
-            }
-
-            $html = implode('', $htmlParts);
+            $html = self::finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit);
             $hasFullAccess = SecurityHelper::canWriteAtLevel(SecurityHelper::currentUserFormRights(0, $formName), !empty($jsonData['securityByUser']));
 
             $result = [
@@ -622,28 +409,295 @@ class TreeService extends BaseFormService
                 ],
             ];
 
-            // For grouped trees, assemble JSON tree from flat items
-            if (!$bSimpleTree && !empty($flatItems)) {
-                $treeData = $recurseField !== ''
-                    ? self::buildRecursiveTree($flatItems)
-                    : self::buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
-                if (!empty($treeData)) {
-                    $result['treeData'] = $treeData;
-                    $result['treeTitle'] = $title;
-                    $result['html'] = $truncated
-                        ? '<div class="no-data tree-truncated">Alleen de eerste ' . $limit . ' records worden getoond; gebruik het zoekveld om verder te kijken.</div>'
-                        : '';
-                }
-                if (empty($treeData) && $count > 0) {
-                    error_log("TreeService: buildTreeFromFlat returned empty for {$count} items (form={$formName}, group1={$group1Field})");
-                }
-            }
+            $result = self::addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName);
 
             return $result;
 
         } catch (\Exception $e) {
             return self::error($e->getMessage());
         }
+    }
+
+    /**
+     * De definitie van de boom uitlezen: tabel, id-veld, database, listQuery, kolommen, titel, groepsvelden en detailveld.
+     */
+    private static function readTreeDefinition($formDef, $formName): array
+    {
+        $jsonData = $formDef['_json'] ?? [];
+        $tableName = $jsonData['table'] ?? '';
+        $idField = $jsonData['idField'] ?? 'ID';
+        $database = $jsonData['database'] ?? '';
+        $listQuery = $jsonData['listQuery'] ?? '';
+        $listColumns = $jsonData['listColumns'] ?? [];
+        $title = $jsonData['title'] ?? $formName;
+        $groupFields = $jsonData['groupFields'] ?? [];
+        $detailField = $jsonData['detailField'] ?? '';
+        return [$jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $title, $groupFields, $detailField];
+    }
+
+    /**
+     * De SQL van de boom opbouwen: de query, zoeken, filters, eigen-gegevensfilter en de limiet.
+     */
+    private static function buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn): array
+    {
+        // Build query
+        // Self-referencing tree (old list.asp recurseTree): recurseField is the
+        // column holding the parent record's id; records with an empty parent
+        // are the roots, a record with children becomes a clickable folder.
+        $recurseField = trim((string)($jsonData['recurseField'] ?? ''));
+
+        if (!empty($listQuery)) {
+            $sql = $listQuery;
+        } else {
+            $columns = self::buildJsonColumnList($listColumns, $idField, $detailField, $recurseField !== '' ? array_merge($groupFields, [$recurseField]) : $groupFields);
+            $sql = "SELECT $columns FROM [$tableName]";
+        }
+
+        // Apply search filter (same fields and " en "-logic as the table view)
+        if ($search !== '') {
+            $fieldsByName = [];
+            foreach ($jsonData['fields'] ?? [] as $fieldDef) {
+                if (!empty($fieldDef['name'])) {
+                    $fieldsByName[strtolower($fieldDef['name'])] = $fieldDef;
+                }
+            }
+            foreach (ListServiceHelper::quickSearchTerms($search) as $term) {
+                $searchConditions = ListServiceHelper::quickSearchConditions($term, $jsonData, $listColumns, $fieldsByName, $tableName, $idField);
+                if (!empty($searchConditions)) {
+                    $sql = SQL::addWhere($sql, '(' . implode(' OR ', $searchConditions) . ')');
+                }
+            }
+        }
+
+        // Apply field-specific filters
+        if (!empty($filters)) {
+            $rawFormDef = JsonFormLoader::loadRaw($formName);
+            if ($rawFormDef) {
+                $sql = ListServiceHelper::applyJsonFormFilters($sql, $filters, $rawFormDef);
+            }
+        }
+        $sql = ListServiceHelper::applyOwnDataFilter($sql, $jsonData, $formName);
+
+        // Row limit, as the table mode and the classic list have: the form's own
+        // listLimit, else the request's, else the list_limit setting. Fetched one row
+        // beyond the limit to know whether it was hit; the tree then ends with a
+        // note instead of silently rendering every row of a large table.
+        $limit = (int)($jsonData['listLimit'] ?? $options['limit'] ?? ListMode::listLimit());
+        // A DISTINCT query is NOT limited with SELECT DISTINCT TOP n: with a join and an ORDER BY
+        // Access then returns the joined rows undistincted (measured: deelnemers, 1001 rows of which
+        // 409 distinct ids; the tree showed every name 3-5 times while the table view was fine).
+        // The limit is applied while reading instead, after dropping rows identical to an earlier one,
+        // which is what DISTINCT is meant to do.
+        $bDistinct = self::isDistinctQuery($sql);
+        if ($limit > 0 && !$bDistinct) {
+            $sql = SQL::addTop($sql, $limit + 1, $conn);
+        }
+        return [$recurseField, $sql, $limit, $bDistinct];
+    }
+
+    /**
+     * Het afbeeldingsveld van de boom en de functies die er een bron (en een thumbnail) van maken.
+     */
+    private static function readTreeImageSettings($jsonData): array
+    {
+        // Identify an image column (e.g. a product photo) to show as a small
+        // thumbnail before the leaf label in the tree. Only renders when the
+        // query actually selected the column (a value is present per row).
+        $imageField = '';
+        $imagePath = '';
+        foreach ($jsonData['fields'] ?? [] as $imgF) {
+            if (($imgF['type'] ?? '') === 'image' && !empty($imgF['name'])) {
+                $imageField = $imgF['name'];
+                $imagePath = $imgF['path'] ?? '';
+                break;
+            }
+        }
+        $imageBase = trim((string)$imagePath, '/');
+        // Full-size URL for a stored image value: external CDN as-is, but skip
+        // cloudfront (expired inkoop/auction links that 404 and flood the JS
+        // error log); otherwise base-path + encoded filename.
+        $buildTreeImgSrc = function ($file) use ($imageBase) {
+            $file = trim((string)$file);
+            if ($file === '') return '';
+            if (preg_match('#^(https?:)?//#i', $file)) {
+                return stripos($file, 'cloudfront.net') !== false ? '' : $file;
+            }
+            return '/' . ($imageBase !== '' ? $imageBase . '/' : '') . rawurlencode($file);
+        };
+        // Thumbnail src: the smallest responsive WebP for a local image (the
+        // tree only shows a tiny thumb — the original is often multi-MB),
+        // falling back to the full image (or SVG/external).
+        $buildTreeThumbSrc = function ($file) use ($imageBase, $buildTreeImgSrc) {
+            $file = trim((string)$file);
+            if ($file === '' || preg_match('#^(https?:)?//#i', $file)) {
+                return $buildTreeImgSrc($file);
+            }
+            return \App\Library\ResponsiveImage::smallestWebpThumb($imageBase, $file) ?? $buildTreeImgSrc($file);
+        };
+        return [$imageField, $buildTreeImgSrc, $buildTreeThumbSrc];
+    }
+
+    /**
+     * De rijen doorlopen en er de HTML (platte boom) of de groepen (gegroepeerde boom) van opbouwen.
+     */
+    private static function collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId): array
+    {
+        // Build tree
+        $formClass = strtolower(str_replace(' ', '_', $formName ?? ''));
+        $htmlParts = [];
+        $bSimpleTree = empty($groupFields) && $recurseField === '';
+
+        if ($bSimpleTree) {
+            $htmlParts[] = '<div id="simpletree"><div class="titel">' . Server::htmlEncode($title) . '</div>';
+        }
+
+        // For grouped trees, collect flat items then assemble into tree
+        $flatItems = [];
+
+        $count = 0;
+        $prevLevel1 = '';
+        $prevLevel2 = '';
+        $prevLevel3 = '';
+        $group1Field = $groupFields[0] ?? '';
+        $group2Field = $groupFields[1] ?? '';
+        $group3Field = $groupFields[2] ?? '';
+
+        $fieldMapBuilt = false;
+        $fieldMap = [];
+        $seenRows = [];   // rows already seen, for a DISTINCT query (see $bDistinct)
+
+        while (!$rs->EOF) {
+            if ($limit > 0 && $count >= $limit) {
+                $truncated = true;
+                break;
+            }
+            $fields = \App\Library\Str::toUtf8($rs->fetchAssoc());
+
+            if ($bDistinct) {
+                $rowKey = self::distinctRowKey($fields);
+                if (isset($seenRows[$rowKey])) {
+                    $rs->MoveNext();   // the loop advances at its end; skipping must too, or it never ends
+                    continue;
+                }
+                $seenRows[$rowKey] = true;
+            }
+
+            if (!$fieldMapBuilt) {
+                foreach ($fields as $key => $value) {
+                    if (!is_int($key)) {
+                        $fieldMap[strtolower($key)] = $key;
+                    }
+                }
+                $fieldMapBuilt = true;
+            }
+
+            $getField = function($fieldName) use ($fields, $fieldMap) {
+                if (!$fieldName) return '';
+                if (isset($fields[$fieldName])) return $fields[$fieldName];
+                $lower = strtolower($fieldName);
+                if (isset($fieldMap[$lower]) && isset($fields[$fieldMap[$lower]])) {
+                    return $fields[$fieldMap[$lower]];
+                }
+                return '';
+            };
+
+            $recordId = $getField($idField) ?: ($fields[$idField] ?? '');
+
+            $display = '';
+            if ($displayFieldName) {
+                $display = $getField($displayFieldName);
+            }
+            if ($display === '' && $detailField) {
+                $display = $getField($detailField);
+            }
+            if ($display === '') {
+                foreach ($fields as $key => $value) {
+                    if (!is_int($key) && strtolower($key) !== strtolower($idField)) {
+                        $display = $value;
+                        break;
+                    }
+                }
+            }
+
+            $group1 = $group1Field ? $getField($group1Field) : '';
+            $group2 = $group2Field ? $getField($group2Field) : '';
+            $group3 = $group3Field ? $getField($group3Field) : '';
+
+            // Same clean-up the old list gave item labels: line breaks to spaces,
+            // ISO dates to dd-mm-yyyy and Access' English month abbreviations
+            // (oct, may) to Dutch (folders already had this)
+            $display = \App\Library\Date::fixMonthNames(\App\Library\Date::fixValue(str_replace(["\r\n", "\r", "\n"], ' ', (string)$display)));
+            $rawImg = $imageField ? (string)$getField($imageField) : '';
+            $imageSrc = $buildTreeImgSrc($rawImg);       // full-size (data-full)
+            $imageThumb = $buildTreeThumbSrc($rawImg);   // smallest WebP (src)
+
+            if ($bSimpleTree) {
+                $activeClass = ($activeId !== null && $recordId == $activeId) ? ' active' : '';
+                $hasThumb = $imageSrc !== '';
+                $thumb = $hasThumb
+                    ? '<img class="cma-list-thumb cma-tree-thumb" src="' . htmlspecialchars($imageThumb) . '" data-full="' . htmlspecialchars($imageSrc) . '" alt="" loading="lazy">'
+                    : '';
+                $htmlParts[] = '<a href="javascript:void(0)" class="' . $formClass . $activeClass . ($hasThumb ? ' has-thumb' : '') . '" target="R" data-id="' . htmlspecialchars($recordId) . '">' . $thumb . htmlspecialchars($display) . '</a>';
+            } else {
+                // Collect flat item with group keys for later tree assembly
+                $flatItems[] = [
+                    'label' => $display,
+                    'id' => $recordId,
+                    'g1' => $group1,
+                    'g2' => $group2,
+                    'g3' => $group3,
+                    'image' => $imageThumb,
+                    'parent' => $recurseField !== '' ? (string)$getField($recurseField) : '',
+                ];
+            }
+
+            $count++;
+            $rs->MoveNext();
+        }
+        return [$htmlParts, $bSimpleTree, $flatItems, $count, $group1Field, $group2Field, $group3Field, $truncated];
+    }
+
+    /**
+     * De HTML van een platte boom afsluiten (met de melding als de limiet is bereikt).
+     */
+    private static function finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit)
+    {
+        if ($bSimpleTree) {
+            if ($count === 0) {
+                $htmlParts[] = '<div class="no-data">Geen gegevens gevonden</div>';
+            }
+            if ($truncated) {
+                $htmlParts[] = '<div class="no-data tree-truncated">Alleen de eerste ' . $limit . ' records worden getoond; gebruik het zoekveld om verder te kijken.</div>';
+            }
+            $htmlParts[] = '</div>';
+        }
+
+        $html = implode('', $htmlParts);
+        return $html;
+    }
+
+    /**
+     * De boomdata (mappen en bladeren) voor de gegroepeerde of recursieve boom aan het resultaat toevoegen.
+     */
+    private static function addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName)
+    {
+        // For grouped trees, assemble JSON tree from flat items
+        if (!$bSimpleTree && !empty($flatItems)) {
+            $treeData = $recurseField !== ''
+                ? self::buildRecursiveTree($flatItems)
+                : self::buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
+            if (!empty($treeData)) {
+                $result['treeData'] = $treeData;
+                $result['treeTitle'] = $title;
+                $result['html'] = $truncated
+                    ? '<div class="no-data tree-truncated">Alleen de eerste ' . $limit . ' records worden getoond; gebruik het zoekveld om verder te kijken.</div>'
+                    : '';
+            }
+            if (empty($treeData) && $count > 0) {
+                error_log("TreeService: buildTreeFromFlat returned empty for {$count} items (form={$formName}, group1={$group1Field})");
+            }
+        }
+        return $result;
     }
 
     /**
