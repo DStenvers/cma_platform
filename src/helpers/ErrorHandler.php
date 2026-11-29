@@ -1447,6 +1447,20 @@ class ErrorHandler
             // Swallow deliberately — showing the error matters more than its version.
         }
 
+        self::renderErrorPageHead($type, $code, $message, $file, $line, $severityClass, $platformVersion);
+
+        self::renderErrorDiagnostics($exception);
+
+        self::renderErrorSourceCard($file, $line, $fileContents, $isLocalEnvironment);
+
+        self::renderErrorDebugPanel($isLocalEnvironment, $exception);
+
+        self::renderErrorPreviousAndFooter($exception);
+    }
+
+    /** De HTML-kop van de foutpagina: stijlen, de header met type, bestand, regel en melding, en de kopieerknop. */
+    protected static function renderErrorPageHead($type, $code, $message, $file, $line, $severityClass, $platformVersion): void
+    {
         // Begin output
         echo '<!DOCTYPE html>
         <html lang="en">
@@ -1456,7 +1470,34 @@ class ErrorHandler
             <title>Error: ' . htmlspecialchars($message) . '</title>
             <script src="/library/assets/js/error-handler.js"></script>
             <style>
-                :root {
+';
+        self::renderErrorPageStyles();
+        echo '            </style>
+    <link rel="stylesheet" href="/library/assets/css/errorhandler.css">
+
+        </head>
+        <body>
+            <div class="container ' . $severityClass . '">
+                <header class="' . $severityClass . '">
+                    <div style="display:flex;justify-content:space-between;align-items:flex-start">
+                        <div>
+                            <h1>' . htmlspecialchars($type) . '</h1>
+                            <div class="exception-message">' . str_replace("\n", '<br>', $message) . '</div>
+                            <div class="exception-type">
+                                in ' . htmlspecialchars($file) . ' on line ' . $line .
+                                ($code ? ' (code: ' . $code . ')' : '') . '
+                            </div>
+                            <div class="exception-type">CMA platform v' . htmlspecialchars($platformVersion) . '</div>
+                        </div>
+                        <button class="copy-button" onclick="var h=this.closest(\'header\');var t=h.querySelector(\'h1\').textContent+\' in \'+h.querySelector(\'.exception-type\').textContent.trim()+\'\\n\'+h.querySelector(\'.exception-message\').textContent;cmaCopyToClipboard(t).then(function(){this.textContent=\'Gekopieerd!\';setTimeout(function(){this.innerHTML=\'&#128203; Kopieer\'}.bind(this),2000)}.bind(this))" title="Kopieer foutmelding naar klembord">&#128203; Kopieer</button>
+                    </div>
+                </header>';
+    }
+
+    /** De stijlen van de foutpagina (geen variabelen: een vaste tekst). */
+    protected static function renderErrorPageStyles(): void
+    {
+        echo '                :root {
                     --red: #d9534f;
                     --yellow: #f0ad4e;
                     --blue: #5bc0de;
@@ -1829,27 +1870,12 @@ class ErrorHandler
                 .ini-comment.hidden {
                     display: none !important;
                 }
-            </style>
-    <link rel="stylesheet" href="/library/assets/css/errorhandler.css">
+';
+    }
 
-        </head>
-        <body>
-            <div class="container ' . $severityClass . '">
-                <header class="' . $severityClass . '">
-                    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-                        <div>
-                            <h1>' . htmlspecialchars($type) . '</h1>
-                            <div class="exception-message">' . str_replace("\n", '<br>', $message) . '</div>
-                            <div class="exception-type">
-                                in ' . htmlspecialchars($file) . ' on line ' . $line .
-                                ($code ? ' (code: ' . $code . ')' : '') . '
-                            </div>
-                            <div class="exception-type">CMA platform v' . htmlspecialchars($platformVersion) . '</div>
-                        </div>
-                        <button class="copy-button" onclick="var h=this.closest(\'header\');var t=h.querySelector(\'h1\').textContent+\' in \'+h.querySelector(\'.exception-type\').textContent.trim()+\'\\n\'+h.querySelector(\'.exception-message\').textContent;cmaCopyToClipboard(t).then(function(){this.textContent=\'Gekopieerd!\';setTimeout(function(){this.innerHTML=\'&#128203; Kopieer\'}.bind(this),2000)}.bind(this))" title="Kopieer foutmelding naar klembord">&#128203; Kopieer</button>
-                    </div>
-                </header>';
-
+    /** Diagnose bij een databasefout (oorzaak, oplossing, stappen) en de laatst uitgevoerde SQL. */
+    protected static function renderErrorDiagnostics(\Throwable $exception): void
+    {
         // Show database diagnostics if applicable
         $diagnostics = self::getDatabaseDiagnostics($exception);
         if ($diagnostics) {
@@ -1945,7 +1971,11 @@ class ErrorHandler
                 }
                 </script>';
         }
+    }
 
+    /** De kaart met de broncode rond de foutregel. */
+    protected static function renderErrorSourceCard($file, $line, $fileContents, bool $isLocalEnvironment): void
+    {
         echo '
                 <div class="card">
                     <div class="card-header">
@@ -1991,9 +2021,44 @@ class ErrorHandler
                     </div>
                 </div>
            ';
+    }
 
+    /** Het debugpaneel met tabbladen (stack, request, server, cookies, sessie, ODBC, php.ini, phpinfo, omgeving, logs); alleen buiten de CLI. */
+    protected static function renderErrorDebugPanel(bool $isLocalEnvironment, \Throwable $exception): void
+    {
         // Show tabs for request, server, environment, ODBC sources and logs
         if (PHP_SAPI !== 'cli') {
+            self::renderDebugTabButtons();
+
+            self::renderDebugStackTab($exception);
+
+            self::renderDebugRequestTab();
+
+            self::renderDebugServerTab();
+
+            self::renderDebugCookiesTab();
+
+            self::renderDebugSessionTab();
+
+            self::renderDebugOdbcTab();
+
+            self::renderDebugPhpIniTab($isLocalEnvironment);
+
+            self::renderDebugPhpInfoTab();
+
+            self::renderDebugEnvFileTab();
+
+            self::renderDebugDbTestTab();
+
+            self::renderDebugFilesystemTab();
+
+            self::renderDebugLogsTab();
+        }
+    }
+
+    /** De kop van het debugpaneel, de tabknoppen en het begin van het eerste tabblad. */
+    protected static function renderDebugTabButtons(): void
+    {
             echo '<div class="card-header">
                         Debug information </div>
                   <div class="card">
@@ -2024,7 +2089,11 @@ class ErrorHandler
                                 <th>File</th>
                                 <th class="eh-stack-line-number">Line</th>
                             </tr>';
-                        
+    }
+
+    /** Tabblad Call Stack: de frames van de exception. */
+    protected static function renderDebugStackTab(\Throwable $exception): void
+    {
                         // Get stack trace frames
                         $frames = self::getTraceFrames($exception);
                         
@@ -2102,7 +2171,11 @@ class ErrorHandler
                                   <td class="eh-stack-line-number">' . $line . '</td>
                                   </tr>';
                         }
-                        
+    }
+
+    /** Tabblad Request: $_GET en $_POST. */
+    protected static function renderDebugRequestTab(): void
+    {
                         echo '</table>
                     </div>
 
@@ -2130,7 +2203,11 @@ class ErrorHandler
                         <td>' . htmlspecialchars((string)$formattedValue) . '</td>
                       </tr>';
             }
+    }
 
+    /** Tabblad Server: $_SERVER. */
+    protected static function renderDebugServerTab(): void
+    {
             echo '</table>
                     </div>
 
@@ -2150,7 +2227,11 @@ class ErrorHandler
                           </tr>';
                 }
             }
+    }
 
+    /** Tabblad Cookies. */
+    protected static function renderDebugCookiesTab(): void
+    {
             echo '</table>
                     </div>
 
@@ -2173,7 +2254,11 @@ class ErrorHandler
             } else {
                 echo '<tr><td colspan="2">No cookies found</td></tr>';
             }
+    }
 
+    /** Tabblad Session. */
+    protected static function renderDebugSessionTab(): void
+    {
             echo '</table>
                     </div>
 
@@ -2196,7 +2281,11 @@ class ErrorHandler
             } else {
                 echo '<tr><td colspan="2">No session data found or session not started</td></tr>';
             }
+    }
 
+    /** Tabblad ODBC: databronnen, drivers en de beschikbare ODBC/PDO-functies. */
+    protected static function renderDebugOdbcTab(): void
+    {
             echo '</table>
                     </div>
                     
@@ -2343,7 +2432,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                             echo '
                                 </div>
                     </div>';
-                    
+    }
+
+    /** Tabblad PHP.ini: het geladen bestand, de belangrijke directives en de extensies. */
+    protected static function renderDebugPhpIniTab(bool $isLocalEnvironment): void
+    {
                     // PHP.ini tab content
                     echo '<div class="tab-content" id="phpini-tab">
                             <div class="eh-section-header">
@@ -2569,7 +2662,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                     echo '</div>
                           </div>
                         </div>';
-                    
+    }
+
+    /** Tabblad PHP Info: phpinfo() in de opmaak van de foutpagina. */
+    protected static function renderDebugPhpInfoTab(): void
+    {
                     // PHP Info tab content with custom styling
                     echo '<div class="tab-content" id="phpinfo-tab">
                             <div class="eh-phpinfo-header">
@@ -2606,7 +2703,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                     
                     echo '</div>
                         </div>';
-                
+    }
+
+    /** Tabblad .env: de omgevingsbestanden (met verborgen waarden). */
+    protected static function renderDebugEnvFileTab(): void
+    {
                     // Add diagnostics tab group specifically for tests
                     echo '<div class="card eh-diagnostics-card-mt">
                             <div class="card-header">
@@ -2732,7 +2833,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                                   </pre>';
                         }
                     }
+    }
 
+    /** Tabblad databaseverbindingen: elke verbinding uit databases.json wordt getest. */
+    protected static function renderDebugDbTestTab(): void
+    {
                     echo '</div>
                             
                             <!-- Database Tests Tab -->
@@ -2897,7 +3002,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                                 No database connections found in configuration.
                               </div>';
                     }
-                    
+    }
+
+    /** Tabblad Filesystem: systeemgegevens, schijfruimte en maprechten. */
+    protected static function renderDebugFilesystemTab(): void
+    {
                     echo '</div>
                             </div>
                             
@@ -3019,7 +3128,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                     echo '</div>
                             </div>
                         </div>';
-                    
+    }
+
+    /** Tabblad Logs (alleen in development): de laatste regels van het errorlog. */
+    protected static function renderDebugLogsTab(): void
+    {
                     // Add logs tab content if in development mode
                     if (self::$config['environment'] === 'development' && 
                         self::$config['error_log_file'] && 
@@ -3090,8 +3203,11 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                     
                 echo '</div>
                 </div>';
-        }
+    }
 
+    /** De vorige exception (als die er is) en de afsluiting van de pagina met de kopieerhulp. */
+    protected static function renderErrorPreviousAndFooter(\Throwable $exception): void
+    {
         // Show previous exception if any
         $previous = $exception->getPrevious();
         if ($previous) {
