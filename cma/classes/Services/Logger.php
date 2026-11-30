@@ -160,7 +160,7 @@ class Logger
         $sensitiveKeys = ['password', 'token', 'secret', 'api_key', 'apikey', 'credentials'];
 
         foreach ($context as $key => $value) {
-            $lowerKey = strtolower($key);
+            $lowerKey = strtolower((string) $key);   // een lijst heeft gehele sleutels (strict_types: strtolower(int) is een TypeError)
             foreach ($sensitiveKeys as $sensitive) {
                 if (str_contains($lowerKey, $sensitive)) {
                     $context[$key] = '[REDACTED]';
