@@ -124,7 +124,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should show name field as read-only', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Name field should be read-only (rendered with readonly attribute from server)
@@ -135,7 +135,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should display title, table, and database fields correctly', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             cy.get('input[name="title"]').should('not.have.value', '');
@@ -144,7 +144,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should display checkbox fields for options', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Boolean fields should be rendered as checkboxes or switches
@@ -154,7 +154,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should display JSON fields with valid formatted JSON', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Fields (JSON) textarea should contain valid JSON
@@ -169,7 +169,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should render onLoadJs as a textarea (memo field)', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // onLoadJs should be a textarea, not an input
@@ -188,7 +188,7 @@ describe('Formulierdefinities Form', () => {
         });
 
         it('should not show delete button (allowDelete: false)', () => {
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Delete button should not be visible
@@ -202,7 +202,7 @@ describe('Formulierdefinities Form', () => {
             const testTitle = `Logins Test ${uniqueSuffix}`;
 
             // Load the logins form definition
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Wait for title to be populated by AJAX, then store original for restore
@@ -222,7 +222,7 @@ describe('Formulierdefinities Form', () => {
                 cy.shouldShowToast('success', { timeout: 10000 });
 
                 // Reload and verify
-                cy.visit('/form.php?form=formdefinitions&ID=logins');
+                cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
                 cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
                 cy.get('input[name="title"]').should('have.value', testTitle);
@@ -263,7 +263,7 @@ describe('Formulierdefinities Form', () => {
     describe('API integration', () => {
         it('should return record data via API', () => {
             // Visit page first to establish proper session
-            cy.visit('/form.php?form=formdefinitions&ID=logins');
+            cy.visit('/form.php?form=formdefinitions&view=tree&ID=logins');
             cy.get('.form-layout .detail-content', { timeout: 15000 }).should('be.visible');
 
             // Verify the form data loaded correctly

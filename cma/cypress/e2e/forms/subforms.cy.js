@@ -5,6 +5,23 @@
  * Uses tree mode to avoid sidepanel issues.
  */
 
+/**
+ * Klik het eerste item van de lijst in boomweergave. Een platte lijst (users) heeft gewone <a>'s in #listContent; een gegroepeerde boom
+ * (opleidingen, TreeService) is een <cma-tree> met de items in een shadow root: daar zoekt een gewone selector niets.
+ */
+function clickFirstListItem() {
+    cy.get('#listContent', { timeout: 20000 }).should(($c) => {
+        expect($c.find('a').length + $c.find('cma-tree').length, 'lijst of boom is getekend').to.be.greaterThan(0);
+    });
+    cy.get('#listContent').then(($c) => {
+        if ($c.find('cma-tree').length > 0) {
+            cy.get('#listContent cma-tree').first().shadow().find('a[data-item-id]', { timeout: 20000 }).first().click({ force: true });
+        } else {
+            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+        }
+    });
+}
+
 describe('Subforms', () => {
     beforeEach(() => {
         cy.loginAsAdmin();
@@ -17,14 +34,14 @@ describe('Subforms', () => {
     describe('Tab Display', () => {
         it('should display detail panel in tree mode', () => {
             cy.openFormTree('users');
-            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+            clickFirstListItem();
             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
         });
 
         it('should handle forms with subform tabs', () => {
             // Test that subform tabs container exists when form has subforms
             cy.openFormTree('opleidingen');
-            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+            clickFirstListItem();
             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
 
             // Check if subform tabs exist (form may or may not have them)
@@ -218,7 +235,7 @@ describe('Subforms', () => {
                         if (response.body.success && response.body.canAdd === true) {
                             // Load the form and check UI
                             cy.openFormTree('opleidingen');
-                            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+                            clickFirstListItem();
                             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
 
                             // Wait for subform to load
@@ -527,7 +544,7 @@ describe('Subforms', () => {
         const loadFormWithSubforms = () => {
             // Navigate to groups form which should have grouprights subform
             cy.openFormTree('groups');
-            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+            clickFirstListItem();
             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
             cy.wait(1500);
         };
@@ -643,7 +660,7 @@ describe('Subforms', () => {
         // trusting the stylesheet.
         it('should line the body cells up with the header cells', () => {
             cy.openFormTree('opleidingen');
-            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+            clickFirstListItem();
             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
 
             cy.get('body').then($body => {
@@ -668,7 +685,7 @@ describe('Subforms', () => {
 
         it('should keep the toolbar and the header in place while the list scrolls', () => {
             cy.openFormTree('opleidingen');
-            cy.get('#listContent a, #simpletree a', { timeout: 10000 }).first().click();
+            clickFirstListItem();
             cy.get('.detail-panel', { timeout: 10000 }).should('be.visible');
 
             cy.get('body').then($body => {
