@@ -42,7 +42,27 @@ class MaintenancePageBerichtTest extends TestCase
         $html = $this->render('Bericht');
         $this->assertStringNotContainsString('Vernieuwen', $html);
         $this->assertStringNotContainsString('location.reload', $html);
-        $this->assertStringContainsString('Zodra de site weer online is, ziet u dat vanzelf.', $html);
+        $this->assertStringContainsString('Deze pagina ververst vanzelf als de site weer online is.', $html);
+    }
+
+    public function testGeenProbeerRegelEnGeenBullet(): void
+    {
+        foreach ([true, false] as $retry) {
+            $html = $this->render('Bericht', $retry);
+            $this->assertStringNotContainsString('Probeer het over een paar minuten opnieuw', $html, 'retry ' . var_export($retry, true));
+            $this->assertStringNotContainsString('<i></i>', $html, 'geen pulserende bullet voor de regel');
+            $this->assertStringContainsString('<div class="wacht"><span>Deze pagina ververst vanzelf als de site weer online is.</span></div>', $html);
+        }
+    }
+
+    public function testRetryBepaaltDeTekstBovenHetContactadres(): void
+    {
+        // De regel staat alleen op de pagina als er een contactadres is ingesteld (in een kale testomgeving niet): de keuze zelf staat daarom in
+        // de bron, en de pagina geeft de variabele door aan die regel.
+        $bron = (string) file_get_contents(dirname(__DIR__) . '/maintenance_page.inc');
+        $this->assertStringContainsString("\$cmaMaintRetry ? 'Blijft u deze melding langer dan 10 minuten zien?' : 'Vragen?'", $bron);
+        $this->assertStringContainsString('if ($cmaMaintPreview && isset($cmaMaintPreviewRetry)) {', $bron, 'het voorbeeld in de CMA kan retry meegeven');
+        $this->assertStringNotContainsString('Probeer het over een paar minuten opnieuw', $this->render('Bericht', true));
     }
 
     public function testPaginaVerverstZichzelfBuitenHetVoorbeeld(): void

@@ -448,6 +448,161 @@ function llm_env(string $key, string $default = ''): string
 }
 
 /**
+ * Het basis-adres van een lokale engine: het standaardadres, of het adres uit LLM_URL als dat dezelfde poort heeft (zelfde regel als bij het scannen).
+ */
+function llm_engine_base(array $eng, string $configuredUrl): string
+{
+    $base = (string) $eng['default_url'];
+    if (!empty($eng['env_var']) && $configuredUrl !== '') {
+        $defParts = parse_url($eng['default_url']);
+        $cfgParts = parse_url($configuredUrl);
+        if (($cfgParts['port'] ?? null) === ($defParts['port'] ?? null)) {
+            $base = ($cfgParts['scheme'] ?? 'http') . '://' . ($cfgParts['host'] ?? 'localhost') . (isset($cfgParts['port']) ? ':' . $cfgParts['port'] : '');
+        }
+    }
+    return $base;
+}
+
+/**
+ * Eén POST met JSON naar een engine. Bij een certificaatfout (Windows zonder CA-bundel) één keer opnieuw zonder peer-controle, zoals de probes.
+ *
+ * @return array{ok:bool, status:int, body:string, error:string}
+ */
+function llm_chat_post(string $url, array $payload, array $headers, int $timeout = 120): array
+{
+    $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    foreach ([true, false] as $verify) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $json,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_HTTPHEADER => array_merge(['Content-Type: application/json'], $headers),
+            CURLOPT_SSL_VERIFYPEER => $verify,
+            CURLOPT_SSL_VERIFYHOST => $verify ? 2 : 0,
+        ]);
+        $body = curl_exec($ch);
+        $errno = curl_errno($ch);
+        $error = curl_error($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if ($errno === 60 || $errno === 77) {
+            continue;
+        }
+        return ['ok' => $body !== false && $errno === 0, 'status' => $status, 'body' => (string) $body, 'error' => $error];
+    }
+    return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Certificaatfout'];
+}
+
+/**
+ * Eén beurt in de testchat: stuurt het gesprek naar de gekozen engine en geeft het antwoord terug.
+ * De engine komt uit het register hierboven (nooit een adres van de browser); Ollama praat via /api/chat, LM Studio en llama.cpp via /v1/chat/completions,
+ * de Anthropic-fallback via /v1/messages met het fallback-model uit de instellingen.
+ *
+ * @param array $in {engine:string, model:string, system:string, messages:list<array{role:string, content:string}>}
+ * @return array{ok:bool, reply:string, error:string, ms:int, tokens:?int, model:string}
+ */
+function llm_chat_handle(array $in, array $engines, string $configuredUrl): array
+{
+    $fout = static fn(string $m): array => ['ok' => false, 'reply' => '', 'error' => $m, 'ms' => 0, 'tokens' => null, 'model' => ''];
+    $key = (string) ($in['engine'] ?? '');
+    if (!isset($engines[$key])) {
+        return $fout('Onbekende engine.');
+    }
+    $eng = $engines[$key];
+    $messages = [];
+    foreach (array_slice((array) ($in['messages'] ?? []), -40) as $m) {
+        $role = (string) ($m['role'] ?? '');
+        $content = trim((string) ($m['content'] ?? ''));
+        if (($role === 'user' || $role === 'assistant') && $content !== '') {
+            $messages[] = ['role' => $role, 'content' => mb_substr($content, 0, 8000)];
+        }
+    }
+    if ($messages === [] || $messages[count($messages) - 1]['role'] !== 'user') {
+        return $fout('Typ eerst een bericht.');
+    }
+    $system = mb_substr(trim((string) ($in['system'] ?? '')), 0, 4000);
+    $model = mb_substr(trim((string) ($in['model'] ?? '')), 0, 200);
+    $start = hrtime(true);
+
+    if (($eng['probe_kind'] ?? 'local') === 'anthropic') {
+        $apiKey = llm_anthropic_key();
+        if ($apiKey === '') {
+            return $fout('Geen API-key in .env (zet LLM_KEY of OCR_VISION_KEY).');
+        }
+        $model = (string) \App\Library\Settings::get('llm_fallback_model');
+        $payload = ['model' => $model, 'max_tokens' => 1024, 'messages' => $messages];
+        if ($system !== '') {
+            $payload['system'] = $system;
+        }
+        $r = llm_chat_post($eng['default_url'] . '/v1/messages', $payload, ['x-api-key: ' . $apiKey, 'anthropic-version: 2023-06-01']);
+        $j = json_decode($r['body'], true);
+        if (!$r['ok'] || !is_array($j) || isset($j['error'])) {
+            return $fout('Anthropic: ' . (is_array($j) && isset($j['error']['message']) ? (string) $j['error']['message'] : ($r['error'] ?: 'HTTP ' . $r['status'])));
+        }
+        $tekst = '';
+        foreach ((array) ($j['content'] ?? []) as $blok) {
+            $tekst .= (string) ($blok['text'] ?? '');
+        }
+        $tokens = isset($j['usage']['output_tokens']) ? (int) $j['usage']['output_tokens'] : null;
+    } else {
+        if ($model === '') {
+            return $fout('Kies eerst een model.');
+        }
+        $base = llm_engine_base($eng, $configuredUrl);
+        if ($key === 'ollama') {
+            $payload = ['model' => $model, 'stream' => false, 'messages' => array_merge($system !== '' ? [['role' => 'system', 'content' => $system]] : [], $messages)];
+            $r = llm_chat_post($base . '/api/chat', $payload, []);
+        } else {
+            $payload = ['model' => $model, 'stream' => false, 'max_tokens' => 1024, 'messages' => array_merge($system !== '' ? [['role' => 'system', 'content' => $system]] : [], $messages)];
+            $r = llm_chat_post($base . '/v1/chat/completions', $payload, []);
+        }
+        $j = json_decode($r['body'], true);
+        if (!$r['ok'] || !is_array($j) || isset($j['error'])) {
+            $melding = is_array($j) && isset($j['error']) ? (is_array($j['error']) ? (string) ($j['error']['message'] ?? json_encode($j['error'])) : (string) $j['error']) : ($r['error'] ?: 'HTTP ' . $r['status']);
+            return $fout($eng['name'] . ': ' . $melding);
+        }
+        if ($key === 'ollama') {
+            $tekst = (string) ($j['message']['content'] ?? '');
+            $tokens = isset($j['eval_count']) ? (int) $j['eval_count'] : null;
+        } else {
+            $tekst = (string) ($j['choices'][0]['message']['content'] ?? '');
+            $tokens = isset($j['usage']['completion_tokens']) ? (int) $j['usage']['completion_tokens'] : null;
+        }
+    }
+    return ['ok' => true, 'reply' => $tekst, 'error' => '', 'ms' => (int) round((hrtime(true) - $start) / 1e6), 'tokens' => $tokens, 'model' => $model];
+}
+
+/**
+ * De testchat in een engine-kaart: een keuzelijst met modellen (of het vaste fallback-model), de gespreksbalonnen en het invoerveld.
+ * Het gedrag staat in het script onderaan de pagina (gebonden aan #llm-scan-target, omdat de kaarten er met innerHTML in komen).
+ *
+ * @param string[] $modelIds
+ */
+function llm_render_chat(string $key, array $modelIds, string $selected, bool $vastModel, string $vastModelNaam): void
+{
+    echo '<div class="llm-chat" data-engine="' . htmlspecialchars($key) . '">';
+    echo '<div class="llm-chat__head"><span class="llm-chat__title"><span class="lnr lnr-bubble"></span> Testchat</span>';
+    if ($vastModel) {
+        echo '<span class="llm-chat__model-fixed" title="Het fallback-model uit de instellingen">' . htmlspecialchars($vastModelNaam !== '' ? $vastModelNaam : '(geen model ingesteld)') . '</span>';
+    } else {
+        echo '<select class="llm-chat__model" aria-label="Model">';
+        foreach ($modelIds as $id) {
+            echo '<option value="' . htmlspecialchars($id) . '"' . ($id === $selected ? ' selected' : '') . '>' . htmlspecialchars($id) . '</option>';
+        }
+        echo '</select>';
+    }
+    echo '<button type="button" class="llm-chat__clear" title="Gesprek wissen"><span class="lnr lnr-trash"></span></button></div>';
+    echo '<div class="llm-chat__log" role="log" aria-live="polite"><div class="llm-chat__empty">Stel een vraag om dit model te testen.</div></div>';
+    echo '<details class="llm-chat__system"><summary>Systeemprompt</summary><textarea rows="3" placeholder="Optioneel: hoe het model zich moet gedragen, bijvoorbeeld \'Antwoord kort en in het Nederlands.\'"></textarea></details>';
+    echo '<form class="llm-chat__form"><textarea rows="1" class="llm-chat__input" placeholder="Typ een bericht… (Enter verstuurt, Shift+Enter geeft een nieuwe regel)"></textarea>';
+    echo '<button type="submit" class="llm-chat__send" title="Versturen"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>';
+    echo '</div>';
+}
+
+/**
  * Render the ordered setup-steps + docs link for one engine on one OS.
  * Used in the install-tip block (probe-failure) and inside the
  * "Toon installatie-stappen" details on probe-success.
@@ -772,6 +927,12 @@ if ($action === 'scan') {
                     echo '</tbody></table></div>';
                     echo '<div style="margin-top:8px;font-size:12px;color:var(--text-muted,#6c757d)">' . count($models) . ' model' . (count($models) === 1 ? '' : 'len') . ' geladen</div>';
                 }
+                // De testchat: praat met precies deze engine (en het gekozen model), niet met de engine uit .env.
+                $modelIds = array_values(array_filter(array_map(static fn($m) => (string) $m['id'], $models), static fn($id) => $id !== ''));
+                if ($modelIds !== [] || $key === 'anthropic_fallback') {
+                    $gekozen = ($isInUse && in_array($configuredModel, $modelIds, true)) ? $configuredModel : ($modelIds[0] ?? '');
+                    llm_render_chat($key, $modelIds, $gekozen, $key === 'anthropic_fallback', (string) ($r['extras']['fallback_model'] ?? ''));
+                }
                 // Even on success, keep install steps available — useful when
                 // operator wants to add a second model or rewrap as a service.
                 echo '<details class="setup-toggle" style="margin-top:10px">';
@@ -802,6 +963,20 @@ if ($action === 'scan') {
         echo '</div>';
     }
     echo '</div>';
+    exit;
+}
+
+if ($action === 'chat') {
+    Response::noCache();
+    header('Content-Type: application/json; charset=utf-8');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        http_response_code(405);
+        echo json_encode(['ok' => false, 'error' => 'Alleen POST.']);
+        exit;
+    }
+    @set_time_limit(150);
+    $invoer = json_decode((string) file_get_contents('php://input'), true);
+    echo json_encode(llm_chat_handle(is_array($invoer) ? $invoer : [], $engines, $configuredUrl), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
@@ -858,6 +1033,46 @@ echo '<style>
 .tool-llm .ollama-recommends code { display:block; padding:6px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:4px; word-break:break-all; font-family:Menlo,Consolas,monospace; font-size:12px; }
 </style>';
 
+echo <<<'CSS'
+<style>
+/* Testchat per engine: gespreksballonnen met een staartje, een tikindicator en een ronde verstuurknop. */
+.tool-llm .llm-chat { margin-top:14px; border:1px solid var(--border-color,#dee2e6); border-radius:12px; background:var(--bg-surface-alt,#f6f8fa); overflow:hidden; }
+.tool-llm .llm-chat__head { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--bg-surface,#fff); border-bottom:1px solid var(--border-color,#dee2e6); }
+.tool-llm .llm-chat__title { font-weight:600; display:flex; align-items:center; gap:6px; margin-right:auto; }
+.tool-llm .llm-chat__model { max-width:60%; height:28px; border:1px solid var(--border-color,#dee2e6); border-radius:14px; padding:0 10px; background:var(--bg-surface,#fff); color:inherit; font-size:12px; }
+.tool-llm .llm-chat__model-fixed { font-size:12px; color:var(--text-muted,#6c757d); background:var(--bg-surface-alt,#f6f8fa); border:1px solid var(--border-color,#dee2e6); border-radius:14px; padding:3px 10px; }
+.tool-llm .llm-chat__clear { border:0; background:transparent; color:var(--text-muted,#6c757d); cursor:pointer; padding:4px 6px; border-radius:6px; }
+.tool-llm .llm-chat__clear:hover { color:#c0392b; background:rgba(192,57,43,.08); }
+.tool-llm .llm-chat__log { display:flex; flex-direction:column; gap:10px; padding:14px 12px; min-height:140px; max-height:380px; overflow-y:auto; scroll-behavior:smooth; }
+.tool-llm .llm-chat__empty { margin:auto; color:var(--text-muted,#6c757d); font-size:13px; text-align:center; }
+.tool-llm .llm-msg { display:flex; flex-direction:column; max-width:84%; }
+.tool-llm .llm-msg--user { align-self:flex-end; align-items:flex-end; }
+.tool-llm .llm-msg--bot { align-self:flex-start; align-items:flex-start; }
+.tool-llm .llm-bubble { position:relative; padding:9px 13px; border-radius:16px; line-height:1.45; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.tool-llm .llm-msg--user .llm-bubble { background:#1a5dbf; color:#fff; border-bottom-right-radius:4px; }
+.tool-llm .llm-msg--user .llm-bubble::after { content:""; position:absolute; right:-6px; bottom:0; border-left:8px solid #1a5dbf; border-top:8px solid transparent; }
+.tool-llm .llm-msg--bot .llm-bubble { background:var(--bg-surface,#fff); color:var(--text-primary,#1a1a1a); border:1px solid var(--border-color,#dee2e6); border-bottom-left-radius:4px; }
+.tool-llm .llm-msg--bot .llm-bubble::after { content:""; position:absolute; left:-6px; bottom:0; border-right:8px solid var(--bg-surface,#fff); border-top:8px solid transparent; }
+.tool-llm .llm-msg--err .llm-bubble { background:#fdecea; color:#a32a1f; border-color:#f3b9b2; }
+.tool-llm .llm-msg--err .llm-bubble::after { border-right-color:#fdecea; }
+.tool-llm .llm-bubble pre { margin:6px 0 0; padding:8px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:8px; overflow-x:auto; white-space:pre; font-family:Menlo,Consolas,monospace; font-size:12px; }
+.tool-llm .llm-meta { margin:3px 6px 0; font-size:11px; color:var(--text-muted,#6c757d); }
+.tool-llm .llm-typing { display:inline-flex; gap:4px; align-items:center; height:14px; }
+.tool-llm .llm-typing i { width:7px; height:7px; border-radius:50%; background:var(--text-muted,#9aa3ad); animation:llm-dot 1.2s infinite ease-in-out; }
+.tool-llm .llm-typing i:nth-child(2) { animation-delay:.15s; }
+.tool-llm .llm-typing i:nth-child(3) { animation-delay:.3s; }
+@keyframes llm-dot { 0%,60%,100% { transform:translateY(0); opacity:.4; } 30% { transform:translateY(-4px); opacity:1; } }
+.tool-llm .llm-chat__system { padding:0 12px 8px; font-size:12px; color:var(--text-muted,#6c757d); }
+.tool-llm .llm-chat__system summary { cursor:pointer; padding:4px 0; }
+.tool-llm .llm-chat__system textarea { width:100%; box-sizing:border-box; border:1px solid var(--border-color,#dee2e6); border-radius:8px; padding:6px 8px; font:inherit; font-size:12px; resize:vertical; background:var(--bg-surface,#fff); color:inherit; }
+.tool-llm .llm-chat__form { display:flex; align-items:flex-end; gap:8px; padding:10px 12px; background:var(--bg-surface,#fff); border-top:1px solid var(--border-color,#dee2e6); }
+.tool-llm .llm-chat__input { flex:1; resize:none; max-height:140px; border:1px solid var(--border-color,#dee2e6); border-radius:18px; padding:8px 14px; font:inherit; font-size:13px; line-height:1.4; background:var(--bg-surface-alt,#f6f8fa); color:inherit; outline:none; }
+.tool-llm .llm-chat__input:focus { border-color:#1a5dbf; box-shadow:0 0 0 2px rgba(26,93,191,.15); }
+.tool-llm .llm-chat__send { flex:0 0 36px; height:36px; border:0; border-radius:50%; background:#1a5dbf; color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.tool-llm .llm-chat__send:disabled { background:#9aa3ad; cursor:wait; }
+</style>
+CSS;
+
 echo '<div id="c" class="tools">';
 
 // Spinner shown immediately while the JS below fetches the scan endpoint.
@@ -900,6 +1115,107 @@ echo '<script>
     if (rescan) { rescan.addEventListener("click", function (e) { e.preventDefault(); runScan(); }); }
 })();
 </script>';
+
+echo <<<'JS'
+<script>
+(function () {
+    var target = document.getElementById("llm-scan-target");
+    if (!target) return;
+    var histories = {};   // per engine: het gesprek tot nu toe (blijft staan tot "wissen" of opnieuw scannen)
+
+    function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+    // Tekst naar HTML: alles ge-escaped, alleen ```codeblokken``` worden <pre>.
+    function format(text) {
+        var delen = String(text).split("```");
+        return delen.map(function (d, i) {
+            if (i % 2 === 1) { return "<pre>" + esc(d.replace(/^[a-z0-9_+-]*\n/i, "").replace(/\n$/, "")) + "</pre>"; }
+            return esc(d);
+        }).join("");
+    }
+    function tijd() { var n = new Date(); return ("0" + n.getHours()).slice(-2) + ":" + ("0" + n.getMinutes()).slice(-2); }
+    function addMsg(log, rol, html, meta, extraClass) {
+        var leeg = log.querySelector(".llm-chat__empty");
+        if (leeg) leeg.remove();
+        var w = document.createElement("div");
+        w.className = "llm-msg llm-msg--" + rol + (extraClass ? " " + extraClass : "");
+        w.innerHTML = '<div class="llm-bubble">' + html + "</div>" + (meta ? '<div class="llm-meta">' + meta + "</div>" : "");
+        log.appendChild(w);
+        log.scrollTop = log.scrollHeight;
+        return w;
+    }
+    function grow(ta) { ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px"; }
+
+    function verstuur(chat) {
+        var key = chat.getAttribute("data-engine");
+        var input = chat.querySelector(".llm-chat__input");
+        var send = chat.querySelector(".llm-chat__send");
+        var log = chat.querySelector(".llm-chat__log");
+        var tekst = input.value.trim();
+        if (!tekst || send.disabled) return;
+        var hist = histories[key] = histories[key] || [];
+        hist.push({ role: "user", content: tekst });
+        addMsg(log, "user", format(tekst), tijd());
+        input.value = ""; grow(input);
+        send.disabled = true;
+        var typing = addMsg(log, "bot", '<span class="llm-typing"><i></i><i></i><i></i></span>', "");
+        var modelEl = chat.querySelector(".llm-chat__model");
+        fetch("tools_llm.php?action=chat", {
+            method: "POST", credentials: "same-origin", cache: "no-store",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                engine: key,
+                model: modelEl ? modelEl.value : "",
+                system: (chat.querySelector(".llm-chat__system textarea") || {}).value || "",
+                messages: hist
+            })
+        }).then(function (r) { return r.json(); }).then(function (d) {
+            typing.remove();
+            if (!d.ok) {
+                hist.pop();
+                addMsg(log, "bot", esc(d.error || "Onbekende fout"), "", "llm-msg--err");
+                return;
+            }
+            hist.push({ role: "assistant", content: d.reply });
+            var meta = tijd() + " · " + esc(d.model || "") + " · " + (d.ms / 1000).toFixed(1).replace(".", ",") + " s" + (d.tokens ? " · " + d.tokens + " tokens" : "");
+            addMsg(log, "bot", d.reply ? format(d.reply) : "<i>(leeg antwoord)</i>", meta);
+        }).catch(function (e) {
+            typing.remove(); hist.pop();
+            addMsg(log, "bot", esc("Geen antwoord: " + (e && e.message ? e.message : "onbekende fout")), "", "llm-msg--err");
+        }).then(function () { send.disabled = false; input.focus(); });
+    }
+
+    target.addEventListener("submit", function (e) {
+        var chat = e.target.closest && e.target.closest(".llm-chat");
+        if (!chat) return;
+        e.preventDefault();
+        verstuur(chat);
+    });
+    target.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && !e.shiftKey && e.target.classList && e.target.classList.contains("llm-chat__input")) {
+            e.preventDefault();
+            verstuur(e.target.closest(".llm-chat"));
+        }
+    });
+    target.addEventListener("input", function (e) {
+        if (e.target.classList && e.target.classList.contains("llm-chat__input")) grow(e.target);
+    });
+    target.addEventListener("click", function (e) {
+        var knop = e.target.closest && e.target.closest(".llm-chat__clear");
+        if (!knop) return;
+        var chat = knop.closest(".llm-chat");
+        histories[chat.getAttribute("data-engine")] = [];
+        chat.querySelector(".llm-chat__log").innerHTML = '<div class="llm-chat__empty">Stel een vraag om dit model te testen.</div>';
+    });
+    // Een ander model kiezen begint een nieuw gesprek: antwoorden van het vorige model passen daar niet bij.
+    target.addEventListener("change", function (e) {
+        if (!e.target.classList || !e.target.classList.contains("llm-chat__model")) return;
+        var chat = e.target.closest(".llm-chat");
+        histories[chat.getAttribute("data-engine")] = [];
+        chat.querySelector(".llm-chat__log").innerHTML = '<div class="llm-chat__empty">Nieuw gesprek met ' + esc(e.target.value) + ".</div>";
+    });
+})();
+</script>
+JS;
 
 echo '</div>';
 echo '</body>';

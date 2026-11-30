@@ -184,7 +184,7 @@ if ($action === 'release') {
             . 'Herstart de app-pool of php-cgi zelf; pas daarna komen de databases vrij.'];
     } else {
         $releaseNotice = ['success', 'De site staat in onderhoud en de app-pool wordt hersteld. Binnen enkele seconden sluiten de processen hun verbindingen: '
-            . 'ververs de status hieronder tot de database <strong>Vrij</strong> is. Daarna kun je kopiëren of comprimeren.'];
+            . 'ververs de lijst hieronder (Opnieuw controleren) tot de database <strong>Vrij</strong> is. Daarna kun je kopiëren of comprimeren.'];
     }
 } elseif ($action === 'release_off') {
     $releaseNotice = (!is_file($maintFlag) || @unlink($maintFlag))
@@ -445,9 +445,9 @@ function getBackupTypeLabel(string $ext): string
 $backupFiles = $backupService->getAllBackups();
 
 // Output HTML
-cma_html_header('Database backup');
+cma_html_header('Database beheer');
 echo '<BODY class="contentbody tools tool-backup backup">';
-ToolbarHelper::report('Database backup', false, false, false, false, 'Maak of herstel database backups');
+ToolbarHelper::report('Database beheer', false, false, false, false, 'Databases vrijgeven, back-ups maken en terugzetten');
 echo '<div id="c" class="tools">';
 
 // ---- Database vrijgeven (voor backup en herstel van een Access-bestand) ------------------------------
@@ -455,49 +455,9 @@ $releaseOn = is_file($maintFlag);
 if ($releaseNotice !== null) {
     echo '<lib-message type="' . $releaseNotice[0] . '" closable>' . $releaseNotice[1] . '</lib-message>';
 }
+// De status per Access-database (vergrendelingsbestand .ldb) staat als kolom in de lijst van het tabblad "Backup maken"; "Vrijgeven" is een knop per rij.
 $dbStatus = DatabaseRelease::status();
-if ($dbStatus !== []) {
-    $rootLen = strlen(rtrim($siteRoot, '/\\')) + 1;
-    echo '<h2 style="margin:.5rem 0 .5rem;">Database vrijgeven</h2>';
-    echo '<p>Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
-       . 'Met persistente verbindingen (<code>DB_PERSISTENT=on</code>, de standaard) houdt elk php-cgi-proces zijn verbinding vast, ook zonder bezoekers. '
-       . '<span class="cma-tool__strong">Stilzetten en vrijgeven</span> zet de site in onderhoud, laat IIS de werkprocessen herstarten en toont hieronder wanneer het '
-       . 'vergrendelingsbestand (<code>.ldb</code>) weg is. Zolang het onderhoud aan staat houdt ook de CMA de database na een request niet meer vast.</p>';
-    echo '<lib-table export="n"><table class="listtable"><thead><tr class="listheader"><th>Verbinding</th><th>Bestand</th><th>Status</th></tr></thead><tbody>';
-    $selfUsed = ['users'];   // de CMA zelf: inloggen en rechten lezen uit de users-database terwijl je deze pagina bekijkt
-    $dataLocked = 0;
-    foreach ($dbStatus as $name => $d) {
-        $rel = strncasecmp($d['path'], $siteRoot, $rootLen - 1) === 0 ? substr($d['path'], $rootLen) : $d['path'];
-        if (!$d['exists']) {
-            $state = '<span class="tool-status-waarsch">bestand niet gevonden</span>';
-        } elseif (!$d['locked']) {
-            $state = '<span class="tool-status-ok"><strong>Vrij</strong></span>';
-        } else {
-            $own = in_array(strtolower((string) $name), $selfUsed, true);
-            if (!$own) {
-                $dataLocked++;
-            }
-            $state = '<span class="tool-status-waarsch"><strong>In gebruik</strong></span> (vergrendelingsbestand sinds '
-                . htmlspecialchars(date('H:i:s', $d['lockSince'])) . ')' . ($own ? ' — de CMA zelf, dit scherm gebruikt hem nu' : '');
-        }
-        echo '<tr class="listrow"><td>' . htmlspecialchars((string) $name) . '</td><td><code>' . htmlspecialchars($rel) . '</code></td><td>' . $state . '</td></tr>';
-    }
-    echo '</tbody></table></lib-table>';
-    if ($releaseOn) {
-        echo '<p style="margin-top:.5rem;">' . ($dataLocked === 0
-            ? '<span class="tool-status-ok"><strong>Alle databases buiten de CMA zelf zijn vrij.</strong></span>'
-            : '<span class="tool-status-waarsch">' . $dataLocked . ' database(s) nog in gebruik: wacht enkele seconden en controleer opnieuw.</span>') . '</p>';
-    }
-    echo '<div style="display:flex;flex-wrap:wrap;gap:.75rem;margin:.75rem 0 1.5rem;">';
-    echo '<form method="post"><input type="hidden" name="action" value="release">'
-       . '<input type="hidden" name="message" value="' . htmlspecialchars('Wij voeren onderhoud aan de database uit. De site is zo weer beschikbaar.') . '">'
-       . '<button type="submit" class="btn btn-primary"><span class="lnr lnr-lock"></span> Stilzetten en database vrijgeven</button></form>';
-    echo '<a class="btn" href="?tab=' . htmlspecialchars((string) $tab) . '"><span class="lnr lnr-sync"></span> Opnieuw controleren</a>';
-    if ($releaseOn) {
-        echo '<form method="post"><input type="hidden" name="action" value="release_off"><button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Weer starten</button></form>';
-    }
-    echo '</div>';
-}
+$selfUsed = ['users'];   // de CMA zelf: inloggen en rechten lezen uit de users-database terwijl je deze pagina bekijkt
 
 
 // Tab navigation using cma-tabs component
@@ -564,6 +524,31 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
     if (empty($foundDatabases)) {
         echo '<lib-message type="warning">Geen databases gevonden</lib-message>';
     } else {
+        // Eén lijst voor backup én vrijgeven: de status en de knop "Vrijgeven" staan per database in de rij. Vrijgeven werkt voor de hele site
+        // (onderhoudsvlag + app-pool herstarten), dus de knoppen horen bij losse formulieren buiten het backup-formulier (attribuut form=).
+        $dbStatusLower = array_change_key_case($dbStatus, CASE_LOWER);
+        $dataLocked = 0;
+        foreach ($dbStatusLower as $statusNaam => $statusRij) {
+            if ($statusRij['exists'] && $statusRij['locked'] && !in_array((string) $statusNaam, $selfUsed, true)) {
+                $dataLocked++;
+            }
+        }
+        echo '<p style="margin:.75rem var(--tool-inhoud-links, 14px) 0;">Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
+           . 'Staat een database op <span class="cma-tool__strong">In gebruik</span>, dan zet <span class="cma-tool__strong">Vrijgeven</span> de site in onderhoud en laat IIS de werkprocessen herstarten '
+           . '(persistente verbindingen, <code>DB_PERSISTENT=on</code>). Ververs daarna de lijst tot de status <span class="cma-tool__strong">Vrij</span> is. '
+           . 'De users-database gebruikt de CMA zelf en kan niet worden vrijgegeven.</p>';
+        echo '<form id="releaseForm" method="post"><input type="hidden" name="action" value="release">'
+           . '<input type="hidden" name="message" value="' . htmlspecialchars('Wij voeren onderhoud aan de database uit. De site is zo weer beschikbaar.') . '"></form>';
+        echo '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:.5rem var(--tool-inhoud-links, 14px) .75rem;">';
+        echo '<a class="btn" href="?tab=create"><span class="lnr lnr-sync"></span> Opnieuw controleren</a>';
+        if ($releaseOn) {
+            echo '<form method="post" style="margin:0"><input type="hidden" name="action" value="release_off"><button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Weer starten</button></form>';
+            echo ($dataLocked === 0
+                ? '<span class="tool-status-ok"><strong>Alle databases buiten de CMA zelf zijn vrij.</strong></span>'
+                : '<span class="tool-status-waarsch">' . $dataLocked . ' database(s) nog in gebruik: wacht enkele seconden en controleer opnieuw.</span>');
+        }
+        echo '</div>';
+
         echo '<form method="post" action="">';
         echo '<input type="hidden" name="action" value="backup">';
 
@@ -575,6 +560,8 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
         echo '<th>Type</th>';
         echo '<th>Bestand/Locatie</th>';
         echo '<th data-type="number">Grootte</th>';
+        echo '<th>Status</th>';
+        echo '<th data-no-filter>Vrijgeven</th>';
         echo '</tr></thead>';
         echo '<tbody>';
 
@@ -605,6 +592,22 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
                 echo '<td data-sort-value="' . $size . '">' . formatSize($size) . '</td>';
             } else {
                 echo '<td data-sort-value="0">-</td>';
+            }
+
+            // Status (vergrendelingsbestand) en de knop om de database vrij te geven
+            $st = $dbStatusLower[strtolower((string) ($db['name'] ?? ''))] ?? null;
+            $own = in_array(strtolower((string) ($db['name'] ?? '')), $selfUsed, true);
+            if ($st === null) {
+                echo '<td data-sort-value="3"><span class="text-muted">-</span></td><td></td>';
+            } elseif (!$st['exists']) {
+                echo '<td data-sort-value="2"><span class="tool-status-waarsch">bestand niet gevonden</span></td><td></td>';
+            } elseif (!$st['locked']) {
+                echo '<td data-sort-value="0"><span class="tool-status-ok"><strong>Vrij</strong></span></td><td></td>';
+            } else {
+                echo '<td data-sort-value="1"><span class="tool-status-waarsch"><strong>In gebruik</strong></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
+                echo $own
+                    ? '<td><span class="text-muted" title="De CMA gebruikt deze database zelf, ook voor deze pagina.">Niet mogelijk</span></td>'
+                    : '<td><button type="submit" form="releaseForm" class="btn btn-primary btn-rij" title="De site in onderhoud zetten en de app-pool herstarten"><span class="lnr lnr-lock"></span> Vrijgeven</button></td>';
             }
 
             echo '</tr>';

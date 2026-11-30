@@ -157,11 +157,11 @@ if ($isAjax && $intDatabase !== '' && Request::query('sample', '') !== '') {
 
         // Alle kolommen, dus dit wordt breed. De omhullende div scrollt horizontaal zodat
         // de structuurtabel eronder niet meeschuift.
-        $uit = '<div class="db-sample"><table cellpadding="4" cellspacing="0" class="db-summary-table db-sample-table"><tr>';
+        $uit = '<div class="db-sample"><lib-table export="n"><table class="db-summary-table db-sample-table"><thead><tr>';
         foreach (array_keys($rijen[0]) as $kolom) {
             $uit .= '<th>' . htmlspecialchars((string)$kolom) . '</th>';
         }
-        $uit .= '</tr>';
+        $uit .= '</tr></thead><tbody>';
         foreach ($rijen as $rij) {
             $uit .= '<tr>';
             foreach ($rij as $waarde) {
@@ -169,7 +169,7 @@ if ($isAjax && $intDatabase !== '' && Request::query('sample', '') !== '') {
             }
             $uit .= '</tr>';
         }
-        $uit .= '</table></div>';
+        $uit .= '</tbody></table></lib-table></div>';
         echo $uit;
     } catch (\Throwable $e) {
         echo '<lib-message type="error">' . htmlspecialchars($e->getMessage()) . '</lib-message>';
@@ -219,7 +219,7 @@ if ($isAjax && $intDatabase !== '') {
 
             // Build detailed HTML output
             $colCount = $isAccess && $nativeOdbc ? 6 : 3;
-            $output = '<table cellpadding="6" cellspacing="0" class="db-summary-table">';
+            $output = '';
 
             foreach ($tables as $tableName) {
                 // Get record count
@@ -229,21 +229,22 @@ if ($isAjax && $intDatabase !== '') {
                 // rij eronder blijft leeg tot er geklikt wordt: alle tabellen vooraf
                 // uitlezen zou de pagina onbruikbaar traag maken.
                 $veilig = htmlspecialchars($tableName, ENT_QUOTES);
-                $output .= '<tr><th colspan="' . $colCount . '" style="background:#e8e8e8;padding:4px;">'
-                    . htmlspecialchars($tableName) . ' | ' . $count . ' record(s)';
+                $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . ' | ' . $count . ' record(s)';
                 if ($count > 0) {
                     $output .= ' | <a href="#" class="db-sample-link" data-table="' . $veilig
                         . '" onclick="return dbsToonRecords(this)">eerste '
                         . DBSUMMARY_SAMPLE_ROWS . ' records</a>';
                 }
-                $output .= '</th></tr>';
+                $output .= '</div>';
                 if ($count > 0) {
-                    $output .= '<tr class="db-sample-row" hidden><td colspan="' . $colCount . '"></td></tr>';
+                    $output .= '<div class="db-sample-row" hidden><div></div></div>';
                 }
+                // Vaste kolombreedtes (zie de stijl hieronder): zo staan de kolommen van alle tabellen onder elkaar.
+                $output .= '<lib-table export="n"><table class="db-summary-table db-structuur ' . ($isAccess && $nativeOdbc ? 'db-cols6' : 'db-cols3') . '">';
 
                 if ($isAccess && $nativeOdbc) {
                     // Enhanced Access view with native ODBC
-                    $output .= '<tr><th>Naam</th><th>Type</th><th>Grootte</th><th>Decimalen</th><th>Nullable</th><th>Beschrijving</th></tr>';
+                    $output .= '<thead><tr><th>Naam</th><th>Type</th><th data-type="number">Grootte</th><th data-type="number">Decimalen</th><th title="Het veld mag leeg blijven (NULL)">Mag leeg</th><th>Beschrijving</th></tr></thead><tbody>';
 
                     $colResult = @odbc_columns($nativeOdbc, null, null, $tableName);
                     if ($colResult) {
@@ -294,7 +295,7 @@ if ($isAjax && $intDatabase !== '') {
                     }
                 } else {
                     // Standard view using SchemaHelper (include hidden columns for full inspection)
-                    $output .= '<tr><th>Naam</th><th>Type</th><th>Nullable</th></tr>';
+                    $output .= '<thead><tr><th>Naam</th><th>Type</th><th title="Het veld mag leeg blijven (NULL)">Mag leeg</th></tr></thead><tbody>';
 
                     // Get columns via centralized SchemaHelper (includeHidden=true for full inspection)
                     $columns = SchemaHelper::getColumns($schemaConn, $tableName, true);
@@ -316,6 +317,7 @@ if ($isAjax && $intDatabase !== '') {
                         $output .= '<tr><td colspan="3" style="color:#999;">Kan kolommen niet ophalen</td></tr>';
                     }
                 }
+                $output .= '</tbody></table></lib-table>';
             }
 
             // Close native ODBC connection
@@ -323,7 +325,6 @@ if ($isAjax && $intDatabase !== '') {
                 @odbc_close($nativeOdbc);
             }
 
-            $output .= '</table>';
             $result = $output;
         }
     } catch (\Exception $e) {
@@ -355,12 +356,16 @@ if (!$bJSON) {
     // Eigen opmaak in de pagina en niet in de gebundelde stylesheet: het gaat om een paar
     // regels die alleen deze tool gebruikt, en zo hoeft er geen bundelversie omhoog.
     $stijl = '<style>'
+        . '.db-table-head{background:#e8e8e8;padding:4px 8px;font-weight:bold;margin-top:14px}'
+        . 'lib-table table.db-structuur{table-layout:fixed;width:100%}'
+        . 'table.db-cols6 th:nth-child(1){width:24%}table.db-cols6 th:nth-child(2){width:20%}table.db-cols6 th:nth-child(3),table.db-cols6 th:nth-child(4){width:9%}table.db-cols6 th:nth-child(5){width:9%}'
+        . 'table.db-cols3 th:nth-child(1){width:40%}table.db-cols3 th:nth-child(2){width:40%}table.db-cols3 th:nth-child(3){width:20%}'
+        . 'table.db-structuur td{overflow:hidden;text-overflow:ellipsis}'
         . '.db-sample-row[hidden]{display:none}'
         // Alle kolommen betekent breed. Binnen zijn eigen kader schuiven, zodat de
         // structuurtabel eronder blijft staan waar hij staat.
         . '.db-sample{overflow-x:auto;max-width:100%;padding:4px 0}'
         . '.db-sample-table{font-size:var(--font-size-xs);white-space:nowrap}'
-        . '.db-sample-table th{background:var(--table-header-bg,#f2f2f2);text-align:left}'
         . '.db-sample-null{color:var(--text-muted,#999);font-style:italic}'
         . '.db-sample-empty{color:var(--text-muted,#999);font-style:italic;padding:6px}'
         . '.db-sample-link{font-weight:normal}'
@@ -398,7 +403,7 @@ if ($intDatabase === '') {
         // Uitklapper per tabel. Deze functie staat in de PAGINA en niet in het AJAX-antwoord:
         // HTML die via innerHTML binnenkomt voert zijn eigen <script> niet uit.
         window.dbsToonRecords = function(link) {
-            var rij = link.closest("tr").nextElementSibling;
+            var rij = link.closest(".db-table-head").nextElementSibling;
             if (!rij || !rij.classList.contains("db-sample-row")) { return false; }
             var cel = rij.firstElementChild;
             if (!rij.hidden) {

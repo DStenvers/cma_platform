@@ -71,9 +71,9 @@ if (!isset($message) || !is_string($message) || trim($message) === '') {
         $cmaMaintFlagMessage = trim($cmaMaintFlagJson['message']);
     }
 }
-// "Probeer het over een paar minuten opnieuw" past bij een deploy, niet bij
-// onderhoud van onbekende duur. Een handmatige vlag kan het uitzetten met
-// "retry": false; zonder die sleutel (zoals bij een deploy) blijft het staan.
+// De regel "Probeer het over een paar minuten opnieuw" is er niet meer: "Deze pagina ververst vanzelf als de site weer online is" zegt hetzelfde. "retry" bepaalt
+// alleen nog de tekst boven het contactadres: "Blijft u deze melding langer dan 10 minuten zien?" (zoals bij een deploy) of, met "retry": false in een
+// handmatige vlag, "Vragen?" (onderhoud van onbekende duur).
 $cmaMaintRetry = !(is_array($cmaMaintFlagJson) && ($cmaMaintFlagJson['retry'] ?? true) === false);
 // Voorbeeld in de CMA (tools_maintenance.php): de tool zet $cmaMaintPreview en kan "retry" meegeven, want er is dan nog geen vlag.
 // Een voorbeeld ververst zichzelf niet (de pagina staat in een iframe onder het formulier).
@@ -203,9 +203,6 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
   a { color: var(--accent); font-weight: 600; text-decoration: none; }
   a:hover { text-decoration: underline; }
   .wacht { margin-top: 1.1rem; font-size: .92rem; color: #7a7064; display: flex; align-items: center; justify-content: center; gap: .55rem; }
-  .wacht i { width: .55rem; height: .55rem; border-radius: 50%; background: var(--accent); animation: puls 1.8s ease-in-out infinite; }
-  @keyframes puls { 0%, 100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
-  @media (prefers-reduced-motion: reduce) { .wacht i { animation: none; } }
   @media (max-width: 30rem) {
     .content { padding: 2rem 1.25rem; }
     .art img { width: 5.5rem; height: 5.5rem; }
@@ -230,10 +227,7 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
       <div class="art"><img src="<?= $h($cmaMaintArt) ?>" alt="" width="120" height="120"></div>
 <?php endif; ?>
       <h1><?= $cmaMaintMessageHtml ?></h1>
-<?php if ($cmaMaintRetry): ?>
-      <p>Probeer het over een paar minuten opnieuw.</p>
-<?php endif; ?>
-      <div class="wacht"><i></i><span>Zodra de site weer online is, ziet u dat vanzelf.</span></div>
+      <div class="wacht"><span>Deze pagina ververst vanzelf als de site weer online is.</span></div>
 <?php if ($cmaMaintContactLine !== ''): ?>
       <p class="help"><?= $cmaMaintRetry ? 'Blijft u deze melding langer dan 10 minuten zien?' : 'Vragen?' ?><br><?= $cmaMaintContactLine ?></p>
 <?php endif; ?>

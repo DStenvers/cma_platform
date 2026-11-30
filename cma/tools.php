@@ -249,6 +249,25 @@ cma_script('webcomponents/cma-toolbar.js');
     if (btn) btn.addEventListener('click', function () {
         whenReady(function () { launcher.toggle(); });
     });
+
+    // De titel van de gekozen tool gaat naar de header (de breadcrumb), net als bij een formulier; in de tool zelf verdwijnt de titel uit de
+    // toolbar (html.cma-tool-framed, zie style.css). Zo staat de titel bij alle tools en formulieren op dezelfde plek.
+    var frame = document.getElementById('tools-content');
+    function toolTitelNaarHeader() {
+        try {
+            var doc = frame.contentDocument;
+            if (!doc || !doc.body) { return; }
+            var t = doc.querySelector('.toolbar-title');
+            var titel = t ? t.textContent.trim() : (doc.title || '').replace(/\s*\|.*$/, '').trim();
+            if (t) { doc.documentElement.classList.add('cma-tool-framed'); }
+            if (titel) {
+                var bc = document.getElementById('breadcrumb');
+                if (bc) { bc.textContent = titel; }
+                document.title = titel + ' | CMA';
+            }
+        } catch (e) { /* een ander domein of een pagina zonder document: de header blijft zoals hij was */ }
+    }
+    if (frame) { frame.addEventListener('load', toolTitelNaarHeader); }
 })();
 </script>
 

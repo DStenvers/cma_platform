@@ -650,16 +650,16 @@ ToolbarHelper::end(true);
         setupReactiveListeners();
         setupVerticalSplitter();
 
+        // De tabellen zijn altijd nodig en laden daarom op de achtergrond, ook als de keuzedialoog wordt gesloten zonder keuze.
+        // (loadExistingReport laadt ze zelf.)
+        if (state.existingReport) {
+            loadExistingReport();
+        } else {
+            loadTables();
+        }
         // Show mode selection if needed
         if (!state.mode && !state.existingReport && elements.modeDialog) {
             elements.modeDialog.open();
-        } else {
-            if (state.existingReport) {
-                // loadExistingReport handles loadTables internally
-                loadExistingReport();
-            } else {
-                loadTables();
-            }
         }
     }
 
@@ -1180,6 +1180,7 @@ ToolbarHelper::end(true);
         document.querySelectorAll('.mode-option').forEach(opt => {
             opt.addEventListener('click', () => {
                 const mode = opt.dataset.mode;
+                modeKeuzeGemaakt = true;   // het sluiten hieronder is een keuze, geen Esc
                 if (mode === 'load') {
                     elements.modeDialog.close();
                     showLoadDialog();
@@ -1187,7 +1188,7 @@ ToolbarHelper::end(true);
                     elements.modeDialog.close();
                     // Go directly to Resultaat tab with SQL editor
                     enterSqlMode();
-                    loadTables(); // Load tables in background for schema info
+                    zorgDatTabellenGeladenZijn(); // schema-informatie
                 } else {
                     state.mode = mode;
                     elements.modeDialog.close();
@@ -1197,23 +1198,25 @@ ToolbarHelper::end(true);
                         elements.schemaCanvas.setSelectedTables([]);
                     }
 
-                    loadTables();
+                    zorgDatTabellenGeladenZijn();
                     updateWizardForMode();
                 }
             });
         });
 
-        // Closing the mode dialog without selecting defaults to advanced mode
+        // Closing the mode dialog without selecting (Esc, the close button, a click outside) defaults to advanced mode.
+        // lib-dialog sends 'dialog-close' (a 'close' event never arrives), and a choice sets modeKeuzeGemaakt before it closes the dialog itself.
         if (elements.modeDialog) {
-            elements.modeDialog.addEventListener('close', () => {
-                if (!state.mode && !state.existingReport) {
+            elements.modeDialog.addEventListener('dialog-close', () => {
+                if (!modeKeuzeGemaakt && !state.mode && !state.existingReport) {
                     state.mode = 'advanced';
                     if (elements.schemaCanvas) {
                         elements.schemaCanvas.setSelectedTables([]);
                     }
-                    loadTables();
+                    zorgDatTabellenGeladenZijn();
                     updateWizardForMode();
                 }
+                modeKeuzeGemaakt = false;
             });
         }
 
@@ -1356,6 +1359,9 @@ ToolbarHelper::end(true);
         }
     }
 
+    let modeKeuzeGemaakt = false;   // een rapporttype is gekozen (en de dialoog sluit daardoor), in plaats van weggeklikt of met Esc gesloten
+    let tablesBezig = false;        // een aanvraag voor de tabellenlijst loopt
+    let tablesGeladenVoor = null;   // de database waarvoor state.tables is gevuld
     let loadTablesSeq = 0;  // laatste aanroep wint: een trager antwoord van een eerdere aanroep mag de lijst niet meer overschrijven
 
     // Toon een fout op de plek van de tabellijst, met "Opnieuw proberen". De loader gaat weg: een spinner die blijft draaien
@@ -1376,6 +1382,7 @@ ToolbarHelper::end(true);
 
     async function loadTables(skipBackgroundTasks = false) {
         const seq = ++loadTablesSeq;
+        tablesBezig = true;
         elements.tableLoader.setAttribute('active', '');
         elements.tableListItems.innerHTML = '';
         elements.tableListItems.appendChild(elements.tableLoader);
@@ -1406,6 +1413,7 @@ ToolbarHelper::end(true);
 
             if (data && data.success) {
                 state.tables = data.tables;
+                tablesGeladenVoor = String(state.databaseId);
                 renderTableList();
 
                 // Background: build field description cache for field finder
@@ -1426,7 +1434,19 @@ ToolbarHelper::end(true);
             showError('Fout bij laden tabellen: ' + reden);
         } finally {
             clearTimeout(timer);
+            if (seq === loadTablesSeq) { tablesBezig = false; }
         }
+    }
+
+    // De tabellen zijn nodig, wat de gebruiker ook kiest: laden als ze er nog niet zijn en er geen aanvraag loopt. Een gekozen rapporttype of een gesloten dialoog
+    // start dus geen tweede aanvraag meer; loadTables() blijft voor een echte verversing (andere database, opnieuw proberen).
+    function zorgDatTabellenGeladenZijn() {
+        if (tablesBezig) { return; }
+        if (tablesGeladenVoor === String(state.databaseId) && state.tables && state.tables.length) {
+            renderTableList();
+            return;
+        }
+        loadTables();
     }
 
     // Build field description cache in background (non-blocking)
@@ -2038,6 +2058,10 @@ ToolbarHelper::end(true);
                 if (f.alias && f.alias !== f.field) {
                     fieldDef.alias = f.alias;
                 }
+                // Een uitdrukking (COUNT(*), een berekening) is geen kolomnaam: de querybouwer schrijft hem anders tussen blokhaken
+                if (f.expression) {
+                    fieldDef.expression = true;
+                }
                 return fieldDef;
             }),
             // Conditions array - separate from fields, supports multiple per field, reordering
@@ -2176,6 +2200,13 @@ ToolbarHelper::end(true);
                         });
                     });
 
+                    // Expressies (COUNT(*), een berekening) horen bij geen kolom: de parser levert ze met expression=true. Ze horen in de
+                    // veldenlijst; zonder verdwijnt de uitdrukking, en bij alleen COUNT(*) blijft een SELECT zonder velden over (lege SQL).
+                    parsed.fields.filter(f => f.expression).forEach(f => {
+                        // de naam Expr123 is door de parser verzonnen voor een uitdrukking zonder alias: zonder alias laten, dan schrijft de query er ook geen
+                        allFields.push({ ...f, alias: /^Expr\d+$/i.test(f.alias || '') ? '' : f.alias, dataType: '', typeCategory: 'text', visible: true, filter: null });
+                    });
+
                     state.fields = allFields;
                     elements.fieldConfigComponent.setFields(state.fields);
 
@@ -2241,6 +2272,12 @@ ToolbarHelper::end(true);
                 state.rawSql = '';
                 if (preview) {
                     preview.setSqlOnlyMode(false);
+                }
+                // In de modus 'sql' bouwt buildReportDefinition() een leeg rapport met alleen rawSql. Nu rawSql leeg is en de ontwerper de query
+                // draagt, moet de modus mee: anders is de SQL leeg zodra het Resultaat-tabblad hem opnieuw opbouwt.
+                if (state.mode === 'sql') {
+                    state.mode = 'advanced';
+                    updateWizardForMode();
                 }
 
                 // End batch — fires all queued events once
@@ -3141,6 +3178,11 @@ ToolbarHelper::end(true);
      * Switch between main tabs (Ontwerper/Resultaat)
      */
     function switchMainTab(tabName, updateTabs = true) {
+        // SQL die in het Resultaat-tabblad is getypt maar nog niet toegepast (Ctrl+Enter, Uitvoeren) gaat verloren als het tabblad wisselt:
+        // eerst toepassen, dan weet de ontwerper het ook (state.rawSql) en synchroniseert hij naar de visuele editor.
+        if (tabName === 'designer' && elements.resultsQueryPreview && typeof elements.resultsQueryPreview.applyEdit === 'function') {
+            elements.resultsQueryPreview.applyEdit();
+        }
         state.activeMainTab = tabName;
 
         // Update cma-tabs component if needed (e.g., when called programmatically)

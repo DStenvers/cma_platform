@@ -178,8 +178,9 @@ final class SqlTokenizer
             }
             // operators
             $two = substr($sql, $i, 2);
-            if (in_array($two, ['<=', '>=', '<>', '!=', '||'], true)) {
-                $tokens[] = new SqlToken(SqlToken::OP, $two === '!=' ? '<>' : $two, $i);
+            if (in_array($two, ['<=', '>=', '<>', '!=', '||', '=<', '=>'], true)) {
+                // != is <>, and =< / => are <= / >= (Access and VBScript accept them, other databases do not)
+                $tokens[] = new SqlToken(SqlToken::OP, ['!=' => '<>', '=<' => '<=', '=>' => '>='][$two] ?? $two, $i);
                 $i += 2;
                 continue;
             }

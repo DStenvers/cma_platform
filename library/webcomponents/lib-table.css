@@ -256,7 +256,7 @@ lib-table .btn .lnr::before {
 }
 
 lib-table .btn:hover .lnr::before {
-    color: var(--color-primary, #204496);
+    color: var(--text-inverse);
 }
 
 /* ==========================================================================

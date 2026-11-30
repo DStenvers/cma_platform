@@ -998,6 +998,11 @@ class FormTemplate
             return $html;
         }
 
+        // Veel zoekvelden: bovenaan een veld zoeken op zijn label (zie FormController.bindSearchFieldFinder)
+        if (count($fields) > $visibleCount) {
+            $html .= '<div class="search-panel-top"><input type="search" class="search-field-finder" id="searchFieldFinder" placeholder="Veld zoeken..." autocomplete="off" aria-label="Zoek een zoekveld"></div>' . PHP_EOL;
+        }
+
         // Primary fields (always visible)
         $html .= '<div class="search-fields search-fields-primary" id="searchFields">' . PHP_EOL;
         foreach (array_slice($fields, 0, $visibleCount) as $field) {
@@ -1250,21 +1255,19 @@ class FormTemplate
         $caption = Server::htmlEncode($field['caption']);
 
         $html = '<div class="search-field">' . PHP_EOL;
-        $html .= '<label for="' . $name . '">' . $caption . '</label>' . PHP_EOL;
+        $html .= '<label for="' . $name . '" title="' . $caption . '">' . $caption . '</label>' . PHP_EOL;
 
         switch ($field['type']) {
             case 'boolean':
-                $html .= '<select id="' . $name . '" name="' . $name . '" class="search-input">' . PHP_EOL;
-                $html .= '<option value="">-- Alle --</option>' . PHP_EOL;
-                $html .= '<option value="1">Ja</option>' . PHP_EOL;
-                $html .= '<option value="0">Nee</option>' . PHP_EOL;
-                $html .= '</select>' . PHP_EOL;
+                // Alle / Ja / Nee als lib-radio-group (gesegmenteerde knoppen) in plaats van een keuzelijst. Een leeg "Alle" is de standaard; het veld
+                // is een .search-input, dus zoeken, wissen en herstellen lezen en zetten gewoon .value.
+                $html .= '<lib-radio-group id="' . $name . '" name="' . $name . '" class="search-input" value="" options=":Alle|1:Ja|0:Nee"></lib-radio-group>' . PHP_EOL;
                 break;
 
             case 'date':
                 // Stacked layout: van: [input] / tot: [input]
                 $html = '<div class="search-field">' . PHP_EOL;
-                $html .= '<label>' . $caption . '</label>' . PHP_EOL;
+                $html .= '<label title="' . $caption . '">' . $caption . '</label>' . PHP_EOL;
                 $html .= '<div class="date-range-filter">' . PHP_EOL;
                 $html .= '<div class="date-range-row">' . PHP_EOL;
                 $html .= '<label for="' . $name . '_from">van:</label>' . PHP_EOL;
@@ -1280,7 +1283,7 @@ class FormTemplate
             case 'time':
                 // Update label to point to first input
                 $html = '<div class="search-field">' . PHP_EOL;
-                $html .= '<label for="' . $name . '_from">' . $caption . '</label>' . PHP_EOL;
+                $html .= '<label for="' . $name . '_from" title="' . $caption . '">' . $caption . '</label>' . PHP_EOL;
                 $html .= '<div class="search-time-range">' . PHP_EOL;
                 $html .= '<div class="time-input-wrapper">' . PHP_EOL;
                 $html .= '<input type="time" id="' . $name . '_from" name="' . $name . '_from" class="search-input">' . PHP_EOL;
@@ -1295,7 +1298,7 @@ class FormTemplate
             case 'number':
                 // Update label to point to first input
                 $html = '<div class="search-field">' . PHP_EOL;
-                $html .= '<label for="' . $name . '_from">' . $caption . '</label>' . PHP_EOL;
+                $html .= '<label for="' . $name . '_from" title="' . $caption . '">' . $caption . '</label>' . PHP_EOL;
                 $html .= '<div class="search-number-range">' . PHP_EOL;
                 $html .= '<div class="number-input-wrapper">' . PHP_EOL;
                 $html .= '<input type="number" id="' . $name . '_from" name="' . $name . '_from" class="search-input" placeholder="Min">' . PHP_EOL;

@@ -6492,6 +6492,42 @@ class CmaFormController {
             this.initSearchDatepickers();
             // Bind Enter key to search
             this.bindSearchEnterKey();
+            this.bindSearchFieldFinder();
+        }
+    }
+
+    /**
+     * "Veld zoeken" in het zoekpaneel: toont alleen de zoekvelden waarvan het label de ingetypte tekst bevat. Daarbij worden ook de velden achter
+     * "Meer velden" doorzocht; zonder tekst staat alles weer zoals "Meer velden" / "Minder velden" het had.
+     */
+    bindSearchFieldFinder() {
+        const finder = document.getElementById('searchFieldFinder');
+        if (!finder || finder.dataset.bound) return;
+        finder.dataset.bound = '1';
+        finder.addEventListener('input', () => this.applySearchFieldFilter());
+        finder.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && finder.value !== '') {
+                finder.value = '';
+                this.applySearchFieldFilter();
+                e.stopPropagation();
+            }
+        });
+    }
+
+    applySearchFieldFilter() {
+        const finder = document.getElementById('searchFieldFinder');
+        const panel = document.getElementById('searchPanel');
+        if (!finder || !panel) return;
+        const q = finder.value.trim().toLowerCase();
+        panel.querySelectorAll('.search-field').forEach(f => {
+            const label = (f.querySelector('label')?.textContent || '').toLowerCase();
+            f.style.display = (q === '' || label.includes(q)) ? '' : 'none';
+        });
+        const extra = document.getElementById('searchFieldsExtra');
+        const more = document.getElementById('searchMoreBtn');
+        if (extra) {
+            // Zoeken kijkt ook in de verborgen velden; zonder tekst bepaalt de knop weer of ze zichtbaar zijn
+            extra.style.display = (q !== '' || (more && more.classList.contains('expanded'))) ? 'grid' : 'none';
         }
     }
 
@@ -6596,7 +6632,8 @@ class CmaFormController {
 
         // Collect all filter values
         const filters = {};
-        const inputs = panel.querySelectorAll('.search-input');
+        // lib-radio-group (Ja/Nee-velden) zet zelf de class van zijn host en verliest daarmee .search-input: apart meenemen
+        const inputs = panel.querySelectorAll('.search-input, lib-radio-group');
 
         inputs.forEach(input => {
             const name = input.name || input.getAttribute('name');
@@ -6840,7 +6877,8 @@ class CmaFormController {
         if (!panel) return;
 
         // Clear all inputs (both primary and extra fields)
-        const inputs = panel.querySelectorAll('.search-input');
+        // lib-radio-group (Ja/Nee-velden) zet zelf de class van zijn host en verliest daarmee .search-input: apart meenemen
+        const inputs = panel.querySelectorAll('.search-input, lib-radio-group');
         inputs.forEach(input => {
             if (input.tagName === 'LIB-COMBO') {
                 input.value = '';
@@ -6850,6 +6888,13 @@ class CmaFormController {
                 input.value = '';
             }
         });
+
+        // Veld zoeken weer leeg
+        const fieldFinder = document.getElementById('searchFieldFinder');
+        if (fieldFinder && fieldFinder.value !== '') {
+            fieldFinder.value = '';
+            this.applySearchFieldFilter();
+        }
 
         // Clear quick search too
         const searchInput = document.getElementById('searchfor');

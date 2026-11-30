@@ -326,8 +326,15 @@ function main()
     // =========================================================================
     echo '<hr size=1><h3>XMLStores</h3>Zoekt naar XMLStore-verwijzingen in de database die niet meer in de repository bestaan.<BR>&nbsp;';
 
-    $connrep = Database::getRepConnection();
-    $strIDs = table_value_list('rep', 'tblXMLStore', 'lcase(name)', "'");
+    // De repository-database (rep) is optioneel: zonder eigen verbinding valt 'rep' terug op 'data', en daar bestaat tblXMLStore niet.
+    if (Database::getDsn('rep') === Database::getDsn('data')) {
+        echo '<p class="text-muted">De repository-database (<code>rep</code>) is niet geconfigureerd: deze controle is overgeslagen.</p>';
+        $connrep = null;
+        $strIDs = '()';
+    } else {
+        $connrep = Database::getRepConnection();
+        $strIDs = table_value_list('rep', 'tblXMLStore', 'lcase(name)', "'");
+    }
 
     $xmlStoreFields = getFieldsByControlType(['xmlstore']);
     $currentDatabase = null;

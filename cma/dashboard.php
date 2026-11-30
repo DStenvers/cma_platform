@@ -1386,7 +1386,7 @@ if ($isAdmin) {
                 </a>
                 <a href="tools.php?tool=backup" class="quick-card">
                     <span class="lnr lnr-download"></span>
-                    <span>Backup</span>
+                    <span>Database beheer</span>
                 </a>
                 <?php if ($isDeveloper): ?>
                 <a href="tools.php?tool=query" class="quick-card developer-only">

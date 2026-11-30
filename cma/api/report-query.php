@@ -91,6 +91,11 @@ function sanitizeAlias(string $alias): string {
 
 // Catch all PHP errors and convert to JSON response
 set_error_handler(function($severity, $message, $file, $line) {
+    // Een met @ onderdrukte of uitgezette melding (bijvoorbeeld een mislukte odbc_connect die de database-laag zelf opvangt en opnieuw probeert)
+    // hoort geen fout voor de aanroeper te worden.
+    if (!(error_reporting() & $severity)) {
+        return false;
+    }
     sendJson(['success' => false, 'error' => "PHP Error: $message in $file:$line"], 500);
 });
 

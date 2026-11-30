@@ -92,8 +92,7 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-database',
         'children' => [
             ['type' => 'item', 'label' => 'Database structuur', 'badge' => 'A', 'href' => 'tools/tools_dbsummary.php', 'target' => 'R', 'icon' => 'lnr-list'],
-            ['type' => 'item', 'label' => 'Database backup', 'badge' => 'A', 'href' => 'tools/tools_backup.php', 'target' => 'R', 'icon' => 'lnr-download'],
-            ['type' => 'item', 'label' => 'Backups beheren', 'badge' => 'A', 'href' => 'tools/tools_backup.php?tab=manage', 'target' => 'R', 'icon' => 'lnr-undo'],
+            ['type' => 'item', 'label' => 'Database beheer', 'badge' => 'A', 'href' => 'tools/tools_backup.php', 'target' => 'R', 'icon' => 'lnr-download'],
             ['type' => 'item', 'label' => 'Platform updates', 'badge' => 'A', 'href' => 'tools/tools_migrations.php', 'target' => 'R', 'icon' => 'lnr-arrow-right'],
             ['type' => 'item', 'label' => 'SQL uitvoeren', 'badge' => 'D', 'href' => 'tools/tools_query.php', 'target' => 'R', 'icon' => 'lnr-code'],
             ['type' => 'item', 'label' => 'Indexen aanmaken', 'badge' => 'D', 'href' => 'tools/tools_create_indexes.php', 'target' => 'R', 'icon' => 'lnr-list'],

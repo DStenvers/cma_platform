@@ -190,12 +190,14 @@ class LibMailer
         [$from, $fromName] = $this->_resolveFrom();
 
         // Local/simulation mode: render the classic on-screen preview (same layout
-        // as the original LibMailer) and stop — no SMTP, no logging, exactly as it
-        // behaved on local before. We do this here rather than delegating to
-        // App\Library\Email::showPreview() so the familiar preview is preserved.
+        // as the original LibMailer) and stop — no SMTP. We do this here rather than
+        // delegating to App\Library\Email::showPreview() so the familiar preview is
+        // preserved. The mail does go into the e-mail log (status 'simulated'): without
+        // that the log stays empty on every local environment.
         if (Application::get('local', false)) {
             $this->ShowPreview($subject, $body, $from, $fromName);
             $this->_sent = true;
+            $this->_logSimulated($subject, $body, $from, $fromName);
             return true;
         }
 
@@ -241,6 +243,34 @@ class LibMailer
         } catch (\Throwable $e) {
             $this->strError = $e->getMessage();
             return false;
+        }
+    }
+
+    /**
+     * Writes a mail that was only previewed (local environment) to the e-mail log, through the same hook App\Library\Email uses (status 'simulated').
+     * Never fails the send: a missing hook or a log error is ignored.
+     */
+    private function _logSimulated(string $subject, string $body, string $from, string $fromName): void
+    {
+        if (!class_exists(\App\Library\Email::class) || \App\Library\Email::$afterSend === null) {
+            return;
+        }
+        try {
+            call_user_func(\App\Library\Email::$afterSend, [
+                'to' => $this->_to,
+                'cc' => $this->_cc,
+                'bcc' => $this->_bcc,
+                'from' => $from,
+                'fromName' => $fromName,
+                'subject' => $subject,
+                'body' => $body,
+                'attachments' => array_values(array_filter($this->_attachments, 'is_file')),
+                'success' => true,
+                'error' => '',
+                'simulation' => true,
+            ]);
+        } catch (\Throwable $e) {
+            // the preview already happened; logging is best effort
         }
     }
 

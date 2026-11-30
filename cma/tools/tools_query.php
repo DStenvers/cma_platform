@@ -97,11 +97,16 @@ body.query .toolbar,
 body.query #toolbar {
     border-bottom: 0;
 }
-/* Query tool tab layout */
+/* Query tool tab layout: de tabs lopen over de volle breedte, de inhoud ervan begint op de plek van de titel in de toolbar. */
+body.query cma-tabs#queryTabs {
+    display: block;
+    margin-left: calc(-1 * var(--tool-inhoud-links, 14px));
+    margin-right: calc(-1 * var(--tool-inhoud-links, 14px));
+}
 .query-area,
 .history-area {
-    padding-left: 8px;
-    padding-right: 8px;
+    padding-left: var(--tool-inhoud-links, 14px);
+    padding-right: var(--tool-inhoud-links, 14px);
     padding-bottom: 8px;
 }
 textarea#query {
@@ -126,7 +131,7 @@ select[name="history"] {
 }
 /* Results area */
 .query-results-area {
-    padding: 10px;
+    padding: 10px var(--tool-inhoud-links, 14px);
 }
 .query-results-area table#resultaat {
     margin-left: -10px;
@@ -227,26 +232,31 @@ function insertAtCursor(text) {
     textarea.setSelectionRange(newPos, newPos);
     textarea.focus();
 }
+function sqlName(name) {
+    // Alleen tussen blokhaken als de naam een spatie bevat
+    return name.indexOf(' ') >= 0 ? '[' + name + ']' : name;
+}
+// Vult de eerstvolgende openstaande plaatsaanduiding in de query. $names is de basisnaam (met varianten, bijvoorbeeld 'tabel|table').
+// [tabel] gaat voor [tabel2], dan [tabel3], enzovoort; alle voorkomens van dat nummer worden vervangen. Geeft false als er niets meer open staat.
+function fillPlaceholder(names, value) {
+    var textarea = document.getElementById('query');
+    if (!textarea) return false;
+    var text = textarea.value;
+    var re = new RegExp('\\[(?:' + names + ')(\\d*)\\]', 'gi');
+    var open = [], m;
+    while ((m = re.exec(text)) !== null) {
+        open.push(m[1] === '' ? 1 : parseInt(m[1], 10));
+    }
+    if (open.length === 0) return false;
+    var nr = Math.min.apply(null, open);
+    var doel = new RegExp('\\[(?:' + names + ')' + (nr === 1 ? '' : nr) + '\\]', 'gi');
+    textarea.value = text.replace(doel, function () { return value; });
+    return true;
+}
 function insertSelectedTable() {
     if (!_selectedTable) return;
-    var textarea = document.getElementById('query');
-    var text = textarea.value;
-    var name = _selectedTable;
-    // Only wrap in brackets if name contains a space
-    var insertValue = name.indexOf(' ') >= 0 ? '[' + name + ']' : name;
-    // Check for numbered placeholders: [tabel], [tabel2], [tabel3], etc.
-    var placeholders = ['\\[tabel\\]', '\\[tabel2\\]', '\\[tabel3\\]', '\\[tabel4\\]', '\\[tabel5\\]'];
-    var replaced = false;
-    for (var i = 0; i < placeholders.length; i++) {
-        var regex = new RegExp(placeholders[i], 'i');
-        if (text.match(regex)) {
-            textarea.value = text.replace(regex, insertValue);
-            replaced = true;
-            break;
-        }
-    }
-    if (!replaced) {
-        insertAtCursor(insertValue);
+    if (!fillPlaceholder('tabel|table', sqlName(_selectedTable))) {
+        insertAtCursor(sqlName(_selectedTable));
     }
 }
 function selectTable(selectEl) {
@@ -256,6 +266,8 @@ function selectTable(selectEl) {
         _selectedTable = selectEl.value;
         loadFieldNames(selectEl.value);
         if (insertBtn) insertBtn.disabled = false;
+        // Een gekozen tabel komt direct in de query: [tabel] en [table] (en daarna [tabel2], ...) worden de naam.
+        fillPlaceholder('tabel|table', sqlName(_selectedTable));
     } else {
         _selectedTable = '';
         clearFieldNames();
@@ -308,24 +320,8 @@ function clearFieldNames() {
 }
 function insertSelectedField() {
     if (!_selectedField) return;
-    var textarea = document.getElementById('query');
-    var text = textarea.value;
-    var name = _selectedField;
-    // Only wrap in brackets if name contains a space
-    var insertValue = name.indexOf(' ') >= 0 ? '[' + name + ']' : name;
-    // Check for numbered placeholders: [veld], [veld2], [veld3], etc.
-    var placeholders = ['\\[veld\\]', '\\[veld2\\]', '\\[veld3\\]', '\\[veld4\\]', '\\[veld5\\]'];
-    var replaced = false;
-    for (var i = 0; i < placeholders.length; i++) {
-        var regex = new RegExp(placeholders[i], 'i');
-        if (text.match(regex)) {
-            textarea.value = text.replace(regex, insertValue);
-            replaced = true;
-            break;
-        }
-    }
-    if (!replaced) {
-        insertAtCursor(insertValue);
+    if (!fillPlaceholder('veld|field', sqlName(_selectedField))) {
+        insertAtCursor(sqlName(_selectedField));
     }
 }
 function selectField(selectEl) {
@@ -333,6 +329,8 @@ function selectField(selectEl) {
     if (selectEl.selectedIndex > 0) {
         _selectedField = selectEl.value;
         if (insertBtn) insertBtn.disabled = false;
+        // Een gekozen veld vult het eerste openstaande [veld], daarna [veld2], [veld3], enzovoort.
+        fillPlaceholder('veld|field', sqlName(_selectedField));
     } else {
         _selectedField = '';
         if (insertBtn) insertBtn.disabled = true;

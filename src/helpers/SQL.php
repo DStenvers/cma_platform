@@ -468,6 +468,67 @@ class SQL
     }
 
     /**
+     * Zet de operators =< en => om naar <= en >=. Access (en VBScript) accepteert ze, andere databases niet, en in de SQL-tool worden ze vaak zo getypt.
+     * Tekst tussen aanhalingstekens, [namen], "namen", opmerkingen en #datums# blijft ongemoeid.
+     */
+    public static function normalizeOperators(string $sql): string
+    {
+        if (strpos($sql, '=<') === false && strpos($sql, '=>') === false) {
+            return $sql;
+        }
+        $uit = '';
+        $n = strlen($sql);
+        $i = 0;
+        while ($i < $n) {
+            $c = $sql[$i];
+            $einde = null;
+            if ($c === "'" || $c === '"') {
+                // tot de sluitende quote; een verdubbelde quote hoort bij de tekst
+                $j = $i + 1;
+                while ($j < $n) {
+                    if ($sql[$j] === $c) {
+                        if ($j + 1 < $n && $sql[$j + 1] === $c) {
+                            $j += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    $j++;
+                }
+                $einde = min($j + 1, $n);
+            } elseif ($c === '[') {
+                $j = strpos($sql, ']', $i);
+                $einde = $j === false ? $n : $j + 1;
+            } elseif ($c === '-' && ($sql[$i + 1] ?? '') === '-') {
+                $j = strpos($sql, "\n", $i);
+                $einde = $j === false ? $n : $j;
+            } elseif ($c === '/' && ($sql[$i + 1] ?? '') === '*') {
+                $j = strpos($sql, '*/', $i + 2);
+                $einde = $j === false ? $n : $j + 2;
+            } elseif ($c === '#' && preg_match('/\G#[0-9\/\-.: ]+#/', $sql, $m, 0, $i) === 1) {
+                $einde = $i + strlen($m[0]);
+            }
+            if ($einde !== null) {
+                $uit .= substr($sql, $i, $einde - $i);
+                $i = $einde;
+                continue;
+            }
+            $twee = substr($sql, $i, 2);
+            if ($twee === '=<') {
+                $uit .= '<=';
+                $i += 2;
+            } elseif ($twee === '=>') {
+                $uit .= '>=';
+                $i += 2;
+            } else {
+                $uit .= $c;
+                $i++;
+            }
+        }
+        return $uit;
+    }
+
+    /**
      * Process SQL for database compatibility
      *
      * The platform's SQL is written in the Access dialect; this makes it fit the database of the connection. The rules live in
@@ -482,7 +543,7 @@ class SQL
     {
         // Tolerate a null SQL accumulator (converted VBScript seeds it with an
         // uninitialised Empty variant -> null); treat it as an empty string.
-        $sql = $sql ?? '';
+        $sql = self::normalizeOperators($sql ?? '');
         // Get connection string for database type detection
         if (is_string($connection)) {
             $connectionString = $connection;

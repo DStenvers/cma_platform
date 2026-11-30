@@ -107,6 +107,9 @@ function main()
         // whole query with "te weinig parameters").
         $gewensteKolommen = ['ID', 'userLogin', 'userPassword', 'userIPAddresses'];
         $kolommen = SecurityHelper::tblUsersKolommen($dbconn, $gewensteKolommen);
+        // userGUID gaat mee zodra de kolom er is. Zonder lijkt elke gebruiker een lege GUID te hebben: elke login schreef dan een nieuwe GUID weg en
+        // logde daarmee alle andere sessies van dezelfde gebruiker uit (een andere browser, een testrun). Een ontbrekende kolom blijft toegestaan.
+        $kolommen = array_merge($kolommen, SecurityHelper::tblUsersKolommen($dbconn, ['userGUID']));
         $SQL = 'select ' . implode(', ', $kolommen) . ' from tblUsers WHERE lower(userLogin)=' . SQL::postString($postLogin);
         $rs = Database::openRS($SQL, $dbconn, adOpenForwardOnly);
         // If lower() fails (ODBC Access), fall back to scanning all users in PHP
