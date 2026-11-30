@@ -16871,3 +16871,105 @@ karaat-data en staat in de karaat-repo.
 > graag commit en push
 
 > ja graag oppakken
+> De site staat in onderhoud en de app-pool wordt hersteld. Binnen enkele seconden sluiten de processen hun verbindingen: ververs de status hieronder tot de database Vrij is. Daarna kun je kopiëren of comprimeren. -> dit werkt alleen voor DATA,niet voo rep en niet voor users. Wil; je een migratie maken voor het weghalen van repository.mdb (nr 3) in databases.json?
+
+> lib-table .btn:hover .lnr:before {
+>     color: var(--text-inverse);
+> }
+
+> lib-table .btn:hover .lnr:before {
+>     color: var(--text-inverse);
+> } graag in cma platform wijzigen
+
+> backup van databases: de database  vrijgeven moet een knop in de bestaande lijst worden, bij users.mdb dus niet mogelijk en ik wil de bestaande 2 lijsten samenvoegen naar 1 lijst, want het staat ook lelijk
+
+> de Voor een backup, een herstel, een compact of het kopiëren van een .mdb-bestand mag niemand de database open hebben. Staat een database op In gebruik, dan zet Vrijgeven de site in onderhoud en laat IIS de werkprocessen herstarten (persistente verbindingen, DB_PERSISTENT=on). Ververs daarna de lijst tot de status Vrij is. De users-database gebruikt de CMA zelf en kan niet worden vrijgegeven.
+>
+>  en de knop eronder staan tegen de rand aan, graag marge geven
+
+> draaien er nu nog cypress tests? Ik wordt er weer uitgegooid, erg irritant dit,kun je je laatste wijzigingen bekijken op zoek naar mogelijke oorzaken van dit nieuwe probleem?
+
+> http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Ddb_consistency -> App\Library\DatabaseException in in C:\repos\adam\mijnrino_php\vendor\stenversonline\platform\src\helpers\Database.php on line 2312
+> Kan de invoertabel of -query tblXMLStore niet vinden. Controleer of deze bestaat en of de naam correct is gespeld.
+
+> kun je bij het llm management een prompt per soort opnemen? Ik wil daar met de llm kunnen chatten om te testen.
+
+> graag een mooie vormgeving met balonnetjes enzo
+
+> de aanbevolen llm modellen, wordt dat bijgewerkt? Dat is best tijdsgevoelig namelijk.
+
+> test-chbat; helemaal goed!
+
+> http://172.30.208.1:8090/cma/tools/tools_dbsummary.php -> kunnen we een beter alternatief voor de term Nullable verzinnen?
+
+> the db-summary-table db-sample-table, can we make that a lib-table as well
+
+> database backup en database beheer graag 1 link in het tools menu voor maken en database beheer noemen
+
+> als ik in http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dquery een tabel kies graag [tabel] en [table] vervangen door die naam. hetzelfde met velden; als [veld] nog niet is ingevuld die, anders veld2 anders verld3 enz..
+
+> http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dquery graag de tabs hier 100%
+
+> http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dcreate_indexes geeft weinig opties. Graag per index-suggestie een knop.
+
+> Let op: een index die al bestaat wordt overgeslagen. , dat is toch raar? Want waarom stel je m dan voor?
+
+> de lijst uit de performancelog is mooi, maar; je kunt er nix mee:
+>
+> De traagste site-specifieke formulieren/tabellen op déze site (laatste 5 dagen, ≥ 100 ms), gesorteerd op totale tijd. Kandidaten om te indexeren op hun filter-, sorteer- en FK-kolommen; bekijk de bijbehorende query in SQL uitvoeren.
+>
+> (de tabel met trage calls per formulier, endpoint en tabel, zoals getoond in de tool)
+
+> hoe kunnen we Tip: query-niveau logging (met exacte tabel + kolommen) is nog niet ingeschakeld in de DB-laag; deze lijst is afgeleid van API-metingen per formulier. regelen?
+
+> dew metingen staan nu los van de aanmaak van indexes, kan dat gecombineerd worden, dat je de impact ziet? En dan nog niet weghalen als de index is aangemaakt
+
+> CMA-standaard indexen en alle andere kopjes en teksten staan hier nu weer teveel naar rechts. en ik wil echt de performance metingen bij de aan te maken indexen hebben staan
+
+> Give http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dcreate_indexes a spinner on load, it takes too long
+
+> waarom staat export op n op http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dcreate_indexes
+
+> de tekst in de toolbar klopt niet Indexen aanmaken, een voor een of allemaal -> Indexen aanmaken om het systeem sneller te maken
+
+> Alle standaard-indexen aanmaken Indexen die er al zijn worden overgeslagen. -> als er niets te doen is de knop weghalen
+
+> de e-mail log is leeg, had je daar al naar gekeken?
+
+> de mail moet ook worden opgeslagen in de log op een test-omgeving
+
+> Sommige tools (de formulieren) tonen een titel in de cma-header (3Dcontentblocks, Marketingurl), anderen tools niet en tonen het in de header onder het tools menu. Dat is inconsistent. Wil je een voorstel maken om dat gelijk te trekken?
+
+> kan de sql processor de operators =< en => naar <= en >= omzetten?
+
+> A graag
+
+> report designer; ik weet wat er aan de hand is, als je de selectie van het rapport-type dialoog met Esc stopt of gewoon sluit worden de tabellen helemaal niet geladen, maar wat mij betreft laadt je die tabellen altijd al op de achtergrond, die hebben we toch nodig.
+
+> rapport-ontwerper; default waarde geavanceerd is gewenst, fijn dat het is opgelost.
+
+> Report designer, als ik in de sql 'select count(*) from tbllogins' intyp en dan naar de ontwerper ga is de sql weer leeg.
+
+> cma platform:  als er erg veel zoekvelden zijn (bij https://test-mijn.rino.nl/cma/form/opleidingen) alles uitklappen, kun je niet scrollen in het formulier met zoekvelden. Kunnen we het uitgebreide zoekformulier slimmer / compacter maken?
+
+> anders de velden naast elkaar? En boolean velden zijn nu een select met <alle> Ja en Nee. Dat kan toch ook een radiocontrolgroep worden, maar dan de minder hoge variant
+
+> de alle/ja/nee : kijk even in de storybook, volgens mij hebben we een fraaier control daarvoor. Het veld zoeken is een goed idee, maar dan bovenaan. en een search-field graag op 1 regel, 50% label en 50% veld
+
+> Onderhoudssscherm: Probeer het over een paar minuten opnieuw.
+>
+> Zodra de site weer online is, ziet u dat vanzelf.
+
+> dat is dubbelop. Graag alleen de tweede regel, maar zonder de bullet
+
+> daarna mag je m van onderhoud afhalen, ik denk dat een cypress test dat heeft gedaan, want die tekst zegt me niets
+
+> kunnen we in de CMA een poging doen externe databases te ondersteunen? DUs database.json de data te geven om zowel rapporten als SQL's naar de rt database te versturen?
+
+> .env is bijgewerkt
+
+> wil je databases.json via een applicatie specifieke migratie aanpassen met de regel: { "id": 7, "name": "rt", "title": "Eudonet (realtime)", "type": "postgresql", "readonly": true,
+>   "connectionString": "pgsql:host=[env:STB_DB_HOST];port=[env:STB_DB_PORT];dbname=[env:STB_DB_NAME];user=[env:STB_DB_USER];password=[env:STB_DB_PASSWORD];options='--search_path=[env:STB_DB_SCHEMA]'" } en dan een commit en push doen? vanaf de server heb ik wel toegang
+
+> graag alles comitten en pushen
+

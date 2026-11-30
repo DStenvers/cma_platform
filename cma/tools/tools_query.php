@@ -585,7 +585,12 @@ if (Str::trim($CustomSQL) != '' && Request::post('_execute', '') === '1') {
             }
             echo '<h3>Resultaat:</h3>';
             try {
-                $sqlStart = strtolower(substr($tempSQL, 0, 6));
+                // WITH ... SELECT (PostgreSQL, SQL Server) is een leesquery net als SELECT
+                $sqlStart = preg_match('/^\s*with\b/i', $tempSQL) === 1 ? 'select' : strtolower(substr($tempSQL, 0, 6));
+                // Een externe database die alleen gelezen mag worden ("readonly" in databases.json): niets anders dan SELECT
+                if ($sqlStart !== 'select' && \Cma\ConfigLoader::isReadOnly($iDatabase)) {
+                    throw new \RuntimeException('Deze database is alleen-lezen: alleen SELECT is toegestaan.');
+                }
                 switch ($sqlStart) {
                     case 'select':
                         // Force PDO to throw on errors

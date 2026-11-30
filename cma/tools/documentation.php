@@ -5317,6 +5317,24 @@ function render_doc_troubleshooting(): void
         </tbody>
     </table>
 
+    <h2>Externe database: PostgreSQL, alleen lezen</h2>
+    <p>Een database van een ander systeem (bijvoorbeeld het realtime-schema van Eudonet) kan als verbinding in <code>data/databases.json</code>, zodat de SQL-tool en de rapportontwerper er rechtstreeks naar vragen. Het is een gewone verbinding met <code>"type": "postgresql"</code> en <code>"readonly": true</code>; geheimen blijven in de <code>.env</code> via <code>[env:NAAM]</code>:</p>
+    <pre>{
+    "id": 7,
+    "name": "rt",
+    "title": "Eudonet (realtime)",
+    "type": "postgresql",
+    "readonly": true,
+    "connectionString": "pgsql:host=[env:STB_DB_HOST];port=[env:STB_DB_PORT];dbname=[env:STB_DB_NAME];user=[env:STB_DB_USER];password=[env:STB_DB_PASSWORD];options='--search_path=[env:STB_DB_SCHEMA]'"
+}</pre>
+    <ul>
+        <li><span class="cma-tool__strong">PHP</span>: de extensie <code>pdo_pgsql</code> moet aan staan (<code>extension=pdo_pgsql</code> in <code>php.ini</code>; <code>php_pdo_pgsql.dll</code> en <code>libpq.dll</code> staan bij het Windows-PHP).</li>
+        <li><span class="cma-tool__strong">Schema</span>: <code>search_path</code> in de DSN bepaalt welk schema de tabellenlijst toont (<code>information_schema</code> met <code>current_schema()</code>); een leesgebruiker ziet alleen wat hij mag lezen. Views hebben geen sleutels en geen relaties, dus de rapportontwerper toont ze zonder die.</li>
+        <li><span class="cma-tool__strong">SQL-tool</span>: de SQL gaat zoals getypt naar PostgreSQL (dus PostgreSQL-syntax). <code>WITH ... SELECT</code> geldt als leesquery. Bij <code>readonly</code> weigert de tool alles behalve SELECT; het account zelf hoort ook alleen leesrechten te hebben.</li>
+        <li><span class="cma-tool__strong">Rapportontwerper</span>: <code>SQL::processSQL()</code> schrijft de query in het PostgreSQL-dialect (identifiers tussen aanhalingstekens in kleine letters, <code>ILIKE</code>, ISO-datums).</li>
+        <li><span class="cma-tool__strong">Backup</span>: een <code>readonly</code>-verbinding staat niet in Database beheer; er is niets terug te zetten.</li>
+    </ul>
+
     <h2>Database-connecties (Access/ODBC)</h2>
     <table class="listtable">
         <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>

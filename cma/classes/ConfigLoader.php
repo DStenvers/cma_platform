@@ -405,6 +405,13 @@ class ConfigLoader
         return null;
     }
 
+    /** Is this database marked "readonly": true in databases.json (an external database the CMA may only read)? */
+    public static function isReadOnly($nameOrId): bool
+    {
+        $db = self::getDatabase($nameOrId);
+        return $db !== null && !empty($db['readonly']);
+    }
+
     /**
      * Get connection string for a database
      */

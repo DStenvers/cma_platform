@@ -75,6 +75,10 @@ foreach (['data', 'users', 'rep'] as $logical) {
 // Build database list for backup
 $foundDatabases = [];
 foreach ($databases as $db) {
+    // Een externe, alleen-lezen database (readonly in databases.json) is van een ander systeem: geen back-up of vrijgeven
+    if (!empty($db['readonly'])) {
+        continue;
+    }
     $type = strtolower($db['type'] ?? BackupService::detectDatabaseType($db));
     $connString = $db['connectionString'] ?? '';
     $name = $db['name'] ?? $db['title'] ?? 'unknown';

@@ -62,12 +62,16 @@
           },
           "type": {
             "type": "string",
-            "enum": ["access", "sqlite", "sqlserver", "mysql"],
+            "enum": ["access", "sqlite", "sqlserver", "mysql", "postgresql"],
             "description": "Database kind. Advisory metadata: the actual driver comes from the connectionString. Only 'sqlite' changes behaviour — it gates the SQLite repair tool into the tools menu."
           },
           "default": {
             "type": "boolean",
             "description": "Preselect this database in the CMA database selectors. At most one entry may set it."
+          },
+          "readonly": {
+            "type": "boolean",
+            "description": "An external database that the CMA may read but never change (for instance a realtime view of another system): the SQL tool refuses anything but SELECT, and the backup tool leaves it out."
           },
           "deprecated": {
             "type": "boolean",

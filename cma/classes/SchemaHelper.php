@@ -157,6 +157,14 @@ class SchemaHelper
                     if (!$includeHidden && substr((string) $name, 0, 1) === '_') continue;
                     $tables[] = ['name' => $name, 'type' => $row['TABLE_TYPE'] === 'VIEW' ? 'VIEW' : 'TABLE'];
                 }
+            } elseif ($dbType === 'postgresql') {
+                // Het schema van de verbinding (search_path in de DSN, bijvoorbeeld stb_view_rino_rt); een leesgebruiker ziet alleen wat hij mag zien
+                $stmt = $pdo->query("SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = current_schema() AND table_type IN ('BASE TABLE','VIEW') ORDER BY table_name");
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $name = $row['table_name'];
+                    if (!$includeHidden && substr((string) $name, 0, 1) === '_') continue;
+                    $tables[] = ['name' => $name, 'type' => $row['table_type'] === 'VIEW' ? 'VIEW' : 'TABLE'];
+                }
             } elseif ($dbType === 'sqlite') {
                 $stmt = $pdo->query("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY name");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
@@ -298,6 +306,29 @@ class SchemaHelper
                         'scale' => $row['NUMERIC_SCALE'] ?? null,
                         'nullable' => self::parseNullable($row['IS_NULLABLE'] ?? true),
                         'default' => $row['COLUMN_DEFAULT'] ?? null,
+                        'description' => ''
+                    ];
+                }
+            } elseif ($dbType === 'postgresql') {
+                $stmt = $pdo->prepare("SELECT column_name, ordinal_position, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable, column_default FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = ? ORDER BY ordinal_position");
+                $stmt->execute([$tableName]);
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $colName = $row['column_name'];
+                    if (!$includeHidden && substr((string) $colName, 0, 1) === '_') continue;
+                    $typeName = $row['data_type'] ?? '';
+                    $length = $row['character_maximum_length'] ?? null;
+                    $dataType = self::postgresTypeToAdoType($typeName);
+                    $columns[] = [
+                        'name' => $colName,
+                        'ordinal' => (int)($row['ordinal_position'] ?? 0),
+                        'dataType' => $dataType,
+                        'dataTypeName' => self::getFieldTypeName($dataType),
+                        'sqlTypeName' => $typeName . ($length ? "($length)" : ''),
+                        'length' => $length,
+                        'precision' => $row['numeric_precision'] ?? null,
+                        'scale' => $row['numeric_scale'] ?? null,
+                        'nullable' => self::parseNullable($row['is_nullable'] ?? true),
+                        'default' => $row['column_default'] ?? null,
                         'description' => ''
                     ];
                 }
@@ -453,6 +484,13 @@ class SchemaHelper
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
                     $keys[] = $row['COLUMN_NAME'];
                 }
+            } elseif ($dbType === 'postgresql') {
+                // Views (zoals het rt-schema) hebben geen sleutels: dan blijft de lijst leeg
+                $stmt = $pdo->prepare("SELECT kcu.column_name FROM information_schema.table_constraints tc JOIN information_schema.key_column_usage kcu ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema WHERE tc.constraint_type = 'PRIMARY KEY' AND tc.table_schema = current_schema() AND tc.table_name = ? ORDER BY kcu.ordinal_position");
+                $stmt->execute([$tableName]);
+                while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
+                    $keys[] = $row['column_name'];
+                }
             } elseif ($dbType === 'sqlite') {
                 $stmt = $pdo->query("PRAGMA table_info(" . $pdo->quote($tableName) . ")");
                 while ($row = $stmt->fetch(\PDO::FETCH_ASSOC)) {
@@ -584,6 +622,20 @@ class SchemaHelper
     /**
      * Map SQL Server type name to ADO type code
      */
+    /** PostgreSQL-type (information_schema.columns.data_type) naar ADO-type. Onbekende typen zijn tekst (200). */
+    private static function postgresTypeToAdoType(string $typeName): int
+    {
+        $map = [
+            'integer' => 3, 'bigint' => 20, 'smallint' => 2, 'boolean' => 11,
+            'numeric' => 14, 'decimal' => 14, 'money' => 6, 'real' => 4, 'double precision' => 5,
+            'character' => 129, 'character varying' => 200, 'text' => 201, 'citext' => 201, 'name' => 200,
+            'date' => 7, 'time without time zone' => 134, 'time with time zone' => 134,
+            'timestamp without time zone' => 135, 'timestamp with time zone' => 135,
+            'bytea' => 204, 'uuid' => 72, 'json' => 201, 'jsonb' => 201, 'xml' => 201,
+        ];
+        return $map[strtolower($typeName)] ?? 200;
+    }
+
     private static function sqlServerTypeToAdoType(string $typeName): int
     {
         $map = [
