@@ -129,7 +129,6 @@ class RecordService extends BaseFormService
             // Open connection
             CmaRepository::openConnectionById($formDef->getDatabaseId());
             global $conn;
-            $timing['connection'] = Database::getLastConnectionStatus();
 
             // Build SELECT list from form fields
             $selectFields = self::buildSelectFields($arrRep, $tableName, $formDef);

@@ -50,7 +50,7 @@ class TableService extends BaseFormService
             }
             $formDef = $formResult['formDef'];
             $arrRep = $formResult['arrRep'];
-            $rights = $formResult['rights'];
+            $rights = $formResult['accessLevel'];
 
             // Use FormDefinition getters
             $formName = $formDef->getFormName() ?? '';
@@ -289,7 +289,6 @@ class TableService extends BaseFormService
             }
 
             $timing['query'] = round((microtime(true) - $queryStart) * 1000, 1);
-            $timing['conn_status'] = Database::getLastConnectionStatus();
             $renderStart = microtime(true);
 
             // Build table HTML with inline editing support
@@ -508,7 +507,7 @@ class TableService extends BaseFormService
             }
             $formDef = $formResult['formDef'];
             $arrRep = $formResult['arrRep'];
-            $rights = $formResult['rights'];
+            $rights = $formResult['accessLevel'];
 
             $formName = $formDef->getFormName() ?? '';
             $idField = $formDef->getFormIdField() ?? 'ID';

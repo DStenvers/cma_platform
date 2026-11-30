@@ -137,7 +137,6 @@ class TreeService extends BaseFormService
             }
 
             $timing['query'] = round((microtime(true) - $queryStart) * 1000, 1);
-            $timing['conn_status'] = Database::getLastConnectionStatus();
             $renderStart = microtime(true);
 
             // Generate tree HTML using array and implode for performance
