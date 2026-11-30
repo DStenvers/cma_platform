@@ -1,6 +1,6 @@
 <?php
 /**
- * Migration 9.26.0: inloggen met een e-mailcode als de SSO down is (Cma\Services\LoginCodeService)
+ * Migration 9.28.0 (eerder als 9.26.0 geschreven, maar nooit in migrations.json geregistreerd, dus nooit uitgevoerd): inloggen met een e-mailcode als de SSO down is (Cma\Services\LoginCodeService)
  *
  * Voegt aan tblUsers toe: login_code_hash, login_code_verstuurd, login_code_gebruikt, login_code_fout.
  */

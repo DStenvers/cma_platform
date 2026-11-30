@@ -21,7 +21,7 @@ use Cma\SecurityHelper;
  *  - na MAX_FOUT foute pogingen is de code dood (anders is een 6-cijferige code te raden);
  *  - een nieuwe aanvraag vervangt de vorige en mag pas HERZEND_SEC seconden na de vorige;
  *  - de aanvraag geeft nooit prijs of het adres bestaat.
- * Kolommen: migratie 9.26.0. Alleen gebruikers met een e-mailadres in tblUsers.
+ * Kolommen: migratie 9.28.0. Alleen gebruikers met een e-mailadres in tblUsers.
  */
 class LoginCodeService
 {

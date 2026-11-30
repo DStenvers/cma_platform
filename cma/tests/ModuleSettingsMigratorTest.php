@@ -243,7 +243,7 @@ class ModuleSettingsMigratorTest extends TestCase
         $this->assertTrue(is_file(dirname(__DIR__) . '/' . $c['script']));
         $versies = array_column($reg['migrations'], 'version');
         $this->assertSame(count($versies), count(array_unique($versies)), 'elk versienummer één keer');
-        $this->assertSame('9.27.0', end($versies), 'de nieuwe migratie staat achteraan');
+        $this->assertTrue(array_search('9.27.0', $versies, true) > array_search('9.25.0', $versies, true), 'de nieuwe migratie staat na 9.25.0');
         // 9.25.0 maakt de tabel niet meer aan: een nieuwe installatie krijgt hem niet
         $oud = (string) file_get_contents(dirname(__DIR__) . '/migrations/9.25.0_create_tblcmamoduleparameters.php');
         $this->assertStringNotContainsString('CREATE TABLE', $oud);

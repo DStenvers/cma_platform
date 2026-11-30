@@ -96,10 +96,26 @@ class LoginCodeServiceTest extends TestCase
 
     public function testMigratieVoegtDeVierKolommenToe(): void
     {
-        $mig = $this->src('migrations/9.26.0_users_login_code.php');
+        $mig = $this->src('migrations/9.28.0_users_login_code.php');
         foreach (['login_code_hash', 'login_code_verstuurd', 'login_code_gebruikt', 'login_code_fout'] as $kolom) {
             $this->assertTrue(str_contains($mig, "'$kolom'"), $kolom);
         }
         $this->assertTrue(str_contains($mig, "'tblUsers'"));
+    }
+
+    public function testDeMigratieIsGeregistreerdEnAndersWordtZeNooitUitgevoerd(): void
+    {
+        $reg = json_decode((string) file_get_contents(dirname(__DIR__) . '/config/migrations.json'), true);
+        $scripts = [];
+        foreach ($reg['migrations'] as $m) {
+            foreach ($m['changes'] ?? [] as $c) {
+                $scripts[] = $c['script'] ?? '';
+            }
+        }
+        $this->assertTrue(in_array('migrations/9.28.0_users_login_code.php', $scripts, true), 'de migratie staat in cma/config/migrations.json: een script dat niet in het register staat wordt nooit uitgevoerd');
+        // elk migratiescript in de map staat in het register (op de historische uitzonderingen na, die geen versie meer nodig hebben)
+        foreach (glob(dirname(__DIR__) . '/migrations/9.2[0-9].*.php') ?: [] as $bestand) {
+            $this->assertTrue(in_array('migrations/' . basename($bestand), $scripts, true), basename($bestand) . ' staat in het register');
+        }
     }
 }

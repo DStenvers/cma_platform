@@ -1303,6 +1303,18 @@
                     "note": "Neemt de rijen van tblCMAModuleParameters (of de klassieke tblModuleParameters) eenmalig over in data/module_settings.json voor het scherm Module-instellingen. Overschrijft en verwijdert niets (de tabel blijft staan), een tweede run doet niets, mislukt het schrijven dan faalt de migratie met de reden."
                 }
             ]
+        },
+        {
+            "version": "9.28.0",
+            "description": "Inloggen met een e-mailcode: kolommen in tblUsers",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.28.0_users_login_code.php",
+                    "requires": ["users"],
+                    "note": "Voegt login_code_hash, login_code_verstuurd, login_code_gebruikt en login_code_fout toe aan tblUsers voor Cma\\Services\\LoginCodeService. Idempotent (bestaande kolommen worden overgeslagen). Stond als 9.26.0 in cma/migrations maar was niet geregistreerd, dus op sites die de code nooit liep ontbraken de kolommen."
+                }
+            ]
         }
     ]
 }
