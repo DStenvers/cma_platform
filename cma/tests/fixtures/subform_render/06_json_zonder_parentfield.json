@@ -1,0 +1,14 @@
+{
+    "result": {
+        "success": false,
+        "error": "Subformulier 'Bestellingen' heeft geen parentField geconfigureerd.",
+        "fixable": true,
+        "fixType": "missingParentField",
+        "parentFormName": "snapparent",
+        "subformIndex": 0,
+        "subformName": "Bestellingen",
+        "jsonFormName": "",
+        "candidateFields": []
+    },
+    "sql": []
+}

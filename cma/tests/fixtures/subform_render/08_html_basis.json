@@ -1,0 +1,25 @@
+{
+    "result": {
+        "success": true,
+        "html": "<lib-table><table class=\"listtable subform-table filtering sorttable\" id=\"subformTable_\" data-subform-id=\"\" data-json-form=\"\" data-name=\"Bestellingen\" cellspacing=\"0\" cellpadding=\"0\"><thead><tr class=\"listheader\"><th data-field=\"naam\" data-type=\"text\">naam</th><th data-field=\"bedrag\" data-type=\"text\">bedrag</th></tr></thead><tbody><tr class=\"listrow\" data-id=\"1\"><td data-field=\"naam\"><span class=\"row-menu-trigger\" data-id=\"1\">&#8942;</span>Bestelling &lt;b&gt;A&lt;/b&gt;</td><td data-field=\"bedrag\">12.50</td></tr></tbody></table></lib-table>",
+        "count": 1,
+        "subformId": "",
+        "subformName": "Bestellingen",
+        "subformNameSingular": "Bestelling",
+        "parentField": "fkKlant",
+        "fullWidth": false,
+        "canAdd": false,
+        "canEdit": false,
+        "canDelete": true,
+        "_debug": {
+            "sqlOriginal": "SELECT ID, naam, bedrag FROM tblOrders",
+            "sql": "SELECT TOP 500 ID, naam, bedrag FROM tblOrders WHERE tblOrders.fkKlant=5 ",
+            "parentId": 5,
+            "parentField": "fkKlant",
+            "subformIndex": 0
+        }
+    },
+    "sql": [
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 LIMIT 500"
+    ]
+}

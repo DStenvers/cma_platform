@@ -1,0 +1,41 @@
+{
+    "result": {
+        "success": true,
+        "html": "<lib-table><table class=\"listtable inline-editable filtering sorttable\" id=\"listTable\" data-form-id=\"77\" data-name=\"\" cellspacing=\"0\" cellpadding=\"0\"><thead><tr class=\"listheader\"><th data-field=\"naam\" data-type=\"text\" data-filter=\"N\">Naam</th><th data-field=\"plaats\" data-type=\"text\">Plaats</th></tr></thead><tbody><tr class=\"listrow\" data-id=\"1\"><td data-field=\"naam\" data-type=\"text\">Appel &lt;b&gt;&amp;&lt;/b&gt;</td><td data-field=\"plaats\" data-type=\"text\">Utrecht</td></tr><tr class=\"listrow active\" data-id=\"2\"><td data-field=\"naam\" data-type=\"text\">Peer</td><td data-field=\"plaats\" data-type=\"text\">Zwolle</td></tr><tr class=\"listrow\" data-id=\"3\"><td data-field=\"naam\" data-type=\"text\">O&apos;Brien</td><td data-field=\"plaats\" data-type=\"text\"></td></tr></tbody></table></lib-table>",
+        "count": 3,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "fields": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "textbox",
+                "required": false,
+                "readonly": false,
+                "maxLength": 50
+            },
+            {
+                "name": "plaats",
+                "caption": "Plaats",
+                "type": "textbox",
+                "required": false,
+                "readonly": false,
+                "maxLength": 50
+            }
+        ],
+        "permissions": {
+            "canAdd": false,
+            "canEdit": true,
+            "canCopy": false,
+            "canDelete": false
+        },
+        "afterPostUrl": "",
+        "comboOptions": [],
+        "hasMore": false,
+        "lastId": 3,
+        "pageSize": 500
+    },
+    "sql": [
+        "SELECT [ID], [naam], [plaats] FROM [tblProducts] ORDER BY [ID] ASC LIMIT 501"
+    ]
+}

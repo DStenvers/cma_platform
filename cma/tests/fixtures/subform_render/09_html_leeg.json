@@ -1,0 +1,25 @@
+{
+    "result": {
+        "success": true,
+        "html": "<div class=\"no-data\"><div class=\"no-data__inner\"><p class=\"no-data__text\">Geen gegevens</p><button type=\"button\" class=\"btn btn-primary no-data__add\" data-subform-add><span class=\"lnr lnr-file-add\"></span> Voeg bestelling toe</button></div></div>",
+        "count": 0,
+        "subformId": "",
+        "subformName": "Bestellingen",
+        "subformNameSingular": "Bestelling",
+        "parentField": "fkKlant",
+        "fullWidth": false,
+        "canAdd": false,
+        "canEdit": false,
+        "canDelete": true,
+        "_debug": {
+            "sqlOriginal": "SELECT ID, naam, bedrag FROM tblOrders",
+            "sql": "SELECT TOP 500 ID, naam, bedrag FROM tblOrders WHERE tblOrders.fkKlant=5 ",
+            "parentId": 5,
+            "parentField": "fkKlant",
+            "subformIndex": 0
+        }
+    },
+    "sql": [
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 LIMIT 500"
+    ]
+}

@@ -1,0 +1,20 @@
+{
+    "result": {
+        "success": true,
+        "rows": [],
+        "columns": [],
+        "totalCount": 0,
+        "hasMore": false,
+        "lastId": null,
+        "subformId": "",
+        "subformName": "Bestellingen",
+        "subformNameSingular": "Bestelling",
+        "parentField": "fkKlant",
+        "fullWidth": false,
+        "canAdd": false
+    },
+    "sql": [
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 LIMIT 1",
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 ORDER BY [ID] ASC LIMIT 501"
+    ]
+}

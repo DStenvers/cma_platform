@@ -1,0 +1,41 @@
+{
+    "result": {
+        "success": true,
+        "html": "<div class=\"no-data\">Geen gegevens om weer te geven</div>",
+        "count": 0,
+        "displayMode": 2,
+        "hasGrouping": false,
+        "fields": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "textbox",
+                "required": false,
+                "readonly": false,
+                "maxLength": 50
+            },
+            {
+                "name": "plaats",
+                "caption": "Plaats",
+                "type": "textbox",
+                "required": false,
+                "readonly": false,
+                "maxLength": 50
+            }
+        ],
+        "permissions": {
+            "canAdd": false,
+            "canEdit": true,
+            "canCopy": false,
+            "canDelete": false
+        },
+        "afterPostUrl": "",
+        "comboOptions": [],
+        "hasMore": false,
+        "lastId": null,
+        "pageSize": 500
+    },
+    "sql": [
+        "SELECT [ID], [naam], [plaats] FROM [tblProducts] ORDER BY [ID] ASC LIMIT 501"
+    ]
+}

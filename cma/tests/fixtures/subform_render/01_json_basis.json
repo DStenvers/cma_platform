@@ -1,0 +1,53 @@
+{
+    "result": {
+        "success": true,
+        "rows": [
+            {
+                "naam": "Bestelling <b>A</b>",
+                "bedrag": "12.50",
+                "_id": 1
+            },
+            {
+                "naam": "Bestelling B",
+                "bedrag": "3",
+                "_id": 2
+            },
+            {
+                "naam": "O'Brien",
+                "bedrag": null,
+                "_id": 3
+            }
+        ],
+        "columns": [
+            {
+                "name": "naam",
+                "caption": "Naam",
+                "type": "text",
+                "sortable": true,
+                "filterable": true,
+                "resizable": true
+            },
+            {
+                "name": "bedrag",
+                "caption": "Bedrag",
+                "type": "text",
+                "sortable": true,
+                "filterable": true,
+                "resizable": true
+            }
+        ],
+        "totalCount": 3,
+        "hasMore": false,
+        "lastId": 3,
+        "subformId": "",
+        "subformName": "Bestellingen",
+        "subformNameSingular": "Bestelling",
+        "parentField": "fkKlant",
+        "fullWidth": false,
+        "canAdd": false
+    },
+    "sql": [
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 LIMIT 1",
+        "SELECT [ID], [naam], [bedrag] FROM [tblOrders] WHERE [tblOrders].[fkKlant] = 5 ORDER BY [ID] ASC LIMIT 501"
+    ]
+}

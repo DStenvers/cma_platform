@@ -1,0 +1,11 @@
+{
+    "result": {
+        "success": true,
+        "html": "<div class=\"filter-required-table\">Selecteer een plaats</div>",
+        "count": 0,
+        "filterMode": 3,
+        "filterFieldName": "plaats",
+        "requiresFilter": true
+    },
+    "sql": []
+}
