@@ -56,6 +56,31 @@ $sActiveRepository = 'rep';
 * Lib Xmlencode
 *
 */
+/**
+ * The module settings that go into the XML of a page, column-major like Cache::retrieve(): [names[], values[]].
+ *
+ * They are edited in the CMA (tool "Module-instellingen") and live in data/module_settings.json (Cma\Services\ModuleParameters). A site that has
+ * not taken them over yet (migration 9.27.0) still has them in the classic table tblModuleParameters: that is read when the file has nothing for
+ * this module, so a page never loses its settings during the switch.
+ *
+ * @return array|null null when neither has settings
+ */
+function lib_XMLModuleParams(string $moduleName, string $cacheId)
+{
+    $autoload = rtrim((string) \App\Library\Bootstrap::getRootDir(), '/\\') . '/cma/autoload.php';
+    if (!class_exists('\\Cma\\Services\\ModuleParameters', false) && is_file($autoload)) {
+        require_once $autoload;
+    }
+    if (class_exists('\\Cma\\Services\\ModuleParameters')) {
+        $all = \Cma\Services\ModuleParameters::all($moduleName);
+        if ($all !== []) {
+            return [array_keys($all), array_values($all)];
+        }
+    }
+    $sqlParams = 'SELECT Name, Waarde FROM tblModuleParameters WHERE ModuleNaam=' . SQL::postString($moduleName);
+    return Cache::retrieve($cacheId, 'data', $sqlParams);
+}
+
 function lib_XMLEncode($sValue)
 {
     $sRetval = Str::trim($sValue . '');
@@ -800,10 +825,10 @@ function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate)
                     }
                 if (Arr::isArray($libArrXMLStore)) {
                     if (($libArrXMLStore[STORE_PARAM] ?? false) == true && Application::get('cma_show_module_settings', '')) {
-                        $sqlParams = 'SELECT Name, Waarde FROM tblModuleParameters WHERE ModuleNaam=' . SQL::postString($libArrXMLStore[STORE_MODULE_NAME] ?? '');
-                        $libArrXMLStoreParams = Cache::retrieve($cache_xmlstore_ident . '_params_' . ($libArrXMLStore[STORE_MODULE] ?? 0), 'data', $sqlParams);
+                        $libArrXMLStoreParams = lib_XMLModuleParams((string) ($libArrXMLStore[STORE_MODULE_NAME] ?? ''), $cache_xmlstore_ident . '_params_' . ($libArrXMLStore[STORE_MODULE] ?? 0));
                         if (Arr::isArray($libArrXMLStoreParams)) {
-                            for ($t = 0; $t <= (count($libArrXMLStoreParams) - 1); $t++) {
+                            // column-major: [0] are the names, [1] the values (one entry per setting; the old loop stopped after two)
+                            for ($t = 0; $t <= (count($libArrXMLStoreParams[0] ?? []) - 1); $t++) {
                                 $elementName = strtoupper(str_replace(' ', '', $libArrXMLStoreParams[0][$t] ?? ''));
                                 if ($elementName != '') {
                                     $objXMLRootField = $libObjXMLDOM->createElement($elementName);

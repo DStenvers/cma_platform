@@ -204,7 +204,7 @@ class ModuleSettingsTest extends TestCase
     public function testDeCatalogusToontModuleInstellingenEnNietMeerModuleParameters(): void
     {
         $catalogus = (string) file_get_contents(dirname(__DIR__) . '/tools_catalog.inc');
-        $this->assertStringContainsString("'label' => 'Module-instellingen', 'href' => 'form.php?form=modulesettings'", $catalogus);
+        $this->assertStringContainsString("'label' => 'Module-instellingen', 'badge' => 'A', 'href' => 'form.php?form=modulesettings'", $catalogus);
         $this->assertStringNotContainsString('Module-parameters', $catalogus);
         $tools = (string) file_get_contents(dirname(__DIR__) . '/tools.php');
         $this->assertStringContainsString("'modulesettings' => 'modulesettings'", $tools);

@@ -893,6 +893,15 @@ class SecurityHelper
      * @param bool $debug Enable debug output
      * @return int Access level
      */
+    /** Forms that only an administrator may use: the group rights of a user never give access to them. */
+    public const ADMIN_ONLY_FORMS = ['modulesettings'];
+
+    /** Is this a form only an administrator may open (ADMIN_ONLY_FORMS)? Case does not matter. */
+    public static function isAdminOnlyForm(string $formName): bool
+    {
+        return in_array(strtolower(trim($formName)), self::ADMIN_ONLY_FORMS, true);
+    }
+
     public static function checkFormRightsByName(int $userId, string $formName, bool $debug = false): int
     {
         // Check in-request cache first (skip if debug mode)
@@ -913,6 +922,12 @@ class SecurityHelper
             $accessType = self::ACCESS_FULL_BEHEER;
             if ($debug) {
                 $debugInfo[] = "User is ADMIN => FULL_BEHEER (40)";
+            }
+        } elseif (self::isAdminOnlyForm($formName)) {
+            // Forms only an administrator may open: group rights do not apply, whatever they say
+            $accessType = self::ACCESS_NONE;
+            if ($debug) {
+                $debugInfo[] = "Form is admin-only and the user is not an admin => NONE (0)";
             }
         } elseif (self::isLoggedIn()) {
             // Get form ID and check if this is a subform
