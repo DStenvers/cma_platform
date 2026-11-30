@@ -703,7 +703,7 @@ class ConfigFormService
 
             // Generate HTML table for consistent rendering
             $tableId = 'subformTable_' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $subformName);
-            $html = '<lib-table><table class="listtable subform-table filtering sorttable" id="' . htmlspecialchars($tableId) . '" data-subform-id="' . htmlspecialchars($subformName) . '" data-json-form="' . htmlspecialchars($subformName) . '" data-name="' . htmlspecialchars($subformName) . '" cellspacing="0" cellpadding="0">';
+            $html = '<lib-table><table class="listtable subform-table filtering sorttable" id="' . htmlspecialchars((string) $tableId) . '" data-subform-id="' . htmlspecialchars((string) $subformName) . '" data-json-form="' . htmlspecialchars((string) $subformName) . '" data-name="' . htmlspecialchars((string) $subformName) . '" cellspacing="0" cellpadding="0">';
 
             // Header row
             $html .= '<thead><tr class="listheader">';
@@ -712,7 +712,7 @@ class ConfigFormService
                 $caption = $info['caption'] ?? $col;
                 $type = $info['type'] ?? 'textbox';
                 $dataType = ($type === 'checkbox') ? 'boolean' : 'text';
-                $html .= '<th data-field="' . htmlspecialchars($col) . '" data-type="' . $dataType . '">' . htmlspecialchars($caption) . '</th>';
+                $html .= '<th data-field="' . htmlspecialchars((string) $col) . '" data-type="' . $dataType . '">' . htmlspecialchars((string) $caption) . '</th>';
             }
             $html .= '</tr></thead>';
 
@@ -720,10 +720,10 @@ class ConfigFormService
             $html .= '<tbody>';
             foreach ($items as $item) {
                 $recordId = $item['id'] ?? '';
-                $html .= '<tr class="listrow" data-id="' . htmlspecialchars($recordId) . '">';
+                $html .= '<tr class="listrow" data-id="' . htmlspecialchars((string) $recordId) . '">';
 
                 // Menu trigger goes inside the first data cell
-                $menuTrigger = '<span class="row-menu-trigger" data-id="' . htmlspecialchars($recordId) . '">&#8942;</span>';
+                $menuTrigger = '<span class="row-menu-trigger" data-id="' . htmlspecialchars((string) $recordId) . '">&#8942;</span>';
                 $isFirstCol = true;
 
                 foreach ($columns as $col) {
@@ -737,15 +737,15 @@ class ConfigFormService
                     if ($type === 'checkbox') {
                         $boolVal = $value === true || $value === 'true' || $value === 1 || $value === '1';
                         // Render as lib-switch for interactive toggle
-                        $switchHtml = '<lib-switch data-field="' . htmlspecialchars($col) . '"' .
+                        $switchHtml = '<lib-switch data-field="' . htmlspecialchars((string) $col) . '"' .
                             ($boolVal ? ' checked' : '') . '></lib-switch>';
-                        $html .= '<td data-field="' . htmlspecialchars($col) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '">' . $prefix . $switchHtml . '</td>';
+                        $html .= '<td data-field="' . htmlspecialchars((string) $col) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '">' . $prefix . $switchHtml . '</td>';
                     } else {
                         $displayValue = is_string($value) ? $value : strval($value);
                         if (strlen($displayValue) > 50) {
                             $displayValue = substr($displayValue, 0, 47) . '...';
                         }
-                        $html .= '<td data-field="' . htmlspecialchars($col) . '">' . $prefix . htmlspecialchars($displayValue) . '</td>';
+                        $html .= '<td data-field="' . htmlspecialchars((string) $col) . '">' . $prefix . htmlspecialchars((string) $displayValue) . '</td>';
                     }
                 }
                 $html .= '</tr>';
@@ -760,7 +760,7 @@ class ConfigFormService
                       . '<p class="no-data__text">Geen gegevens</p>'
                       . ($canAdd
                           ? '<button type="button" class="btn btn-primary no-data__add" data-subform-add>'
-                            . '<span class="lnr lnr-file-add"></span> Voeg ' . htmlspecialchars($emptySingular) . ' toe</button>'
+                            . '<span class="lnr lnr-file-add"></span> Voeg ' . htmlspecialchars((string) $emptySingular) . ' toe</button>'
                           : '')
                       . '</div></div>';
             }
