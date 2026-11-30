@@ -836,7 +836,7 @@ describe('Users Form CRUD Operations', () => {
                 }
 
                 // Cancel editing
-                cy.get('.btn-cancel-inline, [data-action="cancel"]').click({ force: true });
+                cy.get('.btn-cancel-inline, [data-action="cancel"]').filter(':visible').first().click({ force: true });
             });
         });
     });

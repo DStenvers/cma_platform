@@ -69,8 +69,9 @@ Cypress.Commands.add('openFormTree', (formName) => {
 Cypress.Commands.add('openRecord', (formName, recordId) => {
     // Clear cache first to ensure we're not testing stale cached forms
     cy.clearCache();
-    // Use query string format with formID parameter
-    cy.visit(`/form.php?form=${formName}&formID=${recordId}`);
+    // Use query string format with formID parameter. view=tree: bij een geopend record komt de weergave uit een cookie (tabel = detailpaneel
+    // verborgen); de boomweergave toont het detailpaneel altijd.
+    cy.visit(`/form.php?form=${formName}&view=tree&formID=${recordId}`);
     cy.waitForContent();
     // Wait for sidepanel to open with detail content
     cy.get('.lib_sidepanel_container, [data-cy="detail-view"], .detail-content, .form-layout', { timeout: 10000 }).should('be.visible');

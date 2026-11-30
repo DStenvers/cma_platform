@@ -54,7 +54,8 @@ describe('Notifications and Messages', () => {
         });
 
         it('should trigger save on button click', () => {
-            cy.get('[data-action="save"]', { timeout: 10000 }).first().click();
+            // Opslaan staat gedempt (pointer-events: none) zolang er niets is gewijzigd: geforceerd klikken
+            cy.get('[data-action="save"]', { timeout: 10000 }).first().click({ force: true });
             cy.wait(1000);
             // After save, should still be on form
             cy.get('.detail-panel').should('be.visible');

@@ -759,7 +759,8 @@ describe('Report Designer', () => {
             cy.clickNextStep(); // Step 3
             cy.clickNextStep(); // Step 4
             cy.clickNextStep(); // Step 5
-            cy.clickNextStep(); // Step 6 (last)
+            cy.clickNextStep(); // Step 6 (Bewaar)
+            cy.clickNextStep(); // Step 7 (Start): de wizard heeft 7 stappen (updateStepNavigation: maxIndex 6)
             // Next button should be hidden on last step
             cy.get('#btnNextStep').should('not.be.visible');
         });

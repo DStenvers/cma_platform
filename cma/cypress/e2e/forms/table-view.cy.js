@@ -275,7 +275,7 @@ describe('Table View', () => {
             cy.openFormTable('users');
 
             // Verify header th has the expected padding from CSS:
-            // .listtable thead th { padding-left: 8px; padding-top: 2px; padding-bottom: 0; }
+            // .listtable thead th { padding-left: 8px; padding-top: 0; padding-bottom: 0; } (lib-table.css; de kopinhoud staat 3px lager via .clicker)
             cy.get('.listtable thead th:not(.col-menu)')
                 .first()
                 .should('be.visible')
@@ -283,7 +283,7 @@ describe('Table View', () => {
                     const paddingLeft = parseInt($th.css('padding-left'));
                     const paddingTop = parseInt($th.css('padding-top'));
                     expect(paddingLeft).to.eq(8);
-                    expect(paddingTop).to.eq(2);
+                    expect(paddingTop).to.eq(0);
                 });
         });
 
