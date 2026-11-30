@@ -364,6 +364,25 @@ class FormDataProvider
     }
 
     /**
+     * De gegevens en de nieuw-vlag voor het opslaan van een record van een JSON-configformulier.
+     *
+     * Een bestaand record krijgt zijn record-ID als id. Bij een NIEUW record (geen record-ID) blijft het id staan dat de gebruiker in het
+     * formulier typte: sommige formulieren (contentblocks) hebben een id dat de gebruiker zelf kiest. Het werd eerder altijd overschreven met
+     * het record-ID (null bij nieuw), waardoor zo'n record niet kon worden aangemaakt ("ID is verplicht voor dit formulier").
+     *
+     * @param string|int|null $recordId
+     * @return array{0:array,1:bool} [data, isNew]
+     */
+    public static function configRecordData(array $data, $recordId): array
+    {
+        $isNew = $recordId === null || $recordId === '';
+        if (!$isNew) {
+            $data['id'] = $recordId;
+        }
+        return [$data, $isNew];
+    }
+
+    /**
      * Save record for a JSON-defined form
      *
      * @param string $formName Form name
@@ -392,9 +411,8 @@ class FormDataProvider
                 if (!SecurityHelper::isAdmin()) {
                     return self::error('Geen toegang tot dit formulier');
                 }
-                $data['id'] = $recordId;
-                $isNew = $recordId === null || $recordId === '';
-                $result = ConfigFormService::saveRecord($formName, $data);
+                [$data, $isNew] = self::configRecordData($data, $recordId);
+                $result = ConfigFormService::saveRecord($formName, $data, $isNew);
                 if ($result['success']) {
                     $result['isNew'] = $isNew;
                     // Log to CMA Monitoring with changelog

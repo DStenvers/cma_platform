@@ -318,7 +318,12 @@ class ConfigFormService
      * @param array $data Record data
      * @return array Result with 'success' and 'id' keys
      */
-    public static function saveRecord(string $formName, array $data): array
+    /**
+     * @param bool|null $newRecord true = de aanroeper weet dat dit een NIEUW record is (geen record-ID meegestuurd). Zonder die vlag leidt de service
+     *        het af uit het id-veld in $data; dat is dubbelzinnig bij een formulier waarvan het id door de gebruiker wordt getypt (contentblocks:
+     *        "C47"): een getypt id lijkt dan op een bestaand record en het opslaan eindigt in "Record niet gevonden".
+     */
+    public static function saveRecord(string $formName, array $data, ?bool $newRecord = null): array
     {
         \Cma\Services\Logger::debug("ConfigFormService::saveRecord", [
             'formName' => $formName,
@@ -374,7 +379,7 @@ class ConfigFormService
                 $parentItems = $config[$parentKey] ?? [];
 
                 $id = $data[$idField] ?? '';
-                $isNew = empty($id) || $id === 'new';
+                $isNew = $newRecord === true || empty($id) || $id === 'new';
 
                 // For readOnly ID fields, check if record actually exists
                 // If ID is provided but doesn't exist, treat as new record
@@ -498,7 +503,7 @@ class ConfigFormService
             // Simple path - direct array access
             $items = $config[$configArrayKey] ?? [];
             $id = $data[$idField] ?? '';
-            $isNew = empty($id) || $id === 'new';
+            $isNew = $newRecord === true || empty($id) || $id === 'new';
 
             // For readOnly ID fields, check if record actually exists
             // If ID is provided but doesn't exist, treat as new record

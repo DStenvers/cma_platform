@@ -843,8 +843,9 @@ try {
 
         case 'save':
             addDebug('case:save');
-            // Save form data
-            $recordId = Request::post('ID', '');
+            // Save form data. Het record-ID is exact 'ID' (dat stuurt het formulier mee bij een bestaand record). Request::post() zoekt
+            // hoofdletterongevoelig (ASP-gewoonte) en zou bij contentblocks het getypte veld 'id' voor het record-ID aanzien.
+            $recordId = $_POST['ID'] ?? '';
             addDebug("recordId=$recordId");
 
             // Always log save requests for debugging switch toggle issues
@@ -901,6 +902,15 @@ try {
                     $arrayFields[$key] = count($value) . ' items';
                 }
                 $data[$key] = $value;
+            }
+
+            // Bij een JSON-configformulier is 'id' een gewoon veld (contentblocks: het id dat de gebruiker zelf kiest, bv. "C47"). De lus hierboven
+            // slaat 'id'/'ID' over als intern veld; zonder dit ging het getypte id van een nieuw record verloren ("ID is verplicht voor dit formulier").
+            if (isset($_POST['id']) && !isset($data['id'])) {
+                $configForm = JsonFormLoader::loadRaw($jsonFormName);
+                if (is_array($configForm) && ($configForm['database'] ?? '') === 'json') {
+                    $data['id'] = $_POST['id'];
+                }
             }
 
             // Log array fields if any found
