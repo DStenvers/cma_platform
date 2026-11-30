@@ -28,7 +28,7 @@ class ModuleParameters
     {
         $all = self::all($module);
         foreach ($all as $key => $value) {
-            if (strcasecmp($key, $name) === 0) {
+            if (strcasecmp((string) $key, $name) === 0) {
                 return $value;
             }
         }

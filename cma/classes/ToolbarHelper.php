@@ -383,7 +383,7 @@ class ToolbarHelper
             self::separator();
             $prevParam = '';
             foreach (Request::queryAll() as $key => $param) {
-                if (strtolower($key) !== strtolower(CONST_STRSORTPARAM ?? '')) {
+                if (strtolower((string) $key) !== strtolower(CONST_STRSORTPARAM ?? '')) {
                     $prevParam .= $key . '=' . Request::query($key, '') . '&';
                 }
             }

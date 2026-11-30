@@ -1107,7 +1107,7 @@ class ConfigFormService
     private static function unflattenFromForm(array $original, array $formData): array
     {
         foreach ($formData as $key => $value) {
-            if (strpos($key, '.') !== false) {
+            if (strpos((string) $key, '.') !== false) {
                 $parts = explode('.', $key);
                 $ref = &$original;
                 foreach ($parts as $i => $part) {

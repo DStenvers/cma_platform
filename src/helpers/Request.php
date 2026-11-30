@@ -116,7 +116,7 @@ class Request
 
         // Try case-insensitive match
         foreach ($_GET as $getKey => $value) {
-            if (strcasecmp($getKey, $key) === 0) {
+            if (strcasecmp((string) $getKey, $key) === 0) {
                 return $value;
             }
         }
@@ -142,7 +142,7 @@ class Request
 
         // Try case-insensitive match
         foreach ($_POST as $postKey => $value) {
-            if (strcasecmp($postKey, $key) === 0) {
+            if (strcasecmp((string) $postKey, $key) === 0) {
                 return $value;
             }
         }

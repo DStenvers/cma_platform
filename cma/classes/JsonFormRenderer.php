@@ -642,7 +642,7 @@ class JsonFormRenderer
         foreach ($reportsByModule as $moduleName => $reports) {
             $html .= '<div class="checklist-group">';
             // Capitalize first letter only
-            $displayName = ucfirst(strtolower($moduleName));
+            $displayName = ucfirst(strtolower((string) $moduleName));
             $html .= '<div class="checklist-group-header">' . Server::htmlEncode($displayName) . '</div>';
 
             foreach ($reports as $report) {

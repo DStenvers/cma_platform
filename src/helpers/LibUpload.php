@@ -186,7 +186,7 @@ class LibUpload
             return $this->$name;
         }
         foreach (get_object_vars($this) as $prop => $_) {
-            if (strcasecmp($prop, $name) === 0) {
+            if (strcasecmp((string) $prop, $name) === 0) {
                 return $this->$prop;
             }
         }

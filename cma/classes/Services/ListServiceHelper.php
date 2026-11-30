@@ -212,7 +212,7 @@ class ListServiceHelper
                 continue;
             }
 
-            $fieldType = $fieldTypes[strtolower($columnName)] ?? null;
+            $fieldType = $fieldTypes[strtolower((string) $columnName)] ?? null;
 
             // Skip filters for columns not defined in the form fields
             // This prevents SQL errors when a filter references a column that doesn't exist in the table
