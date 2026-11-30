@@ -31,11 +31,11 @@ class TableService extends BaseFormService
      * @param array $options Options: search, filters, maxColumns, limit, lastId
      * @return array ['success' => bool, 'html' => string, 'count' => int, 'fields' => array, 'hasMore' => bool, 'lastId' => mixed]
      */
-    public static function getTableHtml(int|string $formId, ?int $activeId = null, array $options = []): array
+    public function getTableHtml(int|string $formId, ?int $activeId = null, array $options = []): array
     {
         // If string (JSON form name), delegate to JSON form handler
         if (is_string($formId)) {
-            return JsonFormService::getTableHtml($formId, $activeId, $options);
+            return JsonFormService::forSite($this->context)->getTableHtml($formId, $activeId, $options);
         }
 
         $startTime = microtime(true);
@@ -44,7 +44,7 @@ class TableService extends BaseFormService
 
         try {
             // Use consolidated helper - checks access and loads form in one call
-            $formResult = self::requireForm($formId);
+            $formResult = $this->requireForm($formId);
             if (isset($formResult['error'])) {
                 return $formResult;
             }
@@ -137,7 +137,7 @@ class TableService extends BaseFormService
             // Build columns from form definition fields
             $selectedColumns = $options['columns'] ?? null;
             if ($selectedColumns === null) {
-                $selectedColumns = self::getColumnPreferences($formId);
+                $selectedColumns = $this->getColumnPreferences($formId);
             }
 
             // Only the default columns (no saved choice) are capped: LIST_DEFAULT_COLUMNS.
@@ -305,7 +305,7 @@ class TableService extends BaseFormService
                 foreach ($columns as $col) {
                     $caption = $fieldCaptions[$col] ?? $col;
                     $controlType = $fieldTypes[$col] ?? 0;
-                    $dataType = self::getColumnDataType($controlType, $allColumns[$col]['index'] ?? null, $arrRep);
+                    $dataType = $this->getColumnDataType($controlType, $allColumns[$col]['index'] ?? null, $arrRep);
                     $filterAttr = $isFirstCol ? ' data-filter="N"' : '';
                     // De lijst komt binnen op het id-veld (zie de ORDER BY hierboven, waar
                     // ook de keyset-paginering op meelift). Zonder deze aanwijzing laat de
@@ -357,11 +357,11 @@ class TableService extends BaseFormService
             // Batch load combo options
             $comboOptions = [];
             if (!empty($fkValues)) {
-                $comboOptions = OptionsService::getComboOptionsForFields($formId, array_keys($fkValues), $arrRep);
+                $comboOptions = OptionsService::forSite($this->context)->getComboOptionsForFields($formId, array_keys($fkValues), $arrRep);
 
                 // Fetch missing IDs directly from source tables
                 foreach ($fkValues as $fieldName => $ids) {
-                    $comboOptions = self::fetchMissingComboIds($fieldName, $ids, $comboOptions, $arrRep, $conn);
+                    $comboOptions = $this->fetchMissingComboIds($fieldName, $ids, $comboOptions, $arrRep, $conn);
                 }
             }
 
@@ -404,7 +404,7 @@ class TableService extends BaseFormService
                 foreach ($columns as $col) {
                     $value = $rowLower[strtolower($col)] ?? '';
                     $controlType = $fieldTypes[$col] ?? 0;
-                    $html .= self::renderTableCell($col, $value, $controlType, $comboColumns, $fkLookup, $rights);
+                    $html .= $this->renderTableCell($col, $value, $controlType, $comboColumns, $fkLookup, $rights);
                 }
 
                 $html .= '</tr>';
@@ -417,7 +417,7 @@ class TableService extends BaseFormService
             }
 
             if ($count === 0 && !$isLoadMore) {
-                $filterDesc = self::buildFilterDescription($search, $filters, $allColumns, $fieldCaptions, $comboOptions);
+                $filterDesc = $this->buildFilterDescription($search, $filters, $allColumns, $fieldCaptions, $comboOptions);
                 $html = '<div class="no-data">Geen gegevens om weer te geven' . $filterDesc . '</div>';
             }
 
@@ -487,7 +487,7 @@ class TableService extends BaseFormService
             return $result;
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('getTableHtml', ['error' => $e->getMessage()]);
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -498,10 +498,10 @@ class TableService extends BaseFormService
      * @param array $options Options: search, filters, lastId, limit, columns, sortColumn, sortDir
      * @return array ['success' => bool, 'rows' => array, 'columns' => array, 'hasMore' => bool, 'lastId' => mixed]
      */
-    public static function getTableJson(int $formId, array $options = []): array
+    public function getTableJson(int $formId, array $options = []): array
     {
         try {
-            $formResult = self::requireForm($formId);
+            $formResult = $this->requireForm($formId);
             if (isset($formResult['error'])) {
                 return $formResult;
             }
@@ -570,7 +570,7 @@ class TableService extends BaseFormService
             // Build columns from form definition
             $selectedColumns = $options['columns'] ?? null;
             if ($selectedColumns === null) {
-                $selectedColumns = self::getColumnPreferences($formId);
+                $selectedColumns = $this->getColumnPreferences($formId);
             }
 
             // Only the default columns (no saved choice) are capped: LIST_DEFAULT_COLUMNS.
@@ -768,7 +768,7 @@ class TableService extends BaseFormService
             // Batch load combo options
             $comboLookups = [];
             if (!empty($fkValues)) {
-                $comboOptions = OptionsService::getComboOptionsForFields($formId, array_keys($fkValues), $arrRep);
+                $comboOptions = OptionsService::forSite($this->context)->getComboOptionsForFields($formId, array_keys($fkValues), $arrRep);
 
                 foreach ($comboOptions as $fieldName => $options) {
                     $comboLookups[$fieldName] = [];
@@ -808,7 +808,7 @@ class TableService extends BaseFormService
                 'canDelete' => $formDef->hasMenuDelete() && $rights >= SecurityHelper::ACCESS_FULL,
             ];
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -818,9 +818,9 @@ class TableService extends BaseFormService
      * @param int|string $formId Form ID or JSON form name
      * @return array Selected column names, empty if using defaults
      */
-    public static function getColumnPreferences(int|string $formId): array
+    public function getColumnPreferences(int|string $formId): array
     {
-        $cookieValue = Cookie::get(self::columnCookieName($formId), '');
+        $cookieValue = Cookie::get($this->columnCookieName($formId), '');
 
         // Preferences saved before the name was lowercased (callers pass the JSON
         // form name with whatever casing they have, so 'Opleidingen' and
@@ -846,7 +846,7 @@ class TableService extends BaseFormService
      * @param int|string $formId Form ID or JSON form name
      * @return string
      */
-    private static function columnCookieName(int|string $formId): string
+    private function columnCookieName(int|string $formId): string
     {
         return 'cma_cols_' . strtolower((string)$formId);
     }
@@ -858,12 +858,12 @@ class TableService extends BaseFormService
      * @param array $columns Column names to save
      * @return bool Success
      */
-    public static function saveColumnPreferences(int|string $formId, array $columns): bool
+    public function saveColumnPreferences(int|string $formId, array $columns): bool
     {
         $cookieValue = implode(',', $columns);
 
         // Save for 1 year
-        Cookie::set(self::columnCookieName($formId), $cookieValue, (int) \App\Library\Settings::get('preference_cookie_days') * 24 * 60 * 60);
+        Cookie::set($this->columnCookieName($formId), $cookieValue, (int) \App\Library\Settings::get('preference_cookie_days') * 24 * 60 * 60);
 
         // Drop a mixed-case leftover so it can't shadow the lowercase one later
         if ((string)$formId !== strtolower((string)$formId)) {
@@ -878,10 +878,10 @@ class TableService extends BaseFormService
      * @param int $formId Form ID
      * @return array ['success' => bool, 'columns' => array, 'selected' => array]
      */
-    public static function getAvailableColumns(int $formId): array
+    public function getAvailableColumns(int $formId): array
     {
         try {
-            $formResult = self::requireForm($formId);
+            $formResult = $this->requireForm($formId);
             if (isset($formResult['error'])) {
                 return $formResult;
             }
@@ -928,7 +928,7 @@ class TableService extends BaseFormService
                 ];
             }
 
-            $selected = self::getColumnPreferences($formId);
+            $selected = $this->getColumnPreferences($formId);
             if (empty($selected)) {
                 $selected = array_column($columns, 'name');
             }
@@ -939,7 +939,7 @@ class TableService extends BaseFormService
                 'selected' => $selected,
             ];
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -950,7 +950,7 @@ class TableService extends BaseFormService
     /**
      * Get column data type for table header
      */
-    private static function getColumnDataType(int $controlType, ?int $fieldIndex, array $arrRep): string
+    private function getColumnDataType(int $controlType, ?int $fieldIndex, array $arrRep): string
     {
         $dataType = 'text';
         if ($controlType == FormControlHelper::TYPE_CHECKBOX) {
@@ -976,7 +976,7 @@ class TableService extends BaseFormService
     /**
      * Render a table cell
      */
-    private static function renderTableCell(string $col, $value, int $controlType, array $comboColumns, array $fkLookup, int $rights): string
+    private function renderTableCell(string $col, $value, int $controlType, array $comboColumns, array $fkLookup, int $rights): string
     {
         $dataType = 'text';
 
@@ -1019,7 +1019,7 @@ class TableService extends BaseFormService
     /**
      * Fetch missing combo IDs from source tables
      */
-    private static function fetchMissingComboIds(string $fieldName, array $ids, array $comboOptions, array $arrRep, $conn): array
+    private function fetchMissingComboIds(string $fieldName, array $ids, array $comboOptions, array $arrRep, $conn): array
     {
         $optCount = isset($comboOptions[$fieldName]) ? count($comboOptions[$fieldName]) : 0;
         $missingIds = [];
@@ -1037,7 +1037,7 @@ class TableService extends BaseFormService
         }
 
         if (!empty($missingIds)) {
-            $fieldIndex = OptionsService::findFieldIndex($arrRep, $fieldName);
+            $fieldIndex = OptionsService::forSite($this->context)->findFieldIndex($arrRep, $fieldName);
             if ($fieldIndex !== -1) {
                 $sourceTable = $arrRep[\Q_SOURCETABLE][$fieldIndex] ?? '';
                 $idField = $arrRep[\Q_CTRLIDFIELD][$fieldIndex] ?? 'ID';
@@ -1090,7 +1090,7 @@ class TableService extends BaseFormService
     /**
      * Build filter description for "no data" message
      */
-    private static function buildFilterDescription(string $search, array $filters, array $allColumns, array $fieldCaptions, array $comboOptions): string
+    private function buildFilterDescription(string $search, array $filters, array $allColumns, array $fieldCaptions, array $comboOptions): string
     {
         $filterDesc = '';
         if (!empty($search)) {

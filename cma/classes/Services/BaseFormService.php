@@ -11,6 +11,7 @@ use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Server;
 use Cma\CmaRepository;
+use Cma\Context;
 use Cma\FormDefinition;
 use Cma\SecurityHelper;
 
@@ -35,17 +36,30 @@ abstract class BaseFormService
      */
     protected const FORMDEF_CACHE_TTL = 3600;
 
-    /**
-     * Cache for form definitions within request (memory cache)
-     * @var array<int, array|\ArrayAccess>
-     */
-    protected static array $formDefCache = [];
+    public function __construct(protected Context $context)
+    {
+    }
 
     /**
-     * Cache for security rights within request (avoids duplicate DB queries)
-     * @var array<string, int> "formId_userId" => accessLevel
+     * The one instance of this service for the request: `ListService::forSite()->getListData(...)`. The services of one context share their state
+     * (form definitions, access levels) through Context::memo().
      */
-    protected static array $accessLevelCache = [];
+    public static function forSite(?Context $context = null): static
+    {
+        return ($context ?? Context::current())->service(static::class);
+    }
+
+    /** Request-level cache of form definitions (formId => arrRep), shared by all services of the context. */
+    protected function formDefs(): \ArrayObject
+    {
+        return $this->context->memo('formDefCache');
+    }
+
+    /** Request-level cache of access levels ("formId_userId" => level), shared by all services of the context. */
+    protected function accessLevels(): \ArrayObject
+    {
+        return $this->context->memo('accessLevelCache');
+    }
 
     /**
      * Get form definition array
@@ -57,11 +71,12 @@ abstract class BaseFormService
      * @param int $formId Form ID
      * @return array|\ArrayAccess|null Form definition or null if not found
      */
-    protected static function getFormDef(int $formId): array|\ArrayAccess|null
+    protected function getFormDef(int $formId): array|\ArrayAccess|null
     {
         // Level 1: Request-level memory cache (fastest)
-        if (isset(self::$formDefCache[$formId])) {
-            return self::$formDefCache[$formId];
+        $defs = $this->formDefs();
+        if (isset($defs[$formId])) {
+            return $defs[$formId];
         }
 
         // Level 2: Persistent cache with invalidation support
@@ -69,7 +84,7 @@ abstract class BaseFormService
         $cached = Cache::getWithInvalidation($cacheKey, self::CACHE_GROUP_FORMDEFS);
         if ($cached !== null) {
             // Store in memory cache for subsequent calls in this request
-            self::$formDefCache[$formId] = $cached;
+            $defs[$formId] = $cached;
             return $cached;
         }
 
@@ -84,7 +99,7 @@ abstract class BaseFormService
         Cache::setWithInvalidation($cacheKey, $arrRep, self::CACHE_GROUP_FORMDEFS, self::FORMDEF_CACHE_TTL);
 
         // Store in memory cache
-        self::$formDefCache[$formId] = $arrRep;
+        $defs[$formId] = $arrRep;
         return $arrRep;
     }
 
@@ -96,7 +111,7 @@ abstract class BaseFormService
     public static function clearAllFormDefCache(): void
     {
         // Clear memory cache
-        self::$formDefCache = [];
+        Context::current()->memo('formDefCache')->exchangeArray([]);
 
         // Invalidate the entire formdefs group across all instances
         Cache::invalidateGroup(self::CACHE_GROUP_FORMDEFS);
@@ -108,9 +123,9 @@ abstract class BaseFormService
      * @param int $formId Form ID
      * @return mixed Database connection
      */
-    protected static function getConnection(int $formId)
+    protected function getConnection(int $formId)
     {
-        $arrRep = self::getFormDef($formId);
+        $arrRep = $this->getFormDef($formId);
         if (!$arrRep) {
             return null;
         }
@@ -124,9 +139,9 @@ abstract class BaseFormService
      *
      * @return int User ID or 0 if not logged in
      */
-    protected static function getUserId(): int
+    protected function getUserId(): int
     {
-        return (int) SecurityHelper::getCurrentUserId();
+        return (int) $this->context->userId();
     }
 
     /**
@@ -135,19 +150,20 @@ abstract class BaseFormService
      * @param int $formId Form ID
      * @return int Access level (ACCESS_NONE, ACCESS_READ, etc.)
      */
-    protected static function getAccessLevel(int $formId): int
+    protected function getAccessLevel(int $formId): int
     {
-        $userId = self::getUserId();
+        $userId = $this->getUserId();
         $cacheKey = "{$formId}_{$userId}";
 
         // Check request-level cache first
-        if (isset(self::$accessLevelCache[$cacheKey])) {
-            return self::$accessLevelCache[$cacheKey];
+        $levels = $this->accessLevels();
+        if (isset($levels[$cacheKey])) {
+            return $levels[$cacheKey];
         }
 
         // Query and cache
         $accessLevel = SecurityHelper::checkFormRights($userId, $formId);
-        self::$accessLevelCache[$cacheKey] = $accessLevel;
+        $levels[$cacheKey] = $accessLevel;
 
         return $accessLevel;
     }
@@ -158,9 +174,9 @@ abstract class BaseFormService
      * @param int $formId Form ID
      * @return bool
      */
-    protected static function canRead(int $formId): bool
+    protected function canRead(int $formId): bool
     {
-        return self::getAccessLevel($formId) >= SecurityHelper::ACCESS_READ;
+        return $this->getAccessLevel($formId) >= SecurityHelper::ACCESS_READ;
     }
 
     /**
@@ -169,9 +185,9 @@ abstract class BaseFormService
      * @param int $formId Form ID
      * @return bool
      */
-    protected static function canWrite(int $formId): bool
+    protected function canWrite(int $formId): bool
     {
-        return self::getAccessLevel($formId) >= SecurityHelper::ACCESS_FULL;
+        return $this->getAccessLevel($formId) >= SecurityHelper::ACCESS_FULL;
     }
 
     /**
@@ -180,7 +196,7 @@ abstract class BaseFormService
      * @param string $message Error message
      * @return array
      */
-    protected static function error(string $message): array
+    protected function error(string $message): array
     {
         return ['success' => false, 'error' => $message];
     }
@@ -191,7 +207,7 @@ abstract class BaseFormService
      * @param array $data Additional data to include
      * @return array
      */
-    protected static function success(array $data = []): array
+    protected function success(array $data = []): array
     {
         return array_merge(['success' => true], $data);
     }
@@ -202,7 +218,7 @@ abstract class BaseFormService
      * @param mixed $value Value to escape
      * @return string
      */
-    protected static function escape($value): string
+    protected function escape($value): string
     {
         return Server::htmlEncode((string) $value);
     }
@@ -214,7 +230,7 @@ abstract class BaseFormService
      *   $userId = (int)SecurityHelper::getCurrentUserId();
      *   $rights = SecurityHelper::checkFormRights($userId, $formId);
      *   if ($rights == SecurityHelper::ACCESS_NONE) {
-     *       return self::error('Geen toegang tot dit formulier');
+     *       return $this->error('Geen toegang tot dit formulier');
      *   }
      *
      * @param int $formId Form ID
@@ -222,12 +238,12 @@ abstract class BaseFormService
      * @param string|null $errorMessage Custom error message (default: 'Geen toegang tot dit formulier')
      * @return array|null Error array if access denied, null if access granted
      */
-    protected static function checkFormAccess(int $formId, int $requiredLevel = SecurityHelper::ACCESS_READ, ?string $errorMessage = null): ?array
+    protected function checkFormAccess(int $formId, int $requiredLevel = SecurityHelper::ACCESS_READ, ?string $errorMessage = null): ?array
     {
-        $accessLevel = self::getAccessLevel($formId);
+        $accessLevel = $this->getAccessLevel($formId);
 
         if ($accessLevel < $requiredLevel) {
-            return self::error($errorMessage ?? 'Geen toegang tot dit formulier');
+            return $this->error($errorMessage ?? 'Geen toegang tot dit formulier');
         }
 
         return null; // Access granted
@@ -240,25 +256,25 @@ abstract class BaseFormService
      *   $arrRep = \GetFormDef($formId);
      *   $formDef = FormDefinition::fromArray($arrRep);
      *   if (!$formDef->isValid()) {
-     *       return self::error('Formulier niet gevonden');
+     *       return $this->error('Formulier niet gevonden');
      *   }
      *
      * @param int $formId Form ID
      * @param string|null $errorMessage Custom error message (default: 'Formulier niet gevonden')
      * @return array ['formDef' => FormDefinition, 'arrRep' => array] on success, or error array on failure
      */
-    protected static function loadAndValidateForm(int $formId, ?string $errorMessage = null): array
+    protected function loadAndValidateForm(int $formId, ?string $errorMessage = null): array
     {
-        $arrRep = self::getFormDef($formId);
+        $arrRep = $this->getFormDef($formId);
 
         if (!$arrRep) {
-            return self::error($errorMessage ?? 'Formulier niet gevonden');
+            return $this->error($errorMessage ?? 'Formulier niet gevonden');
         }
 
         $formDef = FormDefinition::fromArray($arrRep);
 
         if (!$formDef->isValid()) {
-            return self::error($errorMessage ?? 'Formulier niet gevonden');
+            return $this->error($errorMessage ?? 'Formulier niet gevonden');
         }
 
         return [
@@ -276,22 +292,22 @@ abstract class BaseFormService
      * @param int $requiredLevel Minimum access level required (default: ACCESS_READ)
      * @return array ['formDef' => FormDefinition, 'arrRep' => array, 'accessLevel' => int] on success, or error array on failure
      */
-    protected static function requireForm(int $formId, int $requiredLevel = SecurityHelper::ACCESS_READ): array
+    protected function requireForm(int $formId, int $requiredLevel = SecurityHelper::ACCESS_READ): array
     {
         // Check access first
-        $accessError = self::checkFormAccess($formId, $requiredLevel);
+        $accessError = $this->checkFormAccess($formId, $requiredLevel);
         if ($accessError !== null) {
             return $accessError;
         }
 
         // Load and validate form
-        $result = self::loadAndValidateForm($formId);
+        $result = $this->loadAndValidateForm($formId);
         if (isset($result['error'])) {
             return $result;
         }
 
         // Add access level to result for convenience
-        $result['accessLevel'] = self::getAccessLevel($formId);
+        $result['accessLevel'] = $this->getAccessLevel($formId);
 
         return $result;
     }

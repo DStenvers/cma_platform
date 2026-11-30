@@ -32,20 +32,20 @@ class OptionsServiceFieldIndexTest extends TestCase
     public function testFindsFieldInSingleForm(): void
     {
         $form = $this->formDef(['ID', 'Naam', 'Datum', 'Status']);
-        $this->assertSame(0, OptionsService::findFieldIndex($form, 'ID'));
-        $this->assertSame(3, OptionsService::findFieldIndex($form, 'Status'));
+        $this->assertSame(0, OptionsService::forSite()->findFieldIndex($form, 'ID'));
+        $this->assertSame(3, OptionsService::forSite()->findFieldIndex($form, 'Status'));
     }
 
     public function testMissingFieldReturnsMinusOne(): void
     {
         $form = $this->formDef(['ID', 'Naam', 'Datum']);
-        $this->assertSame(-1, OptionsService::findFieldIndex($form, 'DoesNotExist'));
+        $this->assertSame(-1, OptionsService::forSite()->findFieldIndex($form, 'DoesNotExist'));
     }
 
     public function testMatchIsCaseInsensitive(): void
     {
         $form = $this->formDef(['ID', 'Naam', 'Datum', 'fkStatus']);
-        $this->assertSame(3, OptionsService::findFieldIndex($form, 'FKSTATUS'));
+        $this->assertSame(3, OptionsService::forSite()->findFieldIndex($form, 'FKSTATUS'));
     }
 
     /**
@@ -58,12 +58,12 @@ class OptionsServiceFieldIndexTest extends TestCase
         $formB = $this->formDef(['ID', 'Naam', 'Datum', 'fkDocent']);
 
         // Resolve A's own field first, then B's — order must not matter.
-        $this->assertSame(3, OptionsService::findFieldIndex($formA, 'fkOpleiding'));
-        $this->assertSame(3, OptionsService::findFieldIndex($formB, 'fkDocent'));
+        $this->assertSame(3, OptionsService::forSite()->findFieldIndex($formA, 'fkOpleiding'));
+        $this->assertSame(3, OptionsService::forSite()->findFieldIndex($formB, 'fkDocent'));
 
         // The buggy static map would have made each form see the OTHER's fields.
-        $this->assertSame(-1, OptionsService::findFieldIndex($formA, 'fkDocent'));
-        $this->assertSame(-1, OptionsService::findFieldIndex($formB, 'fkOpleiding'));
+        $this->assertSame(-1, OptionsService::forSite()->findFieldIndex($formA, 'fkDocent'));
+        $this->assertSame(-1, OptionsService::forSite()->findFieldIndex($formB, 'fkOpleiding'));
     }
 
     /**
@@ -75,7 +75,7 @@ class OptionsServiceFieldIndexTest extends TestCase
         $formA = $this->formDef(['ID', 'Naam', 'Datum', 'Notitie', 'fkStatus']);
         $formB = $this->formDef(['ID', 'Naam', 'Datum', 'fkStatus']);
 
-        $this->assertSame(4, OptionsService::findFieldIndex($formA, 'fkStatus'));
-        $this->assertSame(3, OptionsService::findFieldIndex($formB, 'fkStatus'));
+        $this->assertSame(4, OptionsService::forSite()->findFieldIndex($formA, 'fkStatus'));
+        $this->assertSame(3, OptionsService::forSite()->findFieldIndex($formB, 'fkStatus'));
     }
 }

@@ -26,7 +26,7 @@ require_once dirname(__DIR__) . '/classes/JsonFormLoader.php';
 require_once dirname(__DIR__) . '/classes/FormDefinition.php';
 require_once dirname(__DIR__) . '/classes/SecurityHelper.php';
 require_once dirname(__DIR__) . '/classes/Services/Logger.php';
-// The edit path runs FormDefinition::fromArray() then RecordService::saveCustomRendererValues()
+// The edit path runs FormDefinition::fromArray() then RecordService::forSite()->saveCustomRendererValues()
 // (FormDataProvider.php). bootstrap.inc bulk-loads the Service layer in dependency order for
 // real requests; the harness bypasses bootstrap, so hand-wire the two we reach here —
 // RecordService extends BaseFormService, so BaseFormService must load first.

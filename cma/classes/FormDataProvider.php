@@ -107,38 +107,38 @@ class FormDataProvider
 {
     /**
      * Get list data for a form
-     * @deprecated Use Services\ListService::getListData() directly
+     * @deprecated Use Services\ListService::forSite()->getListData() directly
      */
     public static function getListData(int $formId, array $options = []): array
     {
-        return Services\ListService::getListData($formId, $options);
+        return Services\ListService::forSite()->getListData($formId, $options);
     }
 
     /**
      * Get record data for a specific ID
-     * @deprecated Use Services\RecordService::getRecord() directly
+     * @deprecated Use Services\RecordService::forSite()->getRecord() directly
      */
     public static function getRecordData(int $formId, string|int $recordId): array
     {
-        return Services\RecordService::getRecord($formId, $recordId);
+        return Services\RecordService::forSite()->getRecord($formId, $recordId);
     }
 
     /**
      * Get subform data
-     * @deprecated Use Services\RecordService::getSubformData() directly
+     * @deprecated Use Services\RecordService::forSite()->getSubformData() directly
      */
     public static function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
     {
-        return Services\RecordService::getSubformData($formId, $parentId, $subformIndex);
+        return Services\RecordService::forSite()->getSubformData($formId, $parentId, $subformIndex);
     }
 
     /**
      * Get combo box options
-     * @deprecated Use Services\OptionsService::getComboOptions() directly
+     * @deprecated Use Services\OptionsService::forSite()->getComboOptions() directly
      */
     public static function getComboOptions(int $formId, string $fieldName, string $search = ''): array
     {
-        return Services\OptionsService::getComboOptions($formId, $fieldName, $search);
+        return Services\OptionsService::forSite()->getComboOptions($formId, $fieldName, $search);
     }
 
     /**
@@ -151,34 +151,34 @@ class FormDataProvider
      */
     public static function getComboOptionsBatch(int $formId, array $fieldNames, array $recordContext = []): array
     {
-        return Services\OptionsService::getComboOptionsBatch($formId, $fieldNames, $recordContext);
+        return Services\OptionsService::forSite()->getComboOptionsBatch($formId, $fieldNames, $recordContext);
     }
 
     /**
      * Get checklist options
-     * @deprecated Use Services\OptionsService::getChecklistOptions() directly
+     * @deprecated Use Services\OptionsService::forSite()->getChecklistOptions() directly
      */
     public static function getChecklistOptions(int $formId, int $controlId, string|int $recordId): array
     {
-        return Services\OptionsService::getChecklistOptions($formId, $controlId, $recordId);
+        return Services\OptionsService::forSite()->getChecklistOptions($formId, $controlId, $recordId);
     }
 
     /**
      * Save record data
-     * @deprecated Use Services\RecordService::save() directly
+     * @deprecated Use Services\RecordService::forSite()->save() directly
      */
     public static function saveRecord(int $formId, string|int|null $recordId, array $data): array
     {
-        return Services\RecordService::save($formId, $recordId, $data);
+        return Services\RecordService::forSite()->save($formId, $recordId, $data);
     }
 
     /**
      * Delete a record
-     * @deprecated Use Services\RecordService::delete() directly
+     * @deprecated Use Services\RecordService::forSite()->delete() directly
      */
     public static function deleteRecord(int $formId, string|int $recordId): array
     {
-        return Services\RecordService::delete($formId, $recordId);
+        return Services\RecordService::forSite()->delete($formId, $recordId);
     }
 
     // =========================================================================
@@ -493,20 +493,20 @@ class FormDataProvider
 
     /**
      * Get tree HTML for list panel
-     * @deprecated Use Services\ListService::getTreeHtml() directly
+     * @deprecated Use Services\ListService::forSite()->getTreeHtml() directly
      */
     public static function getTreeHtml(int $formId, ?int $activeId = null, array $options = []): array
     {
-        return Services\ListService::getTreeHtml($formId, $activeId, $options);
+        return Services\ListService::forSite()->getTreeHtml($formId, $activeId, $options);
     }
 
     /**
      * Get table HTML for list panel
-     * @deprecated Use Services\ListService::getTableHtml() directly
+     * @deprecated Use Services\ListService::forSite()->getTableHtml() directly
      */
     public static function getTableHtml(int $formId, ?int $activeId = null, array $options = []): array
     {
-        return Services\ListService::getTableHtml($formId, $activeId, $options);
+        return Services\ListService::forSite()->getTableHtml($formId, $activeId, $options);
     }
 
     /**
@@ -514,7 +514,7 @@ class FormDataProvider
      */
     public static function getJsonFormRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
     {
-        return Services\ListService::getJsonFormRowHtml($formName, $recordId, $displayMode, $columns);
+        return Services\ListService::forSite()->getJsonFormRowHtml($formName, $recordId, $displayMode, $columns);
     }
 
     // ========================================================================
@@ -523,20 +523,20 @@ class FormDataProvider
 
     /**
      * Get tree HTML for a JSON-defined form
-     * @deprecated Use Services\ListService::getJsonFormTreeHtml() directly
+     * @deprecated Use Services\ListService::forSite()->getJsonFormTreeHtml() directly
      */
     public static function getJsonFormTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
-        return Services\ListService::getJsonFormTreeHtml($formName, $activeId, $options);
+        return Services\ListService::forSite()->getJsonFormTreeHtml($formName, $activeId, $options);
     }
 
     /**
      * Get table HTML for a JSON-defined form
-     * @deprecated Use Services\ListService::getJsonFormTableHtml() directly
+     * @deprecated Use Services\ListService::forSite()->getJsonFormTableHtml() directly
      */
     public static function getJsonFormTableHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
-        return Services\ListService::getJsonFormTableHtml($formName, $activeId, $options);
+        return Services\ListService::forSite()->getJsonFormTableHtml($formName, $activeId, $options);
     }
 
     /**
@@ -1019,7 +1019,7 @@ class FormDataProvider
             // These store data in separate tables, not the main record table
             $formDefObj = FormDefinition::fromArray($formDef);
             if ($formDefObj->isValid()) {
-                RecordService::saveCustomRendererValues($formDefObj, $recordId, $data);
+                RecordService::forSite()->saveCustomRendererValues($formDefObj, $recordId, $data);
             }
 
             $changelog = self::generateAutomaticChangelog($isNew, $changelog, $oldFields, $formDef, $data);
@@ -1525,7 +1525,7 @@ class FormDataProvider
             // Check if this is a large table that requires dynamic loading
             $isLargeTable = false;
             if (!empty($sourceTable)) {
-                $isLargeTable = OptionsService::isLargeTable($sourceTable, $conn, $fieldDatabase);
+                $isLargeTable = OptionsService::forSite()->isLargeTable($sourceTable, $conn, $fieldDatabase);
             }
 
             // If looking up a specific ID, return just that record's label
@@ -1585,7 +1585,7 @@ class FormDataProvider
                     'options' => [],
                     'requires_search' => true,
                     'min_search_length' => 3,
-                    'table_count' => OptionsService::getTableRecordCount($sourceTable, $conn, $fieldDatabase),
+                    'table_count' => OptionsService::forSite()->getTableRecordCount($sourceTable, $conn, $fieldDatabase),
                 ];
             }
 
@@ -1991,7 +1991,7 @@ class FormDataProvider
      * not a usable number (empty/non-numeric → caller falls back to inline/NULL).
      * Binding avoids the Jet/ACE locale coercion that mangles inlined decimals
      * (e.g. '9.5' -> 95 under Locale Identifier=1043). Mirrors
-     * RecordService::numericParam().
+     * RecordService::forSite()->numericParam().
      *
      * @param mixed $value
      * @return int|float|null

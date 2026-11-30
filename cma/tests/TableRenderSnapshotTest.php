@@ -39,14 +39,14 @@ class TableRenderSnapshotTest extends TestCase
         TestHarness::silenceLogger();
         $this->conn = StubConnection::create();
         TestHarness::injectConnection('data', $this->conn);
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
         $_COOKIE = [];
     }
 
     public function tearDown(): void
     {
         TestHarness::reset();
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
         $_COOKIE = [];
     }
 
@@ -68,7 +68,7 @@ class TableRenderSnapshotTest extends TestCase
             \Q_FLDMAXCHARS => array_fill(0, count($json['fields']), 50), \Q_CONTROLID => range(1, count($json['fields'])),
             \Q_FILTERFIELDNAME => [$json['filter']['field'] ?? ''],
         ];
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', [$id => $arrRep]);
+        TestHarness::setFormDefs([$id => $arrRep]);
     }
 
     /** @return array<string,string> */
@@ -116,25 +116,25 @@ class TableRenderSnapshotTest extends TestCase
     public function testSnapshots(): void
     {
         $this->form(77);
-        $this->leg('01_html_basis', fn() => TableService::getTableHtml(77, null, []), [$this->rijen()]);
-        $this->leg('02_html_actieve_rij', fn() => TableService::getTableHtml(77, 2, []), [$this->rijen()]);
-        $this->leg('03_html_zoeken', fn() => TableService::getTableHtml(77, null, ['search' => 'Pe']), [[$this->rijen()[1]]]);
-        $this->leg('04_html_meer_laden', fn() => TableService::getTableHtml(77, null, ['lastId' => 1, 'limit' => 2]), [$this->rijen()]);
-        $this->leg('05_html_leeg', fn() => TableService::getTableHtml(77, null, []), [[]]);
-        $this->leg('06_html_onbekend_formulier', fn() => TableService::getTableHtml(99999, null, []));
+        $this->leg('01_html_basis', fn() => TableService::forSite()->getTableHtml(77, null, []), [$this->rijen()]);
+        $this->leg('02_html_actieve_rij', fn() => TableService::forSite()->getTableHtml(77, 2, []), [$this->rijen()]);
+        $this->leg('03_html_zoeken', fn() => TableService::forSite()->getTableHtml(77, null, ['search' => 'Pe']), [[$this->rijen()[1]]]);
+        $this->leg('04_html_meer_laden', fn() => TableService::forSite()->getTableHtml(77, null, ['lastId' => 1, 'limit' => 2]), [$this->rijen()]);
+        $this->leg('05_html_leeg', fn() => TableService::forSite()->getTableHtml(77, null, []), [[]]);
+        $this->leg('06_html_onbekend_formulier', fn() => TableService::forSite()->getTableHtml(99999, null, []));
         $this->form(78, ['filter' => ['field' => 'plaats', 'caption' => 'Plaats']]);
-        $this->leg('07_html_filter_vereist', fn() => TableService::getTableHtml(78, null, []));
+        $this->leg('07_html_filter_vereist', fn() => TableService::forSite()->getTableHtml(78, null, []));
         $this->form(77);
-        $this->leg('08_json_basis', fn() => TableService::getTableJson(77, []), [$this->rijen()]);
-        $this->leg('09_json_zoeken_en_limiet', fn() => TableService::getTableJson(77, ['search' => 'a', 'limit' => 2]), [$this->rijen()]);
+        $this->leg('08_json_basis', fn() => TableService::forSite()->getTableJson(77, []), [$this->rijen()]);
+        $this->leg('09_json_zoeken_en_limiet', fn() => TableService::forSite()->getTableJson(77, ['search' => 'a', 'limit' => 2]), [$this->rijen()]);
         $this->assertTrue(true);
     }
 
     public function testDeKolomvoorkeurenWordenGelezenEnBewaard(): void
     {
         $this->form(77);
-        $cols = TableService::getAvailableColumns(77);
+        $cols = TableService::forSite()->getAvailableColumns(77);
         $this->assertTrue(is_array($cols), 'beschikbare kolommen');
-        $this->assertTrue(is_array(TableService::getColumnPreferences(77)), 'voorkeuren');
+        $this->assertTrue(is_array(TableService::forSite()->getColumnPreferences(77)), 'voorkeuren');
     }
 }

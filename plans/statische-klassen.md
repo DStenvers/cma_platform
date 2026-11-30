@@ -147,7 +147,7 @@ Eerst klassen met weinig aanroepers en goede tests: `OptionsService`, `ReportsSe
 | 3b. `EmailLogService` als object op een `Context` (`log()` blijft de statische ingang van de mail-hook) | **Klaar** | 1.59.116 |
 | 4a. `ReportsService` als object (`new ReportsService($pad)`, `forSite()`), eerste tests ervoor | **Klaar** | 1.59.117 |
 | 4b. `UserPreferences` als object op een `Context`, met `UserPreferencesTest` | **Klaar** | 1.59.119 |
-| 4c. `BaseFormService` en de zeven lijst-/recordservices | **Open: zie hieronder** | |
+| 4c. `BaseFormService` en de zeven lijst-/recordservices (`ListService`, `OptionsService`, `RecordService`, `JsonFormService`, `TreeService`, `SubformService`, `TableService`) als objecten op een `Context`, met `Context::service()` en `Context::memo()`, snapshottests voor `TableService` en `SubformService` vooraf | **Klaar** | 1.59.134 e.v. |
 
 **Snelheid.** Gemeten met een microbench (PHP-CLI, 100.000 keer): `Context::fromGlobals()` kost 0,39 microseconde, de gememoriseerde `Context::current()` en `ReportsService::forSite()` 0,02 microseconde. De omgevormde klassen raken geen bootstrap of verbinding-opbouw; een request bouwt een `Context` alleen waar een omgevormde service wordt gebruikt. Er is dus geen meetbare invloed op de ~20 ms van een API-aanroep.
 

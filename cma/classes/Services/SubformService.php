@@ -29,7 +29,7 @@ class SubformService extends BaseFormService
      * @param int $subformIndex Subform index
      * @return array ['success' => bool, 'items' => array, 'total' => int]
      */
-    public static function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
+    public function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
     {
         // Delegate to FormDataProvider for now (subform logic is complex)
         return \Cma\FormDataProvider::getSubformData($formId, $parentId, $subformIndex);
@@ -45,16 +45,16 @@ class SubformService extends BaseFormService
      * @param array $options Pagination/filter options
      * @return array ['success' => bool, 'rows' => array, 'columns' => array, ...]
      */
-    public static function getSubformTableJson(int|string $formId, string|int $parentId, int $subformIndex, array $options = []): array
+    public function getSubformTableJson(int|string $formId, string|int $parentId, int $subformIndex, array $options = []): array
     {
         try {
             $arrSubForms = \SubFormGetArray($formId);
             if (!Arr::isArray($arrSubForms) && !($arrSubForms instanceof \ArrayAccess)) {
-                return self::error('Geen subformulieren gevonden voor formulier: ' . $formId);
+                return $this->error('Geen subformulieren gevonden voor formulier: ' . $formId);
             }
 
             if (!isset($arrSubForms[\SUBFORM_ID][$subformIndex])) {
-                return self::error('Subformulier niet gevonden');
+                return $this->error('Subformulier niet gevonden');
             }
 
             $subformId = (int)$arrSubForms[\SUBFORM_ID][$subformIndex];
@@ -63,7 +63,7 @@ class SubformService extends BaseFormService
 
             // Handle access check
             if ($subformId > 0) {
-                $accessError = self::checkFormAccess($subformId, SecurityHelper::ACCESS_READ, 'Geen toegang tot dit subformulier');
+                $accessError = $this->checkFormAccess($subformId, SecurityHelper::ACCESS_READ, 'Geen toegang tot dit subformulier');
                 if ($accessError !== null) {
                     return $accessError;
                 }
@@ -78,7 +78,7 @@ class SubformService extends BaseFormService
                     $jsonFormName
                 );
                 if ($rights < SecurityHelper::ACCESS_READ) {
-                    return self::error('Geen toegang tot dit subformulier');
+                    return $this->error('Geen toegang tot dit subformulier');
                 }
             }
 
@@ -131,7 +131,7 @@ class SubformService extends BaseFormService
                     ]);
 
                     // Get candidate FK fields from the subform definition for developer fix UI
-                    $candidateFields = self::getCandidateFkFields($jsonFormName);
+                    $candidateFields = $this->getCandidateFkFields($jsonFormName);
 
                     return [
                         'success' => false,
@@ -201,9 +201,9 @@ class SubformService extends BaseFormService
                 $dbError = Database::getLastError();
                 // If error contains HTML diagnostic, don't append SQL (it's already in details)
                 if (strpos($dbError, '<div') !== false) {
-                    return self::error($dbError);
+                    return $this->error($dbError);
                 }
-                return self::error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sampleSql . ')');
+                return $this->error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sampleSql . ')');
             }
 
             // Build column definitions from recordset metadata
@@ -296,9 +296,9 @@ class SubformService extends BaseFormService
                 $dbError = Database::getLastError();
                 // If error contains HTML diagnostic, don't append SQL (it's already in details)
                 if (strpos($dbError, '<div') !== false) {
-                    return self::error($dbError);
+                    return $this->error($dbError);
                 }
-                return self::error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sql . ')');
+                return $this->error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sql . ')');
             }
 
             // Collect rows
@@ -359,7 +359,7 @@ class SubformService extends BaseFormService
                 'canAdd' => $rights >= SecurityHelper::ACCESS_FULL && $hasValidJsonForm,
             ];
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -371,16 +371,16 @@ class SubformService extends BaseFormService
      * @param int $subformIndex Subform index
      * @return array ['success' => bool, 'html' => string, 'count' => int, ...]
      */
-    public static function getSubformTableHtml(int|string $formId, string|int $parentId, int $subformIndex): array
+    public function getSubformTableHtml(int|string $formId, string|int $parentId, int $subformIndex): array
     {
         try {
             $arrSubForms = \SubFormGetArray($formId);
             if (!Arr::isArray($arrSubForms) && !($arrSubForms instanceof \ArrayAccess)) {
-                return self::error('Geen subformulieren gevonden voor formulier: ' . $formId);
+                return $this->error('Geen subformulieren gevonden voor formulier: ' . $formId);
             }
 
             if (!isset($arrSubForms[\SUBFORM_ID][$subformIndex])) {
-                return self::error('Subformulier niet gevonden');
+                return $this->error('Subformulier niet gevonden');
             }
 
             $subformId = (int)$arrSubForms[\SUBFORM_ID][$subformIndex];
@@ -389,7 +389,7 @@ class SubformService extends BaseFormService
 
             // Handle access check
             if ($subformId > 0) {
-                $accessError = self::checkFormAccess($subformId, SecurityHelper::ACCESS_READ, 'Geen toegang tot dit subformulier');
+                $accessError = $this->checkFormAccess($subformId, SecurityHelper::ACCESS_READ, 'Geen toegang tot dit subformulier');
                 if ($accessError !== null) {
                     return $accessError;
                 }
@@ -404,7 +404,7 @@ class SubformService extends BaseFormService
                     $jsonFormName
                 );
                 if ($rights < SecurityHelper::ACCESS_READ) {
-                    return self::error('Geen toegang tot dit subformulier');
+                    return $this->error('Geen toegang tot dit subformulier');
                 }
             }
 
@@ -498,7 +498,7 @@ class SubformService extends BaseFormService
                     // Get candidate FK fields if we have a subform JSON name
                     $candidateFields = [];
                     if (!empty($jsonFormName)) {
-                        $candidateFields = self::getCandidateFkFields($jsonFormName);
+                        $candidateFields = $this->getCandidateFkFields($jsonFormName);
                     }
 
                     // Return fixable error for developers
@@ -537,7 +537,7 @@ class SubformService extends BaseFormService
                     $qualifiedParentField = $tableName . '.' . $parentField;
                 }
 
-                $sql = SQL::addWhere($sql, $qualifiedParentField . '=' . RecordService::formatIdForSql($parentId));
+                $sql = SQL::addWhere($sql, $qualifiedParentField . '=' . RecordService::forSite($this->context)->formatIdForSql($parentId));
             }
 
             // Get connection
@@ -563,9 +563,9 @@ class SubformService extends BaseFormService
                 $dbError = Database::getLastError();
                 // If error contains HTML diagnostic, don't append SQL (it's already in details)
                 if (strpos($dbError, '<div') !== false) {
-                    return self::error($dbError);
+                    return $this->error($dbError);
                 }
-                return self::error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sql . ', Original: ' . $sqlOriginal . ')');
+                return $this->error('Subform query mislukt: ' . $dbError . ' (SQL: ' . $sql . ', Original: ' . $sqlOriginal . ')');
             }
 
             // Build columns from query result
@@ -803,7 +803,7 @@ class SubformService extends BaseFormService
                 ],
             ];
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -814,7 +814,7 @@ class SubformService extends BaseFormService
      * @param string $jsonFormName Subform JSON form name
      * @return array List of candidate field names with their captions
      */
-    private static function getCandidateFkFields(string $jsonFormName): array
+    private function getCandidateFkFields(string $jsonFormName): array
     {
         if (empty($jsonFormName)) {
             return [];

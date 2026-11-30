@@ -57,7 +57,7 @@ class ListRenderSnapshotTest extends TestCase
         foreach ($queue as $result) {
             $this->conn->enqueueResult($result);
         }
-        $result = JsonFormService::getTableHtml($form, null, $options);
+        $result = JsonFormService::forSite()->getTableHtml($form, null, $options);
         $sql = array_map(static fn($c) => preg_replace('/\s+/', ' ', (string) ($c['sql'] ?? '')), $this->conn->getCalls());
         $json = json_encode(['result' => $result, 'sql' => $sql], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
         $pad = __DIR__ . '/fixtures/list_render/' . $naam . '.json';

@@ -807,7 +807,7 @@ try {
                     $subforms = JsonFormLoader::getSubforms($jsonFormName);
                     if (!empty($subforms)) {
                         addDebug('loading first subform (index 0) with record');
-                        $firstSubform = \Cma\Services\ListService::getSubformTableHtml($jsonFormName, $recordId, 0);
+                        $firstSubform = \Cma\Services\ListService::forSite()->getSubformTableHtml($jsonFormName, $recordId, 0);
                         $result['firstSubform'] = $firstSubform;
                     }
                 }
@@ -1047,7 +1047,7 @@ try {
                 exit;
             }
             addDebug('calling getSubformTableHtml');
-            $result = \Cma\Services\ListService::getSubformTableHtml($jsonFormName, $parentID, $subformIndex);
+            $result = \Cma\Services\ListService::forSite()->getSubformTableHtml($jsonFormName, $parentID, $subformIndex);
             sendDebugHeader();
             outputJson($result);
             break;
@@ -1076,7 +1076,7 @@ try {
             $anyFailed = false;
             foreach ($indices as $index) {
                 try {
-                    $result = \Cma\Services\ListService::getSubformTableHtml($jsonFormName, $parentID, $index);
+                    $result = \Cma\Services\ListService::forSite()->getSubformTableHtml($jsonFormName, $parentID, $index);
                     // Ensure we always have a response for each index
                     if ($result) {
                         $results[$index] = $result;
@@ -1227,7 +1227,7 @@ try {
             addDebug('case:columns');
             // Get available columns for column selector
             addDebug('calling getJsonFormAvailableColumns');
-            $result = \Cma\Services\ListService::getJsonFormAvailableColumns($jsonFormName);
+            $result = \Cma\Services\ListService::forSite()->getJsonFormAvailableColumns($jsonFormName);
             sendDebugHeader();
             outputJson($result);
             break;
@@ -1243,7 +1243,7 @@ try {
             } else {
                 $columns = array_filter(explode(',', $columnsParam));
             }
-            \Cma\Services\ListService::saveColumnPreferences($jsonFormName, $columns);
+            \Cma\Services\ListService::forSite()->saveColumnPreferences($jsonFormName, $columns);
             addDebug('saved ' . count($columns) . ' columns for ' . $jsonFormName);
             sendDebugHeader();
             outputJson(['success' => true, 'saved' => count($columns)]);

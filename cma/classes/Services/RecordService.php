@@ -57,7 +57,7 @@ class RecordService extends BaseFormService
      * @param string $value Date/time string to parse
      * @return \DateTime|null Parsed DateTime or null on failure
      */
-    private static function fastParseDateTime(string $value): ?\DateTime
+    private function fastParseDateTime(string $value): ?\DateTime
     {
         $value = trim($value);
         if ($value === '') {
@@ -92,7 +92,7 @@ class RecordService extends BaseFormService
      * @param string|int $recordId Record ID
      * @return array ['success' => bool, 'fields' => array, 'meta' => array]
      */
-    public static function getRecord(int $formId, string|int $recordId): array
+    public function getRecord(int $formId, string|int $recordId): array
     {
         Logger::debug("RecordService: getRecord CALLED", ['formId' => $formId, 'recordId' => $recordId]);
         PerformanceLogger::startTimer('getRecord');
@@ -106,21 +106,21 @@ class RecordService extends BaseFormService
                 $accessLevel = SecurityHelper::ACCESS_FULL_BEHEER;
                 $timing['rights'] = round((microtime(true) - $t0) * 1000, 1);
             } else {
-                $accessLevel = self::getAccessLevel($formId);
+                $accessLevel = $this->getAccessLevel($formId);
                 $timing['rights'] = round((microtime(true) - $t0) * 1000, 1);
             }
 
             if ($accessLevel == SecurityHelper::ACCESS_NONE) {
-                return self::error('Geen toegang tot dit formulier');
+                return $this->error('Geen toegang tot dit formulier');
             }
 
             $t1 = microtime(true);
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
             $formDef = FormDefinition::fromArray($arrRep);
             $timing['formDef'] = round((microtime(true) - $t1) * 1000, 1);
 
             if (!$formDef->isValid()) {
-                return self::error('Formulier niet gevonden');
+                return $this->error('Formulier niet gevonden');
             }
 
             $tableName = $formDef->getSqlTableName();
@@ -131,18 +131,18 @@ class RecordService extends BaseFormService
             global $conn;
 
             // Build SELECT list from form fields
-            $selectFields = self::buildSelectFields($arrRep, $tableName, $formDef);
+            $selectFields = $this->buildSelectFields($arrRep, $tableName, $formDef);
 
             // Build query
             $sql = "SELECT " . $selectFields . " FROM " . $tableName .
-                " WHERE " . $idField . " = " . self::formatIdForSql($recordId);
+                " WHERE " . $idField . " = " . $this->formatIdForSql($recordId);
 
             $t3 = microtime(true);
             $rs = Database::openRS($sql, $conn);
             $timing['mainQuery'] = round((microtime(true) - $t3) * 1000, 1);
 
             if ($rs === null || $rs->EOF) {
-                return self::error('Record niet gevonden');
+                return $this->error('Record niet gevonden');
             }
 
             // Sanitize all values for UTF-8 (handles Windows-1252 legacy data)
@@ -158,7 +158,7 @@ class RecordService extends BaseFormService
             $fields = [];
             foreach ($rawFields as $key => $value) {
                 if (!is_int($key)) {
-                    $fields[$key] = self::formatFieldValue($key, $value, $arrRep);
+                    $fields[$key] = $this->formatFieldValue($key, $value, $arrRep);
                 }
             }
 
@@ -171,14 +171,14 @@ class RecordService extends BaseFormService
 
             // Get checklist values
             $t4 = microtime(true);
-            $checklistValues = self::getChecklistValues($arrRep, $recordId, $conn);
+            $checklistValues = $this->getChecklistValues($arrRep, $recordId, $conn);
             foreach ($checklistValues as $key => $value) {
                 $fields[$key] = $value;
             }
             $timing['checklists'] = round((microtime(true) - $t4) * 1000, 1);
 
             // Get sortlist values
-            $sortlistValues = self::getSortlistValues($arrRep, $recordId, $conn);
+            $sortlistValues = $this->getSortlistValues($arrRep, $recordId, $conn);
             foreach ($sortlistValues as $key => $value) {
                 $fields[$key] = $value;
             }
@@ -187,7 +187,7 @@ class RecordService extends BaseFormService
             // This allows the UI to immediately show the correct text even if
             // the combo options haven't been loaded yet
             $t6 = microtime(true);
-            $fkLabels = self::resolveFkLabels($arrRep, $fields, $formDef, $conn);
+            $fkLabels = $this->resolveFkLabels($arrRep, $fields, $formDef, $conn);
             foreach ($fkLabels as $key => $value) {
                 $fields[$key] = $value;
             }
@@ -216,14 +216,14 @@ class RecordService extends BaseFormService
                 'fieldCount' => count($fields),
             ]);
 
-            return self::success([
+            return $this->success([
                 'fields' => $fields,
                 'meta' => $meta,
                 '_timing' => $timing,
             ]);
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('getRecord', ['error' => $e->getMessage()]);
-            return self::error('Ophalen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
+            return $this->error('Ophalen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
         }
     }
 
@@ -235,7 +235,7 @@ class RecordService extends BaseFormService
      * @param array $data Field values
      * @return array ['success' => bool, 'id' => mixed, 'message' => string]
      */
-    public static function save(int $formId, string|int|null $recordId, array $data): array
+    public function save(int $formId, string|int|null $recordId, array $data): array
     {
         $startTime = microtime(true);
         $timing = [];
@@ -243,20 +243,20 @@ class RecordService extends BaseFormService
         PerformanceLogger::startTimer('saveRecord');
 
         try {
-            if (!self::canWrite($formId)) {
+            if (!$this->canWrite($formId)) {
                 PerformanceLogger::endTimer('saveRecord', ['error' => 'access_denied']);
-                return self::error('Geen rechten om te wijzigen');
+                return $this->error('Geen rechten om te wijzigen');
             }
 
             $timing['access'] = round((microtime(true) - $startTime) * 1000, 1);
             $t1 = microtime(true);
 
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
             $formDef = FormDefinition::fromArray($arrRep);
             $timing['formDef'] = round((microtime(true) - $t1) * 1000, 1);
 
             if (!$formDef->isValid()) {
-                return self::error('Formulier niet gevonden');
+                return $this->error('Formulier niet gevonden');
             }
 
             $tableName = $formDef->getSqlTableName();
@@ -265,10 +265,10 @@ class RecordService extends BaseFormService
 
             // Check if adding/editing is allowed at form level
             if ($isNew && !$formDef->allowAdd()) {
-                return self::error('Toevoegen niet toegestaan voor dit formulier');
+                return $this->error('Toevoegen niet toegestaan voor dit formulier');
             }
             if (!$isNew && !$formDef->allowEdit()) {
-                return self::error('Wijzigen niet toegestaan voor dit formulier');
+                return $this->error('Wijzigen niet toegestaan voor dit formulier');
             }
 
             // Open connection
@@ -324,14 +324,14 @@ class RecordService extends BaseFormService
                 // decimals by 10 on every save (10.0 -> 100 -> 1000). A bound
                 // numeric parameter is sent as a number and never re-parsed from
                 // SQL text, so the locale can't touch it.
-                $numericParam = self::numericParam($value, $arrRep, $i);
+                $numericParam = $this->numericParam($value, $arrRep, $i);
                 if ($numericParam !== null) {
                     $fields[]  = "[$fieldName]";
                     $values[]  = '?';
                     $updates[] = "[$fieldName] = ?";
                     $params[]  = $numericParam;
                 } else {
-                    $sqlValue = self::formatForSql($value, $arrRep, $i);
+                    $sqlValue = $this->formatForSql($value, $arrRep, $i);
                     $fields[]  = "[$fieldName]";
                     $values[]  = $sqlValue;
                     $updates[] = "[$fieldName] = $sqlValue";
@@ -339,7 +339,7 @@ class RecordService extends BaseFormService
             }
 
             // Add last modified fields
-            $userId = self::getUserId();
+            $userId = $this->getUserId();
             if ($formDef->hasStoreLastModified()) {
                 $fields[] = '[LastModifiedUser]';
                 $values[] = $userId;
@@ -364,7 +364,7 @@ class RecordService extends BaseFormService
             } else {
                 // UPDATE
                 $sql = "UPDATE $tableName SET " . implode(', ', $updates) .
-                    " WHERE $idField = " . self::formatIdForSql($recordId);
+                    " WHERE $idField = " . $this->formatIdForSql($recordId);
                 Database::query($sql, $params, $conn);
                 $message = 'Record bijgewerkt';
             }
@@ -373,13 +373,13 @@ class RecordService extends BaseFormService
             $checklistStart = microtime(true);
 
             // Handle checklists
-            self::saveChecklistValues($arrRep, $recordId, $data, $conn);
+            $this->saveChecklistValues($arrRep, $recordId, $data, $conn);
 
             // Handle sortlists
-            self::saveSortlistValues($arrRep, $recordId, $data, $conn);
+            $this->saveSortlistValues($arrRep, $recordId, $data, $conn);
 
             // Handle custom renderers (user_groups, form_notifications, etc.)
-            self::saveCustomRendererValues($formDef, $recordId, $data);
+            $this->saveCustomRendererValues($formDef, $recordId, $data);
 
             $timing['checklists'] = round((microtime(true) - $checklistStart) * 1000, 1);
 
@@ -393,7 +393,7 @@ class RecordService extends BaseFormService
             // Invalidate combobox caches in background if this table is used as combobox source
             $tableName = $formDef->getSqlTableName();
             if ($tableName !== '') {
-                self::invalidateComboboxCachesAsync($tableName);
+                $this->invalidateComboboxCachesAsync($tableName);
             }
 
             $timing['total'] = round((microtime(true) - $startTime) * 1000, 1);
@@ -404,7 +404,7 @@ class RecordService extends BaseFormService
                 'isInsert' => $isInsert,
             ]);
 
-            return self::success([
+            return $this->success([
                 'id' => $recordId,
                 'message' => $message,
                 'isNew' => $isNew,
@@ -412,7 +412,7 @@ class RecordService extends BaseFormService
             ]);
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('saveRecord', ['error' => $e->getMessage()]);
-            return self::error('Opslaan mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
+            return $this->error('Opslaan mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
         }
     }
 
@@ -423,25 +423,25 @@ class RecordService extends BaseFormService
      * @param string|int $recordId Record ID
      * @return array ['success' => bool, 'message' => string]
      */
-    public static function delete(int $formId, string|int $recordId): array
+    public function delete(int $formId, string|int $recordId): array
     {
         PerformanceLogger::startTimer('deleteRecord');
 
         try {
-            if (!self::canWrite($formId)) {
+            if (!$this->canWrite($formId)) {
                 PerformanceLogger::endTimer('deleteRecord', ['error' => 'access_denied']);
-                return self::error('Geen rechten om te verwijderen');
+                return $this->error('Geen rechten om te verwijderen');
             }
 
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
             $formDef = FormDefinition::fromArray($arrRep);
 
             if (!$formDef->isValid()) {
-                return self::error('Formulier niet gevonden');
+                return $this->error('Formulier niet gevonden');
             }
 
             if (!$formDef->hasMenuDelete()) {
-                return self::error('Verwijderen niet toegestaan');
+                return $this->error('Verwijderen niet toegestaan');
             }
 
             $tableName = $formDef->getSqlTableName();
@@ -452,13 +452,13 @@ class RecordService extends BaseFormService
             global $conn;
 
             // Delete checklists first
-            self::deleteChecklistValues($arrRep, $recordId, $conn);
+            $this->deleteChecklistValues($arrRep, $recordId, $conn);
 
             // Delete sortlists
-            self::deleteSortlistValues($arrRep, $recordId, $conn);
+            $this->deleteSortlistValues($arrRep, $recordId, $conn);
 
             // Delete main record
-            $sql = "DELETE FROM $tableName WHERE $idField = " . self::formatIdForSql($recordId);
+            $sql = "DELETE FROM $tableName WHERE $idField = " . $this->formatIdForSql($recordId);
             Database::query($sql, [], $conn);
 
             // Invalidate caches
@@ -473,10 +473,10 @@ class RecordService extends BaseFormService
                 'recordId' => $recordId,
             ]);
 
-            return self::success(['message' => 'Record verwijderd']);
+            return $this->success(['message' => 'Record verwijderd']);
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('deleteRecord', ['error' => $e->getMessage()]);
-            return self::error('Verwijderen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
+            return $this->error('Verwijderen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
         }
     }
 
@@ -488,25 +488,25 @@ class RecordService extends BaseFormService
      * @param int $subformIndex Subform index
      * @return array ['success' => bool, 'items' => array, 'total' => int]
      */
-    public static function getSubformData(int|string $formId, string|int $parentId, int $subformIndex): array
+    public function getSubformData(int|string $formId, string|int $parentId, int $subformIndex): array
     {
         try {
             $userId = (int)SecurityHelper::getCurrentUserId();
 
             $arrSubForms = \SubFormGetArray($formId);
             if (!Arr::isArray($arrSubForms) && !($arrSubForms instanceof \ArrayAccess)) {
-                return self::error('Geen subformulieren gevonden voor formulier: ' . $formId);
+                return $this->error('Geen subformulieren gevonden voor formulier: ' . $formId);
             }
 
             if (!isset($arrSubForms[\SUBFORM_ID][$subformIndex])) {
-                return self::error('Subformulier niet gevonden');
+                return $this->error('Subformulier niet gevonden');
             }
 
             $subformId = (int)$arrSubForms[\SUBFORM_ID][$subformIndex];
             $rights = SecurityHelper::checkFormRights($userId, $subformId);
 
             if ($rights == SecurityHelper::ACCESS_NONE) {
-                return self::error('Geen toegang tot dit subformulier');
+                return $this->error('Geen toegang tot dit subformulier');
             }
 
             // Get subform query
@@ -544,7 +544,7 @@ class RecordService extends BaseFormService
                         'jsonFormName' => $jsonFormName,
                         'parentId' => $parentId,
                     ]);
-                    return self::error("Subformulier '$subformName' heeft geen parentField geconfigureerd. Voeg parentField toe aan de subform definitie in het parent form.");
+                    return $this->error("Subformulier '$subformName' heeft geen parentField geconfigureerd. Voeg parentField toe aan de subform definitie in het parent form.");
                 }
                 $sql = str_ireplace('[id]', $parentId, $sql);
             } else {
@@ -557,7 +557,7 @@ class RecordService extends BaseFormService
                         $qualifiedParentField = $subformTableDef['table'] . '.' . $parentField;
                     }
                 }
-                $sql = SQL::addWhere($sql, $qualifiedParentField . '=' . self::formatIdForSql($parentId));
+                $sql = SQL::addWhere($sql, $qualifiedParentField . '=' . $this->formatIdForSql($parentId));
             }
 
             // Limit subform results to prevent huge data loads
@@ -580,7 +580,7 @@ class RecordService extends BaseFormService
                     'parentId' => $parentId,
                     'parentField' => $parentField,
                 ]);
-                return self::error('Subform query mislukt: ' . Database::getLastError() . ' (SQL: ' . $sql . ', Original: ' . $sqlOriginal . ')');
+                return $this->error('Subform query mislukt: ' . Database::getLastError() . ' (SQL: ' . $sql . ', Original: ' . $sqlOriginal . ')');
             }
 
             $items = [];
@@ -630,7 +630,7 @@ class RecordService extends BaseFormService
                 $columnDefs[] = $columnMeta[$col] ?? ['name' => $col, 'caption' => $col, 'type' => 'text'];
             }
 
-            return self::success([
+            return $this->success([
                 'rows' => $items,
                 'columns' => $columnDefs,
                 'totalCount' => count($items),
@@ -645,7 +645,7 @@ class RecordService extends BaseFormService
                 'canAdd' => $rights >= SecurityHelper::ACCESS_FULL,
             ]);
         } catch (\Exception $e) {
-            return self::error('Ophalen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
+            return $this->error('Ophalen mislukt: ' . Database::cleanErrorMessage($e->getMessage()));
         }
     }
 
@@ -654,7 +654,7 @@ class RecordService extends BaseFormService
     /**
      * Build SELECT fields list from form definition
      */
-    protected static function buildSelectFields(array|\ArrayAccess $arrRep, string $tableName, FormDefinition $formDef): string
+    protected function buildSelectFields(array|\ArrayAccess $arrRep, string $tableName, FormDefinition $formDef): string
     {
         $fields = [];
 
@@ -696,7 +696,7 @@ class RecordService extends BaseFormService
     /**
      * Format ID for SQL query (handles GUID vs integer)
      */
-    public static function formatIdForSql($id): string
+    public function formatIdForSql($id): string
     {
         if (is_numeric($id)) {
             return (string)$id;
@@ -711,14 +711,14 @@ class RecordService extends BaseFormService
     /**
      * Format field value for output
      */
-    protected static function formatFieldValue(string $key, $value, array|\ArrayAccess $arrRep)
+    protected function formatFieldValue(string $key, $value, array|\ArrayAccess $arrRep)
     {
         if ($value === null) {
             return null;
         }
 
         // Find field index
-        $fieldIndex = self::findFieldIndex($arrRep, $key);
+        $fieldIndex = $this->findFieldIndex($arrRep, $key);
         if ($fieldIndex === -1) {
             return $value;
         }
@@ -751,7 +751,7 @@ class RecordService extends BaseFormService
                     return sprintf('%02d:%02d', (int)$parts[0], (int)$parts[1]);
                 }
                 // PERFORMANCE FIX: Use fastParseDateTime instead of strtotime
-                $dt = self::fastParseDateTime((string)$value);
+                $dt = $this->fastParseDateTime((string)$value);
                 if ($dt !== null) {
                     return $dt->format('H:i');
                 }
@@ -775,7 +775,7 @@ class RecordService extends BaseFormService
                     return $value;
                 }
                 // PERFORMANCE FIX: Use fastParseDateTime instead of strtotime
-                $dt = self::fastParseDateTime((string)$value);
+                $dt = $this->fastParseDateTime((string)$value);
                 if ($dt !== null) {
                     $year = (int)$dt->format('Y');
                     // Year 1899 indicates a time-only field (MS Access stores times this way)
@@ -817,7 +817,7 @@ class RecordService extends BaseFormService
      * by 10 on every save (10.0 -> 100 -> 1000). A bound numeric parameter is
      * sent to the driver as a number, never re-parsed from SQL text.
      */
-    protected static function numericParam($value, array|\ArrayAccess $arrRep, int $fieldIndex)
+    protected function numericParam($value, array|\ArrayAccess $arrRep, int $fieldIndex)
     {
         if ($value === null || $value === '') {
             return null; // NULL/empty -> let formatForSql() emit NULL
@@ -843,7 +843,7 @@ class RecordService extends BaseFormService
     /**
      * Format value for SQL insert/update
      */
-    protected static function formatForSql($value, array|\ArrayAccess $arrRep, int $fieldIndex): string
+    protected function formatForSql($value, array|\ArrayAccess $arrRep, int $fieldIndex): string
     {
         if ($value === null || $value === '') {
             return 'NULL';
@@ -869,7 +869,7 @@ class RecordService extends BaseFormService
 
         if ($isDateField) {
             // PERFORMANCE FIX: Use fastParseDateTime instead of strtotime
-            $dt = self::fastParseDateTime((string)$value);
+            $dt = $this->fastParseDateTime((string)$value);
             if ($dt !== null) {
                 return "'" . $dt->format('Y-m-d H:i:s') . "'";
             }
@@ -892,39 +892,39 @@ class RecordService extends BaseFormService
      * PERFORMANCE FIX: Cache for field index lookups to avoid O(n) search on every call
      * @var array<string, array<string, int>>
      */
-    protected static array $fieldIndexCache = [];
+    protected array $fieldIndexCache = [];
 
     /**
      * Find field index by name
      * PERFORMANCE FIX: Uses cached lookup table for O(1) access instead of O(n) linear search
      */
-    protected static function findFieldIndex(array|\ArrayAccess $arrRep, string $fieldName): int
+    protected function findFieldIndex(array|\ArrayAccess $arrRep, string $fieldName): int
     {
         // Generate a cache key based on field names (using first few field names as identifier)
         $fieldNames = $arrRep[\Q_FIELDNAME] ?? [];
         $cacheKey = count($fieldNames) . '_' . ($fieldNames[0] ?? '') . '_' . ($fieldNames[1] ?? '');
 
         // Build index map if not cached
-        if (!isset(self::$fieldIndexCache[$cacheKey])) {
-            self::$fieldIndexCache[$cacheKey] = [];
+        if (!isset($this->fieldIndexCache[$cacheKey])) {
+            $this->fieldIndexCache[$cacheKey] = [];
             $rowCount = count($fieldNames);
             for ($i = 0; $i < $rowCount; $i++) {
                 $name = strtolower($fieldNames[$i] ?? '');
                 if ($name !== '') {
-                    self::$fieldIndexCache[$cacheKey][$name] = $i;
+                    $this->fieldIndexCache[$cacheKey][$name] = $i;
                 }
             }
         }
 
         // O(1) lookup instead of O(n) loop
         $fieldNameLower = strtolower($fieldName);
-        return self::$fieldIndexCache[$cacheKey][$fieldNameLower] ?? -1;
+        return $this->fieldIndexCache[$cacheKey][$fieldNameLower] ?? -1;
     }
 
     /**
      * Get checklist values for a record
      */
-    protected static function getChecklistValues(array|\ArrayAccess $arrRep, $recordId, $conn): array
+    protected function getChecklistValues(array|\ArrayAccess $arrRep, $recordId, $conn): array
     {
         $values = [];
 
@@ -968,7 +968,7 @@ class RecordService extends BaseFormService
      *
      * Returns the current sort order of items for sortlist controls.
      */
-    protected static function getSortlistValues(array|\ArrayAccess $arrRep, $recordId, $conn): array
+    protected function getSortlistValues(array|\ArrayAccess $arrRep, $recordId, $conn): array
     {
         $values = [];
 
@@ -1026,7 +1026,7 @@ class RecordService extends BaseFormService
      * @param mixed $conn Database connection
      * @return array Array of fieldName__label => displayText
      */
-    protected static function resolveFkLabels(array|\ArrayAccess $arrRep, array $fields, FormDefinition $formDef, $conn): array
+    protected function resolveFkLabels(array|\ArrayAccess $arrRep, array $fields, FormDefinition $formDef, $conn): array
     {
         $labels = [];
 
@@ -1274,7 +1274,7 @@ class RecordService extends BaseFormService
      * - chklst_{controlId}: comma-separated IDs of selected items
      * - chklstall_{controlId}: comma-separated IDs of all available items
      */
-    protected static function saveChecklistValues(array|\ArrayAccess $arrRep, $recordId, array $data, $conn): void
+    protected function saveChecklistValues(array|\ArrayAccess $arrRep, $recordId, array $data, $conn): void
     {
         $rowCount = count($arrRep[\Q_FIELDNAME] ?? []);
 
@@ -1425,7 +1425,7 @@ class RecordService extends BaseFormService
      * The form submits:
      * - srtlst_{controlId}_info: comma-separated IDs in sort order
      */
-    protected static function saveSortlistValues(array|\ArrayAccess $arrRep, $recordId, array $data, $conn): void
+    protected function saveSortlistValues(array|\ArrayAccess $arrRep, $recordId, array $data, $conn): void
     {
         $rowCount = count($arrRep[\Q_FIELDNAME] ?? []);
 
@@ -1496,7 +1496,7 @@ class RecordService extends BaseFormService
      * Handles special fields like user_groups, form_notifications, etc.
      * These fields store data in separate tables, not the main record table.
      */
-    public static function saveCustomRendererValues(FormDefinition $formDef, $recordId, array $data): void
+    public function saveCustomRendererValues(FormDefinition $formDef, $recordId, array $data): void
     {
         // Check if this is the users form - always save user_groups (even if empty)
         // When no checkboxes are selected, the field won't be in POST, so use empty array
@@ -1513,13 +1513,13 @@ class RecordService extends BaseFormService
             }
             if ($hasUserGroupsField) {
                 $groupIds = $data['user_groups'] ?? [];
-                self::saveUserGroups($recordId, $groupIds);
+                $this->saveUserGroups($recordId, $groupIds);
             }
         }
 
         // Check if this is the groups form - save group menu/form rights and group members
         if ($formDef->getFormName() === 'groups') {
-            self::saveGroupRights($recordId, $data);
+            $this->saveGroupRights($recordId, $data);
 
             // Check if form has the group_members field (custom renderer)
             $hasGroupMembersField = false;
@@ -1533,7 +1533,7 @@ class RecordService extends BaseFormService
             }
             if ($hasGroupMembersField) {
                 $userIds = $data['group_members'] ?? [];
-                self::saveGroupMembers($recordId, $userIds);
+                $this->saveGroupMembers($recordId, $userIds);
             }
         }
 
@@ -1552,10 +1552,10 @@ class RecordService extends BaseFormService
                 }
             }
             if ($hasFormNotifications) {
-                self::saveFormNotifications($recordId, $data['form_notifications'] ?? []);
+                $this->saveFormNotifications($recordId, $data['form_notifications'] ?? []);
             }
             if ($hasDataNotifications) {
-                self::saveDataNotifications($recordId, $data['data_notifications'] ?? []);
+                $this->saveDataNotifications($recordId, $data['data_notifications'] ?? []);
             }
         }
     }
@@ -1569,7 +1569,7 @@ class RecordService extends BaseFormService
      * @param int|string $userId User ID
      * @param array $groupIds Array of group IDs the user should belong to
      */
-    protected static function saveUserGroups($userId, $groupIds): void
+    protected function saveUserGroups($userId, $groupIds): void
     {
         if (!$userId) {
             return;
@@ -1626,7 +1626,7 @@ class RecordService extends BaseFormService
      * @param int|string $groupId Group ID
      * @param array $userIds Array of user IDs that should belong to this group
      */
-    protected static function saveGroupMembers($groupId, $userIds): void
+    protected function saveGroupMembers($groupId, $userIds): void
     {
         // Membership of group 0 "Iedereen" is implicit for every user (SecurityHelper merges
         // its rights for everyone), so it has no member list to save.
@@ -1691,7 +1691,7 @@ class RecordService extends BaseFormService
      * @param int|string $groupId Group ID
      * @param array $data POST data array
      */
-    protected static function saveGroupRights($groupId, array $data): void
+    protected function saveGroupRights($groupId, array $data): void
     {
         // Group 0 "Iedereen" is a real group with editable rights; only a missing id is a no-op.
         if ($groupId === null || $groupId === '' || $groupId === false) {
@@ -1834,7 +1834,7 @@ class RecordService extends BaseFormService
      * Updates tblNotifications: which forms this user receives email notifications for.
      * Uses delete-then-insert pattern (same as saveUserGroups).
      */
-    protected static function saveFormNotifications($userId, $formIds): void
+    protected function saveFormNotifications($userId, $formIds): void
     {
         if (!$userId) return;
 
@@ -1880,7 +1880,7 @@ class RecordService extends BaseFormService
      * Updates tblUserDataNotifications: data source expiry alerts.
      * Each entry has fkStore, notAantalDagen, notParameter, notBeschrijving.
      */
-    protected static function saveDataNotifications($userId, $notifications): void
+    protected function saveDataNotifications($userId, $notifications): void
     {
         if (!$userId) return;
 
@@ -1930,7 +1930,7 @@ class RecordService extends BaseFormService
      *
      * Removes all relationships for the given record from checklist linking tables.
      */
-    protected static function deleteChecklistValues(array|\ArrayAccess $arrRep, $recordId, $conn): void
+    protected function deleteChecklistValues(array|\ArrayAccess $arrRep, $recordId, $conn): void
     {
         $rowCount = count($arrRep[\Q_FIELDNAME] ?? []);
 
@@ -1980,7 +1980,7 @@ class RecordService extends BaseFormService
      * themselves are usually cascade-deleted with the parent record, or they remain
      * as orphan items. This is kept for consistency with the interface.
      */
-    protected static function deleteSortlistValues(array|\ArrayAccess $arrRep, $recordId, $conn): void
+    protected function deleteSortlistValues(array|\ArrayAccess $arrRep, $recordId, $conn): void
     {
         // Sortlists don't typically need special delete handling
         // The items in a sortlist are usually standalone records that should
@@ -1994,7 +1994,7 @@ class RecordService extends BaseFormService
      *
      * @param string $tableName Table name that was modified
      */
-    protected static function invalidateComboboxCachesAsync(string $tableName): void
+    protected function invalidateComboboxCachesAsync(string $tableName): void
     {
         if ($tableName === '') {
             return;
@@ -2008,7 +2008,7 @@ class RecordService extends BaseFormService
         // Uses JSON form definitions instead of database query
         try {
             $tableNameUpper = strtoupper($tableName);
-            $formsToInvalidate = self::findFormsUsingSourceTable($tableNameUpper);
+            $formsToInvalidate = $this->findFormsUsingSourceTable($tableNameUpper);
 
             foreach ($formsToInvalidate as $formId) {
                 // Invalidate form template cache
@@ -2030,7 +2030,7 @@ class RecordService extends BaseFormService
      * @param string $tableNameUpper Uppercase table name to search for
      * @return array List of sourceFormIds that use this table
      */
-    private static function findFormsUsingSourceTable(string $tableNameUpper): array
+    private function findFormsUsingSourceTable(string $tableNameUpper): array
     {
         static $sourceTableCache = null;
 

@@ -60,7 +60,7 @@ class TreeRenderSnapshotTest extends TestCase
         foreach ($queue as $r) {
             $this->conn->enqueueResult($r);
         }
-        $result = TreeService::getJsonFormTreeHtml($form, $active, $options);
+        $result = TreeService::forSite()->getJsonFormTreeHtml($form, $active, $options);
         $sql = array_map(static fn($c) => preg_replace('/\s+/', ' ', (string) ($c['sql'] ?? '')), $this->conn->getCalls());
         $json = json_encode(['result' => $result, 'sql' => $sql], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
         $pad = __DIR__ . '/fixtures/tree_render/' . $naam . '.json';

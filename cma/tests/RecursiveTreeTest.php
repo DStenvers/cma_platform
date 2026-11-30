@@ -24,7 +24,7 @@ class RecursiveTreeTest extends TestCase
             ['id' => '3', 'label' => 'Kleinkind', 'parent' => '2'],
             ['id' => '4', 'label' => 'Wees', 'parent' => '99'],
         ];
-        $tree = TreeService::buildRecursiveTree($items);
+        $tree = TreeService::forSite()->buildRecursiveTree($items);
         $this->assertSame(2, count($tree));
         $this->assertSame('folder', $tree[0]['type']);
         $this->assertSame('1', $tree[0]['id']);
@@ -40,7 +40,7 @@ class RecursiveTreeTest extends TestCase
             ['id' => '1', 'label' => 'A', 'parent' => '2'],
             ['id' => '2', 'label' => 'B', 'parent' => '1'],
         ];
-        $tree = TreeService::buildRecursiveTree($items);
+        $tree = TreeService::forSite()->buildRecursiveTree($items);
         $this->assertTrue(count($tree) >= 0); // geen oneindige recursie
     }
 }

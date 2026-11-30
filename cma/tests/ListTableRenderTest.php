@@ -115,7 +115,7 @@ class ListTableRenderTest extends TestCase
             ['ID' => 3, 'naam' => 'Carol', 'plaats' => 'Utrecht'],
         ]);
 
-        $result = JsonFormService::getTableHtml('list_happy', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_happy', null, []);
 
         $this->assertTrue($result['success'] ?? false, 'Happy path must succeed: ' . ($result['error'] ?? ''));
         $html = $result['html'];
@@ -151,7 +151,7 @@ class ListTableRenderTest extends TestCase
         $this->conn->enqueueResult([['cnt' => 1]]);
         $this->conn->enqueueResult([['ID' => 1, 'fkStartDocument' => 5]]);
 
-        $result = JsonFormService::getTableHtml('list_join_order', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_join_order', null, []);
         $this->assertTrue($result['success'] ?? false, $result['error'] ?? '');
         $dataSql = $this->conn->getCalls()[1]['sql'] ?? '';
         $this->assertStringNotContainsString('tblParent', $dataSql, $dataSql);
@@ -172,7 +172,7 @@ class ListTableRenderTest extends TestCase
         $this->conn->enqueueResult([['cnt' => 0]]);
         $this->conn->enqueueResult([]); // zero data rows
 
-        $result = $this->withStrictErrors(fn() => JsonFormService::getTableHtml('list_empty', null, []));
+        $result = $this->withStrictErrors(fn() => JsonFormService::forSite()->getTableHtml('list_empty', null, []));
 
         $this->assertTrue($result['success'] ?? false, 'Empty result must still be a success, not a crash');
         $this->assertEquals(0, $result['count'], 'count must be 0 for an empty result set');
@@ -208,7 +208,7 @@ class ListTableRenderTest extends TestCase
             ['ID' => 3, 'naam' => 'Carol'],
         ]);
 
-        $result = JsonFormService::getTableHtml('list_paged', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_paged', null, []);
 
         $this->assertTrue($result['success'] ?? false);
         // The grand total lives in 'totalCount' and reflects the COUNT query,
@@ -247,7 +247,7 @@ class ListTableRenderTest extends TestCase
             ['ID' => 2, 'naam' => 'Bob'],
         ]);
 
-        $result = JsonFormService::getTableHtml('list_join', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_join', null, []);
 
         $this->assertTrue($result['success'] ?? false, 'JOIN list must render: ' . ($result['error'] ?? ''));
         $this->assertEquals(2, substr_count($result['html'], 'class="listrow'), 'duplicate joined row for id 1 must be deduped to a single <tr>');
@@ -271,7 +271,7 @@ class ListTableRenderTest extends TestCase
         $this->conn->enqueueResult([['cnt' => 1]]);
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'Alice']]);
 
-        $result = JsonFormService::getTableHtml('list_memo', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_memo', null, []);
         $html = $result['html'];
 
         $this->assertStringContainsString('<th data-field="naam"', $html, 'Normal text column must render');
@@ -291,7 +291,7 @@ class ListTableRenderTest extends TestCase
         $this->conn->enqueueResult([['cnt' => 1]]);
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'a<b> & "c"']]);
 
-        $result = JsonFormService::getTableHtml('list_escape', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_escape', null, []);
         $html = $result['html'];
 
         // The dangerous characters from the value must be entity-encoded.
@@ -316,7 +316,7 @@ class ListTableRenderTest extends TestCase
 
         // Under strict errors: an "Undefined array key" warning from a missing
         // value would be promoted to an exception and fail this test.
-        $result = $this->withStrictErrors(fn() => JsonFormService::getTableHtml('list_null', null, []));
+        $result = $this->withStrictErrors(fn() => JsonFormService::forSite()->getTableHtml('list_null', null, []));
 
         $this->assertTrue($result['success'] ?? false);
         $this->assertEquals(2, $result['count']);
@@ -346,7 +346,7 @@ class ListTableRenderTest extends TestCase
         $this->conn->enqueueResult([['cnt' => 1]]);
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'Alice', 'plaats' => 'Amsterdam', 'land' => 'NL']]);
 
-        $result = JsonFormService::getTableHtml('list_cols', null, ['columns' => ['plaats', 'naam']]);
+        $result = JsonFormService::forSite()->getTableHtml('list_cols', null, ['columns' => ['plaats', 'naam']]);
         $html = $result['html'];
 
         $this->assertStringContainsString('<th data-field="plaats"', $html);
@@ -382,7 +382,7 @@ class ListTableRenderTest extends TestCase
             'filter' => ['field' => 'fkOpleiding', 'description' => 'Selecteer eerst een opleiding'],
         ]);
 
-        $result = JsonFormService::getTableHtml('list_filter', null, []);
+        $result = JsonFormService::forSite()->getTableHtml('list_filter', null, []);
 
         $this->assertTrue($result['success'] ?? false, 'Filter-required is a valid (non-error) state');
         $this->assertTrue($result['requiresFilter'] ?? false, 'requiresFilter must be true');

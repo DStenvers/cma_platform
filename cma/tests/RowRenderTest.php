@@ -79,7 +79,7 @@ class RowRenderTest extends TestCase
             ['ID' => 1, 'naam' => 'Appel', 'prijs' => '1.50'],
         ]);
 
-        $result = JsonFormService::getRowHtml('row_form', '1', 2, ['naam', 'prijs']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '1', 2, ['naam', 'prijs']);
 
         $this->assertTrue($result['success'] ?? false, 'row render must succeed: ' . ($result['error'] ?? ''));
         $html = $result['html'] ?? '';
@@ -99,7 +99,7 @@ class RowRenderTest extends TestCase
         // openRS returns an empty recordset (EOF) → "Record niet gevonden".
         $this->conn->enqueueResult([]);
 
-        $result = JsonFormService::getRowHtml('row_form', '999', 2, ['naam']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '999', 2, ['naam']);
 
         $this->assertFalse($result['success'] ?? true, 'a missing record must fail cleanly, not fatal');
         $this->assertStringContainsString('niet gevonden', strtolower($result['error'] ?? ''));
@@ -116,7 +116,7 @@ class RowRenderTest extends TestCase
             ['ID' => 2, 'naam' => null, 'prijs' => ''],
         ]);
 
-        $result = JsonFormService::getRowHtml('row_form', '2', 2, ['naam', 'prijs']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '2', 2, ['naam', 'prijs']);
 
         $this->assertTrue($result['success'] ?? false, 'null/empty values must render without error: ' . ($result['error'] ?? ''));
         $html = $result['html'] ?? '';
@@ -139,10 +139,10 @@ class RowRenderTest extends TestCase
         // forms. Assert the two modes produce identical row HTML so a
         // future change that couples them to displayMode is caught.
         $this->conn->enqueueResult([['ID' => 3, 'naam' => 'Peer']]);
-        $tree = JsonFormService::getRowHtml('row_form', '3', 1, ['naam']);
+        $tree = JsonFormService::forSite()->getRowHtml('row_form', '3', 1, ['naam']);
 
         $this->conn->enqueueResult([['ID' => 3, 'naam' => 'Peer']]);
-        $table = JsonFormService::getRowHtml('row_form', '3', 2, ['naam']);
+        $table = JsonFormService::forSite()->getRowHtml('row_form', '3', 2, ['naam']);
 
         $this->assertTrue($tree['success'] ?? false);
         $this->assertTrue($table['success'] ?? false);
@@ -159,7 +159,7 @@ class RowRenderTest extends TestCase
             ['ID' => 4, 'actief' => 1],
         ]);
 
-        $result = JsonFormService::getRowHtml('row_form', '4', 2, ['actief']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '4', 2, ['actief']);
 
         $this->assertTrue($result['success'] ?? false, 'boolean render must succeed');
         $html = $result['html'] ?? '';
@@ -174,7 +174,7 @@ class RowRenderTest extends TestCase
             ['ID' => 5, 'omschrijving' => 'Een lange omschrijving'],
         ]);
 
-        $result = JsonFormService::getRowHtml('row_form', '5', 2, ['omschrijving']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '5', 2, ['omschrijving']);
 
         $this->assertTrue($result['success'] ?? false, 'memo render must succeed');
         $html = $result['html'] ?? '';
@@ -190,7 +190,7 @@ class RowRenderTest extends TestCase
             ['ID' => 6, 'naam' => '<b>x</b> & "q"'],
         ]);
 
-        $result = JsonFormService::getRowHtml('row_form', '6', 2, ['naam']);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '6', 2, ['naam']);
 
         $this->assertTrue($result['success'] ?? false);
         $html = $result['html'] ?? '';
@@ -205,7 +205,7 @@ class RowRenderTest extends TestCase
 
     public function testMissingFormIsRejected(): void
     {
-        $result = JsonFormService::getRowHtml('does_not_exist', '1', 2, ['naam']);
+        $result = JsonFormService::forSite()->getRowHtml('does_not_exist', '1', 2, ['naam']);
         $this->assertFalse($result['success'] ?? true, 'unknown form must fail cleanly');
         $this->assertNotEmpty($result['error'] ?? '', 'a failure message must be present');
     }

@@ -102,7 +102,7 @@ class TreeRenderTest extends TestCase
             ['ID' => 3, 'naam' => 'Wortel', 'categorie' => 'Groente'],
         ]);
 
-        $result = TreeService::getJsonFormTreeHtml('tree_form');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('tree_form');
 
         $this->assertTrue($result['success'] ?? false, 'Grouped tree must succeed: ' . ($result['error'] ?? ''));
         $this->assertEquals(3, $result['count'] ?? -1, 'count must equal number of rows');
@@ -134,7 +134,7 @@ class TreeRenderTest extends TestCase
             ['ID' => 2, 'naam' => 'Null cat',   'categorie' => null],
         ]);
 
-        $result = TreeService::getJsonFormTreeHtml('tree_empty');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('tree_empty');
 
         $this->assertTrue($result['success'] ?? false, 'empty group value must NOT fatal: ' . ($result['error'] ?? ''));
         $this->assertEquals(2, $result['count'] ?? -1, 'both rows still counted');
@@ -155,7 +155,7 @@ class TreeRenderTest extends TestCase
             ['ID' => 2, 'naam' => 'Los item', 'categorie' => ''],
         ]);
 
-        $result = TreeService::getJsonFormTreeHtml('tree_mixed');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('tree_mixed');
 
         $this->assertTrue($result['success'] ?? false, 'mixed groups must not fatal');
         $this->assertEquals(2, $result['count'] ?? -1);
@@ -176,7 +176,7 @@ class TreeRenderTest extends TestCase
             ['ID' => 2, 'naam' => 'Peer'],
         ]);
 
-        $result = TreeService::getJsonFormTreeHtml('flat_form');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('flat_form');
 
         $this->assertTrue($result['success'] ?? false, 'flat list must succeed');
         $this->assertEquals(2, $result['count'] ?? -1);
@@ -199,7 +199,7 @@ class TreeRenderTest extends TestCase
         $this->injectTreeForm('tree_none', ['categorie']);
         $this->conn->enqueueResult([]); // zero rows
 
-        $result = TreeService::getJsonFormTreeHtml('tree_none');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('tree_none');
 
         $this->assertTrue($result['success'] ?? false, 'empty result must still succeed');
         $this->assertEquals(0, $result['count'] ?? -1, 'count 0 for no rows');
@@ -212,7 +212,7 @@ class TreeRenderTest extends TestCase
         $this->injectTreeForm('flat_none', []);
         $this->conn->enqueueResult([]);
 
-        $result = TreeService::getJsonFormTreeHtml('flat_none');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('flat_none');
 
         $this->assertTrue($result['success'] ?? false);
         $this->assertEquals(0, $result['count'] ?? -1);
@@ -232,7 +232,7 @@ class TreeRenderTest extends TestCase
             ['ID' => 3, 'naam' => 'Wortel', 'categorie' => 'Groente', 'subcat' => 'Hard'],
         ]);
 
-        $result = TreeService::getJsonFormTreeHtml('tree_multi');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('tree_multi');
 
         $this->assertTrue($result['success'] ?? false, 'multi-level tree must succeed');
         $this->assertEquals(3, $result['count'] ?? -1);
@@ -257,7 +257,7 @@ class TreeRenderTest extends TestCase
 
     public function testMissingFormIsRejected(): void
     {
-        $result = TreeService::getJsonFormTreeHtml('does_not_exist');
+        $result = TreeService::forSite()->getJsonFormTreeHtml('does_not_exist');
         $this->assertFalse($result['success'] ?? true, 'unknown form must fail cleanly');
         $this->assertNotEmpty($result['error'] ?? '', 'a failure message must be present');
     }

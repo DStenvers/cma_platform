@@ -42,7 +42,7 @@ class SubformRenderSnapshotTest extends TestCase
         TestHarness::silenceLogger();
         $this->conn = StubConnection::create();
         TestHarness::injectConnection('data', $this->conn);
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
         $GLOBALS['__test_subforms'] = [];
         $_COOKIE = [];
     }
@@ -50,7 +50,7 @@ class SubformRenderSnapshotTest extends TestCase
     public function tearDown(): void
     {
         TestHarness::reset();
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
         unset($GLOBALS['__test_subforms']);
         $_COOKIE = [];
     }
@@ -118,18 +118,18 @@ class SubformRenderSnapshotTest extends TestCase
     {
         $this->subform();
         // json: een kolom-sample (de eerste query bepaalt de kolommen) en daarna de rijen
-        $this->leg('01_json_basis', fn() => SubformService::getSubformTableJson('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
-        $this->leg('02_json_met_opties', fn() => SubformService::getSubformTableJson('snapparent', 5, 0, ['limit' => 2, 'search' => 'B']), [[$this->rijen()[0]], $this->rijen()]);
-        $this->leg('03_json_leeg', fn() => SubformService::getSubformTableJson('snapparent', 5, 0), [[], []]);
-        $this->leg('04_json_onbekend_subformulier', fn() => SubformService::getSubformTableJson('snapparent', 5, 3));
-        $this->leg('05_json_onbekend_hoofdformulier', fn() => SubformService::getSubformTableJson('bestaatniet', 5, 0));
+        $this->leg('01_json_basis', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
+        $this->leg('02_json_met_opties', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 0, ['limit' => 2, 'search' => 'B']), [[$this->rijen()[0]], $this->rijen()]);
+        $this->leg('03_json_leeg', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 0), [[], []]);
+        $this->leg('04_json_onbekend_subformulier', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 3));
+        $this->leg('05_json_onbekend_hoofdformulier', fn() => SubformService::forSite()->getSubformTableJson('bestaatniet', 5, 0));
         $this->subform([\SUBFORM_PARENT => '']);
-        $this->leg('06_json_zonder_parentfield', fn() => SubformService::getSubformTableJson('snapparent', 5, 0));
+        $this->leg('06_json_zonder_parentfield', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 0));
         $this->subform([\SUBFORM_PARENT => '', \SUBFORM_QUERY => 'SELECT ID, naam FROM tblOrders WHERE fkKlant = [id]']);
-        $this->leg('07_json_id_placeholder', fn() => SubformService::getSubformTableJson('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
+        $this->leg('07_json_id_placeholder', fn() => SubformService::forSite()->getSubformTableJson('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
         $this->subform();
-        $this->leg('08_html_basis', fn() => SubformService::getSubformTableHtml('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
-        $this->leg('09_html_leeg', fn() => SubformService::getSubformTableHtml('snapparent', 5, 0), [[], []]);
+        $this->leg('08_html_basis', fn() => SubformService::forSite()->getSubformTableHtml('snapparent', 5, 0), [[$this->rijen()[0]], $this->rijen()]);
+        $this->leg('09_html_leeg', fn() => SubformService::forSite()->getSubformTableHtml('snapparent', 5, 0), [[], []]);
         $this->assertTrue(true);
     }
 }

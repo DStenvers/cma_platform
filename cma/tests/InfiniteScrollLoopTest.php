@@ -148,7 +148,7 @@ class InfiniteScrollLoopTest extends TestCase
         // ---- Initial load (lastId null): COUNT query, then data query ----
         $page0 = $this->keysetPage($rows, null, $dir);
         $this->enqueueCountAndData($rows, $page0, $dir, true);
-        $r = JsonFormService::getTableHtml($form, null, $baseOptions);
+        $r = JsonFormService::forSite()->getTableHtml($form, null, $baseOptions);
         $this->assertTrue($r['success'] ?? false, 'initial load failed: ' . ($r['error'] ?? ''));
 
         // GUARD independent of the stubbed count value: verify the SERVER itself
@@ -185,7 +185,7 @@ class InfiniteScrollLoopTest extends TestCase
             $requestedLastId = $lastId;
             $page = $this->keysetPage($rows, $lastId, $dir);
             $this->enqueueCountAndData($rows, $page, $dir, false);
-            $r = JsonFormService::getTableHtml($form, null, array_merge($baseOptions, ['lastId' => $lastId]));
+            $r = JsonFormService::forSite()->getTableHtml($form, null, array_merge($baseOptions, ['lastId' => $lastId]));
             if (!($r['success'] ?? false)) {
                 return ['converged' => false, 'reason' => 'SERVER_ERROR:' . ($r['error'] ?? '?'),
                         'currentCount' => $currentCount, 'totalCount' => $totalCount,
@@ -432,7 +432,7 @@ class InfiniteScrollLoopTest extends TestCase
     {
         $this->conn->enqueueResult([['cnt' => 1]]); // COUNT(*) result
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'x']]); // data page
-        JsonFormService::getTableHtml($form, null, []);
+        JsonFormService::forSite()->getTableHtml($form, null, []);
         return $this->conn->getCalls()[0]['sql'] ?? '';
     }
 

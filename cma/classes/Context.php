@@ -22,6 +22,12 @@ final class Context
 {
     private static ?self $current = null;
 
+    /** @var array<class-string,object> the services of this request, one instance per class (see service()) */
+    private array $services = [];
+
+    /** @var array<string,\ArrayObject> request-scoped memory shared by the services that use this context (see memo()) */
+    private array $memo = [];
+
     /**
      * @param \Closure(string):PDO   $connection     een databaseverbinding op naam ('data', 'users', ...)
      * @param \Closure(int):PDO      $formConnection  de verbinding van een formulierdefinitie (databaseId, zoals in de formulier-JSON)
@@ -123,6 +129,25 @@ final class Context
     public function setting(string $sleutel, mixed $standaard = null): mixed
     {
         return ($this->setting)($sleutel, $standaard);
+    }
+
+    /**
+     * The one instance of a service class for this context: `new $class($this)`, created on first use. Services share the state of one request
+     * through it (a service gets the same object every time, so what it caches in its own properties lives as long as the context).
+     *
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T
+     */
+    public function service(string $class): object
+    {
+        return $this->services[$class] ??= new $class($this);
+    }
+
+    /** A named, request-scoped array shared by every service of this context (for state that more than one service reads, like the form definitions). */
+    public function memo(string $naam): \ArrayObject
+    {
+        return $this->memo[$naam] ??= new \ArrayObject();
     }
 
     public function userId(): string

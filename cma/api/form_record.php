@@ -77,7 +77,7 @@ try {
                     }
 
                     // Use JsonFormService for database-backed JSON forms
-                    $result = JsonFormService::getRecord((string) $formName, $rawRecordId !== '' ? $rawRecordId : $recordId);
+                    $result = JsonFormService::forSite()->getRecord((string) $formName, $rawRecordId !== '' ? $rawRecordId : $recordId);
                     echo json_encode($result, JSON_UNESCAPED_UNICODE);
                     exit;
                 }

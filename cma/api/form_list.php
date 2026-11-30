@@ -114,9 +114,9 @@ try {
 
             // Handle subform requests for database-backed JSON forms
             if (!empty($subformName) && !empty($parentId)) {
-                $result = JsonFormService::getSubformListData((string) $formName, (string) $subformName, $parentId, $options);
+                $result = JsonFormService::forSite()->getSubformListData((string) $formName, (string) $subformName, $parentId, $options);
             } else {
-                $result = JsonFormService::getListData((string) $formName, $options);
+                $result = JsonFormService::forSite()->getListData((string) $formName, $options);
             }
             $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
             if ($json === false) {

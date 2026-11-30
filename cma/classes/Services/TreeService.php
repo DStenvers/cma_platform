@@ -28,7 +28,7 @@ class TreeService extends BaseFormService
      * @param array $options Options: search, filters
      * @return array ['success' => bool, 'html' => string, 'count' => int]
      */
-    public static function getTreeHtml(int $formId, ?int $activeId = null, array $options = []): array
+    public function getTreeHtml(int $formId, ?int $activeId = null, array $options = []): array
     {
         $startTime = microtime(true);
         $timing = [];
@@ -36,7 +36,7 @@ class TreeService extends BaseFormService
 
         try {
             // Use consolidated helper - checks access and loads form in one call
-            $formResult = self::requireForm($formId);
+            $formResult = $this->requireForm($formId);
             if (isset($formResult['error'])) {
                 return $formResult;
             }
@@ -59,7 +59,7 @@ class TreeService extends BaseFormService
 
             // Check for NameQuery
             if (empty($listSql)) {
-                return self::error('Geen lijst query (NameQuery) beschikbaar voor formulier ' . $formId);
+                return $this->error('Geen lijst query (NameQuery) beschikbaar voor formulier ' . $formId);
             }
 
             // Check user-level security
@@ -266,7 +266,7 @@ class TreeService extends BaseFormService
 
             // For grouped trees, assemble JSON tree from flat items
             if (!$bSimpleTree && !empty($flatItems)) {
-                $treeData = self::buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
+                $treeData = $this->buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
                 if (!empty($treeData)) {
                     $result['treeData'] = $treeData;
                     $result['treeTitle'] = $displayFormName;
@@ -282,7 +282,7 @@ class TreeService extends BaseFormService
             return $result;
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('getTreeHtml', ['error' => $e->getMessage()]);
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -294,35 +294,35 @@ class TreeService extends BaseFormService
      * @param array $options Options
      * @return array ['success' => bool, 'html' => string, 'count' => int]
      */
-    public static function getJsonFormTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
+    public function getJsonFormTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
         try {
             // Load JSON form definition
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
-                return self::error("Formulier '$formName' niet gevonden");
+                return $this->error("Formulier '$formName' niet gevonden");
             }
 
-            [$jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $title, $groupFields, $detailField] = self::readTreeDefinition($formDef, $formName);
+            [$jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $title, $groupFields, $detailField] = $this->readTreeDefinition($formDef, $formName);
 
             // Check access rights using sourceFormId if available
             $sourceFormId = $jsonData['sourceFormId'] ?? null;
             if ($sourceFormId) {
-                $accessError = self::checkFormAccess($sourceFormId);
+                $accessError = $this->checkFormAccess($sourceFormId);
                 if ($accessError !== null) {
                     return $accessError;
                 }
             } elseif (!SecurityHelper::isAdmin()) {
-                return self::error('Geen toegang tot dit formulier');
+                return $this->error('Geen toegang tot dit formulier');
             }
 
             // Check if this is a JSON config form
             if ($database === 'json') {
-                return self::getJsonConfigTreeHtml($formName, $activeId, $options, $jsonData);
+                return $this->getJsonConfigTreeHtml($formName, $activeId, $options, $jsonData);
             }
 
             if (empty($tableName) && empty($listQuery)) {
-                return self::error('Formulier heeft geen tabel gedefinieerd');
+                return $this->error('Formulier heeft geen tabel gedefinieerd');
             }
 
             // Check if filtering is required
@@ -354,14 +354,14 @@ class TreeService extends BaseFormService
             // Open database connection
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if ($conn === null) {
-                return self::error('Database connectie mislukt');
+                return $this->error('Database connectie mislukt');
             }
 
-            [$recurseField, $sql, $limit, $bDistinct] = self::buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn);
+            [$recurseField, $sql, $limit, $bDistinct] = $this->buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn);
             // Execute query
             $rs = Database::openRS($sql, $conn);
             if ($rs === null) {
-                return self::error('Query uitvoering mislukt: ' . ListServiceHelper::verklaarQueryFout(
+                return $this->error('Query uitvoering mislukt: ' . ListServiceHelper::verklaarQueryFout(
                     Database::getLastError(), $sql, $tableName, $conn));
             }
             $truncated = false;
@@ -373,7 +373,7 @@ class TreeService extends BaseFormService
             if ($displayFieldName !== '' && !$rs->EOF) {
                 $available = array_keys(array_filter(\App\Library\Str::toUtf8($rs->fetchAssoc()), fn($k) => !is_int($k), ARRAY_FILTER_USE_KEY));
                 if (!in_array(strtolower($displayFieldName), array_map('strtolower', $available), true)) {
-                    return self::error("detailField '$displayFieldName' komt niet voor in de lijstquery van formulier '$formName'. Beschikbare kolommen: " . implode(', ', $available));
+                    return $this->error("detailField '$displayFieldName' komt niet voor in de lijstquery van formulier '$formName'. Beschikbare kolommen: " . implode(', ', $available));
                 }
             }
             if (empty($displayFieldName) && !empty($listColumns)) {
@@ -387,11 +387,11 @@ class TreeService extends BaseFormService
                 }
             }
 
-            [$imageField, $buildTreeImgSrc, $buildTreeThumbSrc] = self::readTreeImageSettings($jsonData);
+            [$imageField, $buildTreeImgSrc, $buildTreeThumbSrc] = $this->readTreeImageSettings($jsonData);
 
-            [$htmlParts, $bSimpleTree, $flatItems, $count, $group1Field, $group2Field, $group3Field, $truncated] = self::collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId);
+            [$htmlParts, $bSimpleTree, $flatItems, $count, $group1Field, $group2Field, $group3Field, $truncated] = $this->collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId);
 
-            $html = self::finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit);
+            $html = $this->finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit);
             $hasFullAccess = SecurityHelper::canWriteAtLevel(SecurityHelper::currentUserFormRights(0, $formName), !empty($jsonData['securityByUser']));
 
             $result = [
@@ -408,19 +408,19 @@ class TreeService extends BaseFormService
                 ],
             ];
 
-            $result = self::addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName);
+            $result = $this->addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName);
 
             return $result;
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
     /**
      * De definitie van de boom uitlezen: tabel, id-veld, database, listQuery, kolommen, titel, groepsvelden en detailveld.
      */
-    private static function readTreeDefinition($formDef, $formName): array
+    private function readTreeDefinition($formDef, $formName): array
     {
         $jsonData = $formDef['_json'] ?? [];
         $tableName = $jsonData['table'] ?? '';
@@ -437,7 +437,7 @@ class TreeService extends BaseFormService
     /**
      * De SQL van de boom opbouwen: de query, zoeken, filters, eigen-gegevensfilter en de limiet.
      */
-    private static function buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn): array
+    private function buildTreeSql($jsonData, $listQuery, $listColumns, $idField, $detailField, $groupFields, $tableName, $search, $filters, $formName, $options, $conn): array
     {
         // Build query
         // Self-referencing tree (old list.asp recurseTree): recurseField is the
@@ -448,7 +448,7 @@ class TreeService extends BaseFormService
         if (!empty($listQuery)) {
             $sql = $listQuery;
         } else {
-            $columns = self::buildJsonColumnList($listColumns, $idField, $detailField, $recurseField !== '' ? array_merge($groupFields, [$recurseField]) : $groupFields);
+            $columns = $this->buildJsonColumnList($listColumns, $idField, $detailField, $recurseField !== '' ? array_merge($groupFields, [$recurseField]) : $groupFields);
             $sql = "SELECT $columns FROM [$tableName]";
         }
 
@@ -487,7 +487,7 @@ class TreeService extends BaseFormService
         // 409 distinct ids; the tree showed every name 3-5 times while the table view was fine).
         // The limit is applied while reading instead, after dropping rows identical to an earlier one,
         // which is what DISTINCT is meant to do.
-        $bDistinct = self::isDistinctQuery($sql);
+        $bDistinct = $this->isDistinctQuery($sql);
         if ($limit > 0 && !$bDistinct) {
             $sql = SQL::addTop($sql, $limit + 1, $conn);
         }
@@ -497,7 +497,7 @@ class TreeService extends BaseFormService
     /**
      * Het afbeeldingsveld van de boom en de functies die er een bron (en een thumbnail) van maken.
      */
-    private static function readTreeImageSettings($jsonData): array
+    private function readTreeImageSettings($jsonData): array
     {
         // Identify an image column (e.g. a product photo) to show as a small
         // thumbnail before the leaf label in the tree. Only renders when the
@@ -539,7 +539,7 @@ class TreeService extends BaseFormService
     /**
      * De rijen doorlopen en er de HTML (platte boom) of de groepen (gegroepeerde boom) van opbouwen.
      */
-    private static function collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId): array
+    private function collectTreeNodes($formName, $groupFields, $recurseField, $title, $rs, $limit, $truncated, $bDistinct, $idField, $displayFieldName, $detailField, $imageField, $buildTreeImgSrc, $buildTreeThumbSrc, $activeId): array
     {
         // Build tree
         $formClass = strtolower(str_replace(' ', '_', $formName ?? ''));
@@ -573,7 +573,7 @@ class TreeService extends BaseFormService
             $fields = \App\Library\Str::toUtf8($rs->fetchAssoc());
 
             if ($bDistinct) {
-                $rowKey = self::distinctRowKey($fields);
+                $rowKey = $this->distinctRowKey($fields);
                 if (isset($seenRows[$rowKey])) {
                     $rs->MoveNext();   // the loop advances at its end; skipping must too, or it never ends
                     continue;
@@ -659,7 +659,7 @@ class TreeService extends BaseFormService
     /**
      * De HTML van een platte boom afsluiten (met de melding als de limiet is bereikt).
      */
-    private static function finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit)
+    private function finishTreeHtml($bSimpleTree, $count, $htmlParts, $truncated, $limit)
     {
         if ($bSimpleTree) {
             if ($count === 0) {
@@ -678,13 +678,13 @@ class TreeService extends BaseFormService
     /**
      * De boomdata (mappen en bladeren) voor de gegroepeerde of recursieve boom aan het resultaat toevoegen.
      */
-    private static function addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName)
+    private function addTreeData($bSimpleTree, $flatItems, $recurseField, $group1Field, $group2Field, $group3Field, $result, $title, $truncated, $limit, $count, $formName)
     {
         // For grouped trees, assemble JSON tree from flat items
         if (!$bSimpleTree && !empty($flatItems)) {
             $treeData = $recurseField !== ''
-                ? self::buildRecursiveTree($flatItems)
-                : self::buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
+                ? $this->buildRecursiveTree($flatItems)
+                : $this->buildTreeFromFlat($flatItems, $group1Field, $group2Field, $group3Field);
             if (!empty($treeData)) {
                 $result['treeData'] = $treeData;
                 $result['treeTitle'] = $title;
@@ -702,7 +702,7 @@ class TreeService extends BaseFormService
     /**
      * Does this query ask for DISTINCT rows? (DISTINCTROW is a different Access keyword and does not count.)
      */
-    public static function isDistinctQuery(string $sql): bool
+    public function isDistinctQuery(string $sql): bool
     {
         return (bool)preg_match('/^\s*SELECT\s+DISTINCT\b/i', $sql);
     }
@@ -711,7 +711,7 @@ class TreeService extends BaseFormService
      * The identity of a fetched row, to drop rows identical to an earlier one: the values of the
      * named columns (the numeric duplicates of an associative fetch are ignored).
      */
-    public static function distinctRowKey(array $fields): string
+    public function distinctRowKey(array $fields): string
     {
         $named = array_filter($fields, static fn($key) => !is_int($key), ARRAY_FILTER_USE_KEY);
         return md5(json_encode($named, JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
@@ -722,7 +722,7 @@ class TreeService extends BaseFormService
      * is a folder that is also clickable (it has an id); roots are the records
      * whose parent is empty or unknown, so an orphan still shows up.
      */
-    public static function buildRecursiveTree(array $flatItems): array
+    public function buildRecursiveTree(array $flatItems): array
     {
         $byParent = [];
         $ids = [];
@@ -771,7 +771,7 @@ class TreeService extends BaseFormService
      * Each item has g1/g2/g3 keys for up to 3 levels of grouping.
      * Returns array suitable for cma-tree JSON data attribute.
      */
-    private static function buildTreeFromFlat(array $flatItems, string $group1Field, string $group2Field, string $group3Field): array
+    private function buildTreeFromFlat(array $flatItems, string $group1Field, string $group2Field, string $group3Field): array
     {
         $tree = [];
         $folders1 = [];
@@ -850,7 +850,7 @@ class TreeService extends BaseFormService
         return $tree;
     }
 
-    private static function buildJsonColumnList(array $listColumns, string $idField, string $detailField = '', array $groupFields = []): string
+    private function buildJsonColumnList(array $listColumns, string $idField, string $detailField = '', array $groupFields = []): string
     {
         $columns = [];
         $addedFields = [];
@@ -888,7 +888,7 @@ class TreeService extends BaseFormService
     /**
      * Get tree HTML for JSON config form (data stored in JSON files)
      */
-    private static function getJsonConfigTreeHtml(string $formName, ?int $activeId, array $options, array $jsonData): array
+    private function getJsonConfigTreeHtml(string $formName, ?int $activeId, array $options, array $jsonData): array
     {
         // Pass filters from options to ConfigFormService
         $filters = $options['filters'] ?? [];

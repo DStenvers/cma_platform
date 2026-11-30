@@ -51,7 +51,7 @@ class RowRenderSnapshotTest extends TestCase
         foreach ($queue as $r) {
             $this->conn->enqueueResult($r);
         }
-        $result = JsonFormService::getRowHtml($form, $id, $mode, $columns);
+        $result = JsonFormService::forSite()->getRowHtml($form, $id, $mode, $columns);
         $sql = array_map(static fn($c) => preg_replace('/\s+/', ' ', (string) ($c['sql'] ?? '')), $this->conn->getCalls());
         $json = json_encode(['result' => $result, 'sql' => $sql], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
         $pad = __DIR__ . '/fixtures/row_render/' . $naam . '.json';

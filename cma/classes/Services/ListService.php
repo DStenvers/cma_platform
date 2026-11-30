@@ -37,14 +37,14 @@ class ListService extends BaseFormService
      * @param array $options Options: search, filters, page, pageSize, sortColumn, sortDir, displayMode, userRequestedSearch
      * @return array ['success' => bool, 'items' => array, 'total' => int, 'listMode' => array]
      */
-    public static function getListData(int $formId, array $options = []): array
+    public function getListData(int $formId, array $options = []): array
     {
         $startTime = microtime(true);
         PerformanceLogger::startTimer('getListData');
 
         try {
             // Use consolidated helper - checks access and loads form in one call
-            $formResult = self::requireForm($formId);
+            $formResult = $this->requireForm($formId);
             if (isset($formResult['error'])) {
                 return $formResult;
             }
@@ -104,7 +104,7 @@ class ListService extends BaseFormService
             // Get the list SQL from form definition
             $listSql = ListServiceHelper::getListSql($formId, $formDef, $options);
             if ($listSql === null) {
-                return self::error('Geen lijst query beschikbaar');
+                return $this->error('Geen lijst query beschikbaar');
             }
 
             // Apply search filter
@@ -239,7 +239,7 @@ class ListService extends BaseFormService
             return $result;
         } catch (\Exception $e) {
             PerformanceLogger::endTimer('getListData', ['error' => $e->getMessage()]);
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -248,17 +248,17 @@ class ListService extends BaseFormService
     /**
      * Get tree HTML for list panel
      */
-    public static function getTreeHtml(int $formId, ?int $activeId = null, array $options = []): array
+    public function getTreeHtml(int $formId, ?int $activeId = null, array $options = []): array
     {
-        return TreeService::getTreeHtml($formId, $activeId, $options);
+        return TreeService::forSite($this->context)->getTreeHtml($formId, $activeId, $options);
     }
 
     /**
      * Get tree HTML for JSON form
      */
-    public static function getJsonFormTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
+    public function getJsonFormTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
-        return TreeService::getJsonFormTreeHtml($formName, $activeId, $options);
+        return TreeService::forSite($this->context)->getJsonFormTreeHtml($formName, $activeId, $options);
     }
 
     // ==================== Table Methods (delegate to TableService) ====================
@@ -266,41 +266,41 @@ class ListService extends BaseFormService
     /**
      * Get table HTML for list panel
      */
-    public static function getTableHtml(int|string $formId, ?int $activeId = null, array $options = []): array
+    public function getTableHtml(int|string $formId, ?int $activeId = null, array $options = []): array
     {
-        return TableService::getTableHtml($formId, $activeId, $options);
+        return TableService::forSite($this->context)->getTableHtml($formId, $activeId, $options);
     }
 
     /**
      * Get table data as JSON for lib-table
      */
-    public static function getTableJson(int $formId, array $options = []): array
+    public function getTableJson(int $formId, array $options = []): array
     {
-        return TableService::getTableJson($formId, $options);
+        return TableService::forSite($this->context)->getTableJson($formId, $options);
     }
 
     /**
      * Get column preferences for a form
      */
-    public static function getColumnPreferences(int|string $formId): array
+    public function getColumnPreferences(int|string $formId): array
     {
-        return TableService::getColumnPreferences($formId);
+        return TableService::forSite($this->context)->getColumnPreferences($formId);
     }
 
     /**
      * Save column preferences for a form
      */
-    public static function saveColumnPreferences(int|string $formId, array $columns): bool
+    public function saveColumnPreferences(int|string $formId, array $columns): bool
     {
-        return TableService::saveColumnPreferences($formId, $columns);
+        return TableService::forSite($this->context)->saveColumnPreferences($formId, $columns);
     }
 
     /**
      * Get available columns for column selector
      */
-    public static function getAvailableColumns(int $formId): array
+    public function getAvailableColumns(int $formId): array
     {
-        return TableService::getAvailableColumns($formId);
+        return TableService::forSite($this->context)->getAvailableColumns($formId);
     }
 
     // ==================== Subform Methods (delegate to SubformService) ====================
@@ -308,25 +308,25 @@ class ListService extends BaseFormService
     /**
      * Get subform data
      */
-    public static function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
+    public function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
     {
-        return SubformService::getSubformData($formId, $parentId, $subformIndex);
+        return SubformService::forSite($this->context)->getSubformData($formId, $parentId, $subformIndex);
     }
 
     /**
      * Get subform table JSON
      */
-    public static function getSubformTableJson(int|string $formId, string|int $parentId, int $subformIndex, array $options = []): array
+    public function getSubformTableJson(int|string $formId, string|int $parentId, int $subformIndex, array $options = []): array
     {
-        return SubformService::getSubformTableJson($formId, $parentId, $subformIndex, $options);
+        return SubformService::forSite($this->context)->getSubformTableJson($formId, $parentId, $subformIndex, $options);
     }
 
     /**
      * Get subform table HTML
      */
-    public static function getSubformTableHtml(int|string $formId, string|int $parentId, int $subformIndex): array
+    public function getSubformTableHtml(int|string $formId, string|int $parentId, int $subformIndex): array
     {
-        return SubformService::getSubformTableHtml($formId, $parentId, $subformIndex);
+        return SubformService::forSite($this->context)->getSubformTableHtml($formId, $parentId, $subformIndex);
     }
 
     // ==================== JSON Form Methods (delegate to JsonFormService) ====================
@@ -334,25 +334,25 @@ class ListService extends BaseFormService
     /**
      * Get table HTML for JSON form
      */
-    public static function getJsonFormTableHtml(string $formName, string|int|null $activeId = null, array $options = []): array
+    public function getJsonFormTableHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
-        return JsonFormService::getTableHtml($formName, $activeId, $options);
+        return JsonFormService::forSite($this->context)->getTableHtml($formName, $activeId, $options);
     }
 
     /**
      * Get single row HTML for JSON form
      */
-    public static function getJsonFormRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
+    public function getJsonFormRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
     {
-        return JsonFormService::getRowHtml($formName, $recordId, $displayMode, $columns);
+        return JsonFormService::forSite($this->context)->getRowHtml($formName, $recordId, $displayMode, $columns);
     }
 
     /**
      * Get available columns for JSON form column selector
      */
-    public static function getJsonFormAvailableColumns(string $formName): array
+    public function getJsonFormAvailableColumns(string $formName): array
     {
-        return JsonFormService::getAvailableColumns($formName);
+        return JsonFormService::forSite($this->context)->getAvailableColumns($formName);
     }
 
     // ==================== Backward Compatibility Methods ====================
@@ -361,7 +361,7 @@ class ListService extends BaseFormService
      * Parse search date from dd-mm-yyyy format to yyyy-mm-dd
      * @deprecated Use ListServiceHelper::parseSearchDate() instead
      */
-    protected static function parseSearchDate(string $dateStr): ?string
+    protected function parseSearchDate(string $dateStr): ?string
     {
         return ListServiceHelper::parseSearchDate($dateStr);
     }
@@ -370,7 +370,7 @@ class ListService extends BaseFormService
      * Convert database value to boolean
      * @deprecated Use ListServiceHelper::toBool() instead
      */
-    protected static function toBool($value): bool
+    protected function toBool($value): bool
     {
         return ListServiceHelper::toBool($value);
     }
@@ -379,7 +379,7 @@ class ListService extends BaseFormService
      * Get database connection for JSON form
      * @deprecated Use ListServiceHelper::getJsonFormConnection() instead
      */
-    protected static function getJsonFormConnection(string $database)
+    protected function getJsonFormConnection(string $database)
     {
         return ListServiceHelper::getJsonFormConnection($database);
     }
@@ -388,7 +388,7 @@ class ListService extends BaseFormService
      * Get control type name from control type ID
      * @deprecated Use ListServiceHelper::getControlTypeName() instead
      */
-    private static function getControlTypeName(int $controlType): string
+    private function getControlTypeName(int $controlType): string
     {
         return ListServiceHelper::getControlTypeName($controlType);
     }
@@ -397,7 +397,7 @@ class ListService extends BaseFormService
      * Convert control type ID to field type name
      * @deprecated Use ListServiceHelper::controlTypeToFieldType() instead
      */
-    private static function controlTypeToFieldType(int $controlType): string
+    private function controlTypeToFieldType(int $controlType): string
     {
         return ListServiceHelper::controlTypeToFieldType($controlType);
     }
@@ -406,7 +406,7 @@ class ListService extends BaseFormService
      * Apply field-specific filters for JSON forms
      * @deprecated Use ListServiceHelper::applyJsonFormFilters() instead
      */
-    protected static function applyJsonFormFilters(string $sql, array $filters, array $rawFormDef): string
+    protected function applyJsonFormFilters(string $sql, array $filters, array $rawFormDef): string
     {
         return ListServiceHelper::applyJsonFormFilters($sql, $filters, $rawFormDef);
     }

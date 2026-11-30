@@ -99,6 +99,12 @@ class TestHarness
      * calls don't try to mkdir under data/logs in a context that
      * may not exist or be writable.
      */
+    /** Put form definitions (formId => arrRep) in the request-level form definition cache of the current context. @param array<int,mixed> $defs */
+    public static function setFormDefs(array $defs): void
+    {
+        \Cma\Context::current()->memo('formDefCache')->exchangeArray($defs);
+    }
+
     public static function silenceLogger(): void
     {
         $tmp = sys_get_temp_dir() . '/cma-test-logger-' . bin2hex(random_bytes(3));
@@ -115,6 +121,9 @@ class TestHarness
      */
     public static function reset(): void
     {
+        // a fresh Context per test: the services and their request-scoped state (form definitions, access levels) start empty
+        \Cma\Context::useCurrent(null);
+
         // Restore each property to its captured original value.
         foreach (self::$reflectionRestores as [$prop, $original]) {
             $prop->setValue(null, $original);

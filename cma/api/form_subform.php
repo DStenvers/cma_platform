@@ -122,7 +122,7 @@ try {
     }
 
     // Get subform data using the new method
-    $result = ListService::getSubformTableJson($formId, $parentId, $subformIndex, $options);
+    $result = ListService::forSite()->getSubformTableJson($formId, $parentId, $subformIndex, $options);
 
     echo json_encode($result, JSON_UNESCAPED_UNICODE);
 } catch (Exception $e) {

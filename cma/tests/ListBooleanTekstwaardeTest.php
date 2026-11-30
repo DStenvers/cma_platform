@@ -85,7 +85,7 @@ class ListBooleanTekstwaardeTest extends TestCase
             ['ID' => 1, 'naam' => 'A', 'actief' => 'Ja'],
             ['ID' => 2, 'naam' => 'B', 'actief' => 'Nee'],
         ]);
-        $result = JsonFormService::getTableHtml('bool_tekst', null, ['columns' => ['naam', 'actief']]);
+        $result = JsonFormService::forSite()->getTableHtml('bool_tekst', null, ['columns' => ['naam', 'actief']]);
         $this->assertTrue($result['success'] ?? false, $result['error'] ?? '');
         $html = $result['html'];
         $this->assertMatchesRegularExpression(
@@ -103,7 +103,7 @@ class ListBooleanTekstwaardeTest extends TestCase
         foreach ([[self::AAN, '1'], [self::UIT, '0']] as [$waarden, $verwacht]) {
             foreach ($waarden as $w) {
                 $this->conn->enqueueResult([['ID' => 4, 'actief' => $w]]);
-                $html = JsonFormService::getRowHtml('bool_tekst', '4', 2, ['actief'])['html'] ?? '';
+                $html = JsonFormService::forSite()->getRowHtml('bool_tekst', '4', 2, ['actief'])['html'] ?? '';
                 $this->assertStringContainsString('data-value="' . $verwacht . '"', $html, var_export($w, true));
             }
         }
@@ -113,7 +113,7 @@ class ListBooleanTekstwaardeTest extends TestCase
     {
         $m = new ReflectionMethod(TableService::class, 'renderTableCell');
         $m->setAccessible(true);
-        $cel = fn($w, int $rechten) => $m->invoke(null, 'actief', $w, \Cma\FormControlHelper::TYPE_CHECKBOX, [], [], $rechten);
+        $cel = fn($w, int $rechten) => $m->invoke(TableService::forSite(), 'actief', $w, \Cma\FormControlHelper::TYPE_CHECKBOX, [], [], $rechten);
         $this->assertStringContainsString('data-value="1"', $cel('Ja', \Cma\SecurityHelper::ACCESS_FULL));
         $this->assertStringContainsString('data-value="0"', $cel('Nee', \Cma\SecurityHelper::ACCESS_FULL));
         $this->assertStringContainsString('>Ja</td>', $cel('Yes', 0));

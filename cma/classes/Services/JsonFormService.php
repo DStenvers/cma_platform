@@ -42,7 +42,7 @@ class JsonFormService extends BaseFormService
      * header has no room for that, so the header is what stands before the
      * first line break, without markup.
      */
-    public static function columnTitle(?string $caption, string $fallback): string
+    public function columnTitle(?string $caption, string $fallback): string
     {
         if ($caption === null || trim($caption) === '') {
             return $fallback;
@@ -52,7 +52,7 @@ class JsonFormService extends BaseFormService
         return $first !== '' ? $first : trim(strip_tags($caption));
     }
 
-    public static function fieldNameCaption(string $fieldName): string
+    public function fieldNameCaption(string $fieldName): string
     {
         static $known = [
             'descr' => 'Omschrijving',
@@ -60,10 +60,10 @@ class JsonFormService extends BaseFormService
         return $known[strtolower($fieldName)] ?? $fieldName;
     }
 
-    public static function getTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
+    public function getTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
         // Tree view is handled by TreeService
-        return TreeService::getJsonFormTreeHtml($formName, $activeId, $options);
+        return TreeService::forSite($this->context)->getJsonFormTreeHtml($formName, $activeId, $options);
     }
 
     /**
@@ -74,24 +74,24 @@ class JsonFormService extends BaseFormService
      * @param array $options Options
      * @return array ['success' => bool, 'html' => string, 'count' => int, 'fields' => array]
      */
-    public static function getTableHtml(string $formName, string|int|null $activeId = null, array $options = []): array
+    public function getTableHtml(string $formName, string|int|null $activeId = null, array $options = []): array
     {
         try {
             // Load JSON form definition (raw for fields, converted for _json)
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
-                return self::error("Formulier '$formName' niet gevonden");
+                return $this->error("Formulier '$formName' niet gevonden");
             }
 
-            [$rawFormDef, $jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $fieldsByName] = self::readListDefinition($formName, $formDef);
+            [$rawFormDef, $jsonData, $tableName, $idField, $database, $listQuery, $listColumns, $fieldsByName] = $this->readListDefinition($formName, $formDef);
 
-            [$listColumns, $columnsFromListQuery] = self::selectListColumns($options, $formName, $listColumns, $fieldsByName, $idField, $jsonData, $listQuery);
+            [$listColumns, $columnsFromListQuery] = $this->selectListColumns($options, $formName, $listColumns, $fieldsByName, $idField, $jsonData, $listQuery);
 
             // Check access rights using sourceFormId if available
             $sourceFormId = $jsonData['sourceFormId'] ?? null;
             if ($sourceFormId) {
                 // Use consolidated helper for access check
-                $accessError = self::checkFormAccess($sourceFormId);
+                $accessError = $this->checkFormAccess($sourceFormId);
                 if ($accessError !== null) {
                     return $accessError;
                 }
@@ -99,16 +99,16 @@ class JsonFormService extends BaseFormService
                 // Forms without sourceFormId (config/system forms) follow the
                 // user's menu/group rights on the form name; admins resolve to
                 // FULL_BEHEER, users without any rights are still denied
-                return self::error('Geen toegang tot dit formulier');
+                return $this->error('Geen toegang tot dit formulier');
             }
 
             // Check if this is a JSON config form
             if ($database === 'json') {
-                return self::getJsonConfigTableHtml($formName, $activeId, $options, $jsonData, $rawFormDef);
+                return $this->getJsonConfigTableHtml($formName, $activeId, $options, $jsonData, $rawFormDef);
             }
 
             if (empty($tableName) && empty($listQuery)) {
-                return self::error('Formulier heeft geen tabel gedefinieerd');
+                return $this->error('Formulier heeft geen tabel gedefinieerd');
             }
 
             // Check if filtering is required (e.g., must select opleiding first)
@@ -148,7 +148,7 @@ class JsonFormService extends BaseFormService
             // Open database connection
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if ($conn === null) {
-                return self::error('Database connectie mislukt');
+                return $this->error('Database connectie mislukt');
             }
 
             // Pagination settings for infinite scroll
@@ -194,7 +194,7 @@ class JsonFormService extends BaseFormService
                 // Strip existing ORDER BY - we add our own for pagination
                 $sql = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $listQuery);
             } else {
-                return self::error('Formulier heeft geen tabel of listQuery');
+                return $this->error('Formulier heeft geen tabel of listQuery');
             }
 
             // Apply search filter. Terms joined with " en " / " and " must all match
@@ -250,33 +250,33 @@ class JsonFormService extends BaseFormService
                 $sql .= $hasWhere ? " AND $paginationCondition" : " WHERE $paginationCondition";
             }
 
-            $totalCount = self::countListRows($isLoadMore, $customQuery, $sql, $qualifiedIdField, $conn);
+            $totalCount = $this->countListRows($isLoadMore, $customQuery, $sql, $qualifiedIdField, $conn);
 
-            $sql = self::orderAndLimitListSql($definitionOrderBy, $isLoadMore, $totalCount, $pageSize, $idField, $sql, $qualifiedIdField, $orderDir, $conn);
+            $sql = $this->orderAndLimitListSql($definitionOrderBy, $isLoadMore, $totalCount, $pageSize, $idField, $sql, $qualifiedIdField, $orderDir, $conn);
 
             // Execute query
             $rs = Database::openRS($sql, $conn);
             if ($rs === null) {
-                return self::error('Query uitvoering mislukt: ' . ListServiceHelper::verklaarQueryFout(
+                return $this->error('Query uitvoering mislukt: ' . ListServiceHelper::verklaarQueryFout(
                     Database::getLastError(), $sql, (string)$tableName, $conn));
             }
 
-            $html = self::renderListHeader($jsonData, $formName, $isLoadMore, $listColumns);
+            $html = $this->renderListHeader($jsonData, $formName, $isLoadMore, $listColumns);
 
-            [$comboColumns, $fkValues, $radioColumns, $radioLookup, $rows, $lastRowId, $hasMore] = self::collectListRows($listColumns, $fieldsByName, $rawFormDef, $rs, $pageSize, $idField);
+            [$comboColumns, $fkValues, $radioColumns, $radioLookup, $rows, $lastRowId, $hasMore] = $this->collectListRows($listColumns, $fieldsByName, $rawFormDef, $rs, $pageSize, $idField);
 
-            [$comboOptions, $fkLookup] = self::loadListOptions($fkValues, $rawFormDef, $comboColumns, $conn, $radioLookup);
+            [$comboOptions, $fkLookup] = $this->loadListOptions($fkValues, $rawFormDef, $comboColumns, $conn, $radioLookup);
 
             // Data rows (second pass with resolved FK values)
             // Only output tbody wrapper on initial load (not loadMore)
             if (!$isLoadMore) {
                 $html .= '<tbody>';
             }
-            [$count, $html] = self::renderListRows($formName, $jsonData, $rows, $idField, $activeId, $html, $listColumns, $comboColumns, $fkLookup, $radioColumns, $radioLookup);
+            [$count, $html] = $this->renderListRows($formName, $jsonData, $rows, $idField, $activeId, $html, $listColumns, $comboColumns, $fkLookup, $radioColumns, $radioLookup);
 
-            $html = self::closeListTable($isLoadMore, $html, $count, $search);
+            $html = $this->closeListTable($isLoadMore, $html, $count, $search);
 
-            $fieldDefs = self::buildInlineEditFieldDefs($jsonData, $fieldsByName, $idField);
+            $fieldDefs = $this->buildInlineEditFieldDefs($jsonData, $fieldsByName, $idField);
 
             // Check permissions based on rights
             $hasFullAccess = isset($rights) ? $rights >= SecurityHelper::ACCESS_FULL : SecurityHelper::isAdmin();
@@ -309,19 +309,19 @@ class JsonFormService extends BaseFormService
                 'canCopy' => ($jsonData['allowCopy'] ?? ($jsonData['allowAdd'] ?? true)) && $hasFullAccess,
                 'canDelete' => ($jsonData['allowDelete'] ?? true) && $hasFullAccess,
             ];
-            $response = self::addRelatedFormsToResponse($response, $comboOptions, $hasFullAccess, $rawFormDef, $sourceFormId);
+            $response = $this->addRelatedFormsToResponse($response, $comboOptions, $hasFullAccess, $rawFormDef, $sourceFormId);
 
             return $response;
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
     /**
      * De definitie van de lijst uitlezen: tabel, id-veld, database, listQuery, kolommen en de velden op naam.
      */
-    private static function readListDefinition($formName, $formDef): array
+    private function readListDefinition($formName, $formDef): array
     {
         // Also load raw JSON for field definitions (inline editing needs this)
         $rawFormDef = JsonFormLoader::loadRaw($formName);
@@ -341,8 +341,8 @@ class JsonFormService extends BaseFormService
             if ($fieldName) {
                 $fieldsByName[strtolower($fieldName)] = [
                     'name' => $fieldName,
-                    'type' => self::controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
-                    'caption' => $formDef[Q_CAPTION][$i] ?? self::fieldNameCaption($fieldName),
+                    'type' => $this->controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
+                    'caption' => $formDef[Q_CAPTION][$i] ?? $this->fieldNameCaption($fieldName),
                     'dataType' => $formDef[Q_SCHEMA_DATATYPE][$i] ?? '',
                     'dateFormat' => $formDef[Q_SCHEMA_DATE_PREC][$i] ?? '',
                     'numericPrecision' => $formDef[Q_SCHEMA_NUM_PREC][$i] ?? '',
@@ -361,7 +361,7 @@ class JsonFormService extends BaseFormService
                 $fieldsByName[strtolower($fieldName)] = [
                     'name' => $fieldName,
                     'type' => $field['type'] ?? 'textbox',
-                    'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
+                    'caption' => $field['caption'] ?? $this->fieldNameCaption($fieldName),
                     'dataType' => $field['dataType'] ?? '',
                     'dateFormat' => $field['dateFormat'] ?? '',
                 ];
@@ -373,7 +373,7 @@ class JsonFormService extends BaseFormService
     /**
      * Bepalen welke kolommen de lijst toont: de gekozen kolommen, de listColumns van de definitie of de kolommen uit de listQuery.
      */
-    private static function selectListColumns($options, $formName, $listColumns, $fieldsByName, $idField, $jsonData, $listQuery): array
+    private function selectListColumns($options, $formName, $listColumns, $fieldsByName, $idField, $jsonData, $listQuery): array
     {
         $columnsFromListQuery = null;
         // Table view ALWAYS uses fields array (same as detail screen)
@@ -381,7 +381,7 @@ class JsonFormService extends BaseFormService
         // Check for user-selected columns (from field chooser)
         $selectedColumns = $options['columns'] ?? null;
         if ($selectedColumns === null) {
-            $selectedColumns = TableService::getColumnPreferences($formName);
+            $selectedColumns = TableService::forSite($this->context)->getColumnPreferences($formName);
         }
 
         if (empty($listColumns)) {
@@ -415,11 +415,11 @@ class JsonFormService extends BaseFormService
                         continue;
                     }
 
-                    $colType = self::detectColumnType($field);
+                    $colType = $this->detectColumnType($field);
 
                     $listColumns[] = [
                         'field' => $colName,
-                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
+                        'title' => $this->columnTitle($field['caption'] ?? null, ucfirst($colName)),
                         'type' => $colType,
                     ];
                 }
@@ -427,7 +427,7 @@ class JsonFormService extends BaseFormService
 
             // If no valid columns from preferences (or all were invalid), build from fields array
             if (empty($listColumns) && !empty($jsonData['fields'])) {
-                $listColumns = self::defaultListColumns($jsonData, $idField,
+                $listColumns = $this->defaultListColumns($jsonData, $idField,
                     (int)($options['maxColumns'] ?? \App\Library\Settings::get('list_default_columns')));
             }
 
@@ -458,7 +458,7 @@ class JsonFormService extends BaseFormService
     /**
      * Het totaal aantal rijen tellen (alleen bij de eerste keer laden).
      */
-    private static function countListRows($isLoadMore, $customQuery, $sql, $qualifiedIdField, $conn)
+    private function countListRows($isLoadMore, $customQuery, $sql, $qualifiedIdField, $conn)
     {
         // Get total count for initial load (before adding ORDER BY and TOP)
         $totalCount = null;
@@ -512,7 +512,7 @@ class JsonFormService extends BaseFormService
     /**
      * De volgorde en de TOP-begrenzing aan de SQL toevoegen.
      */
-    private static function orderAndLimitListSql($definitionOrderBy, $isLoadMore, $totalCount, $pageSize, $idField, $sql, $qualifiedIdField, $orderDir, $conn)
+    private function orderAndLimitListSql($definitionOrderBy, $isLoadMore, $totalCount, $pageSize, $idField, $sql, $qualifiedIdField, $orderDir, $conn)
     {
         // Add ORDER BY for consistent pagination. The keyset paging below works on the
         // id, so the definition's own ORDER BY can only lead when everything fits in
@@ -536,7 +536,7 @@ class JsonFormService extends BaseFormService
     /**
      * De tabelkop van de lijst (alleen bij de eerste keer laden).
      */
-    private static function renderListHeader($jsonData, $formName, $isLoadMore, $listColumns)
+    private function renderListHeader($jsonData, $formName, $isLoadMore, $listColumns)
     {
         // Build table HTML
         $displayName = $jsonData['title'] ?? str_replace('_', ' ', $formName);
@@ -549,7 +549,7 @@ class JsonFormService extends BaseFormService
             // Header row
             $html .= '<thead><tr class="listheader">';
             foreach ($listColumns as $col) {
-                $title = $col['title'] ?? self::fieldNameCaption($col['field'] ?? '');
+                $title = $col['title'] ?? $this->fieldNameCaption($col['field'] ?? '');
                 $width = $col['width'] ?? '';
                 $colType = $col['type'] ?? 'text';
                 $fieldName = $col['field'] ?? '';
@@ -564,7 +564,7 @@ class JsonFormService extends BaseFormService
     /**
      * De rijen uit de recordset halen en bijhouden welke kolommen keuzelijsten of radiogroepen zijn.
      */
-    private static function collectListRows($listColumns, $fieldsByName, $rawFormDef, $rs, $pageSize, $idField): array
+    private function collectListRows($listColumns, $fieldsByName, $rawFormDef, $rs, $pageSize, $idField): array
     {
         // Identify combo columns and collect FK values (first pass)
         $comboColumns = [];
@@ -643,7 +643,7 @@ class JsonFormService extends BaseFormService
     /**
      * De weergaveteksten van keuzelijsten en radiogroepen opzoeken (comboOptions en fkLookup).
      */
-    private static function loadListOptions($fkValues, $rawFormDef, $comboColumns, $conn, $radioLookup): array
+    private function loadListOptions($fkValues, $rawFormDef, $comboColumns, $conn, $radioLookup): array
     {
         // Load combo options for FK fields using JSON field definitions
         $comboOptions = [];
@@ -716,8 +716,8 @@ class JsonFormService extends BaseFormService
                             $row = \App\Library\Str::toUtf8($optRs->fetchAssoc());
 
                             // Use case-insensitive field access (database may return different case)
-                            $optId = self::getFieldCaseInsensitive($row, $fkIdField);
-                            $optText = self::getFieldCaseInsensitive($row, $displayField);
+                            $optId = $this->getFieldCaseInsensitive($row, $fkIdField);
+                            $optText = $this->getFieldCaseInsensitive($row, $displayField);
 
                             // Show placeholder if text is null (can happen with NULL values in database)
                             if ($optText === null || $optText === '') {
@@ -775,7 +775,7 @@ class JsonFormService extends BaseFormService
     /**
      * De rijen van de lijst als HTML.
      */
-    private static function renderListRows($formName, $jsonData, $rows, $idField, $activeId, $html, $listColumns, $comboColumns, $fkLookup, $radioColumns, $radioLookup): array
+    private function renderListRows($formName, $jsonData, $rows, $idField, $activeId, $html, $listColumns, $comboColumns, $fkLookup, $radioColumns, $radioLookup): array
     {
         $count = 0;
         // Dedupe by id within this batch: a one-to-many JOIN emits several rows
@@ -827,7 +827,7 @@ class JsonFormService extends BaseFormService
                         $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean">' . $prefix . htmlspecialchars((string)$value) . '</td>';
                     }
                 } elseif ($colType === 'image') {
-                    $html .= self::renderImageCell($fieldName, $value, $col, $prefix);
+                    $html .= $this->renderImageCell($fieldName, $value, $col, $prefix);
                 } elseif (isset($comboColumns[$fieldName])) {
                     // Combobox/FK field: use pre-loaded lookup
                     $fkValue = trim((string)$value);
@@ -855,7 +855,7 @@ class JsonFormService extends BaseFormService
                     $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
                 } elseif ($colType === 'number') {
                     // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
-                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars(self::formatNumber($value)) . '</td>';
+                    $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars($this->formatNumber($value)) . '</td>';
                 } elseif (is_string($value) && (str_starts_with($value, '<sort:') || str_starts_with($value, '<html>'))) {
                     // Cell prefixes from the old class_table.inc:
                     //   <sort:key>text  -> data-sort="key", shows "text" (custom sort key)
@@ -896,7 +896,7 @@ class JsonFormService extends BaseFormService
     /**
      * De tabel afsluiten en bij geen resultaat de melding tonen (alleen bij de eerste keer laden).
      */
-    private static function closeListTable($isLoadMore, $html, $count, $search)
+    private function closeListTable($isLoadMore, $html, $count, $search)
     {
         // Close table structure only on initial load (not loadMore)
         if (!$isLoadMore) {
@@ -912,7 +912,7 @@ class JsonFormService extends BaseFormService
     /**
      * De veldbeschrijvingen voor inline bewerken.
      */
-    private static function buildInlineEditFieldDefs($jsonData, $fieldsByName, $idField)
+    private function buildInlineEditFieldDefs($jsonData, $fieldsByName, $idField)
     {
         // Build field definitions for inline editing from $fieldsByName (already built from legacy format)
         $fieldDefs = [];
@@ -957,7 +957,7 @@ class JsonFormService extends BaseFormService
 
             $fieldDefs[] = [
                 'name' => $fieldName,
-                'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
+                'caption' => $field['caption'] ?? $this->fieldNameCaption($fieldName),
                 'type' => $dataType,
                 'controlType' => $fieldType,
                 'required' => $field['required'] ?? false,
@@ -972,7 +972,7 @@ class JsonFormService extends BaseFormService
     /**
      * Formulieren waaraan een gerelateerd record toegevoegd kan worden, in het antwoord opnemen.
      */
-    private static function addRelatedFormsToResponse($response, $comboOptions, $hasFullAccess, $rawFormDef, $sourceFormId)
+    private function addRelatedFormsToResponse($response, $comboOptions, $hasFullAccess, $rawFormDef, $sourceFormId)
     {
         $response['comboOptions'] = $comboOptions; // For inline editing with Select2
 
@@ -1018,7 +1018,7 @@ class JsonFormService extends BaseFormService
      * field is unreadable, and the first few are the ones people look for. A
      * saved column choice or listColumns in the definition is not capped.
      */
-    public static function defaultListColumns(array $jsonData, string $idField, int $maxCols): array
+    public function defaultListColumns(array $jsonData, string $idField, int $maxCols): array
     {
         $listColumns = [];
         $skipTypes = ['groupseparator', 'label', 'checklist', 'sortlist', 'image', 'video', 'file', 'thumbnail', 'directory', 'memo', 'xmlstore', 'custom', 'password', 'ignorefield'];
@@ -1040,20 +1040,20 @@ class JsonFormService extends BaseFormService
 
             $listColumns[] = [
                 'field' => $fieldName,
-                'title' => self::columnTitle($field['caption'] ?? null, $fieldName),
-                'type' => self::detectColumnType($field),
+                'title' => $this->columnTitle($field['caption'] ?? null, $fieldName),
+                'type' => $this->detectColumnType($field),
                 'path' => $field['path'] ?? '',
             ];
         }
         return $listColumns;
     }
 
-    public static function getRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
+    public function getRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
     {
         try {
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
-                return self::error("Formulier '$formName' niet gevonden");
+                return $this->error("Formulier '$formName' niet gevonden");
             }
 
             $jsonData = $formDef['_json'] ?? [];
@@ -1064,17 +1064,17 @@ class JsonFormService extends BaseFormService
 
             // For JSON config forms (database: "json"), use ConfigFormService
             if (strtolower($database) === 'json') {
-                return self::getJsonConfigRowHtml($formName, $recordId, $displayMode, $jsonData, $formDef);
+                return $this->getJsonConfigRowHtml($formName, $recordId, $displayMode, $jsonData, $formDef);
             }
 
-            $fieldsByName = self::buildRowFieldsByName($formDef, $jsonData);
+            $fieldsByName = $this->buildRowFieldsByName($formDef, $jsonData);
 
-            [$listColumns, $columnsFromListQuery] = self::selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField);
+            [$listColumns, $columnsFromListQuery] = $this->selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField);
 
             // Get database connection and fetch the record
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if ($conn === null) {
-                return self::error('Database connectie mislukt');
+                return $this->error('Database connectie mislukt');
             }
 
             // Handle both numeric and GUID IDs - use string quoting for non-numeric IDs
@@ -1083,24 +1083,24 @@ class JsonFormService extends BaseFormService
                 $inner = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $listQuery);
                 $sql = "SELECT * FROM (" . $inner . ") AS cma_row WHERE [$idField] = " . $idValue;
             } else {
-                $sql = "SELECT " . self::memoLastSelectList($conn, $tableName) . " FROM [$tableName] WHERE [$idField] = " . $idValue;
+                $sql = "SELECT " . $this->memoLastSelectList($conn, $tableName) . " FROM [$tableName] WHERE [$idField] = " . $idValue;
             }
             $rs = Database::openRS($sql, $conn);
             if (!$rs || $rs->EOF) {
-                return self::error('Record niet gevonden');
+                return $this->error('Record niet gevonden');
             }
 
-            [$fieldsLower, $debugFieldKeys] = self::lowercaseRowFields($rs);
+            [$fieldsLower, $debugFieldKeys] = $this->lowercaseRowFields($rs);
 
-            [$comboColumns, $fkLookup, $radioColumns, $radioLookup] = self::loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn);
+            [$comboColumns, $fkLookup, $radioColumns, $radioLookup] = $this->loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn);
 
             // Render the row
             $hasFullAccess = SecurityHelper::canWriteAtLevel(SecurityHelper::currentUserFormRights(0, $formName), !empty($jsonData['securityByUser']));
-            $html = self::renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup);
+            $html = $this->renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup);
 
-            $displayText = self::findRowDisplayText($jsonData, $fieldsLower, $listColumns);
+            $displayText = $this->findRowDisplayText($jsonData, $fieldsLower, $listColumns);
 
-            [$emptyTdCount, $totalTdCount] = self::countEmptyCells($html);
+            [$emptyTdCount, $totalTdCount] = $this->countEmptyCells($html);
 
             return [
                 'success' => true,
@@ -1119,14 +1119,14 @@ class JsonFormService extends BaseFormService
             ];
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
     /**
      * De velden van de definitie op naam (kleine letters), uit de legacy-lijst en de JSON-velden.
      */
-    private static function buildRowFieldsByName($formDef, $jsonData)
+    private function buildRowFieldsByName($formDef, $jsonData)
     {
         // Build field lookup for type detection
         $fieldsByName = [];
@@ -1136,8 +1136,8 @@ class JsonFormService extends BaseFormService
             if ($fieldName) {
                 $fieldsByName[strtolower($fieldName)] = [
                     'name' => $fieldName,
-                    'type' => self::controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
-                    'caption' => $formDef[Q_CAPTION][$i] ?? self::fieldNameCaption($fieldName),
+                    'type' => $this->controlTypeToFieldType((int)($formDef[Q_CONTROLTYPEID][$i] ?? 0)),
+                    'caption' => $formDef[Q_CAPTION][$i] ?? $this->fieldNameCaption($fieldName),
                     'dataType' => $formDef[Q_SCHEMA_DATATYPE][$i] ?? '',
                 ];
             }
@@ -1152,7 +1152,7 @@ class JsonFormService extends BaseFormService
                 $fieldsByName[$lcFieldName] = [
                     'name' => $fieldName,
                     'type' => $field['type'] ?? 'textbox',
-                    'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
+                    'caption' => $field['caption'] ?? $this->fieldNameCaption($fieldName),
                     'dataType' => $field['dataType'] ?? '',
                 ];
             }
@@ -1168,7 +1168,7 @@ class JsonFormService extends BaseFormService
     /**
      * Bepalen welke kolommen de rij toont: de gevraagde kolommen, de listColumns van de definitie of de kolommen uit de listQuery.
      */
-    private static function selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField): array
+    private function selectRowColumns($columns, $listColumns, $fieldsByName, $formName, $jsonData, $idField): array
     {
         $columnsFromListQuery = null;
         // If caller passed explicit columns, use those (e.g. from inline edit refresh)
@@ -1181,10 +1181,10 @@ class JsonFormService extends BaseFormService
                     continue;
                 }
 
-                $colType = self::detectColumnType($field);
+                $colType = $this->detectColumnType($field);
                 $listColumns[] = [
                     'field' => $colName,
-                    'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
+                    'title' => $this->columnTitle($field['caption'] ?? null, ucfirst($colName)),
                     'type' => $colType,
                     'path' => $field['path'] ?? '',
                 ];
@@ -1193,7 +1193,7 @@ class JsonFormService extends BaseFormService
 
         // Get column preferences if no explicit columns and no listColumns from definition
         if (empty($listColumns)) {
-            $selectedColumns = TableService::getColumnPreferences($formName);
+            $selectedColumns = TableService::forSite($this->context)->getColumnPreferences($formName);
             if (!empty($selectedColumns)) {
                 $memoSkipTypes = ['memo', 'htmlstrip'];
                 foreach ($selectedColumns as $colName) {
@@ -1205,10 +1205,10 @@ class JsonFormService extends BaseFormService
                     $fieldType = $field['type'] ?? 'textbox';
                     if (in_array($fieldType, $memoSkipTypes)) continue;
 
-                    $colType = self::detectColumnType($field);
+                    $colType = $this->detectColumnType($field);
                     $listColumns[] = [
                         'field' => $colName,
-                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($colName)),
+                        'title' => $this->columnTitle($field['caption'] ?? null, ucfirst($colName)),
                         'type' => $colType,
                         'path' => $field['path'] ?? '',
                     ];
@@ -1237,10 +1237,10 @@ class JsonFormService extends BaseFormService
                     // Skip filter field - not useful in table view when filtering is required
                     if ($filterIdName !== '' && strtolower($fieldName) === $filterIdName) continue;
 
-                    $colType = self::detectColumnType($field);
+                    $colType = $this->detectColumnType($field);
                     $listColumns[] = [
                         'field' => $fieldName,
-                        'title' => self::columnTitle($field['caption'] ?? null, ucfirst($fieldName)),
+                        'title' => $this->columnTitle($field['caption'] ?? null, ucfirst($fieldName)),
                         'type' => $colType,
                         'path' => $field['path'] ?? '',
                     ];
@@ -1272,7 +1272,7 @@ class JsonFormService extends BaseFormService
     /**
      * De velden van de opgehaalde rij met kleine letters als sleutel (en de sleutels voor de debuglog).
      */
-    private static function lowercaseRowFields($rs): array
+    private function lowercaseRowFields($rs): array
     {
         $fields = $rs->fields;
 
@@ -1292,7 +1292,7 @@ class JsonFormService extends BaseFormService
     /**
      * De weergaveteksten van keuzelijsten en radiogroepen voor deze rij opzoeken.
      */
-    private static function loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn): array
+    private function loadRowLookups($formName, $listColumns, $fieldsByName, $jsonData, $conn): array
     {
         // Build FK lookup for combobox fields
         $comboColumns = [];
@@ -1383,7 +1383,7 @@ class JsonFormService extends BaseFormService
     /**
      * De cellen van de rij als HTML.
      */
-    private static function renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup)
+    private function renderRowCells($recordId, $listColumns, $fieldsLower, $hasFullAccess, $comboColumns, $fkLookup, $radioColumns, $radioLookup)
     {
         $html = '<tr class="listrow" data-id="' . htmlspecialchars($recordId) . '">';
 
@@ -1409,7 +1409,7 @@ class JsonFormService extends BaseFormService
                     $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean">' . $prefix . ($boolVal ? 'Ja' : 'Nee') . '</td>';
                 }
             } elseif ($colType === 'image') {
-                $html .= self::renderImageCell($fieldName, $value, $col, $prefix);
+                $html .= $this->renderImageCell($fieldName, $value, $col, $prefix);
             } elseif (isset($comboColumns[$fieldName])) {
                 $fkValue = trim((string)$value);
                 $displayValue = $fkLookup[$fieldName][$fkValue] ?? $fkValue;
@@ -1424,7 +1424,7 @@ class JsonFormService extends BaseFormService
                 $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($colType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
             } elseif ($colType === 'number') {
                 // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
-                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars(self::formatNumber($value)) . '</td>';
+                $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="number">' . $prefix . htmlspecialchars($this->formatNumber($value)) . '</td>';
             } else {
                 $origValue = $value;
                 $value = \App\Library\Date::fixValue($value);
@@ -1440,7 +1440,7 @@ class JsonFormService extends BaseFormService
     /**
      * De tekst waarmee de rij in de boom wordt getoond (detailveld of eerste kolom).
      */
-    private static function findRowDisplayText($jsonData, $fieldsLower, $listColumns)
+    private function findRowDisplayText($jsonData, $fieldsLower, $listColumns)
     {
         // Get display text for tree view (first text column value or detailField)
         $detailField = $jsonData['detailField'] ?? '';
@@ -1460,7 +1460,7 @@ class JsonFormService extends BaseFormService
     /**
      * Tellen hoeveel cellen leeg zijn (voor de debuglog).
      */
-    private static function countEmptyCells($html): array
+    private function countEmptyCells($html): array
     {
         // Count empty TDs in generated HTML for debugging
         $emptyTdCount = 0;
@@ -1489,13 +1489,13 @@ class JsonFormService extends BaseFormService
      * @param string $formName JSON form name
      * @return array ['success' => bool, 'columns' => array, 'selected' => array]
      */
-    public static function getAvailableColumns(string $formName): array
+    public function getAvailableColumns(string $formName): array
     {
         try {
             // Load raw JSON form definition (not legacy format)
             $formDef = JsonFormLoader::loadRaw($formName);
             if ($formDef === null) {
-                return self::error('JSON formulier niet gevonden: ' . $formName);
+                return $this->error('JSON formulier niet gevonden: ' . $formName);
             }
 
             // Get fields from JSON definition
@@ -1576,7 +1576,7 @@ class JsonFormService extends BaseFormService
             }
 
             // Get currently selected columns (use form name as key)
-            $selected = TableService::getColumnPreferences($formName);
+            $selected = TableService::forSite($this->context)->getColumnPreferences($formName);
 
             // Build lookup of memo field names (can't be displayed in table view)
             $memoFieldNames = [];
@@ -1620,7 +1620,7 @@ class JsonFormService extends BaseFormService
                 'selected' => $selected,
             ];
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -1633,13 +1633,13 @@ class JsonFormService extends BaseFormService
      * @param array $options Options: page, pageSize, search, sortColumn, sortDir, filters
      * @return array ['success' => bool, 'data' => array, 'total' => int]
      */
-    public static function getListData(string $formName, array $options = []): array
+    public function getListData(string $formName, array $options = []): array
     {
         try {
             // Load JSON form definition
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
-                return self::error("Formulier '$formName' niet gevonden");
+                return $this->error("Formulier '$formName' niet gevonden");
             }
 
             $jsonData = $formDef['_json'] ?? [];
@@ -1652,7 +1652,7 @@ class JsonFormService extends BaseFormService
             // Get database connection
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if (!$conn) {
-                return self::error("Database connection '$database' niet beschikbaar");
+                return $this->error("Database connection '$database' niet beschikbaar");
             }
 
             // Build the query
@@ -1672,7 +1672,7 @@ class JsonFormService extends BaseFormService
                 $fieldList = implode(', ', array_map(fn($f) => "[$f]", $fields));
                 $sql = "SELECT $fieldList FROM [$tableName]";
             } else {
-                return self::error("Formulier '$formName' heeft geen tabel of listQuery");
+                return $this->error("Formulier '$formName' heeft geen tabel of listQuery");
             }
 
             // FIX: Qualify columns with table name when query has JOIN to avoid ambiguous column error
@@ -1778,7 +1778,7 @@ class JsonFormService extends BaseFormService
             ];
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -1791,7 +1791,7 @@ class JsonFormService extends BaseFormService
      * @param array $options Options
      * @return array ['success' => bool, 'data' => array, 'total' => int]
      */
-    public static function getSubformListData(string $formName, string $subformName, string|int $parentId, array $options = []): array
+    public function getSubformListData(string $formName, string $subformName, string|int $parentId, array $options = []): array
     {
         try {
             // Try to load subform as standalone definition first
@@ -1822,7 +1822,7 @@ class JsonFormService extends BaseFormService
 
             // Check if we have required fields
             if (empty($jsonData)) {
-                return self::error("Subformulier '$subformName' niet gevonden");
+                return $this->error("Subformulier '$subformName' niet gevonden");
             }
 
             $database = $jsonData['database'] ?? 'data';
@@ -1832,22 +1832,22 @@ class JsonFormService extends BaseFormService
             $foreignKey = $jsonData['foreignKey'] ?? ($jsonData['parentField'] ?? '');
 
             if (empty($foreignKey)) {
-                return self::error("Subformulier '$subformName' heeft geen foreignKey gedefinieerd");
+                return $this->error("Subformulier '$subformName' heeft geen foreignKey gedefinieerd");
             }
 
             if (empty($tableName)) {
-                return self::error("Subformulier '$subformName' heeft geen tabel gedefinieerd");
+                return $this->error("Subformulier '$subformName' heeft geen tabel gedefinieerd");
             }
 
             // Get database connection
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if (!$conn) {
-                return self::error("Database connection '$database' niet beschikbaar");
+                return $this->error("Database connection '$database' niet beschikbaar");
             }
 
             // Build query with parent filter
             $parentIdSafe = is_numeric($parentId) ? (int)$parentId : "'" . str_replace("'", "''", (string)$parentId) . "'";
-            $sql = "SELECT " . self::memoLastSelectList($conn, $tableName) . " FROM [$tableName] WHERE [$foreignKey] = $parentIdSafe";
+            $sql = "SELECT " . $this->memoLastSelectList($conn, $tableName) . " FROM [$tableName] WHERE [$foreignKey] = $parentIdSafe";
 
             // Add sorting
             if (isset($jsonData['orderField'])) {
@@ -1879,7 +1879,7 @@ class JsonFormService extends BaseFormService
             ];
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -1894,7 +1894,7 @@ class JsonFormService extends BaseFormService
      *
      * @param mixed $conn PDO/connection accepted by SchemaHelper::getColumns
      */
-    private static function memoLastSelectList($conn, string $tableName): string
+    private function memoLastSelectList($conn, string $tableName): string
     {
         try {
             $columns = SchemaHelper::getColumns($conn, $tableName);
@@ -1933,13 +1933,13 @@ class JsonFormService extends BaseFormService
      * @param string|int $recordId Record ID
      * @return array ['success' => bool, 'record' => array]
      */
-    public static function getRecord(string $formName, string|int $recordId): array
+    public function getRecord(string $formName, string|int $recordId): array
     {
         try {
             // Load JSON form definition
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
-                return self::error("Formulier '$formName' niet gevonden");
+                return $this->error("Formulier '$formName' niet gevonden");
             }
 
             $jsonData = $formDef['_json'] ?? [];
@@ -1948,13 +1948,13 @@ class JsonFormService extends BaseFormService
             $idField = $jsonData['idField'] ?? 'ID';
 
             if (empty($tableName)) {
-                return self::error("Formulier '$formName' heeft geen tabel");
+                return $this->error("Formulier '$formName' heeft geen tabel");
             }
 
             // Get database connection
             $conn = ListServiceHelper::getJsonFormConnection($database);
             if (!$conn) {
-                return self::error("Database connection '$database' niet beschikbaar");
+                return $this->error("Database connection '$database' niet beschikbaar");
             }
 
             // Build explicit column list with MEMO fields last
@@ -1993,10 +1993,10 @@ class JsonFormService extends BaseFormService
                 ];
             }
 
-            return self::error("Record met ID '$recordId' niet gevonden");
+            return $this->error("Record met ID '$recordId' niet gevonden");
 
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -2005,7 +2005,7 @@ class JsonFormService extends BaseFormService
     /**
      * Get table HTML for JSON config form (data stored in JSON files via ConfigLoader)
      */
-    private static function getJsonConfigTableHtml(string $formName, string|int|null $activeId, array $options, array $jsonData, ?array $rawFormDef): array
+    private function getJsonConfigTableHtml(string $formName, string|int|null $activeId, array $options, array $jsonData, ?array $rawFormDef): array
     {
         // Pass filters from options to ConfigFormService
         $filters = $options['filters'] ?? [];
@@ -2039,11 +2039,11 @@ class JsonFormService extends BaseFormService
                 // Skip filter field - not useful in table view when filtering is required
                 if ($filterIdName !== '' && strtolower($fieldName) === $filterIdName) continue;
 
-                $colType = self::detectColumnType($field);
+                $colType = $this->detectColumnType($field);
 
                 $listColumns[] = [
                     'field' => $fieldName,
-                    'title' => self::columnTitle($field['caption'] ?? null, $fieldName),
+                    'title' => $this->columnTitle($field['caption'] ?? null, $fieldName),
                     'type' => $colType,
                 ];
                 $colCount++;
@@ -2088,7 +2088,7 @@ class JsonFormService extends BaseFormService
         // Header row
         $html .= '<thead><tr class="listheader">';
         foreach ($listColumns as $col) {
-            $title = $col['title'] ?? self::fieldNameCaption($col['field'] ?? '');
+            $title = $col['title'] ?? $this->fieldNameCaption($col['field'] ?? '');
             $width = $col['width'] ?? '';
             $colType = $col['type'] ?? 'text';
             $fieldName = $col['field'] ?? '';
@@ -2178,7 +2178,7 @@ class JsonFormService extends BaseFormService
 
             $fieldDefs[] = [
                 'name' => $fieldName,
-                'caption' => $field['caption'] ?? self::fieldNameCaption($fieldName),
+                'caption' => $field['caption'] ?? $this->fieldNameCaption($fieldName),
                 'type' => $fieldType,
                 'required' => $field['required'] ?? false,
                 'readonly' => JsonFormLoader::isReadonly($field),
@@ -2234,7 +2234,7 @@ class JsonFormService extends BaseFormService
      * Get single row HTML for JSON config form (data stored in JSON files via ConfigLoader)
      * Used for refreshing a row after inline edit save
      */
-    private static function getJsonConfigRowHtml(string $formName, string $recordId, int $displayMode, array $jsonData, array $formDef): array
+    private function getJsonConfigRowHtml(string $formName, string $recordId, int $displayMode, array $jsonData, array $formDef): array
     {
         // Get the record from ConfigFormService
         $result = ConfigFormService::getRecord($formName, $recordId);
@@ -2264,11 +2264,11 @@ class JsonFormService extends BaseFormService
                 if (strtolower($fieldName) === strtolower($idField)) continue;
                 if ($filterIdName !== '' && strtolower($fieldName) === $filterIdName) continue;
 
-                $colType = self::detectColumnType($field);
+                $colType = $this->detectColumnType($field);
 
                 $listColumns[] = [
                     'field' => $fieldName,
-                    'title' => self::columnTitle($field['caption'] ?? null, $fieldName),
+                    'title' => $this->columnTitle($field['caption'] ?? null, $fieldName),
                     'type' => $colType,
                 ];
                 $colCount++;
@@ -2365,7 +2365,7 @@ class JsonFormService extends BaseFormService
      * "12". Non-numeric values (e.g. already-formatted strings) are returned
      * unchanged.
      */
-    private static function formatNumber($value): string
+    private function formatNumber($value): string
     {
         $s = trim((string)$value);
         if ($s === '' || !is_numeric($s) || strpos($s, '.') === false) {
@@ -2374,7 +2374,7 @@ class JsonFormService extends BaseFormService
         return rtrim(rtrim($s, '0'), '.');
     }
 
-    private static function renderImageCell(string $fieldName, $value, array $col, string $prefix = ''): string
+    private function renderImageCell(string $fieldName, $value, array $col, string $prefix = ''): string
     {
         $filename = trim((string)$value);
         $inner = '';
@@ -2402,7 +2402,7 @@ class JsonFormService extends BaseFormService
         return '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="image" class="cma-list-thumb-cell">' . $prefix . $inner . '</td>';
     }
 
-    private static function detectColumnType(array $field): string
+    private function detectColumnType(array $field): string
     {
         $fieldType = $field['type'] ?? 'textbox';
 
@@ -2425,7 +2425,7 @@ class JsonFormService extends BaseFormService
         return 'text';
     }
 
-    private static function controlTypeToFieldType(int $controlType): string
+    private function controlTypeToFieldType(int $controlType): string
     {
         return match ($controlType) {
             \Cma\FormRenderer::TYPE_COMBOBOX => 'combobox',
@@ -2457,7 +2457,7 @@ class JsonFormService extends BaseFormService
     /**
      * Get a value from an associative array using case-insensitive key lookup.
      */
-    private static function getFieldCaseInsensitive(array $row, string $field): mixed
+    private function getFieldCaseInsensitive(array $row, string $field): mixed
     {
         if (array_key_exists($field, $row)) {
             return $row[$field];

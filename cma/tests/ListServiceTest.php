@@ -44,13 +44,13 @@ class ListServiceTest extends TestCase
         TestHarness::silenceLogger();
         $this->conn = StubConnection::create();
         TestHarness::injectConnection('data', $this->conn);
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
     }
 
     public function tearDown(): void
     {
         TestHarness::reset();
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', []);
+        TestHarness::setFormDefs([]);
         $_COOKIE = [];
     }
 
@@ -69,12 +69,12 @@ class ListServiceTest extends TestCase
             \Q_FIELDNAME => array_column($json['fields'], 'name'),
             'FilterFieldName' => [$json['filter']['field'] ?? ''],
         ] + $legacy;
-        TestHarness::setStatic(BaseFormService::class, 'formDefCache', [$id => $arrRep]);
+        TestHarness::setFormDefs([$id => $arrRep]);
     }
 
     public function testEenOnbekendFormulierGeeftEenFoutAntwoord(): void
     {
-        $r = ListService::getListData(98765);
+        $r = ListService::forSite()->getListData(98765);
         $this->assertFalse($r['success']);
         $this->assertTrue(is_string($r['error']) && $r['error'] !== '');
     }
@@ -83,7 +83,7 @@ class ListServiceTest extends TestCase
     {
         $this->form(77, ['listQuery' => 'SELECT ID, naam, plaats FROM tblTest']);
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'Alice', 'plaats' => 'A'], ['ID' => 2, 'naam' => 'Bob', 'plaats' => null]]);
-        $r = ListService::getListData(77, ['limit' => 50]);
+        $r = ListService::forSite()->getListData(77, ['limit' => 50]);
         $this->assertTrue($r['success'], (string) ($r['error'] ?? ''));
         $this->assertSame(2, $r['total']);
         $this->assertSame(['ID' => 1, 'naam' => 'Alice', 'plaats' => 'A', '_id' => 1], $r['items'][0], '_id is altijd het id-veld');
@@ -98,7 +98,7 @@ class ListServiceTest extends TestCase
         $this->form(77, ['listQuery' => 'SELECT ID FROM tblTest']);
         foreach ([[[], ListMode::DISPLAY_TREE], [['displayMode' => 1], ListMode::DISPLAY_TREE], [['displayMode' => 2], ListMode::DISPLAY_TABLE], [['displayMode' => 99], ListMode::DISPLAY_TREE]] as [$opties, $verwacht]) {
             $this->conn->enqueueResult([]);
-            $r = ListService::getListData(77, $opties);
+            $r = ListService::forSite()->getListData(77, $opties);
             $this->assertSame($verwacht, $r['listMode']['displayMode'], json_encode($opties));
         }
     }
@@ -107,14 +107,14 @@ class ListServiceTest extends TestCase
     {
         $this->form(77, ['listQuery' => 'SELECT ID, naam FROM tblTest ORDER BY ID']);
         $this->conn->enqueueResult([]);
-        $r = ListService::getListData(77, ['sortColumn' => 'naam', 'sortDir' => 'desc']);
+        $r = ListService::forSite()->getListData(77, ['sortColumn' => 'naam', 'sortDir' => 'desc']);
         $this->assertSame('naam', $r['_debug']['sortColumn']);
         $this->assertSame('DESC', $r['_debug']['sortDir']);
         $this->assertStringContainsString('ORDER BY [naam] DESC', $r['_debug']['sqlAfterSort']);
         $this->assertStringNotContainsString('ORDER BY ID', $r['_debug']['sqlAfterSort'], 'de oude ORDER BY wordt vervangen');
 
         $this->conn->enqueueResult([]);
-        $r = ListService::getListData(77, ['sortColumn' => 'naam; DROP TABLE x', 'sortDir' => 'sideways']);
+        $r = ListService::forSite()->getListData(77, ['sortColumn' => 'naam; DROP TABLE x', 'sortDir' => 'sideways']);
         $this->assertSame('', $r['_debug']['sortColumn'], 'een onbekende kolom wordt genegeerd (geen SQL-injectie)');
         $this->assertSame('ASC', $r['_debug']['sortDir'], 'een onbekende richting is ASC');
         $this->assertStringNotContainsString('DROP', $r['_debug']['finalSql']);
@@ -125,10 +125,10 @@ class ListServiceTest extends TestCase
     {
         $this->form(77, ['listQuery' => 'SELECT ID FROM tblTest']);
         $this->conn->enqueueResult([]);
-        $r = ListService::getListData(77, ['limit' => 25]);
+        $r = ListService::forSite()->getListData(77, ['limit' => 25]);
         $this->assertTrue(stripos($r['_debug']['finalSql'], 'TOP 25') !== false || stripos($r['_debug']['finalSql'], 'LIMIT 25') !== false, $r['_debug']['finalSql']);
         $this->conn->enqueueResult([]);
-        $r = ListService::getListData(77, ['limit' => 3]);
+        $r = ListService::forSite()->getListData(77, ['limit' => 3]);
         $this->assertTrue(stripos($r['_debug']['finalSql'], 'TOP 3') !== false || stripos($r['_debug']['finalSql'], 'LIMIT 3') !== false);
     }
 
@@ -136,7 +136,7 @@ class ListServiceTest extends TestCase
     {
         $this->form(77, ['listQuery' => 'SELECT ID, naam, plaats FROM tblTest'], ['quickfilterfields' => ['naam,plaats']]);
         $this->conn->enqueueResult([['ID' => 1, 'naam' => 'Alice', 'plaats' => 'A']]);
-        $r = ListService::getListData(77, ['search' => "O'Brien"]);
+        $r = ListService::forSite()->getListData(77, ['search' => "O'Brien"]);
         $this->assertTrue($r['success'], (string) ($r['error'] ?? ''));
         $sql = $r['_debug']['finalSql'];
         $this->assertStringContainsString('LIKE', $sql);
@@ -149,7 +149,7 @@ class ListServiceTest extends TestCase
     public function testEenForceerdFilterVraagtEerstOmEenZoekterm(): void
     {
         $this->form(77, ['listQuery' => 'SELECT ID FROM tblTest', 'filter' => ['field' => 'plaats']]);
-        $r = ListService::getListData(77);
+        $r = ListService::forSite()->getListData(77);
         $this->assertTrue($r['success']);
         $this->assertSame([], $r['items']);
         $this->assertSame(0, $r['total']);
@@ -163,7 +163,7 @@ class ListServiceTest extends TestCase
     {
         $this->form(77, ['listQuery' => 'SELECT ID, plaats FROM tblTest', 'filter' => ['field' => 'plaats']]);
         $this->conn->enqueueResult([['ID' => 1, 'plaats' => 'Utrecht']]);
-        $r = ListService::getListData(77, ['filters' => ['plaats' => 'Utrecht']]);
+        $r = ListService::forSite()->getListData(77, ['filters' => ['plaats' => 'Utrecht']]);
         $this->assertSame(1, $r['total']);
         $this->assertFalse($r['listMode']['showSearchForm']);
     }
@@ -171,7 +171,7 @@ class ListServiceTest extends TestCase
     public function testDeGebruikerKanZelfOmHetZoekformulierVragen(): void
     {
         $this->form(77, ['listQuery' => 'SELECT ID FROM tblTest']);
-        $r = ListService::getListData(77, ['userRequestedSearch' => true]);
+        $r = ListService::forSite()->getListData(77, ['userRequestedSearch' => true]);
         $this->assertTrue($r['listMode']['showSearchForm']);
         $this->assertSame(ListMode::FILTER_USER_REQUESTED, $r['listMode']['filterMode']);
         $this->assertSame([], $r['items']);
@@ -180,7 +180,7 @@ class ListServiceTest extends TestCase
     public function testEenFormulierZonderListQueryEnZonderTabelHeeftGeenLijst(): void
     {
         $this->form(77, ['table' => '', 'idField' => '']);
-        $r = ListService::getListData(77);
+        $r = ListService::forSite()->getListData(77);
         $this->assertFalse($r['success']);
         $this->assertSame('Geen lijst query beschikbaar', $r['error']);
     }
@@ -202,18 +202,18 @@ class ListServiceTest extends TestCase
         $onbekend = 987654;
         $naam = 'bestaat_niet_' . $onbekend;
         $gevallen = [
-            'getTreeHtml' => [fn() => ListService::getTreeHtml($onbekend, null, []), fn() => TreeService::getTreeHtml($onbekend, null, [])],
-            'getJsonFormTreeHtml' => [fn() => ListService::getJsonFormTreeHtml($naam), fn() => TreeService::getJsonFormTreeHtml($naam, null, [])],
-            'getTableHtml' => [fn() => ListService::getTableHtml($onbekend), fn() => TableService::getTableHtml($onbekend, null, [])],
-            'getTableJson' => [fn() => ListService::getTableJson($onbekend), fn() => TableService::getTableJson($onbekend, [])],
-            'getColumnPreferences' => [fn() => ListService::getColumnPreferences($onbekend), fn() => TableService::getColumnPreferences($onbekend)],
-            'getAvailableColumns' => [fn() => ListService::getAvailableColumns($onbekend), fn() => TableService::getAvailableColumns($onbekend)],
-            'getSubformData' => [fn() => ListService::getSubformData($onbekend, 1, 0), fn() => SubformService::getSubformData($onbekend, 1, 0)],
-            'getSubformTableJson' => [fn() => ListService::getSubformTableJson($onbekend, 1, 0), fn() => SubformService::getSubformTableJson($onbekend, 1, 0, [])],
-            'getSubformTableHtml' => [fn() => ListService::getSubformTableHtml($onbekend, 1, 0), fn() => SubformService::getSubformTableHtml($onbekend, 1, 0)],
-            'getJsonFormTableHtml' => [fn() => ListService::getJsonFormTableHtml($naam), fn() => JsonFormService::getTableHtml($naam, null, [])],
-            'getJsonFormRowHtml' => [fn() => ListService::getJsonFormRowHtml($naam, '1'), fn() => JsonFormService::getRowHtml($naam, '1', 2, [])],
-            'getJsonFormAvailableColumns' => [fn() => ListService::getJsonFormAvailableColumns($naam), fn() => JsonFormService::getAvailableColumns($naam)],
+            'getTreeHtml' => [fn() => ListService::forSite()->getTreeHtml($onbekend, null, []), fn() => TreeService::forSite()->getTreeHtml($onbekend, null, [])],
+            'getJsonFormTreeHtml' => [fn() => ListService::forSite()->getJsonFormTreeHtml($naam), fn() => TreeService::forSite()->getJsonFormTreeHtml($naam, null, [])],
+            'getTableHtml' => [fn() => ListService::forSite()->getTableHtml($onbekend), fn() => TableService::forSite()->getTableHtml($onbekend, null, [])],
+            'getTableJson' => [fn() => ListService::forSite()->getTableJson($onbekend), fn() => TableService::forSite()->getTableJson($onbekend, [])],
+            'getColumnPreferences' => [fn() => ListService::forSite()->getColumnPreferences($onbekend), fn() => TableService::forSite()->getColumnPreferences($onbekend)],
+            'getAvailableColumns' => [fn() => ListService::forSite()->getAvailableColumns($onbekend), fn() => TableService::forSite()->getAvailableColumns($onbekend)],
+            'getSubformData' => [fn() => ListService::forSite()->getSubformData($onbekend, 1, 0), fn() => SubformService::forSite()->getSubformData($onbekend, 1, 0)],
+            'getSubformTableJson' => [fn() => ListService::forSite()->getSubformTableJson($onbekend, 1, 0), fn() => SubformService::forSite()->getSubformTableJson($onbekend, 1, 0, [])],
+            'getSubformTableHtml' => [fn() => ListService::forSite()->getSubformTableHtml($onbekend, 1, 0), fn() => SubformService::forSite()->getSubformTableHtml($onbekend, 1, 0)],
+            'getJsonFormTableHtml' => [fn() => ListService::forSite()->getJsonFormTableHtml($naam), fn() => JsonFormService::forSite()->getTableHtml($naam, null, [])],
+            'getJsonFormRowHtml' => [fn() => ListService::forSite()->getJsonFormRowHtml($naam, '1'), fn() => JsonFormService::forSite()->getRowHtml($naam, '1', 2, [])],
+            'getJsonFormAvailableColumns' => [fn() => ListService::forSite()->getJsonFormAvailableColumns($naam), fn() => JsonFormService::forSite()->getAvailableColumns($naam)],
         ];
         foreach ($gevallen as $naamMethode => [$via, $direct]) {
             $a = $this->uitkomst($via);
@@ -230,9 +230,9 @@ class ListServiceTest extends TestCase
         ]];
         TestHarness::injectFormDef('wikkel', ['_json' => $json]);
         $this->conn->enqueueResult([['ID' => 5, 'naam' => 'Vijf']]);
-        $via = ListService::getJsonFormRowHtml('wikkel', '5', 1, []);
+        $via = ListService::forSite()->getJsonFormRowHtml('wikkel', '5', 1, []);
         $this->conn->enqueueResult([['ID' => 5, 'naam' => 'Vijf']]);
-        $direct = JsonFormService::getRowHtml('wikkel', '5', 1, []);
+        $direct = JsonFormService::forSite()->getRowHtml('wikkel', '5', 1, []);
         $this->assertSame(json_encode($direct), json_encode($via));
     }
 }

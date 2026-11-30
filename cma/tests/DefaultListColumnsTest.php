@@ -44,14 +44,14 @@ class DefaultListColumnsTest extends TestCase
 
     public function testSixInDetailOrderSkippingWhatIsNoColumn(): void
     {
-        $cols = JsonFormService::defaultListColumns($this->toetsen(), 'ID', 6);
+        $cols = JsonFormService::forSite()->defaultListColumns($this->toetsen(), 'ID', 6);
         $this->assertSame(['naam', 'plaatsingsdatum', 'inleverdatum', 'fkDocent', 'fkDocent2', 'fkDocent3'], $this->names($cols),
             'filter field, group separator and memo are skipped; the cap counts real columns');
     }
 
     public function testTheCapIsTheOnlyThingThatHidesDocent4(): void
     {
-        $cols = JsonFormService::defaultListColumns($this->toetsen(), 'ID', 999);
+        $cols = JsonFormService::forSite()->defaultListColumns($this->toetsen(), 'ID', 999);
         $this->assertSame(['naam', 'plaatsingsdatum', 'inleverdatum', 'fkDocent', 'fkDocent2', 'fkDocent3', 'fkDocent4', 'verplicht', 'foto', 'extra'], $this->names($cols),
             'skipInTableView hides, showInTableView opts an image back in');
     }
@@ -73,6 +73,6 @@ class DefaultListColumnsTest extends TestCase
             ['name' => 'email_primair', 'type' => 'label', 'caption' => 'Bevestigd'],
             ['name' => 'Guid', 'type' => 'label', 'caption' => 'Guid'],
         ]];
-        $this->assertSame([], JsonFormService::defaultListColumns($def, 'ID', 6));
+        $this->assertSame([], JsonFormService::forSite()->defaultListColumns($def, 'ID', 6));
     }
 }

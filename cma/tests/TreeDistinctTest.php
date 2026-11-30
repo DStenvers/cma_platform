@@ -18,12 +18,12 @@ class TreeDistinctTest extends TestCase
 {
     public function testHerkentEenDistinctQuery(): void
     {
-        $this->assertTrue(TreeService::isDistinctQuery('SELECT DISTINCT a, b FROM t'), 'SELECT DISTINCT');
-        $this->assertTrue(TreeService::isDistinctQuery("  select\n  distinct a FROM t"), 'kleine letters en witruimte');
-        $this->assertTrue(TreeService::isDistinctQuery('SELECT DISTINCT TOP 5 a FROM t'), 'DISTINCT TOP');
-        $this->assertFalse(TreeService::isDistinctQuery('SELECT a FROM t'), 'gewone query');
-        $this->assertFalse(TreeService::isDistinctQuery('SELECT DISTINCTROW a FROM t'), 'DISTINCTROW is een ander sleutelwoord');
-        $this->assertFalse(TreeService::isDistinctQuery('SELECT a, (SELECT DISTINCT b FROM u) FROM t'), 'een DISTINCT in een subquery telt niet');
+        $this->assertTrue(TreeService::forSite()->isDistinctQuery('SELECT DISTINCT a, b FROM t'), 'SELECT DISTINCT');
+        $this->assertTrue(TreeService::forSite()->isDistinctQuery("  select\n  distinct a FROM t"), 'kleine letters en witruimte');
+        $this->assertTrue(TreeService::forSite()->isDistinctQuery('SELECT DISTINCT TOP 5 a FROM t'), 'DISTINCT TOP');
+        $this->assertFalse(TreeService::forSite()->isDistinctQuery('SELECT a FROM t'), 'gewone query');
+        $this->assertFalse(TreeService::forSite()->isDistinctQuery('SELECT DISTINCTROW a FROM t'), 'DISTINCTROW is een ander sleutelwoord');
+        $this->assertFalse(TreeService::forSite()->isDistinctQuery('SELECT a, (SELECT DISTINCT b FROM u) FROM t'), 'een DISTINCT in een subquery telt niet');
     }
 
     public function testRijSleutelNegeertNummeriekeKolommenEnVerschiltPerWaarde(): void
@@ -31,8 +31,8 @@ class TreeDistinctTest extends TestCase
         $a = ['ID' => '1', 'Naam' => 'Anna', 0 => '1', 1 => 'Anna'];
         $b = ['ID' => '1', 'Naam' => 'Anna'];
         $c = ['ID' => '2', 'Naam' => 'Anna'];
-        $this->assertEquals(TreeService::distinctRowKey($a), TreeService::distinctRowKey($b), 'dezelfde waarden = dezelfde rij, ook met numerieke dubbelen');
-        $this->assertTrue(TreeService::distinctRowKey($b) !== TreeService::distinctRowKey($c), 'een ander id = een andere rij');
-        $this->assertTrue(TreeService::distinctRowKey(['Naam' => "Zoë"]) !== '', 'ook niet-ASCII geeft een sleutel');
+        $this->assertEquals(TreeService::forSite()->distinctRowKey($a), TreeService::forSite()->distinctRowKey($b), 'dezelfde waarden = dezelfde rij, ook met numerieke dubbelen');
+        $this->assertTrue(TreeService::forSite()->distinctRowKey($b) !== TreeService::forSite()->distinctRowKey($c), 'een ander id = een andere rij');
+        $this->assertTrue(TreeService::forSite()->distinctRowKey(['Naam' => "Zoë"]) !== '', 'ook niet-ASCII geeft een sleutel');
     }
 }

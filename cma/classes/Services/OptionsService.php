@@ -28,14 +28,14 @@ class OptionsService extends BaseFormService
      * SQL result cache - avoid executing same query multiple times per request
      * @var array<string, array>
      */
-    private static array $sqlResultCache = [];
+    private array $sqlResultCache = [];
 
     /**
      * Table record count cache - avoids repeated COUNT queries
      * Structure: 'tableName_dbId' => count
      * @var array<string, int>
      */
-    private static array $tableCountCache = [];
+    private array $tableCountCache = [];
 
     /**
      * Cache group for combo options
@@ -67,34 +67,34 @@ class OptionsService extends BaseFormService
      * @param string $search Search filter
      * @return array ['success' => bool, 'options' => array]
      */
-    public static function getComboOptions(int $formId, string $fieldName, string $search = ''): array
+    public function getComboOptions(int $formId, string $fieldName, string $search = ''): array
     {
         try {
-            if (!self::canRead($formId)) {
-                return self::error('Geen toegang');
+            if (!$this->canRead($formId)) {
+                return $this->error('Geen toegang');
             }
 
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
             $formDef = FormDefinition::fromArray($arrRep);
 
             if (!$formDef->isValid()) {
-                return self::error('Formulier niet gevonden');
+                return $this->error('Formulier niet gevonden');
             }
 
             // Find the field in form definition
-            $fieldIndex = self::findFieldIndex($arrRep, $fieldName);
+            $fieldIndex = $this->findFieldIndex($arrRep, $fieldName);
             if ($fieldIndex === -1) {
-                return self::error('Veld niet gevonden');
+                return $this->error('Veld niet gevonden');
             }
 
             $controlType = (int)($arrRep[\Q_CONTROLTYPEID][$fieldIndex] ?? 0);
             if (!in_array($controlType, [FormRenderer::TYPE_COMBOBOX, FormRenderer::TYPE_USERLIST, FormRenderer::TYPE_XMLSTORE])) {
-                return self::error('Geen combo veld');
+                return $this->error('Geen combo veld');
             }
 
             // XMLStore: get options from JSON config instead of database
             if ($controlType === FormRenderer::TYPE_XMLSTORE) {
-                return self::getXmlStoreOptions($search);
+                return $this->getXmlStoreOptions($search);
             }
 
             // Debug: capture field config before building SQL
@@ -104,7 +104,7 @@ class OptionsService extends BaseFormService
             $displayFieldDef = $arrRep[\Q_FOREIGNIDFIELD][$fieldIndex] ?? '';
 
             // Build query
-            $sql = self::buildComboSql($arrRep, $fieldIndex, $controlType);
+            $sql = $this->buildComboSql($arrRep, $fieldIndex, $controlType);
 
             // If no SQL could be built (e.g., record-dependent query without fallback), return empty options
             if (empty($sql)) {
@@ -116,7 +116,7 @@ class OptionsService extends BaseFormService
                     'idField' => $idFieldDef,
                     'displayField' => $displayFieldDef,
                 ];
-                return self::success(['options' => [], '_debug' => $debugInfo]);
+                return $this->success(['options' => [], '_debug' => $debugInfo]);
             }
 
             // Debug: include SQL info in response for troubleshooting
@@ -140,20 +140,20 @@ class OptionsService extends BaseFormService
             // Check if this is a large table that requires dynamic loading
             $isLargeTable = false;
             if ($sourceTable !== '' && $controlType === FormRenderer::TYPE_COMBOBOX) {
-                $isLargeTable = self::isLargeTable($sourceTable, $conn, $databaseId);
+                $isLargeTable = $this->isLargeTable($sourceTable, $conn, $databaseId);
             }
             // USERLIST (tblUsers) is typically small, but check anyway
             if ($controlType === FormRenderer::TYPE_USERLIST) {
-                $isLargeTable = self::isLargeTable('tblUsers', $conn, $databaseId);
+                $isLargeTable = $this->isLargeTable('tblUsers', $conn, $databaseId);
             }
 
             // For large tables: require minimum search length before returning results
             if ($isLargeTable && strlen($search) < self::DYNAMIC_COMBO_MIN_SEARCH) {
-                return self::success([
+                return $this->success([
                     'options' => [],
                     'requires_search' => true,
                     'min_search_length' => self::DYNAMIC_COMBO_MIN_SEARCH,
-                    'table_count' => self::getTableRecordCount($sourceTable ?: 'tblUsers', $conn, $databaseId),
+                    'table_count' => $this->getTableRecordCount($sourceTable ?: 'tblUsers', $conn, $databaseId),
                 ]);
             }
 
@@ -182,8 +182,8 @@ class OptionsService extends BaseFormService
             $cacheKey = 'combo_' . md5($sql . '_db' . $connKey);
 
             // Level 1: In-memory cache (fastest, within request)
-            if (isset(self::$sqlResultCache[$cacheKey])) {
-                return self::success(['options' => self::$sqlResultCache[$cacheKey]]);
+            if (isset($this->sqlResultCache[$cacheKey])) {
+                return $this->success(['options' => $this->sqlResultCache[$cacheKey]]);
             }
 
             // Level 2: Persistent cache (file-based, survives across requests)
@@ -191,8 +191,8 @@ class OptionsService extends BaseFormService
             if ($search === '') {
                 $cached = Cache::get($cacheKey);
                 if ($cached !== null) {
-                    self::$sqlResultCache[$cacheKey] = $cached;
-                    return self::success(['options' => $cached]);
+                    $this->sqlResultCache[$cacheKey] = $cached;
+                    return $this->success(['options' => $cached]);
                 }
             }
 
@@ -207,17 +207,17 @@ class OptionsService extends BaseFormService
                 ];
             }
 
-            $options = self::parseComboResults($rs, $arrRep, $fieldIndex);
+            $options = $this->parseComboResults($rs, $arrRep, $fieldIndex);
 
             // Store in caches
-            self::$sqlResultCache[$cacheKey] = $options;
+            $this->sqlResultCache[$cacheKey] = $options;
             if ($search === '') {
                 Cache::set($cacheKey, $options, self::COMBO_CACHE_TTL);
             }
 
-            return self::success(['options' => $options]);
+            return $this->success(['options' => $options]);
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -229,14 +229,14 @@ class OptionsService extends BaseFormService
      * @param string|int $recordId Record ID (or -1 for new)
      * @return array ['success' => bool, 'options' => array, 'selected' => array]
      */
-    public static function getChecklistOptions(int $formId, int $controlId, string|int $recordId): array
+    public function getChecklistOptions(int $formId, int $controlId, string|int $recordId): array
     {
         try {
-            if (!self::canRead($formId)) {
-                return self::error('Geen toegang');
+            if (!$this->canRead($formId)) {
+                return $this->error('Geen toegang');
             }
 
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
 
             // Find the checklist field by control ID or field name
             // JSON forms may not have explicit control IDs, so also search by field name
@@ -252,12 +252,12 @@ class OptionsService extends BaseFormService
             }
 
             if ($fieldIndex === -1) {
-                return self::error('Checklist niet gevonden: ' . $controlId);
+                return $this->error('Checklist niet gevonden: ' . $controlId);
             }
 
             $sql = $arrRep[\Q_SQLLIST][$fieldIndex] ?? '';
             if ($sql === '') {
-                return self::error('Geen SQL voor checklist');
+                return $this->error('Geen SQL voor checklist');
             }
 
             // Replace ID placeholders (single operation)
@@ -273,7 +273,7 @@ class OptionsService extends BaseFormService
 
             $rs = Database::openRS($sql, $conn);
             if ($rs === null) {
-                return self::error('Checklist query mislukt: ' . Database::getLastError());
+                return $this->error('Checklist query mislukt: ' . Database::getLastError());
             }
 
             $options = [];
@@ -302,12 +302,12 @@ class OptionsService extends BaseFormService
                 $rs->MoveNext();
             }
 
-            return self::success([
+            return $this->success([
                 'options' => $options,
                 'selected' => $selected,
             ]);
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -330,7 +330,7 @@ class OptionsService extends BaseFormService
      * @param string $fieldName Field name to find
      * @return int Field index or -1 if not found
      */
-    public static function findFieldIndex(array|\ArrayAccess $arrRep, string $fieldName): int
+    public function findFieldIndex(array|\ArrayAccess $arrRep, string $fieldName): int
     {
         $fieldNames = $arrRep[\Q_FIELDNAME] ?? [];
         // Handle both arrays and ArrayAccess/Countable objects (like ColumnMajorArray columns)
@@ -356,7 +356,7 @@ class OptionsService extends BaseFormService
      * @param array $recordContext Optional record context with parameters to replace
      * @return string SQL query
      */
-    protected static function buildComboSql(array|\ArrayAccess $arrRep, int $fieldIndex, int $controlType, array $recordContext = []): string
+    protected function buildComboSql(array|\ArrayAccess $arrRep, int $fieldIndex, int $controlType, array $recordContext = []): string
     {
         if ($controlType === FormRenderer::TYPE_USERLIST) {
             return 'SELECT ID, userFullName FROM tblUsers ORDER BY userFullName';
@@ -468,7 +468,7 @@ class OptionsService extends BaseFormService
      * @param int $fieldIndex Field index
      * @return array Options array
      */
-    protected static function parseComboResults($rs, array|\ArrayAccess $arrRep, int $fieldIndex): array
+    protected function parseComboResults($rs, array|\ArrayAccess $arrRep, int $fieldIndex): array
     {
         $options = [];
         $idField = $arrRep[\Q_CTRLIDFIELD][$fieldIndex] ?? 'ID';
@@ -483,8 +483,8 @@ class OptionsService extends BaseFormService
             $rowValues = array_values($row);
 
             // Case-insensitive field lookup (ODBC may return different case than SQL query)
-            $id = self::getFieldCaseInsensitive($row, $idField) ?? ($rowValues[0] ?? '');
-            $text = self::getFieldCaseInsensitive($row, $displayField) ?? ($rowValues[1] ?? $rowValues[0] ?? '');
+            $id = $this->getFieldCaseInsensitive($row, $idField) ?? ($rowValues[0] ?? '');
+            $text = $this->getFieldCaseInsensitive($row, $displayField) ?? ($rowValues[1] ?? $rowValues[0] ?? '');
 
             // Handle grouped options (pipe-separated)
             $group = '';
@@ -519,7 +519,7 @@ class OptionsService extends BaseFormService
      * @param string $fieldName Field name to find
      * @return mixed|null Field value or null if not found
      */
-    protected static function getFieldCaseInsensitive(array $row, string $fieldName): mixed
+    protected function getFieldCaseInsensitive(array $row, string $fieldName): mixed
     {
         if ($fieldName === '') {
             return null;
@@ -552,22 +552,22 @@ class OptionsService extends BaseFormService
      * @param array $recordContext Optional record context for parameter replacement (e.g., ['fkOpleiding' => 123])
      * @return array ['success' => bool, 'combos' => [fieldName => options array]]
      */
-    public static function getComboOptionsBatch(int $formId, array $fieldNames, array $recordContext = []): array
+    public function getComboOptionsBatch(int $formId, array $fieldNames, array $recordContext = []): array
     {
         try {
-            if (!self::canRead($formId)) {
-                return self::error('Geen toegang');
+            if (!$this->canRead($formId)) {
+                return $this->error('Geen toegang');
             }
 
-            $arrRep = self::getFormDef($formId);
+            $arrRep = $this->getFormDef($formId);
             if ($arrRep === null) {
-                return self::error('Formulier niet gevonden');
+                return $this->error('Formulier niet gevonden');
             }
 
-            $combos = self::getComboOptionsForFields($formId, $fieldNames, $arrRep, $recordContext);
-            return self::success(['combos' => $combos]);
+            $combos = $this->getComboOptionsForFields($formId, $fieldNames, $arrRep, $recordContext);
+            return $this->success(['combos' => $combos]);
         } catch (\Exception $e) {
-            return self::error($e->getMessage());
+            return $this->error($e->getMessage());
         }
     }
 
@@ -584,7 +584,7 @@ class OptionsService extends BaseFormService
      * @param array $recordContext Optional record context for parameter replacement
      * @return array fieldName => [options array]
      */
-    public static function getComboOptionsForFields(int $formId, array $fieldNames, array|\ArrayAccess $arrRep, array $recordContext = []): array
+    public function getComboOptionsForFields(int $formId, array $fieldNames, array|\ArrayAccess $arrRep, array $recordContext = []): array
     {
         $result = [];
 
@@ -603,7 +603,7 @@ class OptionsService extends BaseFormService
 
         foreach ($fieldNames as $fieldName) {
             // Find the field in form definition
-            $fieldIndex = self::findFieldIndex($arrRep, $fieldName);
+            $fieldIndex = $this->findFieldIndex($arrRep, $fieldName);
             if ($fieldIndex === -1) {
                 continue;
             }
@@ -614,7 +614,7 @@ class OptionsService extends BaseFormService
             }
 
             // Build query - reuse existing helper
-            $sql = self::buildComboSql($arrRep, $fieldIndex, $controlType, $recordContext);
+            $sql = $this->buildComboSql($arrRep, $fieldIndex, $controlType, $recordContext);
             if (empty($sql)) {
                 continue;
             }
@@ -646,15 +646,15 @@ class OptionsService extends BaseFormService
             $cacheKey = 'combo_' . md5($sql . '_db' . $connKey);
 
             // Level 1: In-memory cache (fastest)
-            if (isset(self::$sqlResultCache[$cacheKey])) {
-                $result[$fieldName] = self::$sqlResultCache[$cacheKey];
+            if (isset($this->sqlResultCache[$cacheKey])) {
+                $result[$fieldName] = $this->sqlResultCache[$cacheKey];
                 continue;
             }
 
             // Level 2: Persistent cache (survives across requests)
             $cached = Cache::get($cacheKey);
             if ($cached !== null) {
-                self::$sqlResultCache[$cacheKey] = $cached;
+                $this->sqlResultCache[$cacheKey] = $cached;
                 $result[$fieldName] = $cached;
                 continue;
             }
@@ -666,8 +666,8 @@ class OptionsService extends BaseFormService
             }
 
             // Parse results and store in both caches
-            $options = self::parseComboResults($rs, $arrRep, $fieldIndex);
-            self::$sqlResultCache[$cacheKey] = $options;
+            $options = $this->parseComboResults($rs, $arrRep, $fieldIndex);
+            $this->sqlResultCache[$cacheKey] = $options;
             Cache::set($cacheKey, $options, self::COMBO_CACHE_TTL);
             $result[$fieldName] = $options;
         }
@@ -681,7 +681,7 @@ class OptionsService extends BaseFormService
      * @param string $search Search filter
      * @return array ['success' => bool, 'options' => array]
      */
-    protected static function getXmlStoreOptions(string $search = ''): array
+    protected function getXmlStoreOptions(string $search = ''): array
     {
         $names = ConfigLoader::getSelectableDataSourceNames();
 
@@ -703,7 +703,7 @@ class OptionsService extends BaseFormService
             ];
         }
 
-        return self::success(['options' => $options]);
+        return $this->success(['options' => $options]);
     }
 
     /**
@@ -717,7 +717,7 @@ class OptionsService extends BaseFormService
      * @param string $databaseId Database ID for cache key
      * @return int Record count
      */
-    public static function getTableRecordCount(string $tableName, $conn, string $databaseId = ''): int
+    public function getTableRecordCount(string $tableName, $conn, string $databaseId = ''): int
     {
         if (empty($tableName)) {
             return 0;
@@ -726,14 +726,14 @@ class OptionsService extends BaseFormService
         $cacheKey = 'tblcount_' . strtolower($tableName) . '_' . $databaseId;
 
         // Level 1: Memory cache (fastest, within request)
-        if (isset(self::$tableCountCache[$cacheKey])) {
-            return self::$tableCountCache[$cacheKey];
+        if (isset($this->tableCountCache[$cacheKey])) {
+            return $this->tableCountCache[$cacheKey];
         }
 
         // Level 2: Persistent file cache (1 hour TTL)
         $cached = Cache::get($cacheKey);
         if ($cached !== null) {
-            self::$tableCountCache[$cacheKey] = (int)$cached;
+            $this->tableCountCache[$cacheKey] = (int)$cached;
             return (int)$cached;
         }
 
@@ -749,7 +749,7 @@ class OptionsService extends BaseFormService
             $count = (int)($rs->fields['cnt'] ?? $rs->fields[0] ?? 0);
 
             // Cache for 1 hour (table sizes don't change frequently)
-            self::$tableCountCache[$cacheKey] = $count;
+            $this->tableCountCache[$cacheKey] = $count;
             Cache::set($cacheKey, $count, 3600);
 
             return $count;
@@ -768,9 +768,9 @@ class OptionsService extends BaseFormService
      * @param string $databaseId Database ID
      * @return bool True if table has more than DYNAMIC_COMBO_THRESHOLD records
      */
-    public static function isLargeTable(string $tableName, $conn, string $databaseId = ''): bool
+    public function isLargeTable(string $tableName, $conn, string $databaseId = ''): bool
     {
-        $count = self::getTableRecordCount($tableName, $conn, $databaseId);
+        $count = $this->getTableRecordCount($tableName, $conn, $databaseId);
         return $count > self::DYNAMIC_COMBO_THRESHOLD;
     }
 }
