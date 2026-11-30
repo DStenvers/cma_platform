@@ -159,7 +159,16 @@ Eerst klassen met weinig aanroepers en goede tests: `OptionsService`, `ReportsSe
 4. **De `forSite()`-bedrading is bewust een kleine statische fabriek per klasse** (één instantie per request waar een bestand of cache gedeeld moet worden, zoals `ReportsService`). Dat is de bedrading, geen logica; tests bouwen zelf een instantie.
 
 ### Stap 5. Lijstrenderaars: DataController en DataPresentation
-`SubformService` en `TableService` krijgen eerst snapshottests (net als de andere twee), daarna de splitsing uit `todo.md`.
+
+**Uitgangspunt na stap 4c.** `TableService`, `SubformService`, `TreeService` en `JsonFormService` zijn objecten op een `Context` en staan allemaal onder een snapshottest (`TableRenderSnapshotTest`, `SubformRenderSnapshotTest`, `TreeRenderSnapshotTest`, `ListRenderSnapshotTest`, `RowRenderSnapshotTest`, `SaveRecordSnapshotTest`). Dat is het vangnet voor de splitsing uit `todo.md`.
+
+**Voorgestelde snede (nog niet uitgevoerd).**
+- `ListDataSource` (de *DataController*): geeft rijen, kolommen, rechten, paginering en filtermodus voor één lijst; geen HTML. Vier implementaties: tabel (JSON-formulier), tabel (numeriek formulier), subformulier en boom.
+- `ListPresenter` (de *DataPresentation*): maakt uit die gegevens HTML (de `lib-table`-wikkel, rijen, cellen per veldtype) of JSON voor `lib-data-table`.
+- De gedeelde cel- en rijopmaak (`renderTableCell`, `getRowHtml`, de `lib-table`-kop) verhuist eerst naar de presenter; dat is de grootste winst en de snapshots bewaken het.
+- Volgorde: eerst de cel-/rijopmaak (byte-voor-byte gelijk), dan `TableService`, dan `SubformService`, dan `TreeService`, ten slotte `JsonFormService::getTableHtml`.
+
+**Een bevinding die hierbij hoort.** De *numerieke* formulierpaden (`TableService::getTableHtml(int)`, `RecordService::getRecord(int)`, `TreeService::getTreeHtml(int)`, bereikbaar via `form_list.php?formId=`) waren stuk: ze riepen `Database::getLastConnectionStatus()` aan, dat nooit heeft bestaan, en `TableService` las `$formResult['rights']` terwijl `requireForm()` `accessLevel` geeft. Dat is hersteld en nu vastgelegd in snapshots. Alle live aanroepen (`form_api.php`) gebruiken JSON-formuliernamen. Beslissing voor de gebruiker: de numerieke paden **verwijderen** (kleiner: circa 800 regels in `TableService`, `RecordService::getRecord`, `TreeService`, `SubformService`) of **behouden** voor `form_list.php?formId=`. Aanbeveling: verwijderen zodra bevestigd is dat niets meer met een numeriek formulier-id aanroept.
 
 ### Stap 6. `FormDataProvider`, `JsonFormLoader`, `SecurityHelper`
 De grootste en meest gebruikte klassen. `SecurityHelper` en `JsonFormLoader` zijn site-API: hun statische ingangen blijven als dunne facade; de logica gaat naar een instantie. `SecurityHelper` raakt inloggen en rechten: tweede review en een Cypress-run op inloggen en rechten nodig.
