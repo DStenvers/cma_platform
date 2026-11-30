@@ -608,14 +608,19 @@ class SQL
     /** Is Cma\SqlProcessor available (it lives in cma/classes; a site without the CMA bootstrap loads it from there)? */
     private static function loadSqlProcessor(): bool
     {
-        if (!class_exists('\\Cma\\SqlProcessor', false)) {
-            $file = dirname(__DIR__, 2) . '/cma/classes/SqlProcessor.php';
-            if (!is_file($file)) {
-                return false;
-            }
-            require_once $file;
+        // Met autoloading: de CMA van de site (cma/autoload.php, de kopie in <site>/cma/) laadt dan zijn eigen kopie. Zonder autoload-argument
+        // werd de processor uit vendor/stenversonline/platform/cma/ geladen terwijl de CMA van de site-kopie draaide: dezelfde klasse uit twee
+        // bestanden ("Cannot declare class Cma\Sql\SqlParseException"), en report-query.php?action=getSql gaf 500.
+        if (class_exists('\\Cma\\SqlProcessor')) {
+            return true;
         }
-        return true;
+        // Geen CMA-autoloader (een site zonder CMA-bootstrap): laad de processor van het platform zelf
+        $file = dirname(__DIR__, 2) . '/cma/classes/SqlProcessor.php';
+        if (!is_file($file)) {
+            return false;
+        }
+        require_once $file;
+        return class_exists('\\Cma\\SqlProcessor', false);
     }
 
 

@@ -1024,6 +1024,8 @@ ToolbarHelper::end(true);
         // Parameter config component events
         if (elements.paramConfigComponent) {
             elements.paramConfigComponent.addEventListener('change', (e) => {
+                // Alleen de eigen change van de component (met detail.parameters): een lib-combo/input erin stuurt een bubbling change zonder
+                if (!e.detail || !e.detail.parameters) return;
                 state.parameters = e.detail.parameters;
                 state.isDirty = true;
                 dispatchCmaEvent(CmaEvents.PARAMETERS_CHANGED, { parameters: state.parameters });
@@ -1033,6 +1035,9 @@ ToolbarHelper::end(true);
         // Sort config component events
         if (elements.sortConfigComponent) {
             elements.sortConfigComponent.addEventListener('change', (e) => {
+                // Alleen de eigen change van de component (met detail.sorting): de veldkeuze (lib-combo) stuurt een bubbling change met
+                // detail {value, selectedOptions}; zonder deze controle werd state.sorting ongedefinieerd zodra je een veld koos
+                if (!e.detail || !e.detail.sorting) return;
                 state.sorting = e.detail.sorting;
                 state.isDirty = true;
                 dispatchCmaEvent(CmaEvents.SORTING_CHANGED, { sorting: state.sorting });
@@ -1042,6 +1047,8 @@ ToolbarHelper::end(true);
         // Group config component events
         if (elements.groupConfigComponent) {
             elements.groupConfigComponent.addEventListener('change', (e) => {
+                // Zie de sorteerconfiguratie: alleen de eigen change van de component (detail.grouping)
+                if (!e.detail || !e.detail.grouping) return;
                 state.grouping = e.detail.grouping;
                 state.isDirty = true;
                 dispatchCmaEvent(CmaEvents.GROUPING_CHANGED, { grouping: state.grouping });

@@ -75,6 +75,22 @@ describe('Report Designer', () => {
         cy.wrap(tablesAvailable).as('tablesAvailable');
     });
 
+    /**
+     * Kies het eerste echte veld in de veldkeuze van de sorteer- of groepeerconfiguratie. Die keuze is een lib-combo (met <option>-kinderen die
+     * de component zelf opnieuw leest), geen native select meer: de waarde wordt op het element gezet en er gaat een change-gebeurtenis uit.
+     */
+    function selectFirstField(comboSelector) {
+        cy.get(comboSelector).first().then(($combo) => {
+            const optie = $combo[0].querySelector('option[value]:not([value=""])');
+            if (optie) {
+                $combo[0].value = optie.getAttribute('value');
+                // Precies wat lib-combo zelf stuurt: een bubbling change met detail {value, selectedOptions}. (Een kale Event zonder detail
+                // is niet wat een gebruiker veroorzaakt en laat de ontwerper in een TypeError lopen.)
+                $combo[0].dispatchEvent(new CustomEvent('change', { detail: { value: $combo[0].value, selectedOptions: [] }, bubbles: true }));
+            }
+        });
+    }
+
     // Helper to skip test if no tables available
     function skipIfNoTables() {
         if (tablesAvailable === false) {
@@ -522,7 +538,7 @@ describe('Report Designer', () => {
             // Wait for Select2 to reinitialize (it uses a 10ms setTimeout after _renderFieldSelect)
             cy.wait(300);
             // Verify sort options are now in the DOM
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 10000 })
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 10000 })
                 .should('have.length.greaterThan', 1);
         });
 
@@ -535,23 +551,16 @@ describe('Report Designer', () => {
             // cma-sort-config uses light DOM with Select2 enhancement
             // Check the underlying <select> has options (Select2 wraps this)
             // Wait for fields to be populated asynchronously from the selected table
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 20000 })
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
         });
 
         it('should add sort field when selecting and clicking add', () => {
             // Use native <select> directly with force:true to bypass Select2 overlay
             // Wait for options to be populated from the selected table
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 20000 })
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
-            cy.get('cma-sort-config select.sort-field-select').first().then($select => {
-                // Select the first non-empty option by its index value
-                const $options = $select.find('option[value]:not([value=""])');
-                if ($options.length > 0) {
-                    const val = $options.first().attr('value');
-                    cy.wrap($select).select(val, { force: true });
-                }
-            });
+            selectFirstField('cma-sort-config lib-combo.sort-field-select');
             cy.get('cma-sort-config .sort-add-btn').click({ force: true });
             cy.get('cma-sort-config .sort-item', { timeout: 5000 }).should('have.length', 1);
         });
@@ -559,15 +568,9 @@ describe('Report Designer', () => {
         it('should allow changing sort direction', () => {
             // Add a sort field first via native select
             // Wait for options to be populated from the selected table
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 20000 })
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
-            cy.get('cma-sort-config select.sort-field-select').first().then($select => {
-                const $options = $select.find('option[value]:not([value=""])');
-                if ($options.length > 0) {
-                    const val = $options.first().attr('value');
-                    cy.wrap($select).select(val, { force: true });
-                }
-            });
+            selectFirstField('cma-sort-config lib-combo.sort-field-select');
             cy.get('cma-sort-config .sort-add-btn').click({ force: true });
             cy.get('cma-sort-config .sort-item', { timeout: 5000 }).should('exist');
             // sort-direction is a native <select>, not Select2
@@ -578,15 +581,9 @@ describe('Report Designer', () => {
         it('should remove sort field when clicking remove', () => {
             // Add a sort field first via native select
             // Wait for options to be populated from the selected table
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 20000 })
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
-            cy.get('cma-sort-config select.sort-field-select').first().then($select => {
-                const $options = $select.find('option[value]:not([value=""])');
-                if ($options.length > 0) {
-                    const val = $options.first().attr('value');
-                    cy.wrap($select).select(val, { force: true });
-                }
-            });
+            selectFirstField('cma-sort-config lib-combo.sort-field-select');
             cy.get('cma-sort-config .sort-add-btn').click({ force: true });
             cy.get('cma-sort-config .sort-item', { timeout: 5000 }).should('exist');
             cy.get('cma-sort-config .sort-remove').click({ force: true });
@@ -597,27 +594,18 @@ describe('Report Designer', () => {
             // cma-group-config uses light DOM with Select2 enhancement
             // Use native <select> directly with force:true to bypass Select2 overlay
             // Wait for options to be populated from the selected table
-            cy.get('cma-group-config select.group-field-select option', { timeout: 20000 })
+            cy.get('cma-group-config lib-combo.group-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
-            cy.get('cma-group-config select.group-field-select').first().then($select => {
-                const $options = $select.find('option[value]:not([value=""])');
-                if ($options.length > 0) {
-                    const val = $options.first().attr('value');
-                    cy.wrap($select).select(val, { force: true });
-                }
-            });
+            selectFirstField('cma-group-config lib-combo.group-field-select');
             cy.get('cma-group-config .group-add-btn').click({ force: true });
             cy.get('cma-group-config .group-item', { timeout: 5000 }).should('have.length', 1);
         });
 
-        it('should show Select2 dropdown visible and not clipped', () => {
-            // Verify the sort field select has options and is functional
-            // Select2 wraps the native <select> - verify the native select has options
-            // Wait for options to be populated from the selected table
-            cy.get('cma-sort-config select.sort-field-select option', { timeout: 20000 })
+        it('should show the sort field combo visible and not clipped', () => {
+            // De veldkeuze is een lib-combo (geen Select2 meer): met opties erin en zichtbaar in de stap
+            cy.get('cma-sort-config lib-combo.sort-field-select option', { timeout: 20000 })
                 .should('have.length.greaterThan', 1);
-            // Verify Select2 container exists (Select2 was initialized on the native select)
-            cy.get('cma-sort-config .select2-container', { timeout: 5000 }).should('exist');
+            cy.get('cma-sort-config lib-combo.sort-field-select').should('be.visible');
         });
     });
 
