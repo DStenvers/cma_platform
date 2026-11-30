@@ -80,7 +80,7 @@ describe('Marketing URL Form CRUD', () => {
             // Opslaan staat gedempt (pointer-events: none) zolang er niets is gewijzigd: vul alleen Dir, laat het verplichte Page leeg
             cy.get('[name="Dir"]').type('x');
             cy.clickToolbarButton('save');
-            cy.get('lib-message[type="error"], .alert-error, .validation-error', { timeout: 5000 })
+            cy.validationMessage({ timeout: 5000 })
                 .should('exist');
         });
 
@@ -129,7 +129,8 @@ describe('Marketing URL Form CRUD', () => {
             const newPage = `${originalPage}-edited`;
 
             cy.openRecord(FORM, recordId);
-            cy.get('[name="Page"]', { timeout: 10000 }).should('have.value', originalPage);
+            // De Access-kolom is vaste lengte: de waarde komt met spaties aangevuld terug. Vergelijk de getrimde waarde (retrybaar).
+            cy.get('[name="Page"]', { timeout: 10000 }).should(($i) => expect(String($i.val()).trim()).to.eq(originalPage));
             cy.get('[name="Page"]').clear().type(newPage);
 
             cy.intercept('POST', '**/form_api.php').as('save');
@@ -173,7 +174,7 @@ describe('Marketing URL Form CRUD', () => {
 
         it('deletes via the detail-form delete button', () => {
             cy.openRecord(FORM, recordId);
-            cy.get('[name="Dir"]', { timeout: 10000 }).should('have.value', uniqueDir);
+            cy.get('[name="Dir"]', { timeout: 10000 }).should(($i) => expect(String($i.val()).trim()).to.eq(uniqueDir));
 
             // The delete button triggers a JS confirm — stub it out.
             cy.on('window:confirm', () => true);

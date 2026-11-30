@@ -68,7 +68,7 @@ describe('Groups Form CRUD Operations', () => {
             cy.clickToolbarButton('save');
 
             // Should show validation error
-            cy.get('lib-message[type="error"], .alert-error, .validation-error').should('exist');
+            cy.validationMessage().should('exist');
         });
 
         it('should create a new group with all fields', () => {
@@ -462,7 +462,7 @@ describe('Groups Form CRUD Operations', () => {
             cy.clickToolbarButton('save');
 
             // Should show error about required name
-            cy.get('lib-message[type="error"], .alert-error, .validation-error').should('exist');
+            cy.validationMessage().should('exist');
         });
 
         it('should show group name field with required indicator', () => {

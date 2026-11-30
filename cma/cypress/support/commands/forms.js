@@ -266,6 +266,21 @@ Cypress.Commands.add('clickToolbarButton', (action) => {
 });
 
 /**
+ * De melding die een formulier toont als opslaan niet kan (ontbrekend verplicht veld, ongeldige invoer, een fout van de server).
+ *
+ * FormController.showError() zet die persistent in het detailpaneel als <lib-message class="persistent-error">: type "validation" (neutraal,
+ * formulier-icoon) als het om de invoer van de gebruiker gaat, type "error" bij een echte fout. Daarnaast bestaat de oudere .alert-error /
+ * .validation-error nog in sommige velden. Eén selector dus, in plaats van per spec `lib-message[type="error"]`, die de validatiemelding mist.
+ *
+ * @param {object} [options] cy.get-opties (bv. { timeout: 5000 })
+ */
+Cypress.Commands.add('validationMessage', (options = {}) => {
+    // Ook een veld dat als ongeldig is gemarkeerd (class "invalid", rode rand: een verplicht veld dat leeg is) telt als validatieweergave: niet elk
+    // formulier toont daarnaast een melding.
+    return cy.get('lib-message.persistent-error, lib-message[type="validation"], lib-message[type="error"], .persistent-error, .alert-error, .validation-error, .form-layout .invalid, .detail-content .invalid', options);
+});
+
+/**
  * Assert table has rows
  * @param {number} minCount - Minimum expected row count
  */

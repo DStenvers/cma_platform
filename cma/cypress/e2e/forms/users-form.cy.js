@@ -201,7 +201,7 @@ describe('Users Form CRUD Operations', () => {
             cy.clickToolbarButton('save');
 
             // Should show validation error
-            cy.get('lib-message[type="error"], .alert-error, .validation-error').should('exist');
+            cy.validationMessage().should('exist');
         });
 
         it('should create a new user with all fields', () => {
@@ -687,7 +687,7 @@ describe('Users Form CRUD Operations', () => {
 
         it('should toggle user group membership checkbox and save via API', () => {
             // Create a test user
-            const testLogin = `sectest_${Date.now()}`;
+            const testLogin = `sec_${Date.now()}`;
             const testName = `Security Test ${Date.now()}`;
 
             cy.request({
@@ -807,7 +807,8 @@ describe('Users Form CRUD Operations', () => {
 
             // Context menu should appear - click "Direct wijzigen" to enter inline edit mode
             cy.get('.cma-context-menu [data-action="editInline"]', { timeout: 5000 })
-                .should('be.visible')
+                .filter(':visible')
+                .first()
                 .click();
 
             // Wait for row to be in editing mode
@@ -900,22 +901,17 @@ describe('Users Form CRUD Operations', () => {
             cy.get('body.is-creating', { timeout: 5000 }).should('exist');
 
             // Fill everything except password
-            cy.get('[name="userLogin"]').clear().type(`pwdtest_${Date.now()}`);
+            cy.get('[name="userLogin"]').clear().type(`pwd_${Date.now()}`);
             cy.get('[name="userFullName"]').clear().type(`Password Test ${Date.now()}`);
 
-            // Select user level if radio exists
-            cy.get('body').then($body => {
-                const $radio = $body.find('[name="userLevel"][value="0"], .radio-group input[type="radio"][value="0"]');
-                if ($radio.length > 0) {
-                    cy.wrap($radio).first().check({ force: true });
-                }
-            });
+            // Toegangsniveau (lib-radio-group): kies Gebruiker
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="0"]').click();
 
             // Try to save
             cy.clickToolbarButton('save');
 
             // Should show error about required password
-            cy.get('lib-message[type="error"], .alert-error, .validation-error').should('exist');
+            cy.validationMessage().should('exist');
         });
 
         it('should show password field exists in new user form', () => {
