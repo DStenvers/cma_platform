@@ -50,7 +50,18 @@ if (!empty($reportId)) {
 
 // Get available databases
 $databases = CmaRepository::getSelectableDatabases();
+// De rapportontwerper bevraagt alle databases behalve de gebruikersdatabase (users).
+$databases = array_values(array_filter($databases, function ($db) {
+    $cfg = \Cma\ConfigLoader::getDatabase($db['id']);
+    $naam = strtolower((string)($cfg['name'] ?? $db['title'] ?? ''));
+    $verbinding = strtolower((string)($cfg['connectionString'] ?? ''));
+    return !in_array($naam, ['users', 'cmausers'], true) && strpos($verbinding, 'cmausers') === false;
+}));
 $defaultDatabaseId = CmaRepository::getDefaultDatabaseId();
+if (!in_array($defaultDatabaseId, array_column($databases, 'id'), false) && $databases) {
+    $defaultDatabaseId = $databases[0]['id'];
+}
+$toonDatabaseKeuze = count($databases) > 1; // bij één database valt er niets te kiezen
 
 // Prepare wizard tabs configuration (without step numbers - shown in step indicator)
 $wizardTabs = [
@@ -92,10 +103,10 @@ cma_script('webcomponents/cma-sql-editor.js');
 ToolbarHelper::start(true);
 ToolbarHelper::title('Rapport ontwerper');
 ToolbarHelper::separator();
-ToolbarHelper::status('Bouw queries en genereer rapporten voor database:');
+ToolbarHelper::status($toonDatabaseKeuze ? 'Bouw queries en genereer rapporten voor database:' : 'Bouw queries en genereer rapporten');
 ToolbarHelper::startRight();
 ?>
-<select id="databaseSelect" class="toolbar-database-select" data-tooltip="Selecteer database">
+<select id="databaseSelect" class="toolbar-database-select" data-tooltip="Selecteer database"<?= $toonDatabaseKeuze ? '' : ' hidden style="display:none"' ?>>
     <?php foreach ($databases as $db): ?>
     <option value="<?= $db['id'] ?>" <?= $db['id'] == $defaultDatabaseId ? 'selected' : '' ?>>
         <?= htmlspecialchars($db['title']) ?>

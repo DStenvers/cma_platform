@@ -759,8 +759,14 @@ class Bootstrap
         foreach (self::loadDatabasesConfig() as $entry) {
             $name = strtolower(trim((string)($entry['name'] ?? '')));
             $key = $logical[$name] ?? null;
+            if ($key === null && $name !== '' && !isset($dsns[$name])) {
+                // Een extra verbinding (bijv. 'rt', een externe PostgreSQL): onder zijn eigen naam registreren, zodat
+                // Database::getConnection('rt') en de CMA-tools hem vinden. De registratie is lazy: er wordt niet verbonden.
+                $dsns[$name] = \App\Library\Database::dsnFromConfigEntry($entry, self::resolveRootDir());
+                continue;
+            }
             if ($key === null || $dsns[$key] !== '') {
-                continue; // unknown name, or already filled (first match wins)
+                continue; // already filled (first match wins)
             }
             $dsns[$key] = \App\Library\Database::dsnFromConfigEntry($entry, self::resolveRootDir());
         }

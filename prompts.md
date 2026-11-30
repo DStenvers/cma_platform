@@ -16973,3 +16973,8 @@ karaat-data en staat in de karaat-repo.
 
 > graag alles comitten en pushen
 
+> in de rapport genenerator kan ik nu geen andere database dan data kiezen, kun je dat ondersteunen? Dus alle databases - behalve users - selecteerbaar maken. Als er maar 1 is, overslaan.
+
+> bij de SQL editor zie ik nu: Tabellenlijst niet gelezen: Database connection 'rt' not configured in data/databases.json (expected an entry named 'rt').
+
+> ja graag
