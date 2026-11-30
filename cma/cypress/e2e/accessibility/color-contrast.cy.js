@@ -67,8 +67,8 @@ describe('Color and Contrast', () => {
                     const styles = getComputedStyle(doc.documentElement);
 
                     // Check key light mode variables
-                    expect(styles.getPropertyValue('--bg-body').trim()).to.eq('#ffffff');
-                    expect(styles.getPropertyValue('--text-primary').trim()).to.eq('#333333');
+                    expect(styles.getPropertyValue('--bg-body').trim()).to.be.oneOf(['#ffffff', '#fff']);   // de CSS schrijft de korte vorm
+                    expect(styles.getPropertyValue('--text-primary').trim()).to.be.oneOf(['#333333', '#333']);
                     expect(styles.getPropertyValue('--color-primary').trim()).to.eq('#204496');
                 });
             });
@@ -485,7 +485,7 @@ describe('Color and Contrast', () => {
             setThemeMode('light');
             cy.document().then(doc => {
                 const lightBg = getComputedStyle(doc.documentElement).getPropertyValue('--bg-body').trim();
-                expect(lightBg).to.eq('#ffffff');
+                expect(lightBg).to.be.oneOf(['#ffffff', '#fff']);
             });
 
             setThemeMode('dark');

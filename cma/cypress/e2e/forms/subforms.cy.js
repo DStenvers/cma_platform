@@ -456,7 +456,7 @@ describe('Subforms', () => {
                     const parentId = treeResponse.body.items[0].id;
 
                     // Open new aanwezigheid record with parentID
-                    cy.visit(`/cma/form.php?form=aanwezigheid&New=Y&parentID=${parentId}&parentField=fkDeelname`);
+                    cy.visit(`/form.php?form=aanwezigheid&New=Y&parentID=${parentId}&parentField=fkDeelname`);
 
                     // Wait for form to load
                     cy.get('form#mainForm, form.form-detail', { timeout: 10000 }).should('be.visible');

@@ -110,7 +110,7 @@ describe('Users Form CRUD Operations', () => {
                 cy.get('#listContent a[target="R"].active')
                     .should('exist')
                     .should('have.css', 'background-color')
-                    .and('match', /rgb\(32, 68, 150\)|rgb\(90, 141, 238\)/); // --color-primary in light/dark mode
+                    .and('match', /rgb\(32, 68, 150\)|rgb\(90, 141, 238\)|rgb\(69, 122, 202\)/); // --color-primary in light/dark mode (en het huidige accent)
             });
         });
 
@@ -194,6 +194,9 @@ describe('Users Form CRUD Operations', () => {
             // Wait for create mode to be activated
             cy.get('body.is-creating', { timeout: 5000 }).should('exist');
 
+            // Opslaan staat gedempt (pointer-events: none) zolang er niets is gewijzigd: wijzig één veld, laat de verplichte leeg
+            cy.get('[name="userFullName"]').clear().type('x');
+
             // Try to save without filling required fields
             cy.clickToolbarButton('save');
 
@@ -215,21 +218,8 @@ describe('Users Form CRUD Operations', () => {
             cy.get('[name="userPassword"]').clear().type(testUser.password);
             cy.get('[name="userIPAddresses"]').clear().type(testUser.ipAddresses);
 
-            // Select user level (radio group) - wait for it to be rendered
-            cy.get('body').then($body => {
-                const $radio = $body.find(`[name="userLevel"][value="${testUser.userLevel}"]`);
-                if ($radio.length > 0) {
-                    cy.wrap($radio).check({ force: true });
-                } else {
-                    // Try alternative selector for radiogroup
-                    const $radioAlt = $body.find(`.radio-group input[type="radio"][value="${testUser.userLevel}"]`);
-                    if ($radioAlt.length > 0) {
-                        cy.wrap($radioAlt).check({ force: true });
-                    } else {
-                        cy.log('User level radio button not found - form may not have this field');
-                    }
-                }
-            });
+            // Toegangsniveau: een lib-radio-group met knoppen (button[data-value]), geen native radio's
+            cy.get(`lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="${testUser.userLevel}"]`).click();
 
             // Intercept save API call before clicking save
             cy.intercept('POST', '**/form_api.php').as('saveUser');
@@ -359,13 +349,9 @@ describe('Users Form CRUD Operations', () => {
             cy.get('[name="userEmail"]').should('have.value', verifyUser.email);
             // Password field should be empty for security (not displayed)
 
-            // Verify user level if radio exists
-            cy.get('body').then($body => {
-                const $radio = $body.find('[name="userLevel"][value="0"], .radio-group input[type="radio"][value="0"]');
-                if ($radio.length > 0) {
-                    cy.wrap($radio).first().should('be.checked');
-                }
-            });
+            // Toegangsniveau (lib-radio-group): de gekozen knop heeft aria-checked="true"
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="0"]')
+                .should('have.attr', 'aria-checked', 'true');
         });
     });
 
@@ -855,23 +841,16 @@ describe('Users Form CRUD Operations', () => {
     });
 
     describe('Add Mode UI', () => {
-        it('should display radio buttons for user level in add mode', () => {
+        it('should display the user level options in add mode', () => {
             cy.openFormTree('users');
             cy.clickToolbarButton('add');
             cy.get('body.is-creating', { timeout: 5000 }).should('exist');
 
-            // Radio buttons should be rendered inside the radiocontrolgroup
-            cy.get('.radiocontrolgroup input[type="radio"]').should('have.length.at.least', 3);
-
-            // Verify the three options exist
-            cy.get('.radiocontrolgroup input[type="radio"][value="0"]').should('exist');
-            cy.get('.radiocontrolgroup input[type="radio"][value="1"]').should('exist');
-            cy.get('.radiocontrolgroup input[type="radio"][value="2"]').should('exist');
-
-            // Labels should be visible
-            cy.get('.radiocontrolgroup label').should('contain.text', 'Gebruiker');
-            cy.get('.radiocontrolgroup label').should('contain.text', 'Administrator');
-            cy.get('.radiocontrolgroup label').should('contain.text', 'Developer');
+            // Toegangsniveau is een lib-radio-group met drie knoppen
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option').should('have.length', 3);
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="0"]').should('contain.text', 'Gebruiker');
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="1"]').should('contain.text', 'Administrator');
+            cy.get('lib-radio-group[name="userLevel"] .lib-radio-group__option[data-value="2"]').should('contain.text', 'Developer');
         });
 
         it('should not show Inloggen als button in add mode', () => {

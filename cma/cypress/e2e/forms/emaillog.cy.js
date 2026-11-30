@@ -72,7 +72,8 @@ describe('E-mail log form', () => {
 
         it('orders by ID DESC (newest first) — datestamp column non-increasing', () => {
             cy.openFormTable(FORM);
-            cy.get('#listTable tbody tr, table.listtable tbody tr').then(($rows) => {
+            cy.get('#listTable, table.listtable').then(($table) => {
+                const $rows = $table.find('tbody tr');
                 if ($rows.length < 2) {
                     cy.log('Skipping ordering check — fewer than 2 rows');
                     return;
@@ -87,7 +88,8 @@ describe('E-mail log form', () => {
 
         it('filters rows when typing a substring of a "mail_to" value', () => {
             cy.openFormTable(FORM);
-            cy.get('#listTable tbody tr, table.listtable tbody tr', { timeout: 15000 }).then(($rows) => {
+            cy.get('#listTable, table.listtable', { timeout: 15000 }).then(($table) => {
+                const $rows = $table.find('tbody tr');
                 if ($rows.length === 0) {
                     cy.log('Skipping search — no rows present');
                     return;
@@ -99,7 +101,7 @@ describe('E-mail log form', () => {
                     return;
                 }
                 const needle = cell.substring(0, Math.min(5, cell.length));
-                cy.get('#searchBox, [data-cy="quick-search"], input[type="search"]', { timeout: 10000 })
+                cy.get('lib-search-input#searchfor', { timeout: 10000 }).find('input')
                     .first()
                     .clear()
                     .type(needle);
@@ -112,7 +114,8 @@ describe('E-mail log form', () => {
     describe('Detail view — read-only', () => {
         it('opens a record and shows all fields as read-only', () => {
             cy.openFormTable(FORM);
-            cy.get('#listTable tbody tr, table.listtable tbody tr', { timeout: 15000 }).then(($rows) => {
+            cy.get('#listTable, table.listtable', { timeout: 15000 }).then(($table) => {
+                const $rows = $table.find('tbody tr');
                 if ($rows.length === 0) {
                     cy.log('Skipping detail — no rows');
                     return;

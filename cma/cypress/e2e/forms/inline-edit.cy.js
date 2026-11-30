@@ -20,14 +20,15 @@
  */
 
 describe('Inline Edit', () => {
-    const uniqueSuffix = Date.now();
+    const uniqueSuffix = Date.now().toString(36).slice(-5);
     let testUserId = null;
 
     /**
      * Create a test user via API
      */
+    // Let op: userLogin heeft maximaal 20 tekens; houd prefix + suffix daaronder.
     function createTestUser(suffix) {
-        const login = `inlinetest_${suffix}`;
+        const login = `it_${suffix}`;
         const fullName = `Inline Test ${suffix}`;
         return cy.request({
             method: 'POST',
@@ -294,7 +295,7 @@ describe('Inline Edit', () => {
                     cy.openFormTable('users');
 
                     // Search for both test users
-                    searchFor('inlinetest_multi');
+                    searchFor('it_multi');
 
                     cy.get('#listTable tbody tr[data-id], table.listtable tbody tr[data-id]', { timeout: 15000 })
                         .should('have.length.at.least', 2);
@@ -491,7 +492,7 @@ describe('Readonly Forms', () => {
  * Delete Key Shortcut Tests
  */
 describe('Delete Key Shortcut', () => {
-    const uniqueSuffix = Date.now();
+    const uniqueSuffix = Date.now().toString(36).slice(-5);
     let testUserId = null;
 
     function createTestUser(suffix) {
@@ -502,14 +503,14 @@ describe('Delete Key Shortcut', () => {
             body: {
                 action: 'save',
                 jsonForm: 'users',
-                userLogin: `inlinetest_del_${suffix}`,
+                userLogin: `it_d_${suffix}`,
                 userFullName: `Delete Key Test ${suffix}`,
                 userPassword: 'TestPass123!',
                 userLevel: '0'
             }
         }).then(response => {
             expect(response.body.success).to.be.true;
-            return { id: response.body.id, login: `inlinetest_del_${suffix}` };
+            return { id: response.body.id, login: `it_d_${suffix}` };
         });
     }
 
@@ -581,7 +582,7 @@ describe('Delete Key Shortcut', () => {
  * After saving an inline edit, the row is refreshed from the server.
  */
 describe('Inline Edit Row Refresh', () => {
-    const uniqueSuffix = Date.now();
+    const uniqueSuffix = Date.now().toString(36).slice(-5);
     let testUserId = null;
 
     /** Type into lib-search-input#searchfor and press Enter */
@@ -593,7 +594,7 @@ describe('Inline Edit Row Refresh', () => {
     }
 
     function createTestUser(suffix) {
-        const login = `inlinetest_refresh_${suffix}`;
+        const login = `it_rf_${suffix}`;
         const fullName = `Refresh Test ${suffix}`;
         return cy.request({
             method: 'POST',

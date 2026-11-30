@@ -42,7 +42,7 @@ function assertNoPhpErrors() {
     });
 }
 
-describe('Frontend Forms - Elizabeth Wansink', () => {
+describeFrontend('Frontend Forms - Elizabeth Wansink', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });

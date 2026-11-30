@@ -81,6 +81,8 @@ describe('Content Blocks Form CRUD', () => {
             cy.clickToolbarButton('add');
             cy.get('body.is-creating', { timeout: 5000 }).should('exist');
 
+            // Opslaan staat gedempt (pointer-events: none) zolang er niets is gewijzigd: vul alleen het id, laat de verplichte titel leeg
+            cy.get('[name="id"]').type('x');
             cy.clickToolbarButton('save');
             cy.get('lib-message[type="error"], .alert-error, .validation-error', { timeout: 5000 })
                 .should('exist');

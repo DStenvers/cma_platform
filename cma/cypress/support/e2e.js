@@ -46,6 +46,17 @@ afterEach(() => {
     }
 });
 
+// De front-end-specs (frontend-forms, frontend-portal) testen de publieke site, niet de CMA, en loggen in met een gewone gebruiker van die
+// site. Zonder frontendUser/frontendPass in cypress.env.json (zie cypress.env.example.json) kunnen ze niet draaien: dan worden ze netjes
+// overgeslagen met een melding, in plaats van 17+19 keer te falen met "credentials not configured".
+const frontendConfigured = () => !!(Cypress.env('frontendUser') && Cypress.env('frontendPass'));
+window.describeFrontend = (name, fn) => {
+    if (frontendConfigured()) {
+        return describe(name, fn);
+    }
+    return describe.skip(`${name} [overgeslagen: zet frontendUser/frontendPass in cypress.env.json]`, fn);
+};
+
 // Configure default timeouts
 Cypress.config('defaultCommandTimeout', 10000);
 Cypress.config('pageLoadTimeout', 30000);

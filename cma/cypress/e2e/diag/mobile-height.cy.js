@@ -19,17 +19,17 @@ describe('mobile height diag', () => {
 
   it('measures reports + form root heights', () => {
     cy.viewport(VP_W, VP_H);
-    cy.visit('/cma/login.php');
+    cy.visit('/login.php');
     cy.get('input[name=naam]', { timeout: 20000 }).type('claude');
     cy.get('input[name=wachtwoord]').type('claude!{enter}');
     cy.location('pathname', { timeout: 25000 }).should('include', '/cma/');
 
     // Reports page (has the explicit dvh rule → expected full)
-    cy.visit('/cma/main.php?page=reports.php');
+    cy.visit('/main.php?page=reports.php');
     measure('REPORTS .tools-page', '.tools-page');
 
     // A stone form (relies on flex:1 → suspected short)
-    cy.visit('/cma/form/steensoorten_producten/1957');
+    cy.visit('/form/steensoorten_producten/1957');
     measure('FORM .cma-form', '.cma-form');
   });
 });

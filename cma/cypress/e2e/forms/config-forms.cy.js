@@ -14,7 +14,7 @@ describe('Config Forms', () => {
         it('should load menus list without error', () => {
             cy.openFormTree('_menus');
             // Wait for main loader to disappear (not tab-count.loading which stays during count fetch)
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for list to load
             cy.get('#listContent', { timeout: 10000 }).should('exist');
@@ -27,7 +27,7 @@ describe('Config Forms', () => {
             // This is the specific case that was reported as having ODBC buffer error
             // Use tree view to properly show detail form
             cy.visit('/form.php?form=_menus&view=tree&id=51');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for detail form to load
             cy.get('.form-layout, .detail-content', { timeout: 10000 }).should('be.visible');
@@ -41,7 +41,7 @@ describe('Config Forms', () => {
         it('should load submenu items for menu 51', () => {
             // Use tree view to properly show detail form and subforms
             cy.visit('/form.php?form=_menus&view=tree&id=51');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for detail form
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');
@@ -107,7 +107,7 @@ describe('Config Forms', () => {
         it('should show menuId as hidden field for new menu items', () => {
             // Test that the menuId field exists (it's a hidden field per _menu_items.json)
             cy.visit('/main.php?page=' + encodeURIComponent('form.php?form=_menu_items&New=Y'));
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for form to load
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');
@@ -194,7 +194,7 @@ describe('Config Forms', () => {
     describe('contentblocks Form', () => {
         it('should load contentblocks list', () => {
             cy.openFormTree('contentblocks');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for list to load
             cy.get('#listContent', { timeout: 10000 }).should('exist');
@@ -205,7 +205,7 @@ describe('Config Forms', () => {
 
         it('should load detail for string ID B99 (Button)', () => {
             cy.openFormTree('contentblocks');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Find and click on Button item (ID = B99)
             cy.contains('#listContent a', 'Button', { timeout: 10000 }).click();
@@ -226,7 +226,7 @@ describe('Config Forms', () => {
         it('should load via direct URL with string ID', () => {
             // Test direct URL access with string ID using tree view
             cy.visit('/form.php?form=contentblocks&view=tree&id=B99');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for detail form
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');
@@ -261,7 +261,7 @@ describe('Config Forms', () => {
             // The contentblocks form edits content block templates
             // It should NOT show nested blockedit UI for the html field
             cy.visit('/form.php?form=contentblocks&view=tree&id=C74');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for detail form
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');
@@ -292,7 +292,7 @@ describe('Config Forms', () => {
 
             // Load _menus form which has only 3 fields and subforms
             cy.openFormTree('_menus');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for form to fully load
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');
@@ -340,7 +340,7 @@ describe('Config Forms', () => {
 
             // Load _menus form
             cy.openFormTree('_menus');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for form to fully load
             cy.get('.form-layout', { timeout: 10000 }).should('be.visible');

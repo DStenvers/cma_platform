@@ -13,7 +13,7 @@ describe('JSON Config Forms', () => {
     describe('Contentblocks form with string IDs', () => {
         beforeEach(() => {
             cy.visit('/form.php?form=contentblocks&view=tree');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
         });
 
         it('should load contentblocks list', () => {
@@ -54,7 +54,7 @@ describe('JSON Config Forms', () => {
         it('should handle record with ID containing letters correctly', () => {
             // Directly try to load B99 via URL
             cy.visit('/form.php?form=contentblocks&view=tree&ID=B99');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Should show the Button contentblock, not an error
             cy.get('.form-layout, .detail-content').should('be.visible');
@@ -81,7 +81,7 @@ describe('JSON Config Forms', () => {
         it('should apply defaultValue when creating new record', () => {
             // Open the _menus form which has order field with defaultValue: 100
             cy.openFormTree('_menus');
-            cy.get('lib-loader[active]', { timeout: 10000 }).should('not.exist');
+            cy.get('lib-loader[active]:visible', { timeout: 10000 }).should('not.exist');
 
             // Wait for form to load
             cy.get('.form-layout, .detail-content', { timeout: 10000 }).should('exist');

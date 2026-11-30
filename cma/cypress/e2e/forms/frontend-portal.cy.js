@@ -72,7 +72,7 @@ function visitPage(path) {
 // LOGIN TESTS (from security_Login.cy.js)
 // =============================================================================
 
-describe('Portal - Login (security_Login)', () => {
+describeFrontend('Portal - Login (security_Login)', () => {
 
     it('should show login form when not authenticated', () => {
         // Clear all cookies to simulate unauthenticated state
@@ -106,7 +106,7 @@ describe('Portal - Login (security_Login)', () => {
 // HOMEPAGE / DASHBOARD TESTS (from api_algemeen.cy.js)
 // =============================================================================
 
-describe('Portal - Homepage / Dashboard (api_algemeen)', () => {
+describeFrontend('Portal - Homepage / Dashboard (api_algemeen)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -139,7 +139,7 @@ describe('Portal - Homepage / Dashboard (api_algemeen)', () => {
 // BERICHTEN / MESSAGES TESTS (from api_berichten.cy.js)
 // =============================================================================
 
-describe('Portal - Berichten (api_berichten)', () => {
+describeFrontend('Portal - Berichten (api_berichten)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -168,7 +168,7 @@ describe('Portal - Berichten (api_berichten)', () => {
 // OPLEIDINGEN / EDUCATION TESTS (from api_opleidingen.cy.js)
 // =============================================================================
 
-describe('Portal - Opleidingen (api_opleidingen)', () => {
+describeFrontend('Portal - Opleidingen (api_opleidingen)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -190,7 +190,7 @@ describe('Portal - Opleidingen (api_opleidingen)', () => {
 // DEELNEMERS / PARTICIPANTS TESTS (from api_personen_deelnemers.cy.js)
 // =============================================================================
 
-describe('Portal - Deelnemers (api_personen_deelnemers)', () => {
+describeFrontend('Portal - Deelnemers (api_personen_deelnemers)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -212,7 +212,7 @@ describe('Portal - Deelnemers (api_personen_deelnemers)', () => {
 // TAKEN / TASKS TESTS (from api_taken.cy.js)
 // =============================================================================
 
-describe('Portal - Taken (api_taken)', () => {
+describeFrontend('Portal - Taken (api_taken)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -234,7 +234,7 @@ describe('Portal - Taken (api_taken)', () => {
 // NIEUWS / NEWS TESTS (from api_nieuws.cy.js)
 // =============================================================================
 
-describe('Portal - Nieuws (api_nieuws)', () => {
+describeFrontend('Portal - Nieuws (api_nieuws)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -255,7 +255,7 @@ describe('Portal - Nieuws (api_nieuws)', () => {
 // EIGEN GEGEVENS / PROFILE TESTS (from api_personen.cy.js)
 // =============================================================================
 
-describe('Portal - Eigen Gegevens (api_personen)', () => {
+describeFrontend('Portal - Eigen Gegevens (api_personen)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -277,7 +277,7 @@ describe('Portal - Eigen Gegevens (api_personen)', () => {
 // WISSEL ROL / ROLE SWITCH TESTS (from api_rollen.cy.js)
 // =============================================================================
 
-describe('Portal - Wissel Rol (api_rollen)', () => {
+describeFrontend('Portal - Wissel Rol (api_rollen)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -299,7 +299,7 @@ describe('Portal - Wissel Rol (api_rollen)', () => {
 // GESPREKKEN / CONVERSATIONS TESTS (from api_gesprekken*.cy.js)
 // =============================================================================
 
-describe('Portal - Gesprekken (api_gesprekken)', () => {
+describeFrontend('Portal - Gesprekken (api_gesprekken)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -314,7 +314,7 @@ describe('Portal - Gesprekken (api_gesprekken)', () => {
 // PLANNING / ATTENDANCE TESTS (from api_presentielijsten.cy.js)
 // =============================================================================
 
-describe('Portal - Planning (api_presentielijsten)', () => {
+describeFrontend('Portal - Planning (api_presentielijsten)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -329,7 +329,7 @@ describe('Portal - Planning (api_presentielijsten)', () => {
 // DISPENSATIE RAPPORT (from api_vrijstellingen.cy.js)
 // =============================================================================
 
-describe('Portal - Rapport Dispensaties (api_vrijstellingen)', () => {
+describeFrontend('Portal - Rapport Dispensaties (api_vrijstellingen)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -344,7 +344,7 @@ describe('Portal - Rapport Dispensaties (api_vrijstellingen)', () => {
 // VOORDRACHT / RECOMMENDATIONS (from api_contactpersonen.cy.js)
 // =============================================================================
 
-describe('Portal - Voordracht', () => {
+describeFrontend('Portal - Voordracht', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -359,7 +359,7 @@ describe('Portal - Voordracht', () => {
 // INFO PAGES (from api_algemeen.cy.js - page detail)
 // =============================================================================
 
-describe('Portal - Info Pages (api_algemeen detail)', () => {
+describeFrontend('Portal - Info Pages (api_algemeen detail)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -374,7 +374,7 @@ describe('Portal - Info Pages (api_algemeen detail)', () => {
 // STANDALONE PAGE TESTS (pages not routed through index.php)
 // =============================================================================
 
-describe('Portal - Standalone Pages', () => {
+describeFrontend('Portal - Standalone Pages', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -458,7 +458,7 @@ describe('Portal - Standalone Pages', () => {
 // SEARCH TESTS (from api_snelnaar.cy.js)
 // =============================================================================
 
-describe('Portal - Search (api_snelnaar)', () => {
+describeFrontend('Portal - Search (api_snelnaar)', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });
@@ -473,7 +473,7 @@ describe('Portal - Search (api_snelnaar)', () => {
 // 404 ERROR PAGE
 // =============================================================================
 
-describe('Portal - Error Handling', () => {
+describeFrontend('Portal - Error Handling', () => {
     beforeEach(() => {
         cy.frontendLogin();
     });

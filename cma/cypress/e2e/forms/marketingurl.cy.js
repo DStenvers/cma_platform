@@ -64,8 +64,9 @@ describe('Marketing URL Form CRUD', () => {
         it('displays expected columns (Dir, Page)', () => {
             cy.openFormTable(FORM);
             cy.get('#listTable thead, table.listtable thead').within(() => {
+                // De kolommen heten nu Directory, Doorverwijzen naar, Opmerking en Datum (de velden zijn nog Dir en Page)
                 cy.contains(/Dir/i).should('exist');
-                cy.contains(/Page/i).should('exist');
+                cy.contains(/Doorverwijzen|Page/i).should('exist');
             });
         });
     });
@@ -76,6 +77,8 @@ describe('Marketing URL Form CRUD', () => {
             cy.clickToolbarButton('add');
             cy.get('body.is-creating', { timeout: 5000 }).should('exist');
 
+            // Opslaan staat gedempt (pointer-events: none) zolang er niets is gewijzigd: vul alleen Dir, laat het verplichte Page leeg
+            cy.get('[name="Dir"]').type('x');
             cy.clickToolbarButton('save');
             cy.get('lib-message[type="error"], .alert-error, .validation-error', { timeout: 5000 })
                 .should('exist');
@@ -213,7 +216,8 @@ describe('Marketing URL Form CRUD', () => {
 
         it('filters the list when typing in quick search', () => {
             cy.openFormTree(FORM);
-            cy.get('#searchBox, [data-cy="quick-search"], input[type="search"]', { timeout: 10000 })
+            // Het zoekveld is een lib-search-input (#searchfor) met een input erin
+            cy.get('lib-search-input#searchfor', { timeout: 10000 }).find('input')
                 .first()
                 .clear()
                 .type(dir.substring(0, 12));
