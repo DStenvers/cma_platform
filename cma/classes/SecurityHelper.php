@@ -101,7 +101,7 @@ class SecurityHelper
         // De GUID-cookie moet bij deze gebruiker horen.
         $dbGuid = self::getUserGuidOfNull((int)$userId);
         if (!self::guidKlopt((string)Cookie::get(self::COOKIE_USERGUID, ''), $dbGuid)) {
-            error_log("[SecurityHelper::isLoggedIn] CMAG past niet bij CMAU=$userId - geen sessie");
+            error_log("[SecurityHelper::isLoggedIn] CMAG past niet bij CMAU=$userId - geen sessie (" . self::guidAfwijzing((string)Cookie::get(self::COOKIE_USERGUID, ''), $dbGuid) . ')');
             self::$isValidatedCache = false;
             return false;
         }
@@ -123,6 +123,24 @@ class SecurityHelper
      *   volgende gewone login schrijft login.php een GUID.
      * - anders        = de cookie moet gelijk zijn (zonder accolades, hoofdletterongevoelig).
      */
+    /**
+     * Waarom een CMAG wordt afgewezen, voor het log: de cookie is leeg, de database heeft geen GUID, of de twee verschillen. Bij een verschil
+     * staat een korte afdruk (6 tekens van de sha1, nooit de GUID zelf) van beide erbij: wisselt de afdruk van de database in de tijd, dan
+     * schrijft iets de GUID om (SSO-login, inlogcode, "Inloggen als" met een lege GUID); blijft hij gelijk, dan is het de cookie die oud is.
+     */
+    public static function guidAfwijzing(string $cookieGuid, ?string $dbGuid): string
+    {
+        $kaal = static fn(string $g): string => strtoupper(trim(trim($g), '{}'));
+        $afdruk = static fn(string $g): string => substr(sha1($kaal($g)), 0, 6);
+        if ($kaal($cookieGuid) === '') {
+            return 'cookie leeg, db=' . ($dbGuid === null || $kaal($dbGuid) === '' ? 'leeg' : $afdruk($dbGuid));
+        }
+        if ($dbGuid === null || $kaal($dbGuid) === '') {
+            return 'db leeg, cookie=' . $afdruk($cookieGuid);
+        }
+        return 'cookie=' . $afdruk($cookieGuid) . ' db=' . $afdruk($dbGuid);
+    }
+
     public static function guidKlopt(string $cookieGuid, ?string $dbGuid): bool
     {
         if ($dbGuid === null) {

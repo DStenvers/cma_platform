@@ -44,4 +44,15 @@ class AdminOnlyFormTest extends TestCase
             'Module-instellingen heeft de badge A'
         );
     }
+
+    public function testHetLogZegtWaaromEenCmagWordtAfgewezen(): void
+    {
+        $g = 'DFF2849F-4F23-4E0B-BB4D-D4C2DACCAB02';
+        $this->assertSame('cookie leeg, db=' . substr(sha1($g), 0, 6), SecurityHelper::guidAfwijzing('', $g));
+        $this->assertSame('db leeg, cookie=' . substr(sha1($g), 0, 6), SecurityHelper::guidAfwijzing($g, ''));
+        $this->assertSame('cookie leeg, db=leeg', SecurityHelper::guidAfwijzing('{}', null));
+        $uit = SecurityHelper::guidAfwijzing($g, 'AAAAAAAA-4F23-4E0B-BB4D-D4C2DACCAB02');
+        $this->assertStringContainsString('cookie=' . substr(sha1($g), 0, 6) . ' db=', $uit);
+        $this->assertStringNotContainsString($g, $uit, 'de GUID zelf komt nooit in het log');
+    }
 }
