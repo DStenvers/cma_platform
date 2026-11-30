@@ -70,4 +70,17 @@ class ExterneDatabasePostgresTest extends TestCase
             $this->assertStringContainsString("'postgresql'", $blok, $functie . ' heeft een postgresql-tak');
         }
     }
+
+    public function testDeFoutmeldingToontGeenWachtwoord(): void
+    {
+        $pad = array_values(array_filter([dirname(__DIR__, 2) . '/src/helpers/Database.php', dirname(__DIR__, 2) . '/vendor/stenversonline/platform/src/helpers/Database.php'], 'is_file'))[0] ?? '';
+        $src = $pad !== '' ? (string) file_get_contents($pad) : '';
+        $this->assertStringContainsString("preg_replace('/(password|pwd)=[^;]*/i', '\$1=***', \$dsn)", $src);
+    }
+
+    public function testDeSqlToolOpentEenExtraVerbindingOnderZijnNaam(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__) . '/classes/CmaRepository.php');
+        $this->assertStringContainsString("self::\$lastConnectionDebug['result'] = 'named: '", $src);
+    }
 }

@@ -523,6 +523,16 @@ class CmaRepository
             return $conn = Database::getConnection(self::$dbIdToConnName[$databaseId]);
         }
 
+        // Een extra verbinding uit databases.json (bijv. 'rt', een externe PostgreSQL) loopt onder zijn eigen naam: de
+        // verbindingsstring bevat [env:...]-plaatsvervangers die resolveConnectionString() voor een bestandspad aanziet.
+        $cfg = ConfigLoader::getDatabase($databaseId);
+        $cfgNaam = strtolower(trim((string)($cfg['name'] ?? '')));
+        if ($cfgNaam !== '' && !in_array($cfgNaam, ['data', 'rep', 'users'], true) && Database::getDsn($cfgNaam) !== '') {
+            self::$dbIdToConnName[$databaseId] = $cfgNaam;
+            self::$lastConnectionDebug['result'] = 'named: ' . $cfgNaam;
+            return $conn = Database::getConnection($cfgNaam);
+        }
+
         $connectionString = self::getResolvedConnectionString($databaseId);
         self::$lastConnectionDebug['connStr'] = $connectionString;
 

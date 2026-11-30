@@ -749,7 +749,7 @@ class Database
             throw new PDOException(
                 "Database connection '$name' failed.\n" .
                 "Driver: $driver\n" .
-                "DSN: $dsn\n" .
+                "DSN: " . preg_replace('/(password|pwd)=[^;]*/i', '$1=***', $dsn) . "\n" .
                 "Config: " . ($source !== ''
                     ? $source
                     : 'no usable databases.json — built-in Access default') . "\n" .

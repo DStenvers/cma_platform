@@ -16992,3 +16992,5 @@ karaat-data en staat in de karaat-repo.
 > ehhm, ik zie nu geen rt database en geen mooiere omschrijvingen, versie 149 is geinstalleerd. Zijn we wat kwijtgeraakt?
 
 > ik heb de migratie opnieuw toegepast en hij staat er nu wel in. Analyse van de database strucrtuur is een lang proces. De rapport designer vraagt nog niet om welke database het betreft
+
+> de database structuur kan wel worden uitgelezen en de tabellen worden getoond in de sql uitvoeren tool, echter wanneer ik een query draai op een bestaande tabel (select * from project) weigert hij met de volgende melding: Verbindingsfout - Database connection 'pgsql:host=d:/wwwroot/test-mijn.rino.nl/env:stb_db_host;port=[env:stb_db_port];...' not configured in data/databases.json
