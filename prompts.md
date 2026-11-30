@@ -16984,3 +16984,11 @@ karaat-data en staat in de karaat-repo.
 > en de komende tijd graag na wijzigingen automatisch committen en pushen omdat ik alleen op test-mijn.rino.nl kan testen en dus wijzigingen meteen gecommit wil hebben
 
 > Fout: Database connection 'rt' not configured in data/databases.json (expected an entry named 'rt'). -> het gekke is ; hij heeft wel de omschrijving Eudonet (realtime) in de toolbar staan. De combo met databases graag ook die veel beter communicerende tekst zetten
+
+> de database select nog steeds data/rep en rt en niet een langere tekst, zit nu op versie 1.59.139
+
+> wat is de laatste versie van cma_Platform?
+
+> ehhm, ik zie nu geen rt database en geen mooiere omschrijvingen, versie 149 is geinstalleerd. Zijn we wat kwijtgeraakt?
+
+> ik heb de migratie opnieuw toegepast en hij staat er nu wel in. Analyse van de database strucrtuur is een lang proces. De rapport designer vraagt nog niet om welke database het betreft

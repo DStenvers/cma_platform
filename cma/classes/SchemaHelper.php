@@ -623,7 +623,7 @@ class SchemaHelper
      * Map SQL Server type name to ADO type code
      */
     /** PostgreSQL-type (information_schema.columns.data_type) naar ADO-type. Onbekende typen zijn tekst (200). */
-    private static function postgresTypeToAdoType(string $typeName): int
+    public static function postgresTypeToAdoType(string $typeName): int
     {
         $map = [
             'integer' => 3, 'bigint' => 20, 'smallint' => 2, 'boolean' => 11,

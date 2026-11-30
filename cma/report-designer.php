@@ -131,6 +131,16 @@ ToolbarHelper::end(true);
 <div class="report-designer">
     <!-- Mode Selection Dialog -->
     <lib-dialog id="modeDialog" heading="Kies rapport type" size="large">
+        <?php if ($toonDatabaseKeuze): ?>
+        <div class="mode-database">
+            <label for="modeDatabaseSelect">Database</label>
+            <select id="modeDatabaseSelect" data-tooltip="Voor welke database is dit rapport?">
+                <?php foreach ($databases as $db): ?>
+                <option value="<?= $db['id'] ?>" <?= $db['id'] == $defaultDatabaseId ? 'selected' : '' ?>><?= htmlspecialchars($db['title']) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php endif; ?>
         <div class="mode-selection mode-selection-4">
             <div class="mode-option" data-mode="load">
                 <span class="mode-icon lnr lnr-folder"></span>
@@ -821,6 +831,17 @@ ToolbarHelper::end(true);
                     syncSqlToVisualEditor(sql);
                 }
             });
+        }
+
+        // De keuze in het startscherm (rapporttype) zet de database in de werkbalk; die doet de rest
+        const modeDatabaseSelect = document.getElementById('modeDatabaseSelect');
+        if (modeDatabaseSelect && elements.databaseSelect) {
+            modeDatabaseSelect.addEventListener('change', () => {
+                elements.databaseSelect.value = modeDatabaseSelect.value;
+                elements.databaseSelect.dispatchEvent(new Event('change'));
+            });
+            // Andersom: een wijziging in de werkbalk (bijv. een geladen rapport) houdt de keuze in het startscherm gelijk
+            elements.databaseSelect.addEventListener('change', () => { modeDatabaseSelect.value = elements.databaseSelect.value; });
         }
 
         // Database change - check for unsaved changes first

@@ -616,9 +616,22 @@ function handleBuildFieldCache(int $databaseId): void
         $fieldData = [];
         $totalFields = 0;
 
+        // PostgreSQL: alle kolommen in één query. Per tabel vragen kost bij een extern schema met honderden views (en een
+        // netwerkverbinding) minuten; zo is het één antwoord.
+        $kolommenPerTabel = [];
+        if (Database::getDatabaseType($connection) === 'postgresql') {
+            $stmt = $connection->query("SELECT table_name, column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable FROM information_schema.columns WHERE table_schema = current_schema() ORDER BY table_name, ordinal_position");
+            foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $rij) {
+                $kolommenPerTabel[$rij['table_name']][] = [
+                    'name' => $rij['column_name'],
+                    'dataType' => SchemaHelper::postgresTypeToAdoType((string)$rij['data_type']),
+                ];
+            }
+        }
+
         foreach ($tables as $table) {
             $tableName = $table['name'];
-            $columns = SchemaHelper::getColumns($connection, $tableName);
+            $columns = $kolommenPerTabel !== [] ? ($kolommenPerTabel[$tableName] ?? []) : SchemaHelper::getColumns($connection, $tableName);
 
             foreach ($columns as $col) {
                 $colName = $col['name'];
