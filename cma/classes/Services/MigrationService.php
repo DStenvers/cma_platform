@@ -369,8 +369,24 @@ class MigrationService
             $mtimes[$name] = is_file($source['file']) ? (int) @filemtime($source['file']) : 0;
         }
         $versies = array_map(static fn($m) => [($m['_source'] ?? ''), ($m['version'] ?? ''), !empty($m['disabled'])], $this->migrations);
-        $gen = (int) apcu_fetch('cma_mig_gen:' . md5(__DIR__));
+        $gen = (int) apcu_fetch('cma_mig_gen:' . md5(__DIR__)) . '-' . self::generationFileStamp();
         return 'cma_mig_pending:' . md5(__DIR__) . ':' . $gen . ':' . md5(json_encode([$mtimes, $versies]));
+    }
+
+    /**
+     * Het bestand waarin de generatie van de openstaande-migratielijst staat. APCu is per php-cgi-proces (en de opdrachtregel heeft een eigen
+     * APCu): een uitvoer die in het ene proces draait, maakt de opgeslagen lijst van de andere processen niet ongeldig. Een bestand ziet elk proces.
+     */
+    private static function generationFile(): string
+    {
+        return dirname(__DIR__, 3) . '/.cache/cma_migrations_gen';
+    }
+
+    /** De inhoud van het generatiebestand ('0' als het er niet is). */
+    private static function generationFileStamp(): string
+    {
+        $inhoud = @file_get_contents(self::generationFile());
+        return $inhoud === false ? '0' : trim($inhoud);
     }
 
     /** Alle opgeslagen uitkomsten ongeldig maken (na een uitvoer of terugdraaien). */
@@ -381,6 +397,11 @@ class MigrationService
             apcu_add($key, 0);
             apcu_inc($key);
         }
+        $bestand = self::generationFile();
+        if (!is_dir(dirname($bestand))) {
+            @mkdir(dirname($bestand), 0777, true);
+        }
+        @file_put_contents($bestand, sprintf('%.6f', microtime(true)), LOCK_EX);
     }
 
     /**

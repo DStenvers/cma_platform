@@ -16858,3 +16858,16 @@ karaat-data en staat in de karaat-repo.
 > graag zonder login
 
 > Bij de GZ2027-A heb ik het vinkje aangezet, daar kunnen we dus mee testen
+## 2026-11-30
+
+> cma platform: op het dashboard blijft de melding staan [x] migraties nodig, na het draaien van migraties moet dat worden gereset.
+
+> cma platform: ik wordt nu steeeds naar het login scherm teruggestuurd. Lijkt erop alsof de login niet goed wordt opgeslagen
+
+> http://172.30.208.1:8090/cma/main.php?page=tools%3Ftool%3Dbackup -> Layout pagina (linkermarge is een zooitje), kun je dit oplossen en alle tools langslopen op eenzelfde issue? Alles moet op dezelfde plek beginnen als de naam van de tool die in de toolbar staat.
+
+> de toolspagina's; tabstrips en tabellen mogen wel de volledige breedte gebruiken. Dit omdat dat beter toont.
+
+> graag commit en push
+
+> ja graag oppakken

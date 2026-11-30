@@ -931,14 +931,14 @@ echo '<div class="migration-tab-content">';
 // Tab 1: Pending migrations
 echo '<div class="migration-tab-panel" id="tabPending">';
 if (empty($pendingMigrationsList)) {
-    echo '<p style="color:var(--text-muted);padding:15px 0 15px 12px;">Geen openstaande updates.</p>';
+    echo '<p style="color:var(--text-muted);padding:15px 0;">Geen openstaande updates.</p>';
 
     // Diagnostic panel — when there's nothing to do, show which DBs
     // the runner is actually connected to. Helps confirm you're
     // looking at the right environment (lokaal vs prod, etc.).
     $dbStatus = $migrationService->getCurrentVersions();
     if (!empty($dbStatus)) {
-        echo '<div style="padding:0 0 15px 12px;color:var(--text-muted);font-size:var(--font-size-sm);">';
+        echo '<div style="padding:0 0 15px;color:var(--text-muted);font-size:var(--font-size-sm);">';
         echo '<span class="cma-tool__strong">Bekeken databases:</span>';
         echo '<ul style="margin:6px 0 0 0;padding-left:20px;">';
         foreach ($dbStatus as $name => $info) {

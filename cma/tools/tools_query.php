@@ -90,7 +90,8 @@ $extraHead = <<<'HEADCONTENT'
 <style>
 /* Query tool specific padding */
 body.query #c.tools {
-    padding: 0;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 body.query .toolbar,
 body.query #toolbar {

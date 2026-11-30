@@ -224,8 +224,18 @@ body.contentbody #c.tools:has(lib-table) {padding:0; overflow:visible}
     padding-left: 12px;
     padding-top: 12px;
 }
+/* Alle tools: de inhoud begint op dezelfde plek als de titel in de toolbar (toolbar-left staat 2px van de rand en de titel heeft 12px
+   padding: 14px). Dit liep uiteen van 0 tot 20px, afhankelijk van of de pagina een lib-table heeft. */
+:root {--tool-inhoud-links: 14px}
+body.contentbody #c.tools,
+body.contentbody #c.tools:has(lib-table) {padding-left:var(--tool-inhoud-links); padding-right:var(--tool-inhoud-links)}
+body.contentbody #c.tools:has(lib-table) p {padding-left:0}
+/* Tabstrips en tabellen (lib-table) lopen wel over de volle breedte: dat toont beter. Kop, tekst, formulieren en knoppen blijven op 14px. */
+body.contentbody #c.tools > lib-table,
+body.contentbody #c.tools > cma-tabs,
+body.contentbody #c.tools > div[id^="tab"] {display:block; width:auto; margin-left:calc(-1 * var(--tool-inhoud-links)); margin-right:calc(-1 * var(--tool-inhoud-links))}
 /* Tool-specific overrides */
-body.tool-serverinfo.contentbody #c.tools {padding:0}
+body.tool-serverinfo.contentbody #c.tools {padding-top:0; padding-bottom:0}
 /* Tool-page section titles: space above each heading + a roomy line-box so
    the icon and text aren't clipped vertically; the first heading sits flush. */
 div.tools h2 {line-height:1.5rem; margin-top:19px}
@@ -1958,7 +1968,8 @@ table.rights-matrix tr.section-header .header-radio:hover {
 /* Migrations/Backup page - no padding needed */
 body.migrations #c.tools,
 body.backup #c.tools {
-    padding: 0;
+    padding-top: 0;
+    padding-bottom: 0;
 }
 
 /* Generic vertical fold handle for resizable panels */
