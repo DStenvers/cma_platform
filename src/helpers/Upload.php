@@ -23,6 +23,48 @@ final class Upload
         return $ini > 0 ? $ini : PHP_INT_MAX;
     }
 
+    /** Extensions that are never accepted: code a web server would run, and executables. */
+    public const BLOCKED_EXTENSIONS = ['php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phps', 'phar', 'asp', 'aspx', 'asa', 'asax', 'ashx',
+        'asmx', 'cer', 'cdx', 'config', 'cgi', 'pl', 'py', 'jsp', 'jspx', 'sh', 'inc', 'htaccess', 'htpasswd', 'exe', 'dll', 'bat', 'cmd', 'com', 'scr',
+        'msi', 'vbs', 'vbe', 'wsf', 'ps1'];
+
+    /**
+     * The message for a file name that may not be stored, or null when it is fine.
+     *
+     * Never accepted: the extensions in BLOCKED_EXTENSIONS (also hidden behind a trailing dot or space, a ";" as in "x.asp;.jpg", or a stream
+     * suffix "::$DATA"), and a name without a base name. When the setting upload_allowed_extensions is filled, the extension must be in that list
+     * as well; empty means only the blocked list applies.
+     */
+    public static function extensionError(string $filename): ?string
+    {
+        $name = trim(str_replace('\\', '/', $filename));
+        $name = basename($name);
+        $name = preg_replace('/::\$\w+$/', '', $name) ?? $name;
+        if ($name === '' || $name === '.' || $name === '..') {
+            return 'Ongeldige bestandsnaam.';
+        }
+        // The extension is what follows the last dot, after trailing dots and spaces are cut off (Windows drops those). On IIS a ";" ends the
+        // name as well: "x.asp;.jpg" runs as ASP, so with a ";" every part counts.
+        $base = rtrim($name, '. ');
+        $segments = preg_split('/[.;]/', $base) ?: [];
+        array_shift($segments);   // the base name is not an extension
+        $segments = array_map(static fn($p) => strtolower(trim((string) $p)), $segments);
+        $checked = strpos($base, ';') !== false ? $segments : [(string) end($segments)];
+        foreach ($checked as $part) {
+            if ($part !== '' && in_array($part, self::BLOCKED_EXTENSIONS, true)) {
+                return 'Bestandstype .' . $part . ' is niet toegestaan.';
+            }
+        }
+        $allowed = array_values(array_filter(array_map('strtolower', array_map('trim', (array) Settings::get('upload_allowed_extensions')))));
+        if ($allowed !== []) {
+            $ext = strtolower((string) pathinfo(rtrim($name, '. '), PATHINFO_EXTENSION));
+            if (!in_array($ext, $allowed, true)) {
+                return 'Bestandstype .' . $ext . ' is niet toegestaan (toegestaan: ' . implode(', ', $allowed) . ').';
+            }
+        }
+        return null;
+    }
+
     /** The message for a file that is too large, or null when it fits. */
     public static function sizeError(array $file): ?string
     {

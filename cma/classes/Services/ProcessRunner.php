@@ -112,8 +112,15 @@ class ProcessRunner
         $errors = '';
         $startTime = time();
 
+        // PHP geeft de exitcode van een afgelopen proces maar één keer: bij de eerste proc_get_status() na het einde (PHP 8.1 en ouder geeft
+        // proc_close() daarna -1). Die waarde bewaren we dus, en gebruiken we als proc_close() -1 geeft.
+        $exitFromStatus = null;
+
         while (true) {
             $status = proc_get_status($process);
+            if (!$status['running'] && $exitFromStatus === null && (int) ($status['exitcode'] ?? -1) !== -1) {
+                $exitFromStatus = (int) $status['exitcode'];
+            }
 
             // Read available output
             $chunk = $readNew(1);
@@ -175,6 +182,9 @@ class ProcessRunner
         }
 
         $exitCode = proc_close($process);
+        if ($exitCode === -1 && $exitFromStatus !== null) {
+            $exitCode = $exitFromStatus;
+        }
 
         // Restore previous limit
         set_time_limit((int)$previousLimit);

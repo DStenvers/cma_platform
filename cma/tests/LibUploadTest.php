@@ -235,21 +235,59 @@ class LibUploadTest extends TestCase
         $this->assertSame(1, count(glob($this->root . '/uploads/dubbel*') ?: []));
     }
 
-    public function testErIsGeenExtensiefilterEnEenVoorafIngesteldeNaamWordtNietOpgeschoond(): void
+    public function testUitvoerbareBestandstypenWordenAltijdGeweigerd(): void
     {
-        // BEKENDE BEPERKINGEN (karakterisatie, geen wens): LibUpload laat elke extensie toe, ook .php, en een vooraf ingestelde Filename met
-        // padtekens wordt niet gefilterd. De aanroeper moet beide zelf afdwingen. Een bewuste wijziging hier moet deze test aanpassen.
-        $this->upload('file', 'shell.php', '<?php echo 1;');
-        $u = $this->lu();
-        $this->assertTrue($u->Save(), '.php wordt niet geweigerd');
-        $this->assertTrue(is_file($this->root . '/uploads/shell.php'));
+        foreach (['shell.php', 'a.phtml', 'x.PHP', 'x.asp', 'x.aspx', 'web.config', 'run.exe', 'x.php.', 'x.php ', 'x.jpg.php', 'x.asp;.jpg', 'script.ps1'] as $naam) {
+            $this->upload('file', $naam, 'inhoud');
+            $u = $this->lu();
+            $this->assertFalse($u->Save(), "$naam moet geweigerd worden");
+            $this->assertStringContainsString('niet toegestaan', (string) $u->LastError, $naam);
+            $this->assertFalse(is_file($this->root . '/uploads/' . $naam), "$naam is niet opgeslagen");
+        }
+    }
 
+    public function testGewoneBestandenEnDubbeleExtensiesMetEenVeiligeLaatsteMogenWel(): void
+    {
+        foreach (['foto.jpg', 'rapport.pdf', 'x.php.jpg', 'notities.txt', 'data.csv'] as $naam) {
+            $this->upload('file', $naam, 'inhoud');
+            $this->assertTrue($this->lu()->Save(), "$naam moet kunnen");
+        }
+    }
+
+    public function testEenVoorafIngesteldeNaamKrijgtNooitEenPad(): void
+    {
         mkdir($this->root . '/ander', 0777, true);
-        $this->upload('file', 'x.txt', 'ontsnapt');
+        $this->upload('file', 'x.txt', 'inhoud');
         $u = $this->lu('/uploads');
         $u->Filename = '../ander/buiten.txt';
         $this->assertTrue($u->Save());
-        $this->assertTrue(is_file($this->root . '/ander/buiten.txt'), 'een ingestelde Filename met ../ komt buiten het uploadpad terecht');
+        $this->assertFalse(is_file($this->root . '/ander/buiten.txt'), 'niet buiten het uploadpad');
+        $this->assertTrue(is_file($this->root . '/uploads/buiten.txt'), 'wel als gewone bestandsnaam in het uploadpad');
+        $this->upload('file', 'x.txt', 'inhoud');
+        $u = $this->lu('/uploads');
+        $u->Filename = '../ander/shell.php';
+        $this->assertFalse($u->Save(), 'de extensiecontrole geldt ook voor een ingestelde naam');
+    }
+
+    public function testDeInstellingBeperktTotEenLijstMaarLaatNooitEenUitvoerbaarTypeToe(): void
+    {
+        putenv('UPLOAD_ALLOWED_EXTENSIONS=pdf,jpg');
+        \App\Library\Settings::reset();
+        try {
+            $this->upload('file', 'a.pdf');
+            $this->assertTrue($this->lu()->Save());
+            $this->upload('file', 'a.txt');
+            $u = $this->lu();
+            $this->assertFalse($u->Save(), 'txt staat niet in de lijst');
+            $this->assertStringContainsString('toegestaan: pdf, jpg', (string) $u->LastError);
+            putenv('UPLOAD_ALLOWED_EXTENSIONS=pdf,php');
+            \App\Library\Settings::reset();
+            $this->upload('file', 'a.php');
+            $this->assertFalse($this->lu()->Save(), 'php blijft geweigerd, ook als het in de lijst staat');
+        } finally {
+            putenv('UPLOAD_ALLOWED_EXTENSIONS');
+            \App\Library\Settings::reset();
+        }
     }
 
     public function testEenMisluktVerplaatsenGeeftFalse(): void

@@ -96,15 +96,31 @@ class ReportExporterTest extends TestCase
         $this->assertTrue(substr($csv, -strlen("20000;\"rij 20000\"\n")) === "20000;\"rij 20000\"\n", 'een cel met een spatie wordt gequote door fputcsv');
     }
 
-    public function testFormuleTekensAanHetBeginVanEenCelWordenNietGeneutraliseerd(): void
+    public function testFormuleTekensAanHetBeginVanEenTekstcelWordenGeneutraliseerd(): void
     {
-        // BEKENDE BEPERKING (karakterisatie, geen wens): Excel voert een cel die met = + - of @ begint uit als formule. Een export van
-        // gegevens die een gebruiker typte kan dus code bevatten. Neutraliseren (een ' ervoor) verandert ook negatieve getallen en
-        // is daarom een bewuste keuze van de eigenaar; deze test legt het huidige gedrag vast.
-        $csv = ReportExporter::toCSV([['x' => '=HYPERLINK("http://x","klik")'], ['x' => '-5'], ['x' => '@SUM(A1)'], ['x' => '+1']]);
-        $this->assertStringContainsString('"=HYPERLINK(""http://x"",""klik"")"', $csv);
-        $this->assertStringContainsString("\n-5\n", $csv);
-        $this->assertStringContainsString("\n@SUM(A1)\n", $csv);
+        // Excel voert een cel die met = + - of @ begint uit als formule (CSV-injectie). Tekst die zo begint krijgt een apostrof; getallen niet.
+        $csv = ReportExporter::toCSV([['x' => '=HYPERLINK("http://x","klik")'], ['x' => '@SUM(A1)'], ['x' => '-cmd|calc'], ['x' => "\tTab"]]);
+        $this->assertStringContainsString("\"'=HYPERLINK(\"\"http://x\"\",\"\"klik\"\")\"", $csv);
+        $this->assertStringContainsString("\n'@SUM(A1)\n", $csv);
+        $this->assertStringContainsString("\n'-cmd|calc\n", $csv);
+    }
+
+    public function testGetallenEnGewoneTekstBlijvenZoalsZe(): void
+    {
+        $csv = ReportExporter::toCSV([['x' => '-5'], ['x' => '+31612345678'], ['x' => '1,5'], ['x' => -3], ['x' => 'gewoon'], ['x' => '']]);
+        foreach (["\n-5\n", "\n+31612345678\n", "\n1,5\n", "\n-3\n", "\ngewoon\n"] as $verwacht) {
+            $this->assertStringContainsString($verwacht, $csv);
+        }
+        $this->assertStringNotContainsString("'", $csv, 'geen apostrof bij getallen of gewone tekst');
+    }
+
+    public function testDeKoprijEnExcelKrijgenDezelfdeBehandeling(): void
+    {
+        $csv = ReportExporter::toCSV([['=A1' => 'x']]);
+        $this->assertStringContainsString("'=A1", $csv, 'ook een kolomnaam');
+        $this->assertStringContainsString("'=1+1", ReportExporter::toExcel([['k' => '=1+1']]));
+        $this->assertSame("'=1+1", ReportExporter::neutralizeFormula('=1+1'));
+        $this->assertSame(5, ReportExporter::neutralizeFormula(5), 'een geheel getal blijft een getal');
     }
 
     // ---------------------------------------------------------------- toJSON

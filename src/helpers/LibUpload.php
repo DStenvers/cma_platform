@@ -103,6 +103,15 @@ class LibUpload
             $this->Filename = $originalFilename;
         }
 
+        // A pre-set Filename is the caller's, but it never gets a path: "../" and "dir/" are cut off. The final name must pass the extension check.
+        $this->Filename = basename(str_replace('\\', '/', (string) $this->Filename));
+        $this->Filename = preg_replace('/\.{2,}/', '.', $this->Filename) ?? $this->Filename;
+        $extensionError = Upload::extensionError($this->Filename);
+        if ($extensionError !== null) {
+            $this->LastError = $extensionError;
+            return false;
+        }
+
         // Calculate full local path
         $documentRoot = $_SERVER['DOCUMENT_ROOT'] ?? '';
         $uploadPath = rtrim($this->Path, '/\\');

@@ -32,6 +32,22 @@ class ReportExporter
      * @param string $enclosure Field enclosure
      * @return string CSV content
      */
+    /**
+     * CSV-injectie: een cel die met = + - @ (of een tab of regeleinde) begint, wordt door Excel en LibreOffice als formule uitgevoerd (=HYPERLINK(...),
+     * =cmd|...). Zo'n tekst krijgt een apostrof ervoor; Excel toont die niet. Getallen blijven zoals ze zijn (-5, +31612345678, 1,5): alleen tekst
+     * die geen getal is wordt aangepast.
+     */
+    public static function neutralizeFormula($value)
+    {
+        if (!is_string($value) || $value === '' || !preg_match('/^[=+\-@\t\r]/', $value)) {
+            return $value;
+        }
+        if (is_numeric(trim($value)) || preg_match('/^[+\-]?\d+([.,]\d+)?$/', trim($value))) {
+            return $value;
+        }
+        return "'" . $value;
+    }
+
     public static function toCSV(array $data, array $headers = [], string $delimiter = ';', string $enclosure = '"'): string
     {
         $output = fopen('php://temp', 'r+');
@@ -48,7 +64,7 @@ class ReportExporter
         // Note: PHP 8.4+ requires explicit escape parameter (5th param)
         $escape = '\\';
         if (!empty($headers)) {
-            fputcsv($output, $headers, $delimiter, $enclosure, $escape);
+            fputcsv($output, array_map([self::class, 'neutralizeFormula'], $headers), $delimiter, $enclosure, $escape);
         }
 
         // Write data rows
@@ -65,7 +81,7 @@ class ReportExporter
                 if ($value === null) {
                     $value = '';
                 }
-                $values[] = $value;
+                $values[] = self::neutralizeFormula($value);
             }
             fputcsv($output, $values, $delimiter, $enclosure, $escape);
         }
