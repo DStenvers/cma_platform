@@ -16978,3 +16978,9 @@ karaat-data en staat in de karaat-repo.
 > bij de SQL editor zie ik nu: Tabellenlijst niet gelezen: Database connection 'rt' not configured in data/databases.json (expected an entry named 'rt').
 
 > ja graag
+
+> en wil je dat onthouden om iedere keer te doen, anders gaat deployment mis
+
+> en de komende tijd graag na wijzigingen automatisch committen en pushen omdat ik alleen op test-mijn.rino.nl kan testen en dus wijzigingen meteen gecommit wil hebben
+
+> Fout: Database connection 'rt' not configured in data/databases.json (expected an entry named 'rt'). -> het gekke is ; hij heeft wel de omschrijving Eudonet (realtime) in de toolbar staan. De combo met databases graag ook die veel beter communicerende tekst zetten

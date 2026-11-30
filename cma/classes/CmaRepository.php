@@ -240,7 +240,8 @@ class CmaRepository
 
                 $options[] = [
                     'id' => $db['id'],
-                    'title' => $db['name'] ?? ('Database ' . $db['id']),
+                    // De omschrijving ("Eudonet (realtime)") is voor de gebruiker duidelijker dan de korte naam ("rt").
+                    'title' => (isset($db['title']) && trim((string)$db['title']) !== '') ? $db['title'] : ($db['name'] ?? ('Database ' . $db['id'])),
                     'isData' => $isDataDb,
                     // Explicit "default": true in databases.json. Beats the
                     // filename guesswork above when deciding what a selector

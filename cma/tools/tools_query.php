@@ -71,7 +71,7 @@ $extras = '';
 // Without this the tool silently degraded to "no tables/fields" when
 // only the data DB was selectable for a non-developer admin.
 if (count($databases) >= 1) {
-    $extras = '<SELECT style="width:150px" id="toolbarDatabase" onchange="syncDatabaseAndSubmit(this)">';
+    $extras = '<SELECT style="min-width:150px" id="toolbarDatabase" onchange="syncDatabaseAndSubmit(this)">';
     $dataDbId = CmaRepository::getDefaultDatabaseId();
     $effectiveDefault = $iDatabase !== '' ? $iDatabase : ($dataDbId ?? '');
     foreach ($databases as $opt) {

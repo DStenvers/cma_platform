@@ -376,6 +376,9 @@ class Database
         // Bootstrap::initDatabaseConnections() (via initConnections). There are
         // no app.php conn_* / CONN_*_PATH fallbacks anymore.
         $dsn = self::$namedConnectionDsns[$name] ?? '';
+        if ($dsn === '') {
+            $dsn = self::registerFromDatabasesJson($name);
+        }
 
         // 'rep' falls back to 'data' when databases.json doesn't define it.
         if (empty($dsn) && $name === 'rep') {
@@ -486,10 +489,39 @@ class Database
             $name = self::$connectionAliases[$name];
         }
         $dsn = self::$namedConnectionDsns[$name] ?? '';
+        if ($dsn === '' && $name !== 'rep') {
+            $dsn = self::registerFromDatabasesJson($name);
+        }
         if ($dsn === '' && $name === 'rep') {
             $dsn = self::$namedConnectionDsns['data'] ?? '';
         }
         return $dsn;
+    }
+
+    /**
+     * Een naam die bij het opstarten niet is geregistreerd (bijv. een extra verbinding als 'rt') alsnog uit
+     * databases.json halen en onthouden. Zo hangt een extra verbinding niet af van de volgorde van het opstarten.
+     * Geeft de DSN, of '' als de naam niet in databases.json staat.
+     */
+    private static function registerFromDatabasesJson(string $name): string
+    {
+        if ($name === '' || !class_exists('\\Cma\\ConfigLoader')) {
+            return '';
+        }
+        try {
+            $entry = \Cma\ConfigLoader::getDatabase($name);
+            if (!is_array($entry) || empty($entry['connectionString']) || strtolower((string)($entry['name'] ?? '')) !== $name) {
+                return '';
+            }
+            $root = defined('ROOT_DIR') ? (string)ROOT_DIR : dirname(__DIR__, 5);
+            $dsn = self::dsnFromConfigEntry($entry, $root);
+            if ($dsn !== '') {
+                self::$namedConnectionDsns[$name] = $dsn;
+            }
+            return $dsn;
+        } catch (\Throwable $e) {
+            return '';
+        }
     }
 
     /**
