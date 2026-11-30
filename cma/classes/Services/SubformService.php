@@ -22,20 +22,6 @@ use Cma\SecurityHelper;
 class SubformService extends BaseFormService
 {
     /**
-     * Get subform data
-     *
-     * @param int $formId Parent form ID
-     * @param string|int $parentId Parent record ID
-     * @param int $subformIndex Subform index
-     * @return array ['success' => bool, 'items' => array, 'total' => int]
-     */
-    public function getSubformData(int $formId, string|int $parentId, int $subformIndex): array
-    {
-        // Delegate to FormDataProvider for now (subform logic is complex)
-        return \Cma\FormDataProvider::getSubformData($formId, $parentId, $subformIndex);
-    }
-
-    /**
      * Get subform data as JSON for lib-table web component
      * Uses the same format as getTableJson for consistency
      *

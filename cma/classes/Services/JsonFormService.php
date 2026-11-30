@@ -60,12 +60,6 @@ class JsonFormService extends BaseFormService
         return $known[strtolower($fieldName)] ?? $fieldName;
     }
 
-    public function getTreeHtml(string $formName, string|int|null $activeId = null, array $options = []): array
-    {
-        // Tree view is handled by TreeService
-        return TreeService::forSite($this->context)->getJsonFormTreeHtml($formName, $activeId, $options);
-    }
-
     /**
      * Get table HTML for JSON form
      *

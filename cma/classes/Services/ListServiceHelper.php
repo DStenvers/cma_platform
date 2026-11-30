@@ -21,44 +21,6 @@ use Cma\SecurityHelper;
 class ListServiceHelper
 {
     /**
-     * Get list SQL for a form
-     */
-    public static function getListSql(int $formId, FormDefinition $formDef, array $options): ?string
-    {
-        // Get list SQL from JSON definition first
-        $listSql = $formDef->getListQuery();
-        if ($listSql !== '' && $listSql !== null) {
-            return $listSql;
-        }
-
-        // Build default list SQL as fallback
-        $tableName = $formDef->getSqlTableName();
-        $idField = $formDef->getFormIdField();
-
-        if ($tableName === '' || $idField === '') {
-            return null;
-        }
-
-        // Build efficient SELECT with only needed columns
-        $columns = [$idField];
-        $listColumns = $formDef->getListColumns();
-        foreach ($listColumns as $col) {
-            $fieldName = $col['field'] ?? '';
-            if ($fieldName !== '' && !in_array($fieldName, $columns)) {
-                $columns[] = $fieldName;
-            }
-        }
-
-        // Fallback to SELECT * if no columns found
-        if (count($columns) <= 1) {
-            return "SELECT * FROM $tableName";
-        }
-
-        $columnList = implode(', ', array_map(fn($c) => "[$c]", $columns));
-        return "SELECT $columnList FROM $tableName";
-    }
-
-    /**
      * Apply search filter to SQL using quickSearchFields from form definition
      */
     public static function applySearchFilter(string $sql, string $search, FormDefinition $formDef): string
@@ -80,108 +42,6 @@ class ListServiceHelper
         }
 
         return SQL::addWhere($sql, '(' . implode(' OR ', $conditions) . ')');
-    }
-
-    /**
-     * Apply field-specific search filters to SQL query
-     *
-     * @param string $sql Original SQL query
-     * @param array $filters Field filters from search panel
-     * @param array|\ArrayAccess $arrRep Form definition array
-     * @return string Modified SQL query with WHERE clauses
-     */
-    public static function applySearchFilters(string $sql, array $filters, array|\ArrayAccess $arrRep): string
-    {
-        if (empty($filters)) {
-            return $sql;
-        }
-
-        // Build field lookup map once - O(n) instead of O(n*m)
-        $fieldLookup = [];
-        $fieldNames = $arrRep[\Q_FIELDNAME] ?? [];
-        $baseFieldNames = $arrRep[\Q_BASEFIELDNAME] ?? [];
-        $controlTypes = $arrRep[\Q_CONTROLTYPEID] ?? [];
-
-        foreach ($fieldNames as $i => $name) {
-            $nameLower = strtolower((string)($name ?? ''));
-            $baseNameLower = strtolower((string)($baseFieldNames[$i] ?? ''));
-            if ($nameLower !== '') {
-                $fieldLookup[$nameLower] = $i;
-            }
-            if ($baseNameLower !== '' && !isset($fieldLookup[$baseNameLower])) {
-                $fieldLookup[$baseNameLower] = $i;
-            }
-        }
-
-        foreach ($filters as $columnName => $value) {
-            if ($value === '' || $value === null || $columnName === '') {
-                continue;
-            }
-
-            // O(1) lookup for control type
-            $controlType = 0;
-            $fieldIndex = null;
-            $columnNameLower = strtolower((string)$columnName);
-            if (isset($fieldLookup[$columnNameLower])) {
-                $fieldIndex = $fieldLookup[$columnNameLower];
-                $controlType = (int)($controlTypes[$fieldIndex] ?? 0);
-            } else {
-                // Skip filters for columns not defined in the form fields
-                continue;
-            }
-
-            // Range filter (date or number)
-            if (Arr::isArray($value) && (isset($value['from']) || isset($value['to']))) {
-                $from = $value['from'] ?? '';
-                $to = $value['to'] ?? '';
-
-                // Handle date range filters first (try to parse as date)
-                if ($from !== '') {
-                    $fromDate = self::parseSearchDate($from);
-                    $fromNum = SQL::normalizeDecimal($from);
-                    if ($fromDate) {
-                        $sql = SQL::addWhere($sql, "[$columnName] >= " . SQL::postDateTime($fromDate));
-                    } elseif (is_numeric($fromNum)) {
-                        $sql = SQL::addWhere($sql, "[$columnName] >= " . floatval($fromNum));
-                    }
-                }
-                if ($to !== '') {
-                    $toDate = self::parseSearchDate($to);
-                    $toNum = SQL::normalizeDecimal($to);
-                    if ($toDate) {
-                        $sql = SQL::addWhere($sql, "[$columnName] <= " . SQL::postDateTime($toDate));
-                    } elseif (is_numeric($toNum)) {
-                        $sql = SQL::addWhere($sql, "[$columnName] <= " . floatval($toNum));
-                    }
-                }
-            }
-            // Boolean filter
-            elseif ($controlType === FormControlHelper::TYPE_CHECKBOX) {
-                $boolVal = ($value === '1' || $value === 1 || $value === true) ? 1 : 0;
-                $sql = SQL::addWhere($sql, "[$columnName] = $boolVal");
-            }
-            // Combobox/select filter - use exact match
-            elseif (in_array($controlType, [
-                FormControlHelper::TYPE_COMBOBOX,
-                FormControlHelper::TYPE_USERLIST,
-                FormControlHelper::TYPE_XMLSTORE
-            ])) {
-                if (is_numeric($value)) {
-                    $sql = SQL::addWhere($sql, "[$columnName] = " . (int)$value);
-                } else {
-                    $sql = SQL::addWhere($sql, "[$columnName] = " . SQL::postString($value));
-                }
-            }
-            // Text filter - use LIKE
-            else {
-                if (Arr::isArray($value)) {
-                    continue;
-                }
-                $sql = SQL::addWhere($sql, "[$columnName] LIKE " . SQL::postString('%' . $value . '%'));
-            }
-        }
-
-        return $sql;
     }
 
     /**
@@ -618,20 +478,6 @@ class ListServiceHelper
             return $lower === 'true' || $lower === 'yes' || $lower === 'ja' || $lower === '-1' || $lower === '1';
         }
         return (bool)$value;
-    }
-
-    /**
-     * Create query error response with SQL included on local/test environments
-     */
-    public static function queryError(string $sql): array
-    {
-        $message = 'Query mislukt: ' . Database::getLastError();
-
-        if (Application::get('local', '') || Application::get('test', '')) {
-            $message .= ' | SQL: ' . $sql;
-        }
-
-        return ['success' => false, 'error' => $message];
     }
 
     /**

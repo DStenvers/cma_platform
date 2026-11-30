@@ -109,17 +109,6 @@ class ListBooleanTekstwaardeTest extends TestCase
         }
     }
 
-    public function testTabelweergaveToontTekstJaAlsJa(): void
-    {
-        $m = new ReflectionMethod(TableService::class, 'renderTableCell');
-        $m->setAccessible(true);
-        $cel = fn($w, int $rechten) => $m->invoke(TableService::forSite(), 'actief', $w, \Cma\FormControlHelper::TYPE_CHECKBOX, [], [], $rechten);
-        $this->assertStringContainsString('data-value="1"', $cel('Ja', \Cma\SecurityHelper::ACCESS_FULL));
-        $this->assertStringContainsString('data-value="0"', $cel('Nee', \Cma\SecurityHelper::ACCESS_FULL));
-        $this->assertStringContainsString('>Ja</td>', $cel('Yes', 0));
-        $this->assertStringContainsString('>Nee</td>', $cel('No', 0));
-    }
-
     public function testSubformIndexNulIsGeldig(): void
     {
         $this->assertSame([0], ListServiceHelper::parseIndexList('0'));

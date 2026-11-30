@@ -95,6 +95,8 @@ class Installer
         // tools_validate_parentfields.php generated JSON forms from repository.mdb, which no site uses any more. UNUSED_form-helpers.js was
         // loaded by no page. Reference.html was the icon font's demo page.
         'cma/reports_DEPRECATED.php',
+        // Retired: subform.php was a numeric-FormID page (FormID=N) that no page linked to; subforms are served by api/form_subform.php.
+        'cma/subform.php',
         'cma/copyright.php',
         'cma/tools/tools_dev_copymod.php',
         'cma/tools/tools_generate_forms.php',

@@ -169,28 +169,6 @@ abstract class BaseFormService
     }
 
     /**
-     * Check if user can read records
-     *
-     * @param int $formId Form ID
-     * @return bool
-     */
-    protected function canRead(int $formId): bool
-    {
-        return $this->getAccessLevel($formId) >= SecurityHelper::ACCESS_READ;
-    }
-
-    /**
-     * Check if user can write/modify records
-     *
-     * @param int $formId Form ID
-     * @return bool
-     */
-    protected function canWrite(int $formId): bool
-    {
-        return $this->getAccessLevel($formId) >= SecurityHelper::ACCESS_FULL;
-    }
-
-    /**
      * Build error response
      *
      * @param string $message Error message
@@ -247,69 +225,6 @@ abstract class BaseFormService
         }
 
         return null; // Access granted
-    }
-
-    /**
-     * Load and validate form definition
-     *
-     * Consolidates the common pattern:
-     *   $arrRep = \GetFormDef($formId);
-     *   $formDef = FormDefinition::fromArray($arrRep);
-     *   if (!$formDef->isValid()) {
-     *       return $this->error('Formulier niet gevonden');
-     *   }
-     *
-     * @param int $formId Form ID
-     * @param string|null $errorMessage Custom error message (default: 'Formulier niet gevonden')
-     * @return array ['formDef' => FormDefinition, 'arrRep' => array] on success, or error array on failure
-     */
-    protected function loadAndValidateForm(int $formId, ?string $errorMessage = null): array
-    {
-        $arrRep = $this->getFormDef($formId);
-
-        if (!$arrRep) {
-            return $this->error($errorMessage ?? 'Formulier niet gevonden');
-        }
-
-        $formDef = FormDefinition::fromArray($arrRep);
-
-        if (!$formDef->isValid()) {
-            return $this->error($errorMessage ?? 'Formulier niet gevonden');
-        }
-
-        return [
-            'formDef' => $formDef,
-            'arrRep' => $arrRep
-        ];
-    }
-
-    /**
-     * Check access and load form in one call
-     *
-     * Combines checkFormAccess() and loadAndValidateForm() for the most common pattern.
-     *
-     * @param int $formId Form ID
-     * @param int $requiredLevel Minimum access level required (default: ACCESS_READ)
-     * @return array ['formDef' => FormDefinition, 'arrRep' => array, 'accessLevel' => int] on success, or error array on failure
-     */
-    protected function requireForm(int $formId, int $requiredLevel = SecurityHelper::ACCESS_READ): array
-    {
-        // Check access first
-        $accessError = $this->checkFormAccess($formId, $requiredLevel);
-        if ($accessError !== null) {
-            return $accessError;
-        }
-
-        // Load and validate form
-        $result = $this->loadAndValidateForm($formId);
-        if (isset($result['error'])) {
-            return $result;
-        }
-
-        // Add access level to result for convenience
-        $result['accessLevel'] = $this->getAccessLevel($formId);
-
-        return $result;
     }
 
 }
