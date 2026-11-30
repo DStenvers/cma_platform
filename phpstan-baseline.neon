@@ -507,12 +507,6 @@ parameters:
 		-
 			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
 			identifier: property.notFound
-			count: 1
-			path: cma/classes/Services/ModuleParameters.php
-
-		-
-			message: '#^Access to an undefined property App\\Library\\RecordSet\:\:\$EOF\.$#'
-			identifier: property.notFound
 			count: 2
 			path: cma/classes/Services/OptionsService.php
 

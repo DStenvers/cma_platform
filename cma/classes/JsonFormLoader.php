@@ -59,7 +59,7 @@ class JsonFormLoader
         'cmamonitoring',
         'contentblocks',
         'marketingurl',
-        'moduleparameters',
+        'modulesettings',
         'formdefinitions',
         'emaillog',
     ];

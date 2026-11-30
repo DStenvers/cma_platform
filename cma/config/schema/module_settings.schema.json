@@ -1,0 +1,27 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Module-instellingen (data/module_settings.json)",
+  "description": "Per-module sleutel/waarde-instellingen, bewerkt met het scherm Module-instellingen en gelezen met Cma\\Services\\ModuleParameters::get()/all().",
+  "type": "object",
+  "required": ["settings"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "settings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["moduleName", "name"],
+        "properties": {
+          "id": { "type": ["integer", "string"], "description": "Volgnummer van de instelling" },
+          "moduleName": { "type": "string", "description": "Naam van de module/pagina die de instelling leest (ModuleParameters::get)" },
+          "name": { "type": "string", "description": "Technische sleutel, per module uniek" },
+          "caption": { "type": ["string", "null"], "description": "Omschrijving in het scherm" },
+          "paramType": { "type": "string", "enum": ["TEKST", "HTML", "NUMMER", "DATUM", "URL", "IMG"], "description": "Soort waarde" },
+          "value": { "type": ["string", "null"], "description": "De waarde (bij HTML met opmaak)" },
+          "postCaption": { "type": ["string", "null"], "description": "Toelichting achter de waarde" },
+          "sortorder": { "type": ["integer", "string"], "description": "Volgorde binnen de module" }
+        }
+      }
+    }
+  }
+}

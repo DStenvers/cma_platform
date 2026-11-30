@@ -134,7 +134,8 @@ $formBackedTools = [
     'monitoring'    => 'cmamonitoring',
     'marketingurl'  => 'marketingurl',
     'redirects'     => 'marketingurl',
-    'moduleparameters' => 'moduleparameters',
+    'modulesettings' => 'modulesettings',
+    'moduleparameters' => 'modulesettings',   // old bookmarks of the retired tool
     'emaillog'      => 'emaillog',
     'maillog'       => 'emaillog',
 ];

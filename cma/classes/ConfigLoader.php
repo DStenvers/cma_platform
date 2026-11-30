@@ -244,6 +244,9 @@ class ConfigLoader
         if ($name === 'menu') {
             \Cma\Services\MenuService::clearCache();
         }
+        if ($name === \Cma\Services\ModuleParameters::CONFIG) {
+            \Cma\Services\ModuleParameters::clearCache();
+        }
 
         return true;
     }

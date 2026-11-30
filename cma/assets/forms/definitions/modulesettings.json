@@ -1,0 +1,42 @@
+{
+        "$schema": "../../../config/schema/form-definition.schema.json",
+        "version": "1.0.0",
+        "name": "modulesettings",
+        "title": "Module-instellingen",
+        "titleSingular": "Module-instelling",
+        "table": "_config",
+        "database": "json",
+        "configFile": "module_settings",
+        "configArrayKey": "settings",
+        "idField": "id",
+        "listQuery": "",
+        "allowAdd": true,
+        "allowDelete": true,
+        "allowCopy": true,
+        "securityByUser": false,
+        "storeLastModified": false,
+        "quickSearchFields": "moduleName,name,caption,value",
+        "detailField": "caption",
+        "orderField": "moduleName",
+        "listColumns": [
+                { "field": "_label", "title": "Module-instelling", "type": "text" }
+        ],
+        "fields": [
+                { "name": "id", "type": "textbox", "caption": "ID", "dataType": "number", "readOnly": true, "required": true, "width": 60 },
+                { "name": "moduleName", "type": "textbox", "caption": "Module", "required": true, "maxLength": 50, "hint": "Naam van de module/pagina die de instelling leest (ModuleParameters::get). De lijst staat gesorteerd op module." },
+                { "name": "name", "type": "textbox", "caption": "Sleutel", "required": true, "maxLength": 50, "hint": "Technische naam, per module uniek (hoofdletters tellen niet mee)" },
+                { "name": "caption", "type": "textbox", "caption": "Omschrijving", "required": true, "maxLength": 100 },
+                { "name": "paramType", "type": "dropdown", "caption": "Type", "required": true, "defaultValue": "TEKST",
+                  "options": [
+                        { "value": "TEKST", "text": "Tekst" },
+                        { "value": "HTML", "text": "HTML" },
+                        { "value": "NUMMER", "text": "Getal" },
+                        { "value": "DATUM", "text": "Datum" },
+                        { "value": "URL", "text": "URL" },
+                        { "value": "IMG", "text": "Afbeelding (bestandsnaam)" }
+                  ] },
+                { "name": "value", "type": "memo", "dataType": "text", "caption": "Waarde", "height": 4, "allowHtml": true, "hint": "Bij type HTML met opmaak, anders platte tekst" },
+                { "name": "postCaption", "type": "textbox", "caption": "Toelichting", "maxLength": 100, "hint": "Wordt achter de waarde getoond" },
+                { "name": "sortorder", "type": "textbox", "caption": "Volgorde", "dataType": "number", "defaultValue": "10", "width": 80 }
+        ]
+}

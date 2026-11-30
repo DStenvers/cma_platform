@@ -348,6 +348,14 @@ class ConfigFormService
             return self::error("Form missing configFile property");
         }
 
+        // Module settings: a setting is unique per module and name (case does not count), because the reader takes the value by that name
+        if ($formName === 'modulesettings') {
+            $error = self::moduleSettingConflict($formDef, $data);
+            if ($error !== null) {
+                return self::error($error);
+            }
+        }
+
         // Prevent recursive contentblock references in contentblocks form
         // Contentblocks are stored as <!--BLOCK{...}--> markers
         if ($formName === 'contentblocks' && !empty($data['html'])) {
@@ -944,7 +952,7 @@ class ConfigFormService
             $name = basename($file, '.json');
 
             // Skip internal CMA forms (users, groups, etc.)
-            if (in_array($name, ['users', 'groups', '_menus', '_menu_items', 'cmamonitoring', 'contentblocks', 'marketingurl', 'moduleparameters', 'formdefinitions'], true)) {
+            if (in_array($name, ['users', 'groups', '_menus', '_menu_items', 'cmamonitoring', 'contentblocks', 'marketingurl', 'modulesettings', 'formdefinitions'], true)) {
                 continue;
             }
 
@@ -1082,6 +1090,16 @@ class ConfigFormService
             foreach ($items as &$item) {
                 $item['_itemCount'] = count($item['items'] ?? []);
             }
+        }
+
+        // Module settings: one list, sorted by module (then the screen order) with the module in front of every line
+        if ($formName === 'modulesettings') {
+            foreach ($items as &$item) {
+                $item['_label'] = trim((string) ($item['moduleName'] ?? '')) . ' — ' . (string) ($item['caption'] ?? '') . ' (' . (string) ($item['name'] ?? '') . ')';
+            }
+            unset($item);
+            usort($items, static fn($a, $b) => [strtolower((string) ($a['moduleName'] ?? '')), (int) ($a['sortorder'] ?? 10), (string) ($a['caption'] ?? '')]
+                <=> [strtolower((string) ($b['moduleName'] ?? '')), (int) ($b['sortorder'] ?? 10), (string) ($b['caption'] ?? '')]);
         }
 
         return $items;
@@ -1349,6 +1367,36 @@ class ConfigFormService
             'success' => false,
             'error' => $message
         ];
+    }
+
+    /**
+     * The message when another module setting already has this module + name (case-insensitive), or null when the combination is free.
+     *
+     * @param array<string,mixed> $formDef
+     * @param array<string,mixed> $data    the record that is being saved
+     */
+    private static function moduleSettingConflict(array $formDef, array $data): ?string
+    {
+        $module = strtolower(trim((string) ($data['moduleName'] ?? '')));
+        $name = strtolower(trim((string) ($data['name'] ?? '')));
+        if ($module === '' || $name === '') {
+            return null;   // required fields: the form reports those itself
+        }
+        $configFile = (string) ($formDef['configFile'] ?? '');
+        if ($configFile === '' || !ConfigLoader::exists($configFile)) {
+            return null;
+        }
+        $ownId = (string) ($data[$formDef['idField'] ?? 'id'] ?? '');
+        $items = ConfigLoader::load($configFile)[(string) ($formDef['configArrayKey'] ?? 'settings')] ?? [];
+        foreach (is_array($items) ? $items : [] as $item) {
+            if (!is_array($item) || ($ownId !== '' && $ownId !== 'new' && (string) ($item['id'] ?? '') === $ownId)) {
+                continue;
+            }
+            if (strtolower(trim((string) ($item['moduleName'] ?? ''))) === $module && strtolower(trim((string) ($item['name'] ?? ''))) === $name) {
+                return "Module '" . trim((string) $data['moduleName']) . "' heeft al een instelling met sleutel '" . trim((string) $data['name']) . "'";
+            }
+        }
+        return null;
     }
 
     /**

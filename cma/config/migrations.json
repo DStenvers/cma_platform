@@ -1283,12 +1283,24 @@
         },
         {
             "version": "9.25.0",
-            "description": "tblCMAModuleParameters aanmaken (module-parameters, oude mod_maint.asp)",
+            "description": "tblCMAModuleParameters aanmaken (vervallen: zie 9.27.0)",
             "changes": [
                 {
                     "type": "runPhp",
                     "script": "migrations/9.25.0_create_tblcmamoduleparameters.php",
-                    "note": "Per-module instellingen (module, sleutel, waarde, type). Neemt een bestaande tblModuleParameters eenmalig over. Idempotent."
+                    "note": "Vervallen: de module-instellingen staan sinds 9.27.0 in data/module_settings.json en een nieuwe installatie krijgt de tabel niet meer. Doet niets."
+                }
+            ]
+        },
+        {
+            "version": "9.27.0",
+            "description": "Module-instellingen van de tabel naar data/module_settings.json",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.27.0_module_settings_to_json.php",
+                    "requires": ["data"],
+                    "note": "Neemt de rijen van tblCMAModuleParameters (of de klassieke tblModuleParameters) eenmalig over in data/module_settings.json voor het scherm Module-instellingen. Overschrijft en verwijdert niets (de tabel blijft staan), een tweede run doet niets, mislukt het schrijven dan faalt de migratie met de reden."
                 }
             ]
         }
