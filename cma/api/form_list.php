@@ -17,7 +17,6 @@ declare(strict_types=1);
 use App\Library\Arr;
 use App\Library\Request;
 use App\Library\Response;
-use Cma\FormDataProvider;
 use Cma\JsonFormLoader;
 use Cma\SecurityHelper;
 use Cma\Services\ConfigFormService;
@@ -31,9 +30,9 @@ Response::noCache();
 header('Content-Type: application/json; charset=utf-8');
 
 try {
-    // Get form identifier - support both formId and formName
-    $formId = Request::queryInt('formId');
+    // Get form identifier - formName, or a numeric formId that is translated to the name here (Cma\FormIdResolver); from here on only the name is used
     $formName = Request::query('formName', '');
+    $formName = \Cma\FormIdResolver::forSite()->nameOrExit(Request::query('formId', ''), (string) $formName);
     $subformName = Request::query('subform', '');
     $parentId = Request::query('parentId', '');
 
@@ -41,8 +40,8 @@ try {
     // (parity with the form_api.php path; global login is already enforced by
     // bootstrap). Subform requests are checked against the parent form, which
     // is what checkFormRightsByName resolves for subform names too.
-    if (!empty($formId) || !empty($formName)) {
-        if (SecurityHelper::currentUserFormRights((int)$formId, (string) $formName) < SecurityHelper::ACCESS_READ) {
+    if (!empty($formName)) {
+        if (SecurityHelper::currentUserFormRights(0, (string) $formName) < SecurityHelper::ACCESS_READ) {
             http_response_code(403);
             echo json_encode(['success' => false, 'error' => 'Geen toegang tot dit formulier']);
             exit;
@@ -50,7 +49,7 @@ try {
     }
 
     // Resolve form from formName if provided
-    if (empty($formId) && !empty($formName)) {
+    if (!empty($formName)) {
         // Try to load JSON form definition (returns array)
         $formDef = JsonFormLoader::load((string) $formName);
         if ($formDef) {
@@ -129,47 +128,16 @@ try {
     }
 
     // Validate that we have a form identifier
-    if (empty($formId) && empty($formName)) {
+    if (empty($formName)) {
         echo json_encode(['success' => false, 'error' => 'formId or formName is required']);
         exit;
     }
 
-    if (empty($formId)) {
-        echo json_encode(['success' => false, 'error' => 'Form not found: ' . $formName]);
-        exit;
-    }
-
-    // Build options for legacy form ID
-    $options = [
-        'page' => max(1, (int)Request::query('page', '1')),
-        'pageSize' => min(100, max(10, (int)Request::query('pageSize', '50'))),
-        'search' => Request::query('search', ''),
-        'sortColumn' => Request::query('sortColumn', ''),
-        'sortDir' => Request::query('sortDir', 'ASC'),
-        'filters' => [],
-    ];
-
-    // Parse filters
-    foreach (Request::queryAll() as $key => $value) {
-        if (strpos($key, 'filter[') === 0 && substr($key, -1) === ']') {
-            $filterName = substr($key, 7, -1);
-            $options['filters'][$filterName] = $value;
-        }
-    }
-
-    // Get list data for numeric form ID
-    $result = FormDataProvider::getListData((int) $formId, $options);
-
-    $json = json_encode($result, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
-    if ($json === false) {
-        echo json_encode(['success' => false, 'error' => 'JSON encoding failed: ' . json_last_error_msg()]);
-    } else {
-        echo $json;
-    }
+    // A name that no form has (the numeric-id path that used to follow here is gone: an id is translated to a name at the top)
+    echo json_encode(['success' => false, 'error' => 'Form not found: ' . $formName]);
 } catch (Exception $e) {
     Logger::error('API form_list error', [
         'message' => $e->getMessage(),
-        'formId' => $formId ?? null,
         'formName' => $formName ?? null,
         'file' => $e->getFile(),
         'line' => $e->getLine()

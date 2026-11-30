@@ -5,6 +5,7 @@
  * Run with: php tests/TestRunner.php FormRouteTest
  */
 
+require_once dirname(__DIR__) . '/autoload.php';
 require_once __DIR__ . '/TestRunner.php';
 require_once __DIR__ . '/../classes/FormRoute.php';
 
@@ -251,5 +252,56 @@ class FormRouteTest extends TestCase
         $_GET = ['FormID' => '999999999'];
         $route = FormRoute::fromRequest();
         $this->assertEquals('', $route->form);
+    }
+
+    /** The context of the test: a FormIdResolver that knows form 64 ('users') and 75 ('opleidingen'). */
+    private function metFormIds(): void
+    {
+        $ctx = \Cma\Context::forTest();
+        $ctx->useService(\Cma\FormIdResolver::class, new \Cma\FormIdResolver($ctx, static fn(int $id): ?string => [64 => 'users', 75 => 'opleidingen'][$id] ?? null));
+        \Cma\Context::useCurrent($ctx);
+    }
+
+    public function testLegacyFormIdBecomesTheFormNameAndIsNotARecordId(): void
+    {
+        // FormID=64 without ID: the LIST of form users. Request::query() is case-insensitive, so formID (the record slug) used to read FormID=64
+        // as record 64 of the form that FormID itself had just named.
+        $this->metFormIds();
+        $_GET = ['FormID' => '64'];
+        $route = FormRoute::fromRequest();
+        $this->assertSame('users', $route->form);
+        $this->assertNull($route->recordId, 'een lijstlink opent geen record');
+        $this->assertNull($route->unknownLegacyId);
+        \Cma\Context::useCurrent(null);
+    }
+
+    public function testLegacyFormIdWithAnIdOpensThatRecord(): void
+    {
+        $this->metFormIds();
+        $_GET = ['FormID' => '75', 'ID' => '12'];
+        $route = FormRoute::fromRequest();
+        $this->assertSame(['opleidingen', '12'], [$route->form, $route->recordId]);
+        \Cma\Context::useCurrent(null);
+    }
+
+    public function testAFormNameKeepsFormIdAsTheRecordSlug(): void
+    {
+        $this->metFormIds();
+        $_GET = ['form' => 'users', 'formID' => '64'];
+        $route = FormRoute::fromRequest();
+        $this->assertSame(['users', '64'], [$route->form, $route->recordId], 'met een naam is formID het record, zoals de schone URL /form/users/64');
+        \Cma\Context::useCurrent(null);
+    }
+
+    public function testAnUnknownLegacyIdIsRememberedForA404(): void
+    {
+        $this->metFormIds();
+        $_GET = ['FormID' => '999'];
+        $route = FormRoute::fromRequest();
+        $this->assertSame('', $route->form);
+        $this->assertSame(999, $route->unknownLegacyId);
+        $_GET = ['FormID' => 'abc'];
+        $this->assertNull(FormRoute::fromRequest()->unknownLegacyId, 'geen id: gewoon geen formulier');
+        \Cma\Context::useCurrent(null);
     }
 }

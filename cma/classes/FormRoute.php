@@ -7,6 +7,7 @@ namespace Cma;
 use App\Library\Request;
 
 require_once __DIR__ . '/JsonFormLoader.php';
+require_once __DIR__ . '/FormIdResolver.php';
 
 /**
  * FormRoute — the canonical inbound URL contract for the unified form page.
@@ -56,6 +57,9 @@ final class FormRoute
     /** Explicit view ('tree'|'table'); '' means honour the persisted mode. */
     public string $view = '';
 
+    /** A legacy numeric FormID that no form has (an outdated link), or null. The page answers 404 with a reason instead of "form is required". */
+    public ?int $unknownLegacyId = null;
+
     /**
      * Build the route from the current request ($_GET via Request helpers).
      */
@@ -82,21 +86,30 @@ final class FormRoute
         } else {
             $route->form = $form;
 
-            // Legacy: a numeric FormID maps to a JSON form via sourceFormId.
-            if ($route->form === '') {
-                $legacyId = (int) Request::queryInt('FormID');
-                if ($legacyId > 0) {
-                    $route->form = JsonFormLoader::getFormNameBySourceId($legacyId) ?? '';
+            // Legacy: a numeric FormID maps to a JSON form via sourceFormId (Cma\FormIdResolver: the one place that does this). main.php and
+            // default.php redirect such links to /cma/form/<name> first; this is what remains for a page that is reached directly.
+            $legacyUsed = false;
+            if ($route->form === '' && Request::query('FormID', '') !== '') {
+                $resolver = FormIdResolver::forSite();
+                $name = $resolver->nameFor(Request::query('FormID', ''));
+                if ($name !== null) {
+                    $route->form = $name;
+                    $legacyUsed = true;
+                } elseif (FormIdResolver::parseId(Request::query('FormID', '')) !== null) {
+                    $route->unknownLegacyId = FormIdResolver::parseId(Request::query('FormID', ''));
                 }
             }
 
             // Record id, in priority order. `formID` is the clean-URL record
             // slug — this is the line that makes /cma/form/<form>/<id> work
-            // server-side regardless of any client rewriting.
+            // server-side regardless of any client rewriting. When the legacy
+            // numeric FormID just became the FORM, it is not a record: Request::query()
+            // is case-insensitive, so without this check FormID=157 (a list link
+            // without ID) opened record 157 of the resolved form.
             $recordId = self::firstNonEmpty([
                 Request::queryId('ID'),
                 Request::queryId('id'),
-                Request::queryId('formID'),
+                $legacyUsed ? '' : Request::queryId('formID'),
             ]);
             if (strtolower($recordId) === 'new') {
                 $route->isNew = true;

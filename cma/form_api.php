@@ -434,6 +434,16 @@ try {
         $jsonFormName = Request::post('form', '');
     }
 
+    // A numeric form id (formId=64, or form=64 where no form has that name) is translated to the form name here, once (Cma\FormIdResolver); from here on
+    // everything works with the name, and the rights check runs on it. An id no form has is a 404 with a reason.
+    $rawFormId = Request::query('formId', Request::post('formId', ''));
+    if (($jsonFormName === '' && $rawFormId !== '')
+        || ($jsonFormName !== '' && ctype_digit((string) $jsonFormName) && !JsonFormLoader::exists((string) $jsonFormName))) {
+        addDebug('numeric form id: ' . ($jsonFormName !== '' ? $jsonFormName : $rawFormId));
+        sendDebugHeader();
+        $jsonFormName = \Cma\FormIdResolver::forSite()->nameOrExit($jsonFormName !== '' ? $jsonFormName : $rawFormId, '', true);
+    }
+
     // Validate form name to prevent path traversal attacks
     // Only allow alphanumeric, underscore, and hyphen characters
     if (!empty($jsonFormName) && !preg_match('/^[a-zA-Z0-9_-]+$/', $jsonFormName)) {

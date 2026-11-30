@@ -144,6 +144,12 @@ final class Context
         return $this->services[$class] ??= new $class($this);
     }
 
+    /** Only for tests: use this instance for the service class (instead of `new $class($this)`), e.g. a FormIdResolver with its own lookup. */
+    public function useService(string $class, object $instance): void
+    {
+        $this->services[$class] = $instance;
+    }
+
     /** A named, request-scoped array shared by every service of this context (for state that more than one service reads, like the form definitions). */
     public function memo(string $naam): \ArrayObject
     {

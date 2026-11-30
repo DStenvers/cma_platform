@@ -94,6 +94,12 @@ function showFormError(string $title, string $message, int $httpCode = 400): voi
     exit;
 }
 
+// An old link whose numeric form id no form has: say so (and log it), instead of "form parameter is required"
+if (empty($formName) && $route->unknownLegacyId !== null) {
+    \Cma\FormIdResolver::logUnknown((string) $route->unknownLegacyId);
+    showFormError('Formulier niet gevonden', 'Het formulier met id ' . $route->unknownLegacyId . ' bestaat niet (meer). De link is verouderd.', 404);
+}
+
 // Validate form name
 if (empty($formName)) {
     showFormError('Ongeldige aanvraag', 'form parameter is verplicht (bijv. form=opleidingen).', 400);

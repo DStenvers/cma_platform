@@ -52,6 +52,10 @@ if (!SecurityHelper::isLoggedIn()) {
     exit;
 }
 
+// Old link with a numeric form id (default.asp?FormID=64&ID=7, details.php?FormID=..., the "Wijzig in CMA" button of the public site): to the canonical
+// form URL /cma/form/<name>[/<id>] with the rest of the query kept; an id no form has is a 404 (Cma\LegacyFormLink, Cma\FormIdResolver)
+\Cma\LegacyFormLink::redirectIfLegacy();
+
 // Minimum access level per page/tool (developer/admin/user), derived from the tools
 // catalog badges. Default is any logged-in user; raised pages 403 below their level.
 // Runs for BOTH the nomenu (content) and full-page loads — every CMA page arrives

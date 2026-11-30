@@ -28,13 +28,13 @@ Response::noCache();
 header('Content-Type: application/json; charset=utf-8');
 
 try {
-    // Support both numeric formId and string form name
-    $formId = Request::queryInt('formId');
+    // A form name, or a numeric formId that is translated to the name here (Cma\FormIdResolver); from here on only the name is used
     $formName = Request::query('form', '');
+    $formName = \Cma\FormIdResolver::forSite()->nameOrExit(Request::query('formId', ''), (string) $formName);
     $parentId = Request::queryIntAndGuid('parentId');
     $subformIndex = (int)Request::query('subform', '0');
 
-    if (empty($formId) && empty($formName)) {
+    if (empty($formName)) {
         echo json_encode(['success' => false, 'error' => 'FormID or form name is required']);
         exit;
     }
@@ -47,41 +47,26 @@ try {
     // Per-form authorization: subform data needs at least read access on the
     // (parent) form (parity with the form_api.php path; global login is
     // already enforced by bootstrap)
-    if (SecurityHelper::currentUserFormRights((int)$formId, (string) $formName) < SecurityHelper::ACCESS_READ) {
+    if (SecurityHelper::currentUserFormRights(0, (string) $formName) < SecurityHelper::ACCESS_READ) {
         http_response_code(403);
         echo json_encode(['success' => false, 'error' => 'Geen toegang tot dit formulier']);
         exit;
     }
 
-    // If form name is provided, check if it's a JSON config form
-    if (!empty($formName)) {
-        Logger::debug("form_subform: Request", ['formName' => $formName, 'parentId' => $parentId, 'subformIndex' => $subformIndex]);
-        $formDef = JsonFormLoader::load((string) $formName);
-        Logger::debug("form_subform: formDef loaded", ['loaded' => $formDef ? 'yes' : 'no']);
-        if ($formDef) {
-            $isJson = ConfigFormService::isJsonConfigForm($formDef);
-            Logger::debug("form_subform: isJsonConfigForm", ['isJson' => $isJson ? 'yes' : 'no', 'database' => $formDef['_json']['database'] ?? 'not set']);
-        }
-        if ($formDef && ConfigFormService::isJsonConfigForm($formDef)) {
-            // Use ConfigFormService for JSON config forms
-            Logger::debug("form_subform: Using ConfigFormService::getSubformListData");
-            $result = ConfigFormService::getSubformListData((string) $formName, $parentId, $subformIndex);
-            Logger::debug("form_subform: Result", ['result' => $result]);
-            echo json_encode($result, JSON_UNESCAPED_UNICODE);
-            exit;
-        }
-        // Get numeric formId from form definition, or use form name directly
-        $formId = $formDef['sourceFormId'] ?? 0;
-
-        // If no sourceFormId, we can still use the form name directly
-        // SubFormGetArray now supports both numeric IDs and form names
-        if (empty($formId)) {
-            $formId = $formName;
-        }
+    // A JSON config form (database=json) is served by ConfigFormService
+    Logger::debug("form_subform: Request", ['formName' => $formName, 'parentId' => $parentId, 'subformIndex' => $subformIndex]);
+    $formDef = JsonFormLoader::load((string) $formName);
+    Logger::debug("form_subform: formDef loaded", ['loaded' => $formDef ? 'yes' : 'no']);
+    if ($formDef) {
+        $isJson = ConfigFormService::isJsonConfigForm($formDef);
+        Logger::debug("form_subform: isJsonConfigForm", ['isJson' => $isJson ? 'yes' : 'no', 'database' => $formDef['_json']['database'] ?? 'not set']);
     }
-
-    if (empty($formId)) {
-        echo json_encode(['success' => false, 'error' => 'FormID or form name is required']);
+    if ($formDef && ConfigFormService::isJsonConfigForm($formDef)) {
+        // Use ConfigFormService for JSON config forms
+        Logger::debug("form_subform: Using ConfigFormService::getSubformListData");
+        $result = ConfigFormService::getSubformListData((string) $formName, $parentId, $subformIndex);
+        Logger::debug("form_subform: Result", ['result' => $result]);
+        echo json_encode($result, JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -122,13 +107,12 @@ try {
     }
 
     // Get subform data using the new method
-    $result = ListService::forSite()->getSubformTableJson($formId, $parentId, $subformIndex, $options);
+    $result = ListService::forSite()->getSubformTableJson((string) $formName, $parentId, $subformIndex, $options);
 
     echo json_encode($result, JSON_UNESCAPED_UNICODE);
 } catch (Exception $e) {
     Logger::error('API form_subform error', [
         'message' => $e->getMessage(),
-        'formId' => $formId ?? null,
         'formName' => $formName ?? null,
         'parentId' => $parentId ?? null,
         'subformIndex' => $subformIndex ?? null,
