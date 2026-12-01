@@ -344,7 +344,7 @@ class SQL
 
     /**
      * Parse a time string and format for SQL
-     * Expects format: HH:MM or HH/MM
+     * Expects format: HH:MM, H:MM or HH/MM
      *
      * @param string $timeStr The time string to parse
      * @return string Formatted SQL time (Access format: #HH:MM#) or "NULL"
@@ -355,7 +355,12 @@ class SQL
             return 'NULL';
         }
 
-        $timeStr = str_replace('/', ':', $timeStr);
+        $timeStr = trim(str_replace('/', ':', $timeStr));
+
+        // H:MM, H:M, HH:MM (also with seconds): a one-digit hour used to become '#9::0#' (the old code cut fixed positions), a syntax error in Access.
+        if (preg_match('/^(\d{1,2}):(\d{1,2})(?::\d{1,2})?$/', $timeStr, $m)) {
+            return '#' . str_pad($m[1], 2, '0', STR_PAD_LEFT) . ':' . str_pad($m[2], 2, '0', STR_PAD_LEFT) . '#';
+        }
 
         // Extract hours and minutes
         if (strlen($timeStr) >= 4) {
