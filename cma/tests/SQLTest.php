@@ -110,6 +110,15 @@ class SQLTest extends TestCase
         $this->assertEquals('#14:30#', SQL::postTimeStr('14/30'));
     }
 
+    public function testPostTimeStrOneDigitHour(): void
+    {
+        // '9:00' gave '#9::0#' (AGE-04: Syntax error in date in query expression)
+        $this->assertEquals('#09:00#', SQL::postTimeStr('9:00'));
+        $this->assertEquals('#09:05#', SQL::postTimeStr('9:5'));
+        $this->assertEquals('#09:30#', SQL::postTimeStr('9/30'));
+        $this->assertEquals('#14:30#', SQL::postTimeStr(' 14:30 '));
+    }
+
     public function testPostTimeStrEmpty(): void
     {
         $this->assertEquals('NULL', SQL::postTimeStr(''));
