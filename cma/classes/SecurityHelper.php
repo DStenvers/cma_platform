@@ -100,7 +100,14 @@ class SecurityHelper
 
         // De GUID-cookie moet bij deze gebruiker horen.
         $dbGuid = self::getUserGuidOfNull((int)$userId);
-        if (!self::guidKlopt((string)Cookie::get(self::COOKIE_USERGUID, ''), $dbGuid)) {
+        $cookieGuid = (string)Cookie::get(self::COOKIE_USERGUID, '');
+        $guidKlopt = self::guidKlopt($cookieGuid, $dbGuid);
+        if (!$guidKlopt && self::guidKloptMetVerseLezing($cookieGuid, $dbGuid, static fn() => self::getUserGuidVers((int)$userId))) {
+            // De gedeelde (persistente) verbinding zag de GUID nog niet die een ander proces net schreef: een verse lezing klopt wel.
+            error_log("[SecurityHelper::isLoggedIn] CMAG klopt bij een verse lezing maar niet bij de gedeelde verbinding (verouderde lezing, hersteld) CMAU=$userId");
+            $guidKlopt = true;
+        }
+        if (!$guidKlopt) {
             error_log("[SecurityHelper::isLoggedIn] CMAG past niet bij CMAU=$userId - geen sessie (" . self::guidAfwijzing((string)Cookie::get(self::COOKIE_USERGUID, ''), $dbGuid) . ')');
             self::$isValidatedCache = false;
             return false;
@@ -123,6 +130,42 @@ class SecurityHelper
      *   volgende gewone login schrijft login.php een GUID.
      * - anders        = de cookie moet gelijk zijn (zonder accolades, hoofdletterongevoelig).
      */
+    /**
+     * Klopt de cookie, eventueel na één verse lezing? Een persistente Access-verbinding houdt tot een paar seconden een oude waarde vast: een
+     * gebruiker die net inlogt (of van wie de GUID net is geschreven) werd dan door een ander proces afgewezen en kreeg weer de login. Pas als de
+     * gedeelde lezing NIET klopt, de cookie niet leeg is, en een verse lezing (nieuwe verbinding) iets anders geeft, telt de verse waarde.
+     * De gewone route (de cookie klopt) kost niets extra.
+     *
+     * @param callable():(?string) $verseLezer geeft de GUID uit de database via een nieuwe verbinding, of null als dat niet lukt
+     */
+    public static function guidKloptMetVerseLezing(string $cookieGuid, ?string $dbGuid, callable $verseLezer): bool
+    {
+        if (self::guidKlopt($cookieGuid, $dbGuid)) {
+            return true;
+        }
+        if (trim(trim($cookieGuid), '{}') === '') {
+            return false;   // geen cookie: een verse lezing verandert daar niets aan
+        }
+        $vers = $verseLezer();
+        if ($vers === null || $vers === $dbGuid) {
+            return false;   // niets nieuws gelezen: het blijft een afwijzing
+        }
+        return self::guidKlopt($cookieGuid, $vers);
+    }
+
+    /** De GUID van een gebruiker via een NIEUWE, niet-persistente verbinding (ziet dus ook een schrijfactie van enkele seconden geleden); null bij een fout. */
+    private static function getUserGuidVers(int $userId): ?string
+    {
+        try {
+            $conn = \App\Library\Database::newConnection('users');
+            $stmt = $conn->query('SELECT userGUID FROM tblUsers WHERE ID = ' . $userId);
+            $rij = $stmt ? $stmt->fetch(\PDO::FETCH_NUM) : false;
+            return $rij === false ? '' : (string) $rij[0];
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
     /**
      * Waarom een CMAG wordt afgewezen, voor het log: de cookie is leeg, de database heeft geen GUID, of de twee verschillen. Bij een verschil
      * staat een korte afdruk (6 tekens van de sha1, nooit de GUID zelf) van beide erbij: wisselt de afdruk van de database in de tijd, dan
