@@ -146,15 +146,21 @@ $h = static fn($s): string => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8')
         <a id="nf-home" href="<?= $h($cmaNfHome) ?>"><?= $h($cmaNfLabel) ?></a>
     </div>
     <script>
-        // Staat deze pagina in een popup, dan helpt "terug naar het dashboard"
-        // niet: dat venster hoort dicht. window.opener is de enige betrouwbare
-        // aanwijzing dat er een opener is; een gesloten opener telt niet mee.
+        // Staat deze pagina in een venster dat een andere pagina opende (een popup, maar ook een
+        // werkvenster dat met window.open is geopend), dan komt er NAAST "terug naar start" een knop
+        // "Sluit venster". Eerder verving die knop de terug-link: wie dan in een eigen werkvenster
+        // zat, kon niet meer naar het dashboard (testplan REC-02). window.opener is de enige
+        // betrouwbare aanwijzing dat er een opener is; een gesloten opener telt niet mee.
         if (window.opener && !window.opener.closed) {
             var nfKnop = document.getElementById('nf-home');
             if (nfKnop) {
-                nfKnop.textContent = 'Sluit venster';
-                nfKnop.setAttribute('href', 'javascript:void(0)');
-                nfKnop.addEventListener('click', function () { window.close(); });
+                var nfSluit = document.createElement('a');
+                nfSluit.id = 'nf-close';
+                nfSluit.textContent = 'Sluit venster';
+                nfSluit.setAttribute('href', 'javascript:void(0)');
+                nfSluit.style.marginLeft = '8px';
+                nfSluit.addEventListener('click', function () { window.close(); });
+                nfKnop.parentNode.appendChild(nfSluit);
             }
         }
     </script>
