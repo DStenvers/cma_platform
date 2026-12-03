@@ -417,6 +417,7 @@
         }
 
         // Sidebar mode: toggle 'expanded' class
+        hideAllPopups(); // de klik opent of sluit de groep zelf
         const wasExpanded = group.classList.contains('expanded');
         group.classList.toggle('expanded');
         saveMenuState();
@@ -545,7 +546,8 @@
     }
 
     // =========================================================================
-    // Collapsed Sidebar Popup Menu
+    // Sidebar Popup Menu: het zwevende submenu naast de menubalk, bij een ingeklapte balk
+    // en bij een uitgeklapte balk voor een groep die dicht staat
     // =========================================================================
 
     let _popupHideTimeout = null;
@@ -553,10 +555,15 @@
     const POPUP_HIDE_DELAY = 800; // milliseconds
 
     function showMenuPopup(menuGroup) {
-        // Only show popups when sidebar is collapsed
+        // Niet in de klassieke (tab)weergave en niet op een smal scherm (daar schuift de balk als geheel in beeld)
         // PERFORMANCE: Use cached sidebar reference
         const sidebar = getCachedSidebar();
-        if (!sidebar || !sidebar.classList.contains('collapsed')) {
+        if (!sidebar || isClassicMode() || window.innerWidth <= 768) {
+            return;
+        }
+        // Uitgeklapte balk met een open groep: de items staan er al
+        if (!sidebar.classList.contains('collapsed') && menuGroup.classList.contains('expanded')) {
+            hideAllPopups();
             return;
         }
 
@@ -573,6 +580,28 @@
         // Show this popup
         menuGroup.classList.add('popup-active');
         _currentPopupMenuGroup = menuGroup;
+        positionMenuPopup(sidebar, menuGroup);
+    }
+
+    // Naast de balk, op de hoogte van de groepskop, en binnen het venster. position:fixed (main.css), want de uitgeklapte
+    // menubalk scrolt en zou een absoluut geplaatst submenu afknippen.
+    function positionMenuPopup(sidebar, menuGroup) {
+        const popup = menuGroup.querySelector('.cma-menu-popup');
+        const header = menuGroup.querySelector('.cma-menu-group-header');
+        if (!popup || !header) return;
+        popup.style.maxHeight = '';
+        popup.style.overflowY = '';
+        const kop = header.getBoundingClientRect();
+        const hoogte = popup.offsetHeight;
+        const ruimte = window.innerHeight - 16;
+        const top = Math.max(8, Math.min(kop.top, window.innerHeight - 8 - hoogte));
+        popup.style.left = sidebar.getBoundingClientRect().right + 'px';
+        popup.style.top = top + 'px';
+        popup.style.setProperty('--popup-pijl', Math.max(4, kop.top - top + kop.height / 2 - 8) + 'px');
+        if (hoogte > ruimte) {
+            popup.style.maxHeight = ruimte + 'px';
+            popup.style.overflowY = 'auto';
+        }
     }
 
     function cancelHidePopup() {
@@ -599,26 +628,24 @@
     }
 
     function initPopupMenus() {
+        // Het submenu staat vast op het scherm: scrolt de balk, dan hoort het niet meer bij zijn kop
+        const nav = document.getElementById('sidebarNav');
+        if (nav) nav.addEventListener('scroll', hideAllPopups, { passive: true });
+
         // Attach hover events to menu groups
         document.querySelectorAll('.cma-menu-group:not(.single-item)').forEach(function(menuGroup) {
             const popup = menuGroup.querySelector('.cma-menu-popup');
             const header = menuGroup.querySelector('.cma-menu-group-header');
             if (!popup) return;
 
-            // Show popup on hover over menu group
-            menuGroup.addEventListener('mouseenter', function() {
-                showMenuPopup(menuGroup);
-            });
-
-            // Schedule hide on mouse leave from menu group
-            menuGroup.addEventListener('mouseleave', function() {
-                scheduleHidePopup(menuGroup);
-            });
-
-            // Cancel hide when hovering over the header (icon area)
+            // Show popup on hover over the group header (ingeklapt is dat de hele groep)
             if (header) {
                 header.addEventListener('mouseenter', function() {
                     cancelHidePopup();
+                    showMenuPopup(menuGroup);
+                });
+                header.addEventListener('mouseleave', function() {
+                    scheduleHidePopup(menuGroup);
                 });
             }
 

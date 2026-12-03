@@ -486,7 +486,7 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
                 <?php else: ?>
                 <div class="cma-menu-group" id="menuGroup-<?= $menuId ?>" data-menu-id="<?= $menuId ?>" style="animation-delay: <?= $animDelay ?>ms">
                     <div class="cma-menu-group-header" onclick="toggleMenuGroup(<?= $menuId ?>)">
-                        <span class="cma-menu-group-icon lnr <?= Server::htmlEncode($menu['icon'] ?? 'lnr-menu') ?>" title="<?= Server::htmlEncode($menu['name']) ?>"></span>
+                        <span class="cma-menu-group-icon lnr <?= Server::htmlEncode($menu['icon'] ?? 'lnr-menu') ?>"></span>
                         <span class="cma-menu-group-title"><?= Server::htmlEncode($menu['name']) ?></span>
                         <span class="cma-menu-group-arrow">&#x25BC;</span>
                     </div>

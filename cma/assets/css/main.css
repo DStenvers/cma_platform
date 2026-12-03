@@ -401,7 +401,7 @@ a.cma-menu-item.active .cma-menu-icon::before {
    Collapsed Sidebar Popup Menu
    ========================================================================= */
 
-/* Hide popup by default and when sidebar is expanded */
+/* Hide popup by default; main.js shows it on hover (collapsed sidebar, or a closed group in the expanded sidebar) */
 .cma-menu-popup {
     display: none;
 }
@@ -425,10 +425,8 @@ a.cma-menu-item.active .cma-menu-icon::before {
 }
 
 /* Popup container */
-.cma-sidebar.collapsed .cma-menu-popup {
-    position: absolute;
-    left: 100%;
-    top: 0;
+.cma-sidebar .cma-menu-popup {
+    position: fixed; /* plaats: positionMenuPopup() in main.js */
     background: var(--sidebar-submenu-bg, #0c0236);
     border-radius: 0 8px 8px 0;
     box-shadow: 4px 4px 16px rgba(0,0,0,0.4);
@@ -443,18 +441,18 @@ a.cma-menu-item.active .cma-menu-icon::before {
 }
 
 /* Show popup when menu group has popup-active class */
-.cma-sidebar.collapsed .cma-menu-group.popup-active .cma-menu-popup {
+.cma-sidebar .cma-menu-group.popup-active .cma-menu-popup {
     display: block;
     opacity: 1;
     transform: translateX(0);
 }
 
 /* Arrow pointing left */
-.cma-sidebar.collapsed .cma-menu-popup::before {
+.cma-sidebar .cma-menu-popup::before {
     content: '';
     position: absolute;
     left: -8px;
-    top: 14px;
+    top: var(--popup-pijl, 14px);
     border: 8px solid transparent;
     border-right-color: var(--sidebar-submenu-bg, #0c0236);
 }
