@@ -311,7 +311,7 @@ class FormDataProvider
                         $record[$normalizedKey] = \App\Library\Date::fixValue($value);
                     } else {
                         // Sanitize string values to valid UTF-8 (database may contain Windows-1252)
-                        $record[$normalizedKey] = is_string($value) ? Str::toUtf8($value) : $value;
+                        $record[$normalizedKey] = is_string($value) ? \App\Library\Database::fromOdbc(Str::toUtf8($value)) : $value;
                     }
                 }
             }

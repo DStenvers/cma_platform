@@ -1024,6 +1024,12 @@ class QueryBuilder
 
             $stmt = $pdo->query($sql);
             $data = $stmt->fetchAll(\PDO::FETCH_ASSOC);
+            if ($pdo->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'odbc') {
+                foreach ($data as &$row) {
+                    $row = array_map(static fn($v) => is_string($v) ? Database::fromOdbc($v) : $v, $row);
+                }
+                unset($row);
+            }
 
             // Get column info from first row or query metadata
             $columns = [];

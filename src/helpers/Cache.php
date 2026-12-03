@@ -1026,8 +1026,8 @@ class Cache
             if (!empty($results) && $conn->getAttribute(\PDO::ATTR_DRIVER_NAME) === 'odbc') {
                 foreach ($results as &$row) {
                     foreach ($row as $key => &$value) {
-                        if (is_string($value) && $value !== '' && !mb_check_encoding($value, 'UTF-8')) {
-                            $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+                        if (is_string($value)) {
+                            $value = \App\Library\Database::fromOdbc($value);
                         }
                     }
                     unset($value);

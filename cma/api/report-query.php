@@ -57,11 +57,14 @@ function sendJson($data, $status = 200) {
 
 // Convert data to UTF-8 recursively
 function convertToUtf8($data) {
+    if (is_string($data) && mb_check_encoding($data, 'UTF-8')) {
+        return \App\Library\Database::fromOdbc($data);
+    }
     if (is_string($data)) {
         // Detect encoding and convert to UTF-8
         $encoding = mb_detect_encoding($data, ['UTF-8', 'Windows-1252', 'ISO-8859-1', 'ASCII'], true);
         if ($encoding && $encoding !== 'UTF-8') {
-            return mb_convert_encoding($data, 'UTF-8', $encoding);
+            return \App\Library\Database::fromOdbc(mb_convert_encoding($data, 'UTF-8', $encoding));
         }
         // If detection fails, assume Windows-1252 (common for MS Access)
         if (!$encoding || !mb_check_encoding($data, 'UTF-8')) {

@@ -1053,15 +1053,65 @@ class Database
      * character occupies two or three stored characters. This is the mirror image of
      * convertRowEncoding(): UTF-8 in, Windows-1252 out.
      *
-     * Characters outside Windows-1252 become '?'. Text that is not valid UTF-8 (already
-     * Windows-1252) is passed through unchanged, so double conversion cannot happen.
+     * Characters outside Windows-1252 become '?', or, with the setting db_unicode_codes, the
+     * numeric code &#NNN; (plain ASCII, so the ANSI driver stores it intact; fromOdbc() turns it
+     * back into the character). Text that is not valid UTF-8 (already Windows-1252) is passed
+     * through unchanged, so double conversion cannot happen.
      */
     public static function encodeForOdbc(string $sql): string
     {
         if ($sql === '' || !preg_match('/[\x80-\xFF]/', $sql) || !mb_check_encoding($sql, 'UTF-8')) {
             return $sql;
         }
+        if (preg_match(self::OUTSIDE_CP1252, $sql) && self::unicodeCodesEnabled()) {
+            $sql = self::toUnicodeCodes($sql);
+        }
         return mb_convert_encoding($sql, 'Windows-1252', 'UTF-8');
+    }
+
+    /** One UTF-8 character that Windows-1252 cannot hold (U+0000-U+00FF and the 27 extra signs of that code page can). */
+    private const OUTSIDE_CP1252 = '/[^\x{0000}-\x{00FF}\x{20AC}\x{201A}\x{0192}\x{201E}\x{2026}\x{2020}\x{2021}\x{02C6}\x{2030}\x{0160}\x{2039}\x{0152}\x{017D}\x{2018}\x{2019}\x{201C}\x{201D}\x{2022}\x{2013}\x{2014}\x{02DC}\x{2122}\x{0161}\x{203A}\x{0153}\x{017E}\x{0178}]/u';
+
+    private static ?bool $unicodeCodes = null;
+
+    /** Overrides the setting db_unicode_codes (tests, data conversions); null follows the setting again. */
+    public static function setUnicodeCodes(?bool $enabled): void
+    {
+        self::$unicodeCodes = $enabled;
+    }
+
+    public static function unicodeCodesEnabled(): bool
+    {
+        return self::$unicodeCodes ?? (bool) Settings::get('db_unicode_codes');
+    }
+
+    /** Replaces every character outside Windows-1252 in a UTF-8 text by &#NNN;. */
+    public static function toUnicodeCodes(string $utf8): string
+    {
+        return (string) preg_replace_callback(self::OUTSIDE_CP1252, static fn(array $m): string => '&#' . mb_ord($m[0], 'UTF-8') . ';', $utf8);
+    }
+
+    /**
+     * One text value as read from an ODBC (Access) database, as UTF-8: the mirror of encodeForOdbc().
+     * With db_unicode_codes the codes &#NNN; of characters outside Windows-1252 become the character again.
+     * Other codes (&#39;, &#233;, &#8364;) stay as they are: those characters are never stored as a code.
+     */
+    public static function fromOdbc(string $value): string
+    {
+        if ($value !== '' && !mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+        }
+        if (!str_contains($value, '&#') || !self::unicodeCodesEnabled()) {
+            return $value;
+        }
+        return (string) preg_replace_callback('/&#([0-9]{3,7});/', static function (array $m): string {
+            $code = (int) $m[1];
+            if ($code > 0x10FFFF || ($code >= 0xD800 && $code <= 0xDFFF)) {
+                return $m[0];
+            }
+            $char = (string) mb_chr($code, 'UTF-8');
+            return preg_match(self::OUTSIDE_CP1252, $char) ? $char : $m[0];
+        }, $value);
     }
 
     /**
@@ -1100,8 +1150,8 @@ class Database
             return $row;
         }
         foreach ($row as $key => &$value) {
-            if (is_string($value) && $value !== '' && !mb_check_encoding($value, 'UTF-8')) {
-                $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+            if (is_string($value)) {
+                $value = self::fromOdbc($value);
             }
         }
         unset($value);
@@ -1122,8 +1172,8 @@ class Database
         }
         foreach ($rows as &$row) {
             foreach ($row as $key => &$value) {
-                if (is_string($value) && $value !== '' && !mb_check_encoding($value, 'UTF-8')) {
-                    $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+                if (is_string($value)) {
+                    $value = self::fromOdbc($value);
                 }
             }
             unset($value);
@@ -1384,8 +1434,8 @@ class Database
                                     }
                                 }
                                 // Convert Windows-1252 (Access default) to UTF-8
-                                if (is_string($value) && $value !== '' && !mb_check_encoding($value, 'UTF-8')) {
-                                    $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+                                if (is_string($value)) {
+                                    $value = self::fromOdbc($value);
                                 }
                                 $rowData[] = $value;
                             }
@@ -1522,8 +1572,8 @@ class Database
                             }
                         }
                         // Convert Windows-1252 (Access default) to UTF-8
-                        if (is_string($value) && $value !== '' && !mb_check_encoding($value, 'UTF-8')) {
-                            $value = mb_convert_encoding($value, 'UTF-8', 'Windows-1252');
+                        if (is_string($value)) {
+                            $value = self::fromOdbc($value);
                         }
                         $rowData[] = $value;
                     }
@@ -1864,6 +1914,9 @@ SQL: " . $sql : ''));
         try {
             $stmt = self::prepareAndExecute($conn, $sql, $params);
             $v = $stmt->fetchColumn();
+            if (is_string($v) && $conn->getAttribute(PDO::ATTR_DRIVER_NAME) === 'odbc') {
+                $v = self::fromOdbc($v);
+            }
             return $v === false ? $default : $v;
         } catch (\Throwable $t) {
             // Non-throwing by contract, but never silent: the failure is logged
