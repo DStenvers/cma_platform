@@ -61,6 +61,9 @@ class LibTable
         // als data-attribuut op de <tr> te staan. <lib-table> doet de rest (zie
         // _initializeRowLinks in lib-table.js). RowTarget zet desgewenst het doelvenster.
         'rowhref' => 'TableRowHref', 'rowtarget' => 'TableRowTarget',
+        // Sum: een totalenrij onder de tabel die de getalkolommen optelt (<lib-table sum>). FieldSum: per kolomindex 'n' (niet optellen)
+        // of 'y' (wel, ook als de kolom niet vanzelf meedoet) als data-sum op de <th>.
+        'sum' => 'TableSum', 'fieldsum' => 'TableFieldSum',
         // SortedColumn: de kolom waarop de rijen binnenkomen — de VELDNAAM uit de
         // recordset, eventueel met richting ('Groep' of 'Groep DESC'). Nodig zodra de
         // volgorde niet uit één query af te lezen is:
@@ -130,6 +133,10 @@ class LibTable
     public $TableRowHref = '';
     /** Doelvenster voor RowHref ('_blank' opent in een nieuw tabblad); leeg = zelfde venster. */
     public $TableRowTarget = '';
+    /** Totalenrij onder de tabel (zie de map hierboven). */
+    public $TableSum = false;
+    /** data-sum per kolomindex, bv. [2 => 'n']. */
+    public $TableFieldSum = [];
 
     /**
      * Master-detail: onder elke masterrij één of meer eigen tabellen.
@@ -241,6 +248,13 @@ class LibTable
      * data-sorted voor de kop van kolom $kolom: de sortering waarop de rijen binnenkomen.
      * <lib-table> zet daar alleen de aanwijzing op en laat de volgorde met rust.
      */
+    /** data-sum voor de kop van kolom $kolom, of '' als er niets is opgegeven. */
+    private function _sumAttrib($kolom): string
+    {
+        $v = strtolower(trim((string) (($this->TableFieldSum ?? [])[$kolom] ?? '')));
+        return $v === 'n' || $v === 'y' ? ' data-sum="' . $v . '"' : '';
+    }
+
     private function _sortedAttrib($kolom): string
     {
         if ($this->TableSortKolom === null || $this->TableSortKolom['index'] !== $kolom) {
@@ -745,6 +759,7 @@ class LibTable
                     if(x){x.className=(bOn?'" . $this->TableTRClass . "_hover':'libTableTR')}" . PHP_EOL . '  }' . PHP_EOL . '}</script>' . PHP_EOL;
                     if (!$this->TableIsChild) {
                         echo '<lib-table resizable'
+                            . ($this->TableSum ? ' sum' : '')
                             . ((string)($this->TableRowHref ?? '') !== '' ? ' row-href="' . htmlspecialchars((string)$this->TableRowHref, ENT_QUOTES) . '"' : '')
                             . ((string)($this->TableRowTarget ?? '') !== '' ? ' row-target="' . htmlspecialchars((string)$this->TableRowTarget, ENT_QUOTES) . '"' : '')
                             . '>';
@@ -757,7 +772,7 @@ class LibTable
                         }
                         if (Arr::isArray($this->TableFieldCaptions) && count($this->TableFieldCaptions) > 0) {
                             for ($x = 0; $x <= (count($this->TableFieldCaptions) - 1); $x++) {
-                                echo '<TH nowrap ' . $this->TableTHAttrib . $this->_filterAttrib($x) . $this->_typeAttrib($x) . $this->_sortedAttrib($x) . '>' . Server::htmlEncode($this->TableFieldCaptions[$x]) . '</TH>';
+                                echo '<TH nowrap ' . $this->TableTHAttrib . $this->_filterAttrib($x) . $this->_typeAttrib($x) . $this->_sumAttrib($x) . $this->_sortedAttrib($x) . '>' . Server::htmlEncode($this->TableFieldCaptions[$x]) . '</TH>';
                             }
                         } else {
                             $kopTel = 0;
@@ -768,7 +783,7 @@ class LibTable
                                 if ($this->_isVerborgenVeld($fld->name())) { continue; }
                                 if ((!!$this->TableShowIDField || (is_null($fld->name()) ? "" : strtolower($fld->name())) != (is_null($this->TableIDField) ? "" : strtolower($this->TableIDField))) && (is_null($fld->name()) ? "" : strtolower($fld->name())) != (is_null($this->TableGroupField) ? "" : strtolower($this->TableGroupField)) && (is_null($fld->name()) ? "" : strtolower($fld->name())) != (is_null($this->TableDeleteField) ? "" : strtolower($this->TableDeleteField))) {
                                     $sNiceField = Str::firstUpper(str_replace('_', ' ', $fld->name()));
-                                    echo '<TH nowrap ' . $this->TableTHAttrib . $this->_filterAttrib($kopTel) . $this->_typeAttrib($kopTel) . $this->_sortedAttrib($kopTel) . '>' . Server::htmlEncode($sNiceField) . '</TH>';
+                                    echo '<TH nowrap ' . $this->TableTHAttrib . $this->_filterAttrib($kopTel) . $this->_typeAttrib($kopTel) . $this->_sumAttrib($kopTel) . $this->_sortedAttrib($kopTel) . '>' . Server::htmlEncode($sNiceField) . '</TH>';
                                     $kopTel++;
                                 }
                             }

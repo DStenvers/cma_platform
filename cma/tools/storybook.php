@@ -482,6 +482,7 @@ html.dark-mode .hex-dark { display: inline; }
                 { label: 'lib-radio-group', href: '#lib-radio-group', icon: 'lnr-list' },
                 { label: 'lib-field', href: '#lib-field', icon: 'lnr-pencil' },
                 { label: 'lib-table', href: '#lib-table', icon: 'lnr-table' },
+                { label: 'lib-table: totalenrij', href: '#lib-table-sum', icon: 'lnr-table' },
                 { label: 'lib-timepicker', href: '#lib-timepicker', icon: 'lnr-clock' },
                 { label: 'lib-tip', href: '#lib-tip', icon: 'lnr-question-circle' },
                 { label: 'lib-toaster', href: '#lib-toaster', icon: 'lnr-bubble' },
@@ -2443,6 +2444,59 @@ html.dark-mode .hex-dark { display: inline; }
                     <dd>Na het opbouwen van de kolomkoppen, en opnieuw na <code>refresh()</code></dd>
                     <dt>column-filter-change</dt>
                     <dd>De tabel gaat van ongefilterd naar gefilterd of terug: <code>{ active }</code>. Een tweede filter erbij meldt niets nieuws. De CMA-lijst verbergt hiermee zijn recordteller.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="lib-table-sum">
+        <div class="component-header">
+            <h2>lib-table: totalenrij</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Met <code>sum</code> telt de tabel de getalkolommen van de zichtbare rijen op in een rij onderaan; bij filteren rekent hij mee. Zet de schakelaar om, of filter op Plaats.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><label class="demo-row"><lib-switch checked onchange="this.closest('.playground-preview').querySelector('lib-table').toggleAttribute('sum', this.checked)"></lib-switch> Totalenrij tonen</label>
+<lib-table sum export="n">
+    <table>
+        <thead>
+            <tr>
+                <th data-type="text">Plaats</th>
+                <th data-type="number">Aantal</th>
+                <th data-type="currency">Bedrag</th>
+                <th data-sum="n" data-type="number">Gemiddeld cijfer</th>
+                <th>Jaar</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td>Amsterdam</td><td>3</td><td>&euro; 1.250,00</td><td>7,5</td><td>2025</td></tr>
+            <tr><td>Utrecht</td><td>-1</td><td>&euro; 340,50</td><td>8,1</td><td>2026</td></tr>
+            <tr><td>Amsterdam</td><td>5</td><td>&euro; 99,95</td><td>6,9</td><td>2026</td></tr>
+        </tbody>
+    </table>
+</lib-table></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>sum</dt>
+                    <dd>Op <code>&lt;lib-table&gt;</code>: totalenrij aan. Ook <code>data-sum="y"</code> op de component of de <code>&lt;table&gt;</code>; <code>data-sum="n"</code> zet hem uit. Het attribuut mag tijdens het gebruik worden gezet of weggehaald.</dd>
+                    <dt>data-sum="n" op de th</dt>
+                    <dd>Deze kolom niet optellen (bijvoorbeeld een gemiddelde of een cijfer).</dd>
+                    <dt>data-sum="y" op de th</dt>
+                    <dd>Wel optellen, ook als de kolom niet vanzelf meedoet; cellen zonder getal tellen als niets.</dd>
+                    <dt>data-sum op een td</dt>
+                    <dd>De op te tellen waarde als de zichtbare tekst iets anders is, bv. <code>data-sum="12.5"</code>.</dd>
+                    <dt>Vanzelf niet opgeteld</dt>
+                    <dd>Kolommen met tekst of percentages, <code>data-type="text"</code> of datum, koppen die een nummer zijn (ID, jaar, code, postcode of eindigend op nr of nummer) en waarden met een voorloopnul.</dd>
+                </dl>
+                <h4>Vanuit PHP</h4>
+                <dl>
+                    <dt>LibTable</dt>
+                    <dd><code>$oTable-&gt;Sum = true;</code> en per kolomindex <code>$oTable-&gt;FieldSum = [3 =&gt; 'n'];</code></dd>
                 </dl>
             </div>
         </div>

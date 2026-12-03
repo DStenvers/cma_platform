@@ -2862,7 +2862,102 @@ class LibTable extends HTMLElement {
         this._filterEmptyNotice = notice;
     }
 
+    // Totalenrij: <lib-table sum> (of data-sum="y" op de component of de <table>) telt de getalkolommen van de zichtbare rijen op in een rij in de
+    // <tfoot>. Per kolom uit met data-sum="n" op de <th>; data-sum="y" op de <th> telt ook een kolom op die niet vanzelf meedoet.
+    // Vanzelf doen niet mee: kolommen zonder getallen, percentages, data-type="text" en koppen die een nummer zijn (ID, nr, nummer, volgnummer,
+    // jaar, code, postcode). Een cel met data-sum="12.5" levert die waarde in plaats van de zichtbare tekst.
+    static get observedAttributes() {
+        return ['sum', 'data-sum'];
+    }
+
+    attributeChangedCallback() {
+        if (this._ready) this._updateSumRow();
+    }
+
+    _sumEnabled() {
+        const aan = (el) => {
+            if (!el) return null;
+            const v = el.getAttribute('data-sum') ?? el.getAttribute('sum');
+            return v === null ? null : !/^(n|no|nee|false|0)$/i.test(v.trim());
+        };
+        return aan(this) ?? aan(this._table) ?? false;
+    }
+
+    // "€ 1.234,50", "-3", "12.5" -> getal met het aantal decimalen; null als het geen getal is.
+    static _parseAmount(tekst) {
+        let s = String(tekst).replace(/[\s\u00a0]/g, '').replace(/\u2212/g, '-');
+        if (/^[-+]?0\d/.test(s)) return null; // voorloopnul: een nummer (telefoon, code), geen aantal
+        const euro = s.includes('\u20ac');
+        s = s.replace('\u20ac', '');
+        if (/^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.');
+        else if (!/^[-+]?\d+\.\d+$/.test(s)) return null;
+        const punt = s.indexOf('.');
+        return { value: Number(s), decimals: punt < 0 ? 0 : s.length - punt - 1, euro };
+    }
+
+    _columnSum(th, cells) {
+        const keuze = (th.getAttribute('data-sum') || '').trim().toLowerCase();
+        if (keuze === 'n') return null;
+        const geforceerd = keuze === 'y';
+        if (!geforceerd) {
+            const type = th.dataset.type;
+            if (type && !['number', 'integer', 'int', 'decimal', 'float', 'currency'].includes(type)) return null;
+            // na het opbouwen van het filtermenu bevat de th ook de menuteksten: de koptekst staat bij het menu
+            const menu = this._filterMenus.find(m => m.th === th);
+            const kop = (menu ? menu.caption : th.textContent).replace(/\s+/g, ' ').trim();
+            if (/^(id|jaar|code|postcode)$|\bid$|nr\.?$|nummer$/i.test(kop)) return null;
+        }
+        let som = 0, decimalen = 0, aantal = 0, euro = true;
+        for (const td of cells) {
+            const ruw = td.hasAttribute('data-sum') ? td.getAttribute('data-sum') : td.textContent;
+            if (ruw.replace(/[\s\u00a0]/g, '') === '' || /^[-\u2013\u2014]$/.test(ruw.trim())) continue;
+            const g = LibTable._parseAmount(ruw);
+            if (!g) {
+                if (geforceerd) continue;
+                return null;
+            }
+            som += g.value;
+            decimalen = Math.max(decimalen, Math.min(g.decimals, 4));
+            euro = euro && g.euro;
+            aantal++;
+        }
+        if (!aantal) return geforceerd ? '0' : null;
+        const tekst = som.toLocaleString('nl-NL', { minimumFractionDigits: decimalen, maximumFractionDigits: decimalen });
+        return euro ? '\u20ac ' + tekst : tekst;
+    }
+
+    _updateSumRow() {
+        if (!this._table) return;
+        let rij = this._table.querySelector(':scope > tfoot > tr.lt-sum-row');
+        const koppen = Array.from(this._table.querySelectorAll(':scope > thead > tr:first-child > th'));
+        // alleen echte gegevensrijen: geen groepskoppen, detailrijen of eigen totaalregels
+        const rijen = Array.from(this._table.querySelectorAll(':scope > tbody > tr')).filter(tr => tr.children.length === koppen.length
+            && !tr.classList.contains('sortbottom') && tr.style.display !== 'none' && Array.from(tr.children).every(td => td.tagName === 'TD' && td.colSpan === 1));
+        const sommen = this._sumEnabled() && rijen.length ? koppen.map((th, i) => this._columnSum(th, rijen.map(tr => tr.children[i]))) : [];
+        if (!sommen.some(s => s !== null)) {
+            if (rij) rij.remove();
+            return;
+        }
+        if (!rij || rij.children.length !== koppen.length) {
+            if (rij) rij.remove();
+            const voet = this._table.tFoot || this._table.createTFoot();
+            rij = document.createElement('tr');
+            rij.className = 'lt-sum-row sortbottom';
+            // kolommen kunnen al herschikt zijn: de nieuwe rij staat in de volgorde van de kop
+            const volgorde = koppen[0].parentElement.dataset.ltOrder;
+            if (volgorde) rij.dataset.ltOrder = volgorde;
+            koppen.forEach(() => rij.appendChild(document.createElement('td')));
+            voet.insertBefore(rij, voet.firstChild);
+        }
+        const label = sommen[0] === null;
+        Array.from(rij.children).forEach((td, i) => {
+            td.textContent = sommen[i] ?? (i === 0 && label ? 'Totaal' : '');
+            td.classList.toggle('lt-num', sommen[i] !== null);
+        });
+    }
+
     _updateTotals() {
+        this._updateSumRow();
         const totalCells = this._table.querySelectorAll('tfoot td[data-total="Y"]');
         totalCells.forEach(cell => {
             const colIndex = cell.cellIndex;
