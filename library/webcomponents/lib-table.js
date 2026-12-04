@@ -1586,7 +1586,7 @@ class LibTable extends HTMLElement {
         const isMin = scriptTag && scriptTag.src.includes('.min.');
         const basePath = scriptTag ? scriptTag.src.replace(/lib-table[^/]*\.js.*$/, '') : '/library/webcomponents/';
 
-        const deps = ['lib-datepicker', 'lib-switch', 'lib-timepicker'];
+        const deps = ['lib-datepicker', 'lib-switch', 'lib-timepicker', 'lib-radio-group'];
         deps.forEach(name => {
             if (customElements.get(name)) return;
             if (document.querySelector('script[src*="' + name + '"]')) return;
@@ -1941,6 +1941,7 @@ class LibTable extends HTMLElement {
         const noSort = th.hasAttribute('data-no-sort');
         const noFilter = th.hasAttribute('data-no-filter');
         const noSearch = th.hasAttribute('data-no-search');
+        const isBooleanColumn = this._isBooleanColumn(th, tds);
 
         const menu = {
             th,
@@ -1953,6 +1954,8 @@ class LibTable extends HTMLElement {
             isDateColumn,
             isTimeColumn,
             isNumberColumn,
+            isBooleanColumn,
+            booleanRadio: null,
             inputs: [],
             selectAllCheckbox: null,
             searchFilter: null,
@@ -2035,6 +2038,8 @@ class LibTable extends HTMLElement {
             } else if (isNumberColumn) {
                 const numberRange = this._createNumberRangeFilter(column, index, menu);
                 content.appendChild(numberRange);
+            } else if (isBooleanColumn) {
+                content.appendChild(this._createBooleanFilter(menu));
             } else {
                 // Continue modus: de server bepaalt welke rijen er zijn. Wat hier in de DOM
                 // staat is een venster op de lijst, dus een keuzelijst uit die rijen zou
@@ -2351,6 +2356,56 @@ class LibTable extends HTMLElement {
         return container;
     }
 
+    // A yes/no column: the <th> says so (data-type boolean/checkbox), every cell says so, or (a complete list, no
+    // other type on the <th>) every filled cell reads Ja or Nee.
+    _isBooleanColumn(th, tds) {
+        const type = th.dataset.type;
+        if (type === 'boolean' || type === 'checkbox') return true;
+        if (type && type !== 'text') return false;
+        if (!tds.length) return false;
+        if (tds.every(td => td.dataset.type === 'boolean')) return true;
+        if (this._table.hasAttribute('data-continuous') || this._table.dataset.continuous === 'true') return false;
+        const filled = tds.map(td => this._getCellValue(td).trim()).filter(v => v !== '');
+        return filled.length > 0 && filled.every(v => /^(ja|nee)$/i.test(v));
+    }
+
+    // 'Ja', 'Nee' or '' (empty or unknown) for a cell of a yes/no column.
+    _booleanCellValue(td) {
+        const value = this._getCellValue(td).trim().toLowerCase();
+        if (['ja', 'j', '1', '-1', 'true'].includes(value)) return 'Ja';
+        return ['nee', 'n', '0', 'false'].includes(value) ? 'Nee' : '';
+    }
+
+    // Alles / Ja / Nee as a segmented radio group. The value goes through the attribute, so it also holds while
+    // lib-radio-group is still loading.
+    _createBooleanFilter(menu) {
+        const container = document.createElement('div');
+        container.className = 'lib-table-boolean-filter';
+        const radio = document.createElement('lib-radio-group');
+        radio.setAttribute('options', ':Alles|Ja:Ja|Nee:Nee');
+        radio.setAttribute('aria-label', menu.caption);
+        radio.addEventListener('change', (e) => {
+            e.stopPropagation();
+            this._updateRowVisibility();
+        });
+        menu.booleanRadio = radio;
+        container.appendChild(radio);
+        return container;
+    }
+
+    _booleanFilterValue(menu) {
+        return (menu.booleanRadio && menu.booleanRadio.getAttribute('value')) || '';
+    }
+
+    _setBooleanFilterValue(menu, value) {
+        if (!menu.booleanRadio) return;
+        if (value) {
+            menu.booleanRadio.setAttribute('value', value);
+        } else {
+            menu.booleanRadio.removeAttribute('value');
+        }
+    }
+
     _createCheckbox(value, type, column, index, checked) {
         const div = document.createElement('div');
         div.className = 'dropdown-filter-item';
@@ -2596,6 +2651,12 @@ class LibTable extends HTMLElement {
             searchText: fm.textFilter.value.toLowerCase().trim()
         }));
 
+        // Build filter criteria for yes/no columns
+        const booleanFilters = this._filterMenus.filter(fm => fm.isBooleanColumn && this._booleanFilterValue(fm)).map(fm => ({
+            column: fm.column,
+            value: this._booleanFilterValue(fm)
+        }));
+
         // Build filter criteria for date columns
         const dateFilters = this._filterMenus.filter(fm => fm.isDateColumn).map(fm => ({
             column: fm.column,
@@ -2643,6 +2704,11 @@ class LibTable extends HTMLElement {
                         }
                     }
                 }
+            }
+
+            // Check yes/no filters
+            if (visible) {
+                visible = booleanFilters.every(bf => !tds[bf.column] || this._booleanCellValue(tds[bf.column]) === bf.value);
             }
 
             // Check date filters
@@ -2786,6 +2852,7 @@ class LibTable extends HTMLElement {
         if (menu.isDateColumn) return gevuld(menu.dateFromInput) || gevuld(menu.dateToInput);
         if (menu.isTimeColumn) return gevuld(menu.timeFromInput) || gevuld(menu.timeToInput);
         if (menu.isNumberColumn) return gevuld(menu.numberFromInput) || gevuld(menu.numberToInput);
+        if (menu.isBooleanColumn) return this._booleanFilterValue(menu) !== '';
         return !!(menu.selectAllCheckbox && !menu.selectAllCheckbox.checked);
     }
 
@@ -3258,6 +3325,7 @@ class LibTable extends HTMLElement {
             menu.selectAllCheckbox.checked = true;
         }
         this._toggleAll(menu, true);
+        this._setBooleanFilterValue(menu, '');
         if (menu.searchFilter) {
             menu.searchFilter.value = '';
         }
@@ -3673,6 +3741,9 @@ class LibTable extends HTMLElement {
                 var nf = fm.numberFromInput ? fm.numberFromInput.value : '';
                 var nt = fm.numberToInput ? fm.numberToInput.value : '';
                 if (nf !== '' || nt !== '') state[field] = { t: 'n', f: nf, to: nt };
+            } else if (fm.isBooleanColumn) {
+                var bv = self._booleanFilterValue(fm);
+                if (bv) state[field] = { t: 'b', v: bv };
             } else if (fm.isTextFilterMode) {
                 var tv = fm.textFilter ? fm.textFilter.value : '';
                 if (tv) state[field] = { t: 'x', v: tv };
@@ -3723,7 +3794,17 @@ class LibTable extends HTMLElement {
             var field = self._filterColumnId(fm);
             var s = field && field !== '__sort' && state[field];
             if (!s) return;
-            if (s.t === 'c' && fm.inputs && fm.inputs.length) {
+            if (s.t === 'b' && fm.isBooleanColumn) {
+                self._setBooleanFilterValue(fm, s.v);
+                applied = true;
+            } else if (s.t === 'c' && fm.isBooleanColumn) {
+                // A saved tick list with exactly one of Ja/Nee unticked means the other one
+                var uit = (s.ex || []).filter(function(v) { return v === 'Ja' || v === 'Nee'; });
+                if (uit.length === 1) {
+                    self._setBooleanFilterValue(fm, uit[0] === 'Ja' ? 'Nee' : 'Ja');
+                    applied = true;
+                }
+            } else if (s.t === 'c' && fm.inputs && fm.inputs.length) {
                 var ex = s.ex || [];
                 fm.inputs.forEach(function(i) {
                     i.checked = ex.indexOf(self._normalizeFilterValue(i.value)) === -1;
