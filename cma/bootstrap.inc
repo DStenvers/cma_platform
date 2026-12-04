@@ -1599,9 +1599,9 @@ if (stripos($_loginPad, 'test_combo_internal') !== false || stripos($_loginPad, 
     $_skipLoginCheck = true;
 }
 // Skip login for test token (used by endpoint tester HTTP requests)
-// Only allowed in non-production environments (O=Development, L=Local, T=Test)
+// Per omgeving instelbaar met CMA_TEST_TOKEN, standaard alleen aan op test (zie TestSleutel)
 $_testToken = \App\Library\Request::server('HTTP_X_CMA_TEST_TOKEN', '');
-if ($_testToken === 'cma_endpoint_test_2025' && in_array(strtoupper($_cmaEnv), ['O', 'L', 'T'])) {
+if ($_testToken !== '' && \Cma\TestSleutel::klopt((string) $_testToken, \Cma\TestSleutel::huidige((string) $_cmaEnv))) {
     $_skipLoginCheck = true;
     // Look up first admin user from DB and set real auth cookies
     try {

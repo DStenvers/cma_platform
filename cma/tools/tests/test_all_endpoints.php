@@ -48,10 +48,12 @@ if ($isWeb) {
 $baseUrl = 'http://172.29.208.1/cma';
 
 function fetchUrl($url, $timeout = 2) {
+    require_once __DIR__ . '/../../classes/TestSleutel.php';
+    $sleutel = \Cma\TestSleutel::huidige((string) ($GLOBALS['_cmaEnv'] ?? 'T'));
     $context = stream_context_create([
         'http' => [
             'timeout' => $timeout,
-            'header' => "X-Requested-With: XMLHttpRequest\r\nX-CMA-Test-Token: cma_endpoint_test_2025\r\n",
+            'header' => "X-Requested-With: XMLHttpRequest\r\nX-CMA-Test-Token: " . str_replace(["\r", "\n"], '', $sleutel) . "\r\n",
             'ignore_errors' => true
         ]
     ]);
