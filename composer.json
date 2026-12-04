@@ -1,7 +1,7 @@
 {
     "name": "stenversonline/platform",
     "description": "Shared platform: PHP helpers, library assets, and CMA admin",
-    "version": "1.59.161",
+    "version": "1.59.162",
     "type": "library",
     "license": "proprietary",
     "autoload": {
@@ -22,7 +22,7 @@
         "ext-json": "*",
         "ext-mbstring": "*",
         "ext-pdo": "*",
-        "phpmailer/phpmailer": "^6.9"
+        "phpmailer/phpmailer": "^7.4"
     },
     "suggest": {
         "ext-pdo_odbc": "MS Access (.mdb) via ODBC: zonder deze extensie werkt alleen SQLite/MySQL/SQL Server/PostgreSQL",
