@@ -457,19 +457,6 @@ a.cma-menu-item.active .cma-menu-icon::before {
     border-right-color: var(--sidebar-submenu-bg, #0c0236);
 }
 
-/* Popup title */
-.cma-menu-popup-title {
-    padding: 8px 16px 12px 16px;
-    font-size: var(--font-size);
-    font-weight: 600;
-    color: var(--sidebar-text-hover, #fff);
-    border-bottom: 1px solid var(--sidebar-border, rgba(255,255,255,0.1));
-    margin-bottom: 4px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
 /* Popup items */
 .cma-menu-popup-item {
     display: flex;

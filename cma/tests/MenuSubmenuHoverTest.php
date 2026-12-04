@@ -25,6 +25,13 @@ class MenuSubmenuHoverTest extends TestCase
         $this->assertStringContainsString('.cma-sidebar .cma-menu-group.popup-active .cma-menu-popup', $css);
     }
 
+    public function testAlleenAanklikbareItems(): void
+    {
+        // de naam van het hoofdmenu staat al op de groepskop; in het submenu alleen items die iets doen
+        $this->assertStringNotContainsString('cma-menu-popup-title', $this->lees('main.php'));
+        $this->assertStringNotContainsString('cma-menu-popup-title', $this->lees('assets/css/main.css'));
+    }
+
     public function testGeenTooltipOverHetSubmenu(): void
     {
         $php = $this->lees('main.php');

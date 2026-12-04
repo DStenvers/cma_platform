@@ -500,7 +500,6 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
                     </div>
                     <!-- Popup menu for collapsed sidebar -->
                     <div class="cma-menu-popup">
-                        <div class="cma-menu-popup-title"><?= Server::htmlEncode($menu['name']) ?></div>
                         <?php foreach ($menu['items'] as $item): ?>
                         <a class="cma-menu-popup-item" href="<?= Server::htmlEncode($item['href']) ?>" data-page="<?= Server::htmlEncode($item['dataPage'] ?? $item['href']) ?>">
                             <span class="cma-menu-icon lnr <?= Server::htmlEncode($item['icon'] ?? 'lnr-file-empty') ?>"></span>
