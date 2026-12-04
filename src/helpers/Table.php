@@ -109,6 +109,13 @@ class Table
             $html .= $debugInfo;
         }
 
+        $types = [];
+        foreach ($columnNames as $colName) {
+            $types[$colName] = self::columnType(array_map(static function ($row) use ($colName) {
+                return $row[$colName] ?? null;
+            }, $rows));
+        }
+
         // Output header row
         $html .= '<thead><TR valign="top"';
         if ($headerClass) {
@@ -117,7 +124,8 @@ class Table
         $html .= '>';
         foreach ($columnNames as $idx => $colName) {
             $displayName = $useNumericKeys ? 'Column ' . ($idx + 1) : $colName;
-            $html .= '<TH>' . htmlspecialchars((string)$displayName) . '</TH>';
+            $type = $types[$colName] !== '' ? ' data-type="' . $types[$colName] . '"' : '';
+            $html .= '<TH' . $type . '>' . htmlspecialchars((string)$displayName) . '</TH>';
         }
         $html .= '</TR></thead>';
 
@@ -138,7 +146,7 @@ class Table
                 if (is_null($value)) {
                     $html .= '<TD>&nbsp;</TD>';
                 } else {
-                    $html .= '<TD>' . htmlspecialchars((string)$value) . '</TD>';
+                    $html .= '<TD>' . htmlspecialchars(self::displayValue((string)$value)) . '</TD>';
                 }
             }
 
@@ -148,6 +156,85 @@ class Table
         $html .= '<br>' . $rowCount . ' record' . ($rowCount != 1 ? 's' : '') . '<br>&nbsp;';
 
         return $html;
+    }
+
+    /**
+     * The parts of a date, time or date-time as a database returns it (2026-02-20, 09:30:00, 2026-02-20 09:30:00.000),
+     * or null when the text is something else.
+     *
+     * @return array{date:string,time:string}|null date is '' for a bare time and for the year 1899 (Access stores a time
+     *         without a date on 30-12-1899); time is '' for a bare date and for midnight behind a real date.
+     */
+    private static function dateParts(string $value): ?array
+    {
+        if (preg_match('/^(?:(\d{4})-(\d{2}-\d{2}))?(?:(?:^|[ T])(\d{2}:\d{2})(?::(\d{2})(?:\.\d+)?)?)?$/', $value, $m) !== 1 || $value === '') {
+            return null;
+        }
+        $year = $m[1] ?? '';
+        $time = $m[3] ?? '';
+        $seconds = $m[4] ?? '';
+        if ($time !== '' && $seconds !== '' && $seconds !== '00') {
+            $time .= ':' . $seconds;
+        }
+        if ($year === '') {
+            return ['date' => '', 'time' => $time];
+        }
+        if ($year === '1899') {
+            return ['date' => '', 'time' => $time !== '' ? $time : '00:00'];
+        }
+        return ['date' => $year . '-' . $m[2], 'time' => $time === '00:00' ? '' : $time];
+    }
+
+    /** A cell as shown: a time without a date shows only the time, a date at midnight only the date. */
+    private static function displayValue(string $value): string
+    {
+        $parts = self::dateParts($value);
+        return $parts === null ? $value : trim($parts['date'] . ' ' . $parts['time']);
+    }
+
+    /**
+     * The data-type of a column for lib-table, from its filled cells: date, time, datetime, number, or '' (text, or
+     * nothing to judge by). A number with a leading zero (postcode, phone number) counts as text.
+     *
+     * @param list<mixed> $values
+     */
+    private static function columnType(array $values): string
+    {
+        $filled = 0;
+        $dates = 0;
+        $numbers = 0;
+        $hasDate = false;
+        $hasTime = false;
+        $hasDateTime = false;
+        foreach ($values as $value) {
+            $value = $value === null ? '' : (string)$value;
+            if ($value === '') {
+                continue;
+            }
+            $filled++;
+            $parts = self::dateParts($value);
+            if ($parts !== null) {
+                $dates++;
+                $hasDate = $hasDate || $parts['date'] !== '';
+                $hasTime = $hasTime || $parts['date'] === '';
+                $hasDateTime = $hasDateTime || ($parts['date'] !== '' && $parts['time'] !== '');
+            } elseif (preg_match('/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/', $value) === 1) {
+                $numbers++;
+            }
+        }
+        if ($filled === 0) {
+            return '';
+        }
+        if ($numbers === $filled) {
+            return 'number';
+        }
+        if ($dates !== $filled) {
+            return '';
+        }
+        if (!$hasDate) {
+            return 'time';
+        }
+        return $hasDateTime || $hasTime ? 'datetime' : 'date';
     }
 
     /**

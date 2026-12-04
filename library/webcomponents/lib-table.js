@@ -2568,10 +2568,10 @@ class LibTable extends HTMLElement {
     _sortableDate(dateStr) {
         if (!dateStr || dateStr.length < 8) return '';
 
-        // Handle YYYY-MM-DD format (ISO, from lib-datepicker)
-        if (dateStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-            // Already sortable format, just remove dashes
-            return dateStr.replace(/-/g, '');
+        // Handle YYYY-MM-DD format (ISO, from lib-datepicker), with or without a time behind it
+        const iso = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T].*)?$/);
+        if (iso) {
+            return iso[1] + iso[2] + iso[3];
         }
 
         // Handle DD-MM-YYYY format (Dutch display format)

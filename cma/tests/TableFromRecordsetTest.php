@@ -99,6 +99,44 @@ class TableFromRecordsetTest extends TestCase
         $this->assertStringContainsString('3 records', $three);
     }
 
+    public function testDatumsEnTijden(): void
+    {
+        // Access bewaart een tijd zonder datum op 30-12-1899 en een datum zonder tijd op middernacht.
+        $html = Table::fromRecordset($this->makeRecordset([
+            ['Datum' => '2026-02-20 00:00:00', 'Begin' => '1899-12-30 09:30:00', 'Gewijzigd' => '2026-02-20 14:05:09', 'Nacht' => '1899-12-30 00:00:00'],
+            ['Datum' => '2026-01-23 00:00:00', 'Begin' => '1899-12-30 16:30:00', 'Gewijzigd' => '2026-01-23 00:00:00', 'Nacht' => null],
+        ]));
+        $this->assertStringContainsString('<TH data-type="date">Datum</TH>', $html);
+        $this->assertStringContainsString('<TH data-type="time">Begin</TH>', $html);
+        $this->assertStringContainsString('<TH data-type="datetime">Gewijzigd</TH>', $html);
+        $this->assertStringContainsString('<TH data-type="time">Nacht</TH>', $html);
+        foreach (['<TD>2026-02-20</TD>', '<TD>09:30</TD>', '<TD>16:30</TD>', '<TD>2026-02-20 14:05:09</TD>', '<TD>2026-01-23</TD>', '<TD>00:00</TD>'] as $cel) {
+            $this->assertStringContainsString($cel, $html);
+        }
+        $this->assertStringNotContainsString('1899', $html);
+    }
+
+    public function testKoptypeGetalEnTekst(): void
+    {
+        $html = Table::fromRecordset($this->makeRecordset([
+            ['ID' => '4262', 'Bedrag' => '-12.50', 'Postcode' => '0612', 'Naam' => 'Alpha', 'Leeg' => '', 'Gemengd' => '2026-02-20 00:00:00'],
+            ['ID' => '0', 'Bedrag' => '3', 'Postcode' => '1000', 'Naam' => '2', 'Leeg' => null, 'Gemengd' => 'onbekend'],
+        ]));
+        $this->assertStringContainsString('<TH data-type="number">ID</TH>', $html);
+        $this->assertStringContainsString('<TH data-type="number">Bedrag</TH>', $html);
+        foreach (['Postcode', 'Naam', 'Leeg', 'Gemengd'] as $kop) {
+            $this->assertStringContainsString('<TH>' . $kop . '</TH>', $html);
+        }
+        // In een tekstkolom blijft de datum wel leesbaar.
+        $this->assertStringContainsString('<TD>2026-02-20</TD>', $html);
+    }
+
+    public function testDatumfilterKentEenTijdAchterDeDatum(): void
+    {
+        $js = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.js');
+        $this->assertStringContainsString('(?:[ T].*)?$/);', $js);
+    }
+
     public function testIdAndClassOptionsAreRendered(): void
     {
         $rs = $this->makeRecordset([['n' => 1]]);
