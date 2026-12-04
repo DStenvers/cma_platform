@@ -1564,6 +1564,8 @@ if ($_isApiEndpoint) {
 // Skip login check for login.php, default.php, and other entry points
 // Use getOriginalScript() to get actual script path (not _bootstrap_wrapper)
 $_scriptPath = \App\Library\Request::getOriginalScript() . \App\Library\Request::server('REQUEST_URI', '');
+// Voor de UITZONDERINGEN telt alleen het pad van het verzoek: querystring en headers kiest de bezoeker zelf (zie LoginUitzondering).
+$_loginPad = \Cma\LoginUitzondering::pad((string) ($_SERVER['REQUEST_URI'] ?? ''), (string) ($_SERVER['SCRIPT_NAME'] ?? ''));
 $_excludedPages = [
     'login.php',
     'default.php',
@@ -1580,26 +1582,20 @@ $_skipLoginCheck = false;
 // redirect — skipping the login check here lets CLI tools (migrations, batch
 // scripts) work without faking cookies. Web requests are unaffected
 // (php_sapi for IIS/FastCGI is 'cgi-fcgi', not 'cli').
-if (PHP_SAPI === 'cli' || defined('MIGRATION_RUNNING')) {
+// CMA_EIGEN_AUTHENTICATIE: een script dat zelf op een sleutel controleert (api/sql-lezen.php) zet dit vóór het laden van de bootstrap.
+if (PHP_SAPI === 'cli' || defined('MIGRATION_RUNNING') || defined('CMA_EIGEN_AUTHENTICATIE')) {
     $_skipLoginCheck = true;
 }
 
-foreach ($_excludedPages as $_excluded) {
-    if (stripos($_scriptPath, $_excluded) !== false) {
-        $_skipLoginCheck = true;
-        break;
-    }
-}
-// Also skip if forcelogin is already set (prevents infinite loop)
-if (\App\Library\Request::query('forcelogin', '') !== '') {
+if (\Cma\LoginUitzondering::geldt($_loginPad, $_excludedPages)) {
     $_skipLoginCheck = true;
 }
 // Skip login for LLM mode on endpoint tester (returns URL list only)
-if (\App\Library\Request::query('llm', '') === 'Y' && stripos($_scriptPath, 'tools_endpoint_tester') !== false) {
+if (\App\Library\Request::query('llm', '') === 'Y' && stripos($_loginPad, 'tools_endpoint_tester') !== false) {
     $_skipLoginCheck = true;
 }
 // Skip login for internal test scripts
-if (stripos($_scriptPath, 'test_combo_internal') !== false || stripos($_scriptPath, 'test_all_endpoints') !== false) {
+if (stripos($_loginPad, 'test_combo_internal') !== false || stripos($_loginPad, 'test_all_endpoints') !== false) {
     $_skipLoginCheck = true;
 }
 // Skip login for test token (used by endpoint tester HTTP requests)
