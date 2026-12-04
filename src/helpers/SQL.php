@@ -638,7 +638,8 @@ class SQL
     /**
      * `UPDATE t SET a = 1 WHERE id = 5` becomes `... AND (a <> 1 OR a IS NULL)`: a row that already has the value is not written (no write,
      * no lock, nothing for a trigger or an audit trail to see). Always on: the row ends up the same either way. What differs is the number of
-     * rows the database reports as affected: the rows that CHANGED, not the rows that matched. Only plain values are checked (number, date,
+     * rows the database reports as affected: the rows that CHANGED, not the rows that matched (Database::execute() makes up for the case
+     * that nothing changed, see unchangedUpdateCountSql()). Only plain values are checked (number, date,
      * boolean, NULL, text); `SET a = a + 1`, `SET a = b` or a parameter leave the statement exactly as it was, as does anything the SQL
      * processor does not read. See Cma\Sql\SqlOptimizer::skipUnchangedRows() for the rules (NULL, case in text).
      */
@@ -656,6 +657,26 @@ class SQL
             // not read: as it was
         }
         return $sql;
+    }
+
+
+    /**
+     * For an UPDATE that processSQL() gives the "does the row really change" check: the query counting the rows it addresses. Null for any
+     * other statement. With it, "saved without a change" can be told apart from "no such row".
+     *
+     * @param \PDO|string|null $connection
+     */
+    public static function unchangedUpdateCountSql($connection, string $sql): ?string
+    {
+        if (!preg_match('/^\s*UPDATE\b/i', $sql) || !self::loadSqlProcessor()) {
+            return null;
+        }
+        try {
+            $model = \Cma\SqlProcessor::parseStatement(self::normalizeOperators($sql));
+            return $model instanceof \Cma\Sql\SqlUpdate ? \Cma\SqlProcessor::unchangedRowsCountSql($model, self::dialect($connection)) : null;
+        } catch (\Throwable $e) {
+            return null; // not read: processSQL() left it alone too
+        }
     }
 
 

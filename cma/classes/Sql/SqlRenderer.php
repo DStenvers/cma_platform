@@ -168,6 +168,16 @@ final class SqlRenderer
         return $sql . ($u->where !== null ? ' WHERE ' . $this->expr($u->where) : '');
     }
 
+    /** `SELECT COUNT(*)` over the rows an UPDATE addresses (its tables, joins and WHERE), whether or not they would change. */
+    public function renderMatchCount(SqlUpdate $u): string
+    {
+        if ($u->joins && $this->d !== SqlDialect::ACCESS && $this->d !== SqlDialect::SQLSERVER) {
+            throw new SqlParseException('UPDATE met een join kan niet voor ' . $this->d . ' worden geschreven.');
+        }
+        $from = $u->joins ? $this->joinBlock($u->table, $u->joins, ' ') : $this->table($u->table);
+        return 'SELECT COUNT(*) AS n FROM ' . $from . ($u->where !== null ? ' WHERE ' . $this->expr($u->where) : '');
+    }
+
     private function renderDelete(SqlDelete $x): string
     {
         $d = $this->d;

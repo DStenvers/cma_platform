@@ -124,6 +124,19 @@ final class SqlProcessor
         return $copy;
     }
 
+    /**
+     * The count query for an UPDATE that skipUnchangedRows() adds its check to: how many rows the statement addresses. Null when the check
+     * is not added (then the database already reports the matched rows). Database::execute() asks this when nothing changed.
+     */
+    public static function unchangedRowsCountSql(\Cma\Sql\SqlUpdate $update, string $dialect = 'access'): ?string
+    {
+        $copy = $update->copy();
+        if (!SqlOptimizer::skipUnchangedRows($copy, $dialect)) {
+            return null;
+        }
+        return (new \Cma\Sql\SqlRenderer($dialect))->renderMatchCount($update);
+    }
+
     public static function toDesigner(SqlSelect $select): ?array
     {
         return SqlDesignerMapper::map($select);

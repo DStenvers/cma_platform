@@ -403,6 +403,31 @@ class SqlProcessorWriteTest extends TestCase
         }
     }
 
+    // ---------- opslaan zonder wijziging ----------
+
+    public function testDeTelqueryHoortAlleenBijEenUpdateMetDeControle(): void
+    {
+        $conn = $this->nieuweDb();
+        $tel = SQL::unchangedUpdateCountSql($conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 1');
+        $this->assertSame(1, (int) $conn->query((string) $tel)->fetchColumn(), 'de rij die al zo staat telt mee');
+        $tel = SQL::unchangedUpdateCountSql($conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 999');
+        $this->assertSame(0, (int) $conn->query((string) $tel)->fetchColumn(), 'een rij die niet bestaat blijft 0');
+        $this->assertNull(SQL::unchangedUpdateCountSql($conn, 'UPDATE tblKlant SET Korting = Korting + 1 WHERE ID = 1'), 'zonder controle geen telling');
+        $this->assertNull(SQL::unchangedUpdateCountSql($conn, 'DELETE FROM tblKlant WHERE ID = 999'));
+        $this->assertNull(SQL::unchangedUpdateCountSql($conn, 'SELECT * FROM tblKlant'));
+    }
+
+    public function testOpslaanZonderWijzigingTeltAlsGelukt(): void
+    {
+        $conn = $this->nieuweDb();
+        $m = new ReflectionMethod('App\Library\Database', 'executeOn');
+        $this->assertSame(1, $m->invoke(null, $conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 1'), 'niets veranderd: de aangesproken rij');
+        $this->assertSame(1, $m->invoke(null, $conn, "UPDATE tblKlant SET Naam = 'Jansen', Actief = 1 WHERE ID = ?", [1]), 'met een parameter in de WHERE');
+        $this->assertSame(0, $m->invoke(null, $conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID = 999'), 'geen rij: 0');
+        $this->assertSame(3, $m->invoke(null, $conn, 'UPDATE tblKlant SET Actief = 1 WHERE ID IN (2, 5, 1)') + 1, 'iets veranderd: het aantal gewijzigde rijen (2)');
+        $this->assertSame(1, $m->invoke(null, $conn, 'UPDATE tblKlant SET Actief = 0 WHERE ID = 1'), 'een echte wijziging');
+    }
+
     // ---------- de echte bronnen van een toepassing (alleen als ze er zijn) ----------
 
     public function testAlleUpdateEnDeleteTekstenUitEenEchteToepassing(): void

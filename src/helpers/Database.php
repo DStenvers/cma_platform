@@ -1653,21 +1653,53 @@ class Database
         try {
             $conn = self::getConnection($connection);
             $stmt = self::prepareAndExecute($conn, $sql, $params);
-            return $stmt->rowCount();
+            return self::affectedRows($conn, $stmt, $sql, $params);
         } catch (PDOException $e) {
             self::fail($sql, $params, $e);
         }
     }
 
+    /**
+     * Execute non-query SQL on the default connection.
+     *
+     * An UPDATE with plain values only writes the rows that really change (SQL::processSQL()). Saving without a change still counts as
+     * done: when nothing changed, the number of rows the statement addresses is returned. 0 therefore keeps meaning "no such row".
+     * Whoever needs the number of CHANGED rows (an import journal, say) uses executeChanged().
+     *
+     * @return int Affected rows
+     */
     public static function execute(string $sql, array $params = []): int
     {
         try {
             $conn = self::getConnection();
             $stmt = self::prepareAndExecute($conn, $sql, $params);
-            return $stmt->rowCount();
+            return self::affectedRows($conn, $stmt, $sql, $params);
         } catch (PDOException $e) {
             self::fail($sql, $params, $e);
         }
+    }
+
+    /** As execute(), but the number of rows the database wrote: 0 for an UPDATE that changed nothing. */
+    public static function executeChanged(string $sql, array $params = []): int
+    {
+        try {
+            $conn = self::getConnection();
+            return self::prepareAndExecute($conn, $sql, $params)->rowCount();
+        } catch (PDOException $e) {
+            self::fail($sql, $params, $e);
+        }
+    }
+
+    /** rowCount(), and for an UPDATE that changed nothing the number of rows it addresses (see execute()). */
+    private static function affectedRows(PDO $conn, \PDOStatement $stmt, string $sql, array $params): int
+    {
+        $changed = $stmt->rowCount();
+        if ($changed !== 0) {
+            return $changed;
+        }
+        // the check is only added when every SET value is a literal, so any parameters belong to the WHERE of the count
+        $count = SQL::unchangedUpdateCountSql($conn, $sql);
+        return $count === null ? 0 : (int) self::prepareAndExecute($conn, $count, $params)->fetchColumn();
     }
 
     /**
