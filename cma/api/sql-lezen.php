@@ -61,9 +61,11 @@ try {
     $transactie = $type === 'postgresql' || $type === 'postgres' || $type === 'pgsql';
     if ($transactie) {
         $conn->beginTransaction();
-        $conn->exec('SET TRANSACTION READ ONLY');
+        foreach (SqlLeesApi::postgresVooraf() as $opdracht) {
+            $conn->exec($opdracht);
+        }
     }
-    $stmt = $conn->prepare($type === 'access' ? Database::encodeForOdbc($sql) : $sql);
+    $stmt = $conn->prepare($type === 'access' ? Database::encodeForOdbc($sql) : ($transactie ? SqlLeesApi::postgresBegrensd($sql) : $sql));
     $stmt->execute();
     $rijen = [];
     $meer = false;

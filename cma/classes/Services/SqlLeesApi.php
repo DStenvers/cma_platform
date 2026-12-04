@@ -12,6 +12,8 @@ namespace Cma\Services;
 final class SqlLeesApi
 {
     public const MAX_RIJEN = 200;
+    /** Zo lang mag een vraag op een externe PostgreSQL duren; daarna breekt de server hem zelf af. */
+    public const TIJDSLIMIET_MS = 10000;
     public const OMGEVINGEN = ['O', 'L', 'T'];
     private const NOOIT = ['users', 'rep'];
     private const GEHEIM = '/guid|passw|wachtwoord|pwd|toegangscode|token|secret|geheim|hash|salt|iban|bsn|\bchk\b/i';
@@ -71,6 +73,18 @@ final class SqlLeesApi
             return 'IN alleen met een haakje (geen andere database)';
         }
         return '';
+    }
+
+    /** Wat er in de transactie vooraf gaat aan een vraag op PostgreSQL. @return string[] */
+    public static function postgresVooraf(): array
+    {
+        return ['SET TRANSACTION READ ONLY', 'SET LOCAL statement_timeout = ' . self::TIJDSLIMIET_MS];
+    }
+
+    /** PostgreSQL: de server hoeft nooit meer te leveren dan wat het antwoord kan bevatten (één extra rij voor "meer"). */
+    public static function postgresBegrensd(string $sql): string
+    {
+        return 'SELECT * FROM (' . $sql . ') AS sql_lezen LIMIT ' . (self::MAX_RIJEN + 1);
     }
 
     /** @param array<string,mixed> $rij @return array<string,mixed> */

@@ -40,6 +40,14 @@ class SqlLeesApiTest extends TestCase
         $this->assertFalse(SqlLeesApi::veiligeVerbinding([]));
     }
 
+    public function testEenZwareVraagWordtOpPostgresAfgekapt(): void
+    {
+        $this->assertSame(['SET TRANSACTION READ ONLY', 'SET LOCAL statement_timeout = ' . SqlLeesApi::TIJDSLIMIET_MS], SqlLeesApi::postgresVooraf());
+        $this->assertSame('SELECT * FROM (WITH a AS (SELECT 1) SELECT * FROM a) AS sql_lezen LIMIT 201', SqlLeesApi::postgresBegrensd('WITH a AS (SELECT 1) SELECT * FROM a'));
+        $bron = (string) file_get_contents(dirname(__DIR__) . '/api/sql-lezen.php');
+        $this->assertTrue(strpos($bron, 'postgresVooraf()') !== false && strpos($bron, 'postgresBegrensd($sql)') !== false);
+    }
+
     public function testNooitDeGebruikersdatabase(): void
     {
         $this->assertTrue(SqlLeesApi::magDatabase($this->config(), 'rt'));
