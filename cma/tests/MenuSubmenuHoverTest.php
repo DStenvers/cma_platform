@@ -32,6 +32,14 @@ class MenuSubmenuHoverTest extends TestCase
         $this->assertStringNotContainsString('cma-menu-popup-title', $this->lees('assets/css/main.css'));
     }
 
+    public function testGeenMargeEnGeenPijltje(): void
+    {
+        $css = $this->lees('assets/css/main.css');
+        $this->assertTrue((bool) preg_match('/\n\.cma-sidebar \.cma-menu-popup \{[^}]*\n    padding: 0;/', $css), 'geen marge boven en onder in het submenu');
+        $this->assertStringNotContainsString('.cma-menu-popup::before', $css);
+        $this->assertStringNotContainsString('popup-pijl', $this->lees('assets/js/main.js'));
+    }
+
     public function testGeenTooltipOverHetSubmenu(): void
     {
         $php = $this->lees('main.php');

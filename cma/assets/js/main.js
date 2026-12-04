@@ -597,7 +597,6 @@
         const top = Math.max(8, Math.min(kop.top, window.innerHeight - 8 - hoogte));
         popup.style.left = sidebar.getBoundingClientRect().right + 'px';
         popup.style.top = top + 'px';
-        popup.style.setProperty('--popup-pijl', Math.max(4, kop.top - top + kop.height / 2 - 8) + 'px');
         if (hoogte > ruimte) {
             popup.style.maxHeight = ruimte + 'px';
             popup.style.overflowY = 'auto';

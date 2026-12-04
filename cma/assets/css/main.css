@@ -432,7 +432,7 @@ a.cma-menu-item.active .cma-menu-icon::before {
     box-shadow: 4px 4px 16px rgba(0,0,0,0.4);
     min-width: 200px;
     max-width: 280px;
-    padding: 8px 0;
+    padding: 0;
     display: none;
     z-index: 1000;
     opacity: 0;
@@ -445,16 +445,6 @@ a.cma-menu-item.active .cma-menu-icon::before {
     display: block;
     opacity: 1;
     transform: translateX(0);
-}
-
-/* Arrow pointing left */
-.cma-sidebar .cma-menu-popup::before {
-    content: '';
-    position: absolute;
-    left: -8px;
-    top: var(--popup-pijl, 14px);
-    border: 8px solid transparent;
-    border-right-color: var(--sidebar-submenu-bg, #0c0236);
 }
 
 /* Popup items */
@@ -470,6 +460,15 @@ a.cma-menu-item.active .cma-menu-icon::before {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Het submenu heeft geen eigen marge boven en onder: het eerste en laatste item volgen de afgeronde hoek */
+.cma-menu-popup-item:first-child {
+    border-top-right-radius: 8px;
+}
+
+.cma-menu-popup-item:last-child {
+    border-bottom-right-radius: 8px;
 }
 
 .cma-menu-popup-item .cma-menu-popup-text {
