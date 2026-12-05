@@ -894,7 +894,7 @@ window.cmaTooltips = (function() {
             if (pos === 'top') {
                 top = rect.bottom + gap;
                 actualPos = 'bottom';
-                tooltipEl.className = 'cma-tooltip pos-bottom';
+                tooltipEl.className = 'cma-tooltip pos-bottom visible';   // 'visible' moet blijven: anders staat de tekst er onzichtbaar
             } else {
                 top = 5;
             }
@@ -904,7 +904,7 @@ window.cmaTooltips = (function() {
             if (pos === 'bottom') {
                 top = rect.top - tipRect.height - gap;
                 actualPos = 'top';
-                tooltipEl.className = 'cma-tooltip pos-top';
+                tooltipEl.className = 'cma-tooltip pos-top visible';   // 'visible' moet blijven: anders staat de tekst er onzichtbaar
             } else {
                 top = viewportHeight - tipRect.height - 5;
             }
