@@ -582,10 +582,10 @@ td.no-data .row-menu-trigger,
     border-color: var(--border-color, #ddd);
 }
 
+/* No outline here: the rule below already draws a border. An outline next to it gave a double line, and on the eye button
+   (an inline span around a taller icon) it also drew a bump above the button. */
 .dropdown-filter-content div.dropdown-filter-sort span:hover {
     background-color: var(--bg-hover);
-    outline: 1px solid var(--border-hover);
-    outline-offset: -1px;
 }
 
 .dropdown-filter-content div.checkbox-container {
