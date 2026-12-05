@@ -153,7 +153,7 @@ class EmailResolveSenderTest extends TestCase
         Email::$afterSend = static function (array $data) use (&$seen) { $seen = $data; };
         try {
             $e = new Email();
-            $e->setSubject('t')->setBody('b')->addRecipient('u@site.nl');
+            $e->setSubject('Mijn <font class=green>&bull;</font> Site: gewijzigd')->setBody('b')->addRecipient('u@site.nl');
             ob_start();
             $ok = $e->send();
             ob_end_clean();
@@ -164,5 +164,6 @@ class EmailResolveSenderTest extends TestCase
         $this->assertNotNull($seen, 'the hook ran');
         $this->assertEquals('mijn • Site', $seen['fromName'], 'markup stripped, entity decoded — the name the mail carried');
         $this->assertEquals('info@site.nl', $seen['from']);
+        $this->assertEquals('Mijn • Site: gewijzigd', $seen['subject'], 'the subject as the mail carried it');
     }
 }

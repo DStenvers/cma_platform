@@ -662,7 +662,7 @@ class Email
                 'bcc' => $originalBcc,
                 'from' => $this->fromEmail,
                 'fromName' => $cleanFromName,
-                'subject' => $this->subject,
+                'subject' => $this->cleanHeaderText((string) $this->subject),   // zoals verzonden, niet met opmaak uit appname
                 'body' => $this->body,
                 'attachments' => $this->attachments,
                 'success' => $success,
