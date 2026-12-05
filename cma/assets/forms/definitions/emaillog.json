@@ -1,6 +1,6 @@
 {
     "$schema": "../../../config/schema/form-definition.schema.json",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "name": "emaillog",
     "title": "E-mail log",
     "titleSingular": "E-mail",
@@ -76,22 +76,19 @@
             "name": "mail_from",
             "type": "textbox",
             "caption": "Van (e-mail)",
-            "readOnly": true,
-            "maxLength": 255
+            "readOnly": true
         },
         {
             "name": "mail_from_name",
             "type": "textbox",
             "caption": "Van (naam)",
-            "readOnly": true,
-            "maxLength": 255
+            "readOnly": true
         },
         {
             "name": "mail_subject",
             "type": "textbox",
             "caption": "Onderwerp",
-            "readOnly": true,
-            "maxLength": 255
+            "readOnly": true
         },
         {
             "name": "mail_body",
