@@ -167,6 +167,8 @@ class SQL
     {
         // Strip any existing braces
         $sTemp = str_replace('}', '', str_replace('{', '', $guid));
+        // De waarde komt vaak uit een cookie of de querystring: een aanhalingsteken mag de tekst niet kunnen afsluiten.
+        $sTemp = str_replace(["\0", "'"], ['', "''"], $sTemp);
         return "'" . $sTemp . "'";
     }
 

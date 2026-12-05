@@ -96,6 +96,11 @@ class SQLTest extends TestCase
         $this->assertEquals("'abc-123'", SQL::postGuid('{abc-123}'));
     }
 
+    public function testPostGuidAanhalingstekenSluitDeTekstNietAf(): void
+    {
+        $this->assertEquals("'x'' OR ''1''=''1'", SQL::postGuid("x' OR '1'='1"));
+    }
+
     // ========================================================================
     // postTimeStr
     // ========================================================================
