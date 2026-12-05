@@ -1,6 +1,6 @@
 {
     "$schema": "../../../config/schema/form-definition.schema.json",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "name": "emaillog",
     "title": "E-mail log",
     "titleSingular": "E-mail",
@@ -56,19 +56,19 @@
         },
         {
             "name": "mail_to",
-            "type": "memo",
+            "type": "textbox",
             "caption": "Aan",
             "readOnly": true
         },
         {
             "name": "mail_cc",
-            "type": "memo",
+            "type": "textbox",
             "caption": "CC",
             "readOnly": true
         },
         {
             "name": "mail_bcc",
-            "type": "memo",
+            "type": "textbox",
             "caption": "BCC",
             "readOnly": true
         },
