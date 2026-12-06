@@ -12,6 +12,7 @@ require_once dirname(__DIR__) . '/classes/FormRenderer.php';
 require_once dirname(__DIR__) . '/classes/SiteNaam.php';
 require_once dirname(__DIR__) . '/classes/form_constants.php';
 require_once dirname(__DIR__) . '/classes/JsonFormLoader.php';
+require_once dirname(__DIR__) . '/classes/FormTemplate.php';
 
 use Cma\FormRenderer;
 use Cma\SiteNaam;
@@ -38,6 +39,14 @@ class SiteNaamEnVeldActieTest extends TestCase
         $this->assertFalse(SiteNaam::is('RINO Portal'));
         $this->assertFalse(SiteNaam::is('RINO'), 'geen deel-overeenkomst');
         $this->assertFalse(SiteNaam::is(''));
+    }
+
+    public function testLiteratuurPluginStandaardUit(): void
+    {
+        $GLOBALS['Application'] = ['appname' => 'mijn <font class=green>&bull;</font> RINO'];
+        $this->assertFalse(\Cma\FormTemplate::literatuurPlugin(), 'ook voor mijn•RINO standaard uit');
+        $GLOBALS['Application']['cma_literatuur_plugin'] = true;
+        $this->assertTrue(\Cma\FormTemplate::literatuurPlugin(), 'alleen als de site hem aanzet');
     }
 
     public function testAndereKlantIsGeenRino(): void

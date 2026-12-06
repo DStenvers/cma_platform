@@ -10,8 +10,8 @@ use App\Library\Application;
  * (appname kan HTML bevatten, bv. 'mijn <font class=green>&bull;</font> RINO'), zonder spaties en zonder hoofdletters.
  * Zo is "mijn•RINO" gelijk aan 'mijn <font>&bull;</font> RINO' en "RINO Amsterdam" aan 'RINO amsterdam'.
  *
- * Gebruikt voor klantspecifiek gedrag dat in de ASP-CMA aan de sitenaam hing: de literatuur-plugin (mijn•RINO) en
- * geen groepering in keuzelijsten (RINO Amsterdam).
+ * Gebruikt voor klantspecifiek gedrag dat in de ASP-CMA aan de sitenaam hing: geen groepering in keuzelijsten
+ * (RINO Amsterdam).
  */
 final class SiteNaam
 {

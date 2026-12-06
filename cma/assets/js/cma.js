@@ -488,7 +488,7 @@
         }
 
         function showLiteratuurDialog(editor) {
-            // Literatuur zoeken is only available for mijn•RINO
+            // The button only exists when the site switches the plugin on (cma_literatuur_plugin); this is a second guard
             const appName = (CMA.formConfig && CMA.formConfig.appName) || '';
             if (appName.toLowerCase().indexOf('rino') === -1) {
                 libAlert('Deze functie is niet beschikbaar in deze applicatie.', { type: 'info' });

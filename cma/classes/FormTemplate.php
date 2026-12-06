@@ -40,6 +40,15 @@ require_once __DIR__ . '/Services/PerformanceLogger.php';
 class FormTemplate
 {
     /**
+     * De literatuur-plugin in de CKEditor van de CMA: alleen als de site hem aanzet (Application cma_literatuur_plugin),
+     * standaard uit. Hing aan de sitenaam ("RINO Portal"); RINO wil hem niet.
+     */
+    public static function literatuurPlugin(): bool
+    {
+        return filter_var(Application::get('cma_literatuur_plugin', false), FILTER_VALIDATE_BOOLEAN);
+    }
+
+    /**
      * Cache key prefix for templates
      */
     private const CACHE_PREFIX = 'CMA_form_template_';
@@ -370,9 +379,8 @@ class FormTemplate
             'editorConfig' => [
                 'allowBR' => (bool) \App\Library\Settings::get('editor_allow_br'),
                 'customCSS' => (string) \App\Library\Settings::get('editor_css'),
-                // Only mijn•RINO gets the literatuur plugin; two clients have
-                // "rino" in their name, so SiteNaam compares the whole name, not a contains-check.
-                'extraPlugins' => SiteNaam::is('mijn•RINO') ? ',literatuur' : '',
+                // The literatuur plugin is off unless the site switches it on (Application cma_literatuur_plugin).
+                'extraPlugins' => self::literatuurPlugin() ? ',literatuur' : '',
             ],
             'onLoadJS' => $this->arrRep[\Q_ONLOADJS][0] ?? '',
         ];
@@ -544,7 +552,7 @@ class FormTemplate
             $html .= '    customCSS: ' . json_encode((string) \App\Library\Settings::get('editor_css')) . ',' . PHP_EOL;
             $html .= '    extraPlugins: ""' . PHP_EOL;
             $html .= '};' . PHP_EOL;
-            if (SiteNaam::is('mijn•RINO')) {
+            if (self::literatuurPlugin()) {
                 $html .= 'config.extraPlugins = ",literatuur";' . PHP_EOL;
             }
             $html .= 'if (typeof SetFKEditorConfig === "function") SetFKEditorConfig(config);' . PHP_EOL;
