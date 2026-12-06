@@ -134,7 +134,7 @@ class FormControlHelper
         $cacheId = 'CMA_combo_' . $formId . '_' . $name . '_' . $extraCacheId;
         $bCached = false;
 
-        $bGrouping = stripos($sql, '|') !== false && Application::get('company', '') !== 'RINO Groep';
+        $bGrouping = stripos($sql, '|') !== false && !SiteNaam::is('RINO Amsterdam');
         $displayField = strval($displayField);
         $idField = strval($idField);
         $dynamicUrl = Request::currentDomain() . Application::get('base_path', '') . 'details_getdata.php?formid=' . $formId . '&controlname=' . $name;

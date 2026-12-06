@@ -54,7 +54,7 @@
             "module": "PDO",
             "databaseId": 6,
             "visible": false,
-            "query": "SELECT iif( tblDeelnemers.VolledigeNaam=tblVADeelnameAntw.antwoord , \"Ok\",\"Controleren\") as Resultaat, tblOpleidingen.code, tblDeelnemers.VolledigeNaam, tblVADeelnameAntw.antwoord AS kbs_naam, tblVADeelname.datum_ingevuld, tblVADeelname.datum_verzonden, \"https://www.rinoportal.nl/cgo_document2.asp?\" & [tblVADeelname].[guid] AS Expr1, Lcase([Vraag]) AS Expr2\r\nFROM tblOpleidingen INNER JOIN (tblVAVraag RIGHT JOIN (tblDeelnemers INNER JOIN (tblDeelname INNER JOIN (tblVADeelname LEFT JOIN tblVADeelnameAntw ON tblVADeelname.ID = tblVADeelnameAntw.fkVADeelname) ON tblDeelname.ID = tblVADeelname.fkDeelname) ON tblDeelnemers.ID = tblDeelname.fkDeelnemer) ON tblVAVraag.ID = tblVADeelnameAntw.fkVAVraag) ON tblOpleidingen.ID = tblDeelname.fkOpleiding\r\nWHERE trim(Lcase([Vraag]))=\"naam piog\" Or trim(Lcase([Vraag]))=\"naam gios\" Or trim(Lcase([Vraag]))=\"naam piop\"\r\nORDER BY tblOpleidingen.code, tblDeelnemers.Achternaam",
+            "query": "SELECT iif( tblDeelnemers.VolledigeNaam=tblVADeelnameAntw.antwoord , \"Ok\",\"Controleren\") as Resultaat, tblOpleidingen.code, tblDeelnemers.VolledigeNaam, tblVADeelnameAntw.antwoord AS kbs_naam, tblVADeelname.datum_ingevuld, tblVADeelname.datum_verzonden, \"https://mijn.rino.nl/cgo_document.php?guid=\" & [tblVADeelname].[guid] AS Expr1, Lcase([Vraag]) AS Expr2\r\nFROM tblOpleidingen INNER JOIN (tblVAVraag RIGHT JOIN (tblDeelnemers INNER JOIN (tblDeelname INNER JOIN (tblVADeelname LEFT JOIN tblVADeelnameAntw ON tblVADeelname.ID = tblVADeelnameAntw.fkVADeelname) ON tblDeelname.ID = tblVADeelname.fkDeelname) ON tblDeelnemers.ID = tblDeelname.fkDeelnemer) ON tblVAVraag.ID = tblVADeelnameAntw.fkVAVraag) ON tblOpleidingen.ID = tblDeelname.fkOpleiding\r\nWHERE trim(Lcase([Vraag]))=\"naam piog\" Or trim(Lcase([Vraag]))=\"naam gios\" Or trim(Lcase([Vraag]))=\"naam piop\"\r\nORDER BY tblOpleidingen.code, tblDeelnemers.Achternaam",
             "idField": "ID"
         },
         {
@@ -522,7 +522,7 @@
             "module": "PDO",
             "databaseId": 6,
             "visible": true,
-            "query": "SELECT tblAgendaDownloads.ID , tblOpleidingen.code, tblAgenda.Datum, 'https://www.rinoportal.nl/downloads/rooster/'+[bestand] AS Document\r\nFROM (tblOpleidingen INNER JOIN tblAgenda ON tblOpleidingen.ID = tblAgenda.fkOpleiding) INNER JOIN tblAgendaDownloads ON tblAgenda.ID = tblAgendaDownloads.fkAgenda WHERE datepart(year,tblAgenda.Datum)=datepart(year,getdate())-1 ORDER BY tblOpleidingen.code, tblAgenda.Datum, tblAgendaDownloads.sortorder",
+            "query": "SELECT tblAgendaDownloads.ID , tblOpleidingen.code, tblAgenda.Datum, 'https://mijn.rino.nl/downloads/rooster/'+[bestand] AS Document\r\nFROM (tblOpleidingen INNER JOIN tblAgenda ON tblOpleidingen.ID = tblAgenda.fkOpleiding) INNER JOIN tblAgendaDownloads ON tblAgenda.ID = tblAgendaDownloads.fkAgenda WHERE datepart(year,tblAgenda.Datum)=datepart(year,getdate())-1 ORDER BY tblOpleidingen.code, tblAgenda.Datum, tblAgendaDownloads.sortorder",
             "idField": "ID"
         },
         {
@@ -531,7 +531,7 @@
             "module": "PDO",
             "databaseId": 6,
             "visible": true,
-            "query": "SELECT tblAgendaDownloads.ID , tblOpleidingen.code, tblAgenda.Datum, 'https://www.rinoportal.nl/downloads/rooster/'+[bestand] AS Document\r\nFROM (tblOpleidingen INNER JOIN tblAgenda ON tblOpleidingen.ID = tblAgenda.fkOpleiding) INNER JOIN tblAgendaDownloads ON tblAgenda.ID = tblAgendaDownloads.fkAgenda WHERE tblAgenda.Datum  between  DATEADD(qq, DATEDIFF(qq, 0, GETDATE()) - 1, 0) and DATEADD(dd, -1, DATEADD(qq, DATEDIFF(qq, 0, GETDATE()), 0))  ORDER BY tblOpleidingen.code, tblAgenda.Datum, tblAgendaDownloads.sortorder",
+            "query": "SELECT tblAgendaDownloads.ID , tblOpleidingen.code, tblAgenda.Datum, 'https://mijn.rino.nl/downloads/rooster/'+[bestand] AS Document\r\nFROM (tblOpleidingen INNER JOIN tblAgenda ON tblOpleidingen.ID = tblAgenda.fkOpleiding) INNER JOIN tblAgendaDownloads ON tblAgenda.ID = tblAgendaDownloads.fkAgenda WHERE tblAgenda.Datum  between  DATEADD(qq, DATEDIFF(qq, 0, GETDATE()) - 1, 0) and DATEADD(dd, -1, DATEADD(qq, DATEDIFF(qq, 0, GETDATE()), 0))  ORDER BY tblOpleidingen.code, tblAgenda.Datum, tblAgendaDownloads.sortorder",
             "idField": "ID"
         },
         {

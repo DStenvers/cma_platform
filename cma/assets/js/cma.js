@@ -488,7 +488,7 @@
         }
 
         function showLiteratuurDialog(editor) {
-            // Literatuur zoeken is only available for RINO Portal
+            // Literatuur zoeken is only available for mijn•RINO
             const appName = (CMA.formConfig && CMA.formConfig.appName) || '';
             if (appName.toLowerCase().indexOf('rino') === -1) {
                 libAlert('Deze functie is niet beschikbaar in deze applicatie.', { type: 'info' });

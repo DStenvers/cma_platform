@@ -111,7 +111,7 @@ class EmailResolveSenderTest extends TestCase
 
     public function testAnExplicitSetFromIsHonouredWhateverTheCompanyIsCalled(): void
     {
-        $GLOBALS['Application'] = ['company' => 'RINO Groep'];
+        $GLOBALS['Application'] = ['company' => 'RINO Amsterdam'];
         $e = new Email();
         $e->setFrom('x@klant.nl', 'Klant');
         $body = $this->fallback($e, 'b');

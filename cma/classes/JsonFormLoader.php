@@ -1243,7 +1243,7 @@ class JsonFormLoader
             Q_NOSPAMJS, Q_NEWCHANGABLEONLY, Q_FLDREADONLY, Q_FLDLIMITEDHTML,
             Q_FLDMAXCHARS, Q_KEEPWITHNEXT, Q_SCHEMA_DATE_PREC, Q_SCHEMA_DEFAULT,
             Q_SCHEMA_CHAR_MAXL, Q_SCHEMA_NUM_PREC, Q_SCHEMA_DATATYPE,
-            Q_BEHEER, Q_RENDERER, Q_RENDEROPTIONS
+            Q_BEHEER, Q_RENDERER, Q_RENDEROPTIONS, Q_FORM_ACTIE
         ];
 
         foreach ($fieldArrays as $idx) {
@@ -1320,6 +1320,9 @@ class JsonFormLoader
             // Use explicit dataType from JSON definition
             $legacy[Q_SCHEMA_DATATYPE][$i] = $field['dataType'] ?? '';
             $legacy[Q_BEHEER][$i] = $field['adminOnly'] ?? false;
+            // De opruimaantekening van een veld (FormActie in de oude repository). "delete" = de site gebruikt het veld
+            // niet meer: het label wordt rood (FormRenderer::renderFormRow).
+            $legacy[Q_FORM_ACTIE][$i] = (string) ($field['action'] ?? '');
             $legacy[Q_RENDERER][$i] = $field['renderer'] ?? '';
             $legacy[Q_RENDEROPTIONS][$i] = !empty($field['options']) ? json_encode($field['options']) : '';
 

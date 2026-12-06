@@ -1150,6 +1150,15 @@ class FormRenderer
      * @param array $options Row options (required, beheer, postCaption, combineWithNext, groupId, controlType, maxLength)
      * @return string Complete row HTML
      */
+    /** Tip bij een label van een veld met de actie "delete". */
+    public const DELETE_TITLE = 'Dit veld wordt niet meer gebruikt (actie: delete)';
+
+    /** De actie van een veld ("action" in de formulierdefinitie) is "delete": de site gebruikt het veld niet meer. */
+    public static function isDeleteAction(?string $action): bool
+    {
+        return strtolower(trim((string) $action)) === 'delete';
+    }
+
     public static function renderFormRow(
         string $name,
         string $caption,
@@ -1211,8 +1220,10 @@ class FormRenderer
         }
         $html .= '>';
 
-        // Caption cell
-        $html .= '<td class="c1' . ($groupId > 0 ? '_g' : '') . '">';
+        // Caption cell; a field marked "delete" gets a red caption (veld-delete in form.css)
+        $isDelete = self::isDeleteAction($options['action'] ?? '');
+        $html .= '<td class="c1' . ($groupId > 0 ? '_g' : '') . ($isDelete ? ' veld-delete' : '') . '"'
+            . ($isDelete ? ' title="' . self::DELETE_TITLE . '"' : '') . '>';
         $html .= self::escapeWithBreaks($caption);
         // Post caption below label (for larger fields)
         if ($postCaption !== '' && !$postCaptionAfterInput) {

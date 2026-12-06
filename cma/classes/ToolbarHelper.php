@@ -131,7 +131,6 @@ class ToolbarHelper
                     $href = str_replace('[omgeving]', 'www', $href);
                     break;
             }
-            $href = str_ireplace('www.onderwijsportaal.', 'onderwijsportaal.', $href);
         }
         // Replace domain placeholder
         $href = self::resolveDomain($href);
@@ -210,7 +209,6 @@ class ToolbarHelper
                     $href = str_replace('[omgeving]', 'www', $href);
                     break;
             }
-            $href = str_ireplace('www.onderwijsportaal.', 'onderwijsportaal.', $href);
         }
         // Replace domain placeholder
         $href = self::resolveDomain($href);

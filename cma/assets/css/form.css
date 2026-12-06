@@ -818,6 +818,13 @@ span.dateselect input.datefield.invalid {
     margin-left: 12px;
 }
 
+/* Label van een veld met de actie "delete" (de site gebruikt het niet meer): rood, ook naast een gecombineerd veld */
+td.c1.veld-delete,
+td.c1_g.veld-delete,
+.next_col > span.veld-delete {
+    color: #c00000;
+}
+
 /* Post caption inline (after small input fields) */
 .postcaption-inline {
     font-size: 11px;

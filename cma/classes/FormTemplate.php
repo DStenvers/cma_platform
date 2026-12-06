@@ -370,10 +370,9 @@ class FormTemplate
             'editorConfig' => [
                 'allowBR' => (bool) \App\Library\Settings::get('editor_allow_br'),
                 'customCSS' => (string) \App\Library\Settings::get('editor_css'),
-                // Exact match is DELIBERATE: two clients have "rino" in their
-                // name and only RINO Portal gets the literatuur plugin — do
-                // not loosen this to a contains-check.
-                'extraPlugins' => Application::get('appname', '') === 'RINO Portal' ? ',literatuur' : '',
+                // Only mijn•RINO gets the literatuur plugin; two clients have
+                // "rino" in their name, so SiteNaam compares the whole name, not a contains-check.
+                'extraPlugins' => SiteNaam::is('mijn•RINO') ? ',literatuur' : '',
             ],
             'onLoadJS' => $this->arrRep[\Q_ONLOADJS][0] ?? '',
         ];
@@ -545,7 +544,7 @@ class FormTemplate
             $html .= '    customCSS: ' . json_encode((string) \App\Library\Settings::get('editor_css')) . ',' . PHP_EOL;
             $html .= '    extraPlugins: ""' . PHP_EOL;
             $html .= '};' . PHP_EOL;
-            if (Application::get('appname', '') === 'RINO Portal') {
+            if (SiteNaam::is('mijn•RINO')) {
                 $html .= 'config.extraPlugins = ",literatuur";' . PHP_EOL;
             }
             $html .= 'if (typeof SetFKEditorConfig === "function") SetFKEditorConfig(config);' . PHP_EOL;
@@ -1679,6 +1678,7 @@ class FormTemplate
             $isBeheer = $this->toBool($this->arrRep[\Q_BEHEER][$i] ?? false);
             $postCaption = $this->arrRep[\Q_POSTCAPTION][$i] ?? '';
             $combineWithNext = $this->toBool($this->arrRep[\Q_KEEPWITHNEXT][$i] ?? false);
+            $action = (string) ($this->arrRep[\Q_FORM_ACTIE][$i] ?? '');
 
             // Skip beheer fields for non-beheer users
             if ($isBeheer && $this->accessLevel != SecurityHelper::ACCESS_FULL_BEHEER) {
@@ -1786,7 +1786,8 @@ class FormTemplate
             if ($pendingRow !== null) {
                 // Add this field inline with the held row (caption above the control)
                 $pendingRow['html'] .= '<div class="next_col" data-field-col="' . Server::htmlEncode($fieldName) . '">'
-                    . '<span>' . Server::htmlEncode($caption) . '</span>'
+                    . '<span' . (FormRenderer::isDeleteAction($action) ? ' class="veld-delete" title="' . FormRenderer::DELETE_TITLE . '"' : '') . '>'
+                    . Server::htmlEncode($caption) . '</span>'
                     . $controlHtml
                     . '</div>';
                 if (!$combineWithNext) {
@@ -1803,6 +1804,7 @@ class FormTemplate
                     'controlType' => $controlType,
                     'maxLength' => $config['maxLength'] ?? 0,
                     'dataType' => $config['dataType'] ?? '',
+                    'action' => $action,
                 ];
                 if ($combineWithNext) {
                     $pendingRow = ['name' => $fieldName, 'caption' => $caption, 'html' => $controlHtml, 'options' => $rowOptions];
