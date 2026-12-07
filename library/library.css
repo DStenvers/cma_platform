@@ -308,6 +308,24 @@ span.dateselect .cal_arrow:hover::before { color: #333 }
     transform: translate(-50%, -30%) rotate(-135deg);
 }
 
+/* Zoekveld in de keuzelijst: het vergrootglas uit de Linearicons-set in plaats van het onscherpe plaatje uit select2.png.
+   Terwijl er gezocht wordt (select2-active) blijft het draaiende wieltje staan. */
+.select2-search input:not(.select2-active) { background-image: none; }
+.select2-search::after {
+    content: "\e922";
+    font-family: 'Linearicons';
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 14px;
+    line-height: 1;
+    color: var(--text-muted, #888);
+    pointer-events: none;
+}
+.select2-drop.select2-drop-above .select2-search::after { top: calc(50% + 2px); }
+.select2-search:has(input.select2-active)::after { display: none; }
+
 .select2-drop { box-shadow: 0 4px 5px rgba(0, 0, 0, 0.25) }
 .select2-container-multi .select2-search-choice-close {right: 4px;left: auto;top: 3px; float: right; background-image:url() !important; text-decoration:none !important}
 .select2-container .select2-choice abbr::after,
