@@ -338,6 +338,24 @@ class FormTemplate
         return preg_replace('/\.asp(\?|$)/i', '.php$1', $url);
     }
 
+    /**
+     * Breedte van de labelkolom uit het langste bijschrift (regel na <br>, zonder opmaak): lengte * 6,5 + 10, tussen 110 en 360 px; 150 zonder bijschriften.
+     */
+    public static function autoLabelWidth(array $captions, array $types = []): int
+    {
+        $longest = 0;
+        foreach ($captions as $i => $caption) {
+            if ((int) ($types[$i] ?? 0) === FormRenderer::TYPE_GROUPSEPARATOR || (string) $caption === '') {
+                continue;
+            }
+            foreach (preg_split('/<br\s*\/?>/i', (string) $caption) as $line) {
+                $clean = trim(preg_replace('/&[^;]+;/', ' ', strip_tags($line)));
+                $longest = max($longest, mb_strlen($clean));
+            }
+        }
+        return $longest === 0 ? 150 : (int) round(max(110, min(360, $longest * 6.5 + 10)));
+    }
+
     private function buildFormConfig(string $jsonFormIdentifier, string $title): array
     {
         $jsonData = $this->arrRep['_json'] ?? [];
@@ -358,6 +376,8 @@ class FormTemplate
             'storeLastModified' => $this->formDef->hasStoreLastModified(),
             // Vaste labelbreedte per formulier (px); 0 = automatisch, zie calculateLabelWidth()
             'labelColumnWidth' => max(0, (int) ($jsonData['labelColumnWidth'] ?? 0)),
+            // Automatische breedte uit de bijschriften (de client kreeg geen veldenlijst en viel altijd terug op 150px)
+            'labelColumnWidthAuto' => self::autoLabelWidth($this->arrRep[\Q_CAPTION] ?? [], $this->arrRep[\Q_CONTROLTYPEID] ?? []),
             'previewUrl' => $this->arrRep[\Q_PREVIEWURL][0] ?? '',
             'afterPostUrl' => self::resolveAfterPostUrl((string)($this->arrRep[\Q_AFTERPOSTURL][0] ?? '')),
             'filterIdName' => $this->formDef->getFilterIdName(),

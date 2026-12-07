@@ -1821,6 +1821,10 @@ class CmaFormController {
         const fixed = parseInt(this.config.labelColumnWidth, 10);
         if (fixed > 0) return Math.max(60, Math.min(800, fixed));
 
+        // De server rekent de automatische breedte uit (er is hier geen veldenlijst)
+        const auto = parseInt(this.config.labelColumnWidthAuto, 10);
+        if (auto > 0) return auto;
+
         const fields = this.config.fields;
         if (!fields || !fields.length) return 150;
 
