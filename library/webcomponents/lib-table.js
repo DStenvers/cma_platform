@@ -1977,6 +1977,12 @@ class LibTable extends HTMLElement {
         const clicker = document.createElement('span');
         clicker.className = 'clicker';
         clicker.innerHTML = originalContent;
+        // Een kolomnaam uit de database (Naam_deelnemer) leest als gewone tekst: _ wordt een spatie. Alleen de zichtbare
+        // tekst, niet de opmaak; menu.caption (de sleutel van de bewaarde filterstand) blijft ongemoeid.
+        const kopTekst = document.createTreeWalker(clicker, NodeFilter.SHOW_TEXT);
+        for (let n = kopTekst.nextNode(); n; n = kopTekst.nextNode()) {
+            if (n.nodeValue.includes('_')) { n.nodeValue = n.nodeValue.replace(/_/g, ' '); }
+        }
         // Tooltip is set conditionally below - only when text is truncated
         wrapper.appendChild(clicker);
 
