@@ -43,7 +43,7 @@ if (!SecurityHelper::isAdmin()) {
 $llmSuggested = require __DIR__ . '/../data/llm_suggested_models.php';
 $recPick      = is_array($llmSuggested) && isset($llmSuggested[0]) ? $llmSuggested[0] : [];
 $recGGUF      = (string)($recPick['name']  ?? 'model.gguf');
-$recLabel     = (string)($recPick['label'] ?? 'het curated model');
+$recLabel     = (string)($recPick['label'] ?? 'het aanbevolen model');
 $recOllamaTag = (string)($recPick['ollama_tag'] ?? 'gemma3:4b');
 // Strip ".Q4_K_M" / similar quant suffix + ".gguf" to derive the bare
 // model id used as the .env LLM_MODEL value. Matches the way llama.cpp
@@ -101,20 +101,20 @@ $engines = [
         'setup' => [
             'windows' => [
                 ['title' => 'Installeer Ollama', 'body' => 'De installer maakt een Windows-service ("Ollama") die bij elke reboot automatisch start — geen handwerk om het draaiend te houden.', 'code' => 'winget install Ollama.Ollama'],
-                ['title' => 'Pull een model',    'body' => 'Eenmalig — Ollama beheert zijn eigen model-storage. Daarna start het instant.', 'code' => "ollama pull $recOllamaTag"],
-                ['title' => 'Verifieer auto-start', 'body' => 'services.msc → Ollama → Startup type moet "Automatic" zijn. Standaard zo door de installer ingesteld; controleer na een Windows-update.'],
+                ['title' => 'Haal een model op',  'body' => 'Eenmalig — Ollama beheert zijn eigen modelopslag. Daarna start het direct.', 'code' => "ollama pull $recOllamaTag"],
+                ['title' => 'Controleer het automatisch starten', 'body' => 'services.msc → Ollama → Opstarttype moet "Automatisch" zijn. Standaard zo door het installatieprogramma ingesteld; controleer na een Windows-update.'],
                 ['title' => 'Configureer .env',  'body' => 'Voeg toe aan .env.production op de site:', 'code' => "LLM_URL=http://localhost:11434/api/generate\nLLM_MODEL=$recOllamaTag"],
             ],
             'linux' => [
-                ['title' => 'Installeer Ollama', 'body' => 'Installer maakt een systemd-unit aan en enabled hem direct — auto-start na reboot is dus al geregeld.', 'code' => 'curl -fsSL https://ollama.com/install.sh | sh'],
-                ['title' => 'Pull een model',    'body' => 'Eenmalig.', 'code' => "ollama pull $recOllamaTag"],
-                ['title' => 'Verifieer auto-start', 'body' => 'systemctl status ollama moet "enabled" tonen.', 'code' => 'systemctl status ollama'],
+                ['title' => 'Installeer Ollama', 'body' => 'Het installatieprogramma maakt een systemd-unit aan en zet hem direct aan — automatisch starten na een herstart is dus al geregeld.', 'code' => 'curl -fsSL https://ollama.com/install.sh | sh'],
+                ['title' => 'Haal een model op',  'body' => 'Eenmalig.', 'code' => "ollama pull $recOllamaTag"],
+                ['title' => 'Controleer het automatisch starten', 'body' => 'systemctl status ollama moet "enabled" tonen.', 'code' => 'systemctl status ollama'],
                 ['title' => 'Configureer .env',  'body' => 'Voeg toe aan .env.production:', 'code' => "LLM_URL=http://localhost:11434/api/generate\nLLM_MODEL=$recOllamaTag"],
             ],
             'darwin' => [
-                ['title' => 'Installeer Ollama', 'body' => 'Via brew of de installer van de site.', 'code' => 'brew install ollama'],
-                ['title' => 'Auto-start aanzetten', 'body' => 'Zonder dit moet je ollama na elke login zelf opstarten.', 'code' => 'brew services start ollama'],
-                ['title' => 'Pull een model',    'body' => '', 'code' => "ollama pull $recOllamaTag"],
+                ['title' => 'Installeer Ollama', 'body' => 'Via brew of het installatieprogramma van de site.', 'code' => 'brew install ollama'],
+                ['title' => 'Automatisch starten aanzetten', 'body' => 'Zonder dit moet je Ollama na elke aanmelding zelf opstarten.', 'code' => 'brew services start ollama'],
+                ['title' => 'Haal een model op',  'body' => '', 'code' => "ollama pull $recOllamaTag"],
                 ['title' => 'Configureer .env',  'body' => 'Voeg toe aan .env.production:', 'code' => "LLM_URL=http://localhost:11434/api/generate\nLLM_MODEL=$recOllamaTag"],
             ],
         ],
@@ -135,24 +135,24 @@ $engines = [
         },
         'setup' => [
             'windows' => [
-                ['title' => 'Installeer LM Studio', 'body' => 'Download de Windows-installer van https://lmstudio.ai/. GUI-tool — geen aparte CLI nodig.'],
-                ['title' => 'Download een model',   'body' => 'In de app: tab "Discover" → zoek bv. "gemma 4 E4B-it gguf" → druk Download. Modellen landen in %USERPROFILE%\\.lmstudio\\models.'],
-                ['title' => 'Start de Local Server', 'body' => 'Tab "Local Server" → kies het gedownloade model → "Start Server" (poort 1234). Vink "Start server when LM Studio starts" aan zodat hij na een herstart van de app meteen draait.'],
-                ['title' => 'Auto-start na Windows-reboot', 'body' => 'Settings → "Run LM Studio at Windows login" aanvinken. Zonder dit start LM Studio NIET na een server-reboot en is je LLM-API offline.'],
-                ['title' => 'Configureer .env', 'body' => 'Het LLM_MODEL is de id zoals je hem in LM Studio ziet. Voorbeeld:', 'code' => "LLM_URL=http://localhost:1234/v1\nLLM_MODEL=$recLlmModel"],
+                ['title' => 'Installeer LM Studio', 'body' => 'Download het Windows-installatieprogramma van https://lmstudio.ai/. Een programma met een venster — geen aparte opdrachtregel nodig.'],
+                ['title' => 'Download een model',   'body' => 'In de app: tabblad "Discover" → zoek bijvoorbeeld "gemma 4 E4B-it gguf" → klik op Download. De modellen komen in %USERPROFILE%\\.lmstudio\\models.'],
+                ['title' => 'Start de lokale server', 'body' => 'Tabblad "Local Server" → kies het gedownloade model → "Start Server" (poort 1234). Vink "Start server when LM Studio starts" aan, zodat hij na een herstart van de app meteen draait.'],
+                ['title' => 'Automatisch starten na een Windows-herstart', 'body' => 'Settings → "Run LM Studio at Windows login" aanvinken. Zonder dit start LM Studio niet na een herstart van de server en is de LLM-koppeling offline.'],
+                ['title' => 'Configureer .env', 'body' => 'LLM_MODEL is de id zoals die in LM Studio staat. Voorbeeld:', 'code' => "LLM_URL=http://localhost:1234/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'linux' => [
-                ['title' => 'Installeer LM Studio', 'body' => 'Download AppImage van https://lmstudio.ai/, maak executable.'],
-                ['title' => 'Download een model',   'body' => 'In-app via Discover, of CLI:', 'code' => "lms get $recLmsRepo"],
-                ['title' => 'Start de server',      'body' => 'Eénmalig handmatig om te testen:', 'code' => 'lms server start --port 1234'],
-                ['title' => 'Auto-start als user-service', 'body' => 'Maak ~/.config/systemd/user/lmstudio.service met:', 'code' => "[Unit]\nDescription=LM Studio API\n[Service]\nExecStart=/pad/naar/lms server start --port 1234\nRestart=always\n[Install]\nWantedBy=default.target"],
-                ['title' => 'Enable + start', 'body' => '', 'code' => "systemctl --user enable --now lmstudio\nloginctl enable-linger \$USER  # ook draaien zonder ingelogde sessie"],
+                ['title' => 'Installeer LM Studio', 'body' => 'Download het AppImage-bestand van https://lmstudio.ai/ en maak het uitvoerbaar.'],
+                ['title' => 'Download een model',   'body' => 'In de app via Discover, of met de opdrachtregel:', 'code' => "lms get $recLmsRepo"],
+                ['title' => 'Start de server',      'body' => 'Eenmalig handmatig, om te testen:', 'code' => 'lms server start --port 1234'],
+                ['title' => 'Automatisch starten als gebruikersservice', 'body' => 'Maak ~/.config/systemd/user/lmstudio.service aan met:', 'code' => "[Unit]\nDescription=LM Studio API\n[Service]\nExecStart=/pad/naar/lms server start --port 1234\nRestart=always\n[Install]\nWantedBy=default.target"],
+                ['title' => 'Zet aan en start', 'body' => '', 'code' => "systemctl --user enable --now lmstudio\nloginctl enable-linger \$USER  # ook draaien zonder ingelogde sessie"],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:1234/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'darwin' => [
                 ['title' => 'Installeer LM Studio', 'body' => '', 'code' => 'brew install --cask lm-studio'],
-                ['title' => 'Download een model + start server', 'body' => 'In de app: Discover → Download → Local Server → Start.'],
-                ['title' => 'Auto-start na login', 'body' => 'System Settings → General → Login Items → LM Studio toevoegen. (En in LM Studio: "Start server when LM Studio starts".)'],
+                ['title' => 'Download een model en start de server', 'body' => 'In de app: Discover → Download → Local Server → Start.'],
+                ['title' => 'Automatisch starten na aanmelden', 'body' => 'Systeeminstellingen → Algemeen → Inloggen → LM Studio toevoegen. (En in LM Studio: "Start server when LM Studio starts".)'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:1234/v1\nLLM_MODEL=$recLlmModel"],
             ],
         ],
@@ -171,27 +171,27 @@ $engines = [
         },
         'setup' => [
             'windows' => [
-                ['title' => 'Download eerst een GGUF-model', 'body' => 'llama.cpp draait niet zonder model. Pak een curated GGUF van bartowski op Hugging Face (zie de aanbevolen-modellen-lijst in de Ollama-kaart hierboven voor de actuele picks), of plak een eigen Hugging Face URL. Default storage: C:\\llama\\models.'],
-                ['title' => 'Pak llama-server binary',  'body' => 'Download een release uit https://github.com/ggerganov/llama.cpp/releases (bv. llama-bXXXX-bin-win-cpu-x64.zip voor CPU-only, of -cuda-… als je een NVIDIA GPU hebt) en pak het zip uit naar C:\\llama\\. llama-server.exe + de DLLs landen direct in die map, niet in een bin/-submap.'],
-                ['title' => 'Test handmatig', 'body' => 'Verifieer eerst dat het werkt:', 'code' => "C:\\llama\\llama-server.exe -m C:\\llama\\models\\$recGGUF --port 8080"],
-                ['title' => 'Auto-start via Task Scheduler', 'body' => 'Geen extra install nodig, en <code>schtasks</code> zit in elke Windows-versie — anders dan de PowerShell-cmdlets <code>New-ScheduledTask*</code>, die pas vanaf Server 2012 bestaan en op oudere servers afketsen op <code>Register-ScheduledTask : The parameter is incorrect</code>. Run als SYSTEM, zodat het draait zonder ingelogde gebruiker. Command prompt of PowerShell as Admin:', 'code' => "schtasks /Create /TN \"LlamaServer\" /SC ONSTART /RU \"SYSTEM\" /RL HIGHEST /F /TR \"C:\\llama\\llama-server.exe -m C:\\llama\\models\\$recGGUF --port 8080 --host 0.0.0.0\"\nschtasks /Run /TN \"LlamaServer\""],
-                ['title' => 'Herstart na een crash (optioneel)', 'body' => 'Dit is het enige dat <code>schtasks /Create</code> niet met een vlag kan. Zet het er handmatig bij: <span class="cma-tool__strong">Task Scheduler → LlamaServer → Eigenschappen → tabblad Instellingen → "Taak opnieuw starten elke: 1 minuut, tot 5 keer"</span>. Wie het scriptbaar wil: exporteer de taak naar XML, zet <code>&lt;RestartOnFailure&gt;</code> erin en importeer terug — dat werkt ook op oudere servers.', 'code' => "schtasks /Query  /TN \"LlamaServer\" /XML > llamaserver.xml\nschtasks /Create /TN \"LlamaServer\" /XML llamaserver.xml /RU \"SYSTEM\" /F"],
-                ['title' => 'Status / stop / verwijderen', 'body' => 'Het verschijnt niet in services.msc — gebruik de Task Scheduler GUI of:', 'code' => "schtasks /Query  /TN \"LlamaServer\" /V /FO LIST\nschtasks /End    /TN \"LlamaServer\"\nschtasks /Delete /TN \"LlamaServer\" /F"],
+                ['title' => 'Download eerst een GGUF-model', 'body' => 'llama.cpp draait niet zonder model. Kies een geselecteerd GGUF-model van bartowski op Hugging Face (zie de lijst met aanbevolen modellen in de Ollama-kaart hierboven voor de actuele keuzes), of gebruik een eigen Hugging Face-adres. Standaard opslag: C:\\llama\\models.'],
+                ['title' => 'Download llama-server', 'body' => 'Download een release van https://github.com/ggerganov/llama.cpp/releases (bijvoorbeeld llama-bXXXX-bin-win-cpu-x64.zip voor alleen de processor, of -cuda-… bij een NVIDIA-videokaart) en pak het zipbestand uit naar C:\\llama\\. llama-server.exe en de DLL\'s komen direct in die map, niet in een bin/-submap.'],
+                ['title' => 'Test handmatig', 'body' => 'Controleer eerst of het werkt:', 'code' => "C:\\llama\\llama-server.exe -m C:\\llama\\models\\$recGGUF --port 8080"],
+                ['title' => 'Automatisch starten via de Taakplanner', 'body' => 'Geen extra installatie nodig, en <code>schtasks</code> zit in elke Windows-versie — anders dan de PowerShell-cmdlets <code>New-ScheduledTask*</code>, die pas vanaf Server 2012 bestaan en op oudere servers afketsen op <code>Register-ScheduledTask : The parameter is incorrect</code>. Draai het als SYSTEM, zodat het ook werkt zonder ingelogde gebruiker. Opdrachtprompt of PowerShell als beheerder:', 'code' => "schtasks /Create /TN \"LlamaServer\" /SC ONSTART /RU \"SYSTEM\" /RL HIGHEST /F /TR \"C:\\llama\\llama-server.exe -m C:\\llama\\models\\$recGGUF --port 8080 --host 0.0.0.0\"\nschtasks /Run /TN \"LlamaServer\""],
+                ['title' => 'Herstarten na een storing (optioneel)', 'body' => 'Dit is het enige dat <code>schtasks /Create</code> niet met een vlag kan. Zet het er handmatig bij: <span class="cma-tool__strong">Taakplanner → LlamaServer → Eigenschappen → tabblad Instellingen → "Taak opnieuw starten elke: 1 minuut, tot 5 keer"</span>. Wie het scriptbaar wil: exporteer de taak naar XML, zet <code>&lt;RestartOnFailure&gt;</code> erin en importeer terug — dat werkt ook op oudere servers.', 'code' => "schtasks /Query  /TN \"LlamaServer\" /XML > llamaserver.xml\nschtasks /Create /TN \"LlamaServer\" /XML llamaserver.xml /RU \"SYSTEM\" /F"],
+                ['title' => 'Status / stoppen / verwijderen', 'body' => 'Het verschijnt niet in services.msc — gebruik de Taakplanner (Task Scheduler) of:', 'code' => "schtasks /Query  /TN \"LlamaServer\" /V /FO LIST\nschtasks /End    /TN \"LlamaServer\"\nschtasks /Delete /TN \"LlamaServer\" /F"],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:8080/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'linux' => [
-                ['title' => 'Download een GGUF-model', 'body' => 'Curl direct uit Hugging Face (zie de Ollama-kaart hierboven voor aanbevolen modellen). Default storage: ~/llama-models.'],
-                ['title' => 'Bouw of pak llama.cpp', 'body' => '', 'code' => "git clone https://github.com/ggerganov/llama.cpp\ncd llama.cpp && make -j"],
+                ['title' => 'Download een GGUF-model', 'body' => 'Haal het met curl rechtstreeks van Hugging Face (zie de Ollama-kaart hierboven voor aanbevolen modellen). Standaard opslag: ~/llama-models.'],
+                ['title' => 'Bouw llama.cpp of download het', 'body' => '', 'code' => "git clone https://github.com/ggerganov/llama.cpp\ncd llama.cpp && make -j"],
                 ['title' => 'Test handmatig', 'body' => '', 'code' => "./llama-server -m ~/llama-models/$recGGUF --port 8080"],
-                ['title' => 'Systemd-unit voor auto-start', 'body' => 'Schrijf /etc/systemd/system/llama-server.service:', 'code' => "[Unit]\nDescription=llama.cpp OpenAI-compat server\nAfter=network.target\n[Service]\nExecStart=/opt/llama.cpp/llama-server -m /opt/models/$recGGUF --port 8080\nRestart=always\nUser=llama\n[Install]\nWantedBy=multi-user.target"],
-                ['title' => 'Enable + start', 'body' => '', 'code' => 'sudo systemctl enable --now llama-server'],
+                ['title' => 'Systemd-unit voor automatisch starten', 'body' => 'Maak /etc/systemd/system/llama-server.service aan:', 'code' => "[Unit]\nDescription=llama.cpp OpenAI-compat server\nAfter=network.target\n[Service]\nExecStart=/opt/llama.cpp/llama-server -m /opt/models/$recGGUF --port 8080\nRestart=always\nUser=llama\n[Install]\nWantedBy=multi-user.target"],
+                ['title' => 'Zet aan en start', 'body' => '', 'code' => 'sudo systemctl enable --now llama-server'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:8080/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'darwin' => [
-                ['title' => 'Download een GGUF-model', 'body' => 'Pak een curated GGUF van Hugging Face (zie de Ollama-kaart hierboven), of via brew/curl.'],
+                ['title' => 'Download een GGUF-model', 'body' => 'Kies een geselecteerd GGUF-model van Hugging Face (zie de Ollama-kaart hierboven), of haal het met brew of curl.'],
                 ['title' => 'Installeer llama.cpp', 'body' => '', 'code' => 'brew install llama.cpp'],
                 ['title' => 'Test handmatig', 'body' => '', 'code' => "llama-server -m ~/llama-models/$recGGUF --port 8080"],
-                ['title' => 'Auto-start via brew services', 'body' => 'llama.cpp heeft geen native service-recept; wrap met een launchd plist of run via brew-services-template.'],
+                ['title' => 'Automatisch starten', 'body' => 'llama.cpp heeft geen eigen servicebeschrijving voor brew; start het via een launchd-plist.'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:8080/v1\nLLM_MODEL=$recLlmModel"],
             ],
         ],
@@ -217,26 +217,26 @@ $engines = [
         },
         'setup' => [
             'windows' => [
-                ['title' => 'Download een GGUF-model (optioneel — kan ook in-webui)', 'body' => 'Via Hugging Face direct, of in webui later via tab Model.'],
-                ['title' => 'Clone + initial setup', 'body' => 'start_windows.bat draait éénmalig de installer (Python venv, deps).', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\nstart_windows.bat"],
-                ['title' => 'Enable API mode', 'body' => 'Bewerk CMD_FLAGS.txt — voeg toe:', 'code' => '--api --api-port 5000 --listen'],
-                ['title' => 'Auto-start via Task Scheduler', 'body' => 'Built-in Windows, geen extra install. <code>schtasks</code> werkt op elke versie; de <code>New-ScheduledTask*</code>-cmdlets bestaan pas vanaf Server 2012. Command prompt of PowerShell as Admin:', 'code' => "schtasks /Create /TN \"TextGenWebui\" /SC ONSTART /RU \"SYSTEM\" /RL HIGHEST /F /TR \"C:\\pad\\text-generation-webui\\start_windows.bat\"\nschtasks /Run /TN \"TextGenWebui\""],
+                ['title' => 'Download een GGUF-model (optioneel — kan ook in de webinterface)', 'body' => 'Rechtstreeks via Hugging Face, of later in de webinterface via het tabblad Model.'],
+                ['title' => 'Kopieer de code en voer de eerste installatie uit', 'body' => 'start_windows.bat voert eenmalig de installatie uit (Python-omgeving en afhankelijkheden).', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\nstart_windows.bat"],
+                ['title' => 'Zet de API aan', 'body' => 'Bewerk CMD_FLAGS.txt en voeg toe:', 'code' => '--api --api-port 5000 --listen'],
+                ['title' => 'Automatisch starten via de Taakplanner', 'body' => 'Zit in Windows, geen extra installatie nodig. <code>schtasks</code> werkt op elke versie; de <code>New-ScheduledTask*</code>-cmdlets bestaan pas vanaf Server 2012. Opdrachtprompt of PowerShell als beheerder:', 'code' => "schtasks /Create /TN \"TextGenWebui\" /SC ONSTART /RU \"SYSTEM\" /RL HIGHEST /F /TR \"C:\\pad\\text-generation-webui\\start_windows.bat\"\nschtasks /Run /TN \"TextGenWebui\""],
                 ['title' => 'Status / verwijderen', 'body' => '', 'code' => "schtasks /Query  /TN \"TextGenWebui\" /V /FO LIST\nschtasks /Delete /TN \"TextGenWebui\" /F"],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:5000/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'linux' => [
-                ['title' => 'Download een GGUF-model', 'body' => 'Via Hugging Face direct, of in webui.'],
-                ['title' => 'Clone + initial setup', 'body' => '', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\n./start_linux.sh"],
-                ['title' => 'Enable API mode', 'body' => 'Bewerk CMD_FLAGS.txt:', 'code' => '--api --api-port 5000 --listen'],
-                ['title' => 'Systemd-unit', 'body' => 'Schrijf /etc/systemd/system/textgen-webui.service:', 'code' => "[Unit]\nDescription=text-generation-webui API\nAfter=network.target\n[Service]\nWorkingDirectory=/opt/text-generation-webui\nExecStart=/opt/text-generation-webui/start_linux.sh\nRestart=always\nUser=textgen\n[Install]\nWantedBy=multi-user.target"],
-                ['title' => 'Enable + start', 'body' => '', 'code' => 'sudo systemctl enable --now textgen-webui'],
+                ['title' => 'Download een GGUF-model', 'body' => 'Rechtstreeks via Hugging Face, of in de webinterface.'],
+                ['title' => 'Kopieer de code en voer de eerste installatie uit', 'body' => '', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\n./start_linux.sh"],
+                ['title' => 'Zet de API aan', 'body' => 'Bewerk CMD_FLAGS.txt:', 'code' => '--api --api-port 5000 --listen'],
+                ['title' => 'Systemd-unit', 'body' => 'Maak /etc/systemd/system/textgen-webui.service aan:', 'code' => "[Unit]\nDescription=text-generation-webui API\nAfter=network.target\n[Service]\nWorkingDirectory=/opt/text-generation-webui\nExecStart=/opt/text-generation-webui/start_linux.sh\nRestart=always\nUser=textgen\n[Install]\nWantedBy=multi-user.target"],
+                ['title' => 'Zet aan en start', 'body' => '', 'code' => 'sudo systemctl enable --now textgen-webui'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:5000/v1\nLLM_MODEL=$recLlmModel"],
             ],
             'darwin' => [
-                ['title' => 'Download een GGUF-model', 'body' => 'Via Hugging Face direct, of in webui.'],
-                ['title' => 'Clone + initial setup', 'body' => '', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\n./start_macos.sh"],
-                ['title' => 'Enable API mode', 'body' => 'Bewerk CMD_FLAGS.txt:', 'code' => '--api --api-port 5000 --listen'],
-                ['title' => 'Auto-start na login via launchd', 'body' => 'Schrijf ~/Library/LaunchAgents/com.oobabooga.textgen.plist met ProgramArguments wijzend naar start_macos.sh + RunAtLoad=true.'],
+                ['title' => 'Download een GGUF-model', 'body' => 'Rechtstreeks via Hugging Face, of in de webinterface.'],
+                ['title' => 'Kopieer de code en voer de eerste installatie uit', 'body' => '', 'code' => "git clone https://github.com/oobabooga/text-generation-webui\ncd text-generation-webui\n./start_macos.sh"],
+                ['title' => 'Zet de API aan', 'body' => 'Bewerk CMD_FLAGS.txt:', 'code' => '--api --api-port 5000 --listen'],
+                ['title' => 'Automatisch starten na aanmelden via launchd', 'body' => 'Maak ~/Library/LaunchAgents/com.oobabooga.textgen.plist aan met ProgramArguments die naar start_macos.sh wijst en RunAtLoad=true.'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_URL=http://localhost:5000/v1\nLLM_MODEL=$recLlmModel"],
             ],
         ],
@@ -273,20 +273,20 @@ $engines = [
         },
         'setup' => [
             'windows' => [
-                ['title' => 'Maak een Anthropic-account + API-key', 'body' => 'https://console.anthropic.com → Account → API Keys → Create Key. Kopieer eenmalig (Anthropic toont hem daarna niet meer).'],
-                ['title' => 'Topup credits', 'body' => 'Anthropic Console → Plans &amp; Billing → kies "Build" (pay-as-you-go) en zet €5-10 op. Recipe-parse-call kost ~€0,001-0,005.'],
-                ['title' => 'Configureer .env', 'body' => 'Zet in .env.production. LLM_KEY wordt automatisch ook als OCR-vision-key gebruikt mits OCR_VISION_PROVIDER ongezet of "anthropic" is.', 'code' => "LLM_KEY=sk-ant-api03-XXXXXXXXXXXX\nLLM_FALLBACK_MODEL=claude-haiku-4-5"],
-                ['title' => 'Geen Ollama? Forceer Anthropic als primair', 'body' => 'Standaard is Ollama de primary en Anthropic de fallback. Wil je vanaf nul Anthropic gebruiken, zet:', 'code' => "LLM_PROVIDER=anthropic"],
+                ['title' => 'Maak een Anthropic-account + API-key', 'body' => 'https://console.anthropic.com → Account → API Keys → Create Key. Kopieer de sleutel direct: Anthropic toont hem daarna niet meer.'],
+                ['title' => 'Tegoed opwaarderen', 'body' => 'Anthropic Console → Plans &amp; Billing → kies "Build" (betalen per gebruik) en zet €5-10 op. Een aanroep kost ongeveer €0,001-0,005.'],
+                ['title' => 'Configureer .env', 'body' => 'Zet in .env.production. LLM_KEY wordt automatisch ook als sleutel voor het herkennen van afbeeldingen (OCR) gebruikt, mits OCR_VISION_PROVIDER leeg of "anthropic" is.', 'code' => "LLM_KEY=sk-ant-api03-XXXXXXXXXXXX\nLLM_FALLBACK_MODEL=claude-haiku-4-5"],
+                ['title' => 'Geen Ollama? Gebruik Anthropic als eerste keuze', 'body' => 'Standaard is Ollama de eerste keuze en Anthropic de terugval. Wil je alleen Anthropic gebruiken, zet dan:', 'code' => "LLM_PROVIDER=anthropic"],
             ],
             'linux' => [
                 ['title' => 'Maak een Anthropic-account + API-key', 'body' => 'https://console.anthropic.com → API Keys → Create Key.'],
-                ['title' => 'Topup credits', 'body' => 'Console → Plans &amp; Billing → "Build" plan, ~€5-10 startbudget.'],
+                ['title' => 'Tegoed opwaarderen', 'body' => 'Console → Plans &amp; Billing → abonnement "Build", ongeveer €5-10 startbudget.'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_KEY=sk-ant-api03-XXXXXXXXXXXX\nLLM_FALLBACK_MODEL=claude-haiku-4-5"],
-                ['title' => 'Forceer als primair (optioneel)', 'body' => '', 'code' => "LLM_PROVIDER=anthropic"],
+                ['title' => 'Als eerste keuze instellen (optioneel)', 'body' => '', 'code' => "LLM_PROVIDER=anthropic"],
             ],
             'darwin' => [
                 ['title' => 'Maak een Anthropic-account + API-key', 'body' => 'https://console.anthropic.com → API Keys → Create Key.'],
-                ['title' => 'Topup credits', 'body' => 'Console → Plans &amp; Billing.'],
+                ['title' => 'Tegoed opwaarderen', 'body' => 'Console → Plans &amp; Billing.'],
                 ['title' => 'Configureer .env', 'body' => '', 'code' => "LLM_KEY=sk-ant-api03-XXXXXXXXXXXX\nLLM_FALLBACK_MODEL=claude-haiku-4-5"],
             ],
         ],
@@ -319,9 +319,9 @@ function llm_probe(string $url, float $timeout = 0.8, array $headers = []): arra
     $r = llm_probe_once($url, $timeout, $headers, true);
 
     $isCaError = $r['body'] === null && (
-        stripos((string)$r['error'], 'unable to get local issuer certificate') !== false
-        || stripos((string)$r['error'], 'CAfile') !== false
-        || stripos((string)$r['error'], 'self-signed') !== false
+        stripos((string)($r['curl_ruw'] ?? $r['error']), 'unable to get local issuer certificate') !== false
+        || stripos((string)($r['curl_ruw'] ?? $r['error']), 'CAfile') !== false
+        || stripos((string)($r['curl_ruw'] ?? $r['error']), 'self-signed') !== false
     );
     if ($isCaError) {
         error_log('[tools_llm] TLS CA store missing — retrying without peer verification. '
@@ -353,15 +353,49 @@ function llm_probe(string $url, float $timeout = 0.8, array $headers = []): arra
 }
 
 /**
+ * De melding van cURL in het Nederlands (cURL geeft Engelse tekst). Onbekende meldingen blijven zoals ze zijn.
+ */
+function llm_curl_melding(string $sMelding, int $nCode = 0): string
+{
+    $kaart = [
+        7  => 'Geen verbinding mogelijk (de server luistert niet op dit adres of de verbinding is geweigerd)',
+        6  => 'De hostnaam is niet te vinden',
+        28 => 'De server antwoordde niet binnen de tijdslimiet',
+        35 => 'De beveiligde verbinding (SSL) kon niet worden opgebouwd',
+        52 => 'De server gaf een leeg antwoord',
+        56 => 'De verbinding is onderbroken tijdens het ontvangen',
+        60 => 'Het beveiligingscertificaat van de server is niet te controleren',
+        77 => 'Het bestand met vertrouwde certificaten is niet te lezen',
+    ];
+    if ($nCode > 0 && isset($kaart[$nCode])) {
+        return $kaart[$nCode] . ($sMelding !== '' ? ' (' . $sMelding . ')' : '');
+    }
+    $delen = [
+        '/Connection refused/i' => 'Verbinding geweigerd',
+        '/Could not resolve host/i' => 'De hostnaam is niet te vinden',
+        '/timed out|Operation timeout/i' => 'De server antwoordde niet binnen de tijdslimiet',
+        '/Failed to connect/i' => 'Geen verbinding mogelijk',
+        '/SSL certificate/i' => 'Probleem met het beveiligingscertificaat',
+        '/Empty reply from server/i' => 'De server gaf een leeg antwoord',
+    ];
+    foreach ($delen as $patroon => $nl) {
+        if (preg_match($patroon, $sMelding)) {
+            return $nl . ' (' . $sMelding . ')';
+        }
+    }
+    return $sMelding;
+}
+
+/**
  * Single curl attempt for llm_probe.
  *
- * @return array{body:?string, status:int, error:string}
+ * @return array{body:?string, status:int, error:string, errno?:int, curl_ruw?:string}
  */
 function llm_probe_once(string $url, float $timeout, array $headers, bool $verifyPeer): array
 {
     $ch = curl_init($url);
     if ($ch === false) {
-        return ['body' => null, 'status' => 0, 'error' => 'curl_init failed'];
+        return ['body' => null, 'status' => 0, 'error' => 'cURL kon niet worden gestart'];
     }
     $opts = [
         CURLOPT_RETURNTRANSFER => true,
@@ -379,9 +413,10 @@ function llm_probe_once(string $url, float $timeout, array $headers, bool $verif
     $body   = curl_exec($ch);
     $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err    = (string)curl_error($ch);
+    $errno  = curl_errno($ch);
     // PHP 8.0+ auto-closes; curl_close deprecated in 8.5.
     if ($body === false) {
-        return ['body' => null, 'status' => $status, 'error' => $err];
+        return ['body' => null, 'status' => $status, 'error' => llm_curl_melding($err, $errno), 'errno' => $errno, 'curl_ruw' => $err];
     }
     return ['body' => (string)$body, 'status' => $status, 'error' => ''];
 }
@@ -491,7 +526,7 @@ function llm_chat_post(string $url, array $payload, array $headers, int $timeout
         if ($errno === 60 || $errno === 77) {
             continue;
         }
-        return ['ok' => $body !== false && $errno === 0, 'status' => $status, 'body' => (string) $body, 'error' => $error];
+        return ['ok' => $body !== false && $errno === 0, 'status' => $status, 'body' => (string) $body, 'error' => llm_curl_melding((string) $error, (int) $errno)];
     }
     return ['ok' => false, 'status' => 0, 'body' => '', 'error' => 'Certificaatfout'];
 }
@@ -509,7 +544,7 @@ function llm_chat_handle(array $in, array $engines, string $configuredUrl): arra
     $fout = static fn(string $m): array => ['ok' => false, 'reply' => '', 'error' => $m, 'ms' => 0, 'tokens' => null, 'model' => ''];
     $key = (string) ($in['engine'] ?? '');
     if (!isset($engines[$key])) {
-        return $fout('Onbekende engine.');
+        return $fout('Onbekende LLM-server.');
     }
     $eng = $engines[$key];
     $messages = [];
@@ -825,7 +860,7 @@ if ($action === 'scan') {
     $results = $inUse + $workingLocal + $workingFallback + $notWorking;
 
     if (!$anyOk) {
-        echo '<div class="summary"><lib-message type="warning">Geen lokale LLM-engine bereikbaar op de standaard poorten. Zie de installatiesuggesties hieronder.</lib-message></div>';
+        echo '<div class="summary"><lib-message type="warning">Geen lokale LLM-server bereikbaar op de standaard poorten. Zie de installatiesuggesties hieronder.</lib-message></div>';
     }
 
     // --- Cards ---
@@ -873,7 +908,7 @@ if ($action === 'scan') {
             echo '<div class="url" style="margin-top:2px">API-key: ' . htmlspecialchars((string)$r['extras']['key_masked']) . '</div>';
         }
         if (!empty($r['extras']['fallback_model'])) {
-            echo '<div class="url" style="margin-top:2px">Fallback-model: <span class="cma-tool__strong">' . htmlspecialchars((string)$r['extras']['fallback_model']) . '</span></div>';
+            echo '<div class="url" style="margin-top:2px">Terugvalmodel: <span class="cma-tool__strong">' . htmlspecialchars((string)$r['extras']['fallback_model']) . '</span></div>';
         }
 
         // Ollama card: surface the curated model list inline so the cook
@@ -889,7 +924,7 @@ if ($action === 'scan') {
                 echo '<lib-message type="warning" compact style="margin-top:8px">Antwoord ontvangen, maar geen modellen-lijst herkend.</lib-message>';
             } else {
                 if (count($models) === 0) {
-                    echo '<lib-message type="info" compact style="margin-top:8px">Engine draait, maar er zijn nog geen modellen geladen.</lib-message>';
+                    echo '<lib-message type="info" compact style="margin-top:8px">De server draait, maar er zijn nog geen modellen geladen.</lib-message>';
                 } else {
                     // Hide Detail / Schijf columns when no row carries
                     // either value. llama.cpp's /v1/models endpoint
@@ -948,7 +983,7 @@ if ($action === 'scan') {
             // noise.
             if ($isInUse) {
                 $err = $r['probe']['error'] ?: 'geen verbinding';
-                echo '<div class="err" style="margin-top:8px">Probe-fout: ' . htmlspecialchars($err) . '</div>';
+                echo '<div class="err" style="margin-top:8px">Controlefout: ' . htmlspecialchars($err) . '</div>';
             }
             // Installatie-tips altijd in een collapsible. Default
             // ingeklapt zodat de probe-status van de engine voorop

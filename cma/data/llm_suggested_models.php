@@ -29,7 +29,7 @@ return [
     [
         'name'       => 'google_gemma-4-E4B-it-Q4_K_M.gguf',
         'label'      => 'Gemma 4 E4B-it (Q4_K_M)',
-        'note'       => '~5.4 GB · Google · 35+ languages incl. Dutch · 128K context · function-calling native',
+        'note'       => '~5,4 GB · Google · meer dan 35 talen, waaronder Nederlands · 128K context · ingebouwde functie-aanroepen',
         'url'        => 'https://huggingface.co/bartowski/google_gemma-4-E4B-it-GGUF/resolve/main/google_gemma-4-E4B-it-Q4_K_M.gguf?download=true',
         'sizeApprox' => 5_660_000_000,
         'ollama_tag' => 'gemma3:4b',
@@ -37,7 +37,7 @@ return [
     [
         'name'       => 'Qwen3-8B-Q4_K_M.gguf',
         'label'      => 'Qwen 3-8B Instruct (Q4_K_M)',
-        'note'       => '~5 GB · Alibaba · strong multilingual · JSON-disciplined',
+        'note'       => '~5 GB · Alibaba · sterk meertalig · houdt zich goed aan JSON-opmaak',
         'url'        => 'https://huggingface.co/bartowski/Qwen_Qwen3-8B-GGUF/resolve/main/Qwen_Qwen3-8B-Q4_K_M.gguf?download=true',
         'sizeApprox' => 5_000_000_000,
         'ollama_tag' => 'qwen3:8b',
@@ -45,15 +45,15 @@ return [
     [
         'name'       => 'Qwen3-4B-Q4_K_M.gguf',
         'label'      => 'Qwen 3-4B Instruct (Q4_K_M)',
-        'note'       => '~2.5 GB · smaller, ~2× throughput on CPU · good enough for clean recipe text',
+        'note'       => '~2,5 GB · kleiner, ongeveer 2× sneller op de processor · goed genoeg voor schone tekst',
         'url'        => 'https://huggingface.co/bartowski/Qwen_Qwen3-4B-GGUF/resolve/main/Qwen_Qwen3-4B-Q4_K_M.gguf?download=true',
         'sizeApprox' => 2_500_000_000,
         'ollama_tag' => 'qwen3:4b',
     ],
     [
         'name'       => 'Qwen2.5-7B-Instruct-Q4_K_M.gguf',
-        'label'      => 'Qwen 2.5-7B Instruct (Q4_K_M)  [legacy fallback]',
-        'note'       => '~4.7 GB · battle-tested late-2024 release · safe choice on older Windows',
+        'label'      => 'Qwen 2.5-7B Instruct (Q4_K_M)  [oudere terugvaloptie]',
+        'note'       => '~4,7 GB · beproefde uitgave van eind 2024 · veilige keuze op oudere Windows-systemen',
         'url'        => 'https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf?download=true',
         'sizeApprox' => 4_700_000_000,
         'ollama_tag' => 'qwen2.5:7b',
