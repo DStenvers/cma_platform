@@ -335,6 +335,7 @@ if ($isAjax && $intDatabase !== '') {
                     $output .= dbsummary_indexlijst($tabelIndexen, \Cma\Services\IndexAdvisor::dubbeleIndexen($tabelIndexen ?? [], $relatieIndexen));
                 }
                 if (!$isQuery) {
+                    $output .= dbsummary_relatiediagram($alleRelaties, $tableName);
                     $output .= dbsummary_relatielijst($alleRelaties, $tableName);
                 }
                 $output .= '</div>';
@@ -382,6 +383,14 @@ if (!$bJSON) {
         . '.db-kop-ster{color:#c0392b;font-weight:bold}'
         . 'table.db-indexen tr.db-index-dubbel td{color:#c0392b}'
         . 'table.db-relaties{margin-top:2px}'
+        . '.db-diagram-wrap{margin:8px 12px 4px 24px;overflow-x:auto}'
+        . 'svg.db-diagram{max-width:100%;height:auto;display:block;font-size:12px}'
+        . '.db-dg-doos{fill:#fff;stroke:#999}a:hover .db-dg-doos{fill:#eef4fb;stroke:#4a7ab5}'
+        . '.db-dg-midden{fill:#e8e8e8;stroke:#666}'
+        . '.db-dg-naam{fill:#333}.db-dg-naam-midden{font-weight:bold}'
+        . '.db-dg-lijn{fill:none;stroke:#666;stroke-width:1.5}.db-dg-lijn.db-dg-los{stroke-dasharray:4 3;stroke:#999}'
+        . '.db-dg-veld{fill:#666;font-size:10px}.db-dg-kard{fill:#333;font-size:11px;font-weight:bold}'
+        . '.db-diagram-zelf{font-size:var(--font-size-xs);color:#666;padding-top:2px}'
         . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);padding:4px 12px 4px 36px}'
         . '.db-tabelblok{border:1px solid #c8c8c8;margin-top:14px;padding-bottom:4px}'
         . '.db-tabelblok .db-table-head{margin-top:0}'

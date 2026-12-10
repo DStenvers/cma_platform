@@ -144,6 +144,100 @@ function dbsummary_relatielijst(?array $relaties, string $tabel): string
 }
 
 /**
+ * Relatiediagram van een tabel als inline SVG: de tabel in het midden, links de tabellen waarnaar hij verwijst (kant "een", met 1),
+ * rechts de tabellen die hem gebruiken (kant "veel", met n). Boven elke lijn staan de velden; een niet-afgedwongen relatie is gestippeld.
+ * Elke andere tabel is een link naar zijn eigen blok. Een relatie naar de tabel zelf staat als tekst onder het diagram.
+ *
+ * @param list<array<string, mixed>>|null $relaties
+ */
+function dbsummary_relatiediagram(?array $relaties, string $tabel): string
+{
+    if ($relaties === null) {
+        return '';
+    }
+    $links = [];
+    $rechts = [];
+    $zelf = [];
+    foreach ($relaties as $r) {
+        $eenKant = strcasecmp((string) $r['tabel'], $tabel) === 0;
+        $veelKant = strcasecmp((string) $r['vreemdeTabel'], $tabel) === 0;
+        if ($eenKant && $veelKant) {
+            $zelf[] = implode(', ', array_column($r['velden'], 1)) . ' → ' . implode(', ', array_column($r['velden'], 0));
+            continue;
+        }
+        if ($veelKant) {
+            $sleutel = strtolower((string) $r['tabel']);
+            $links[$sleutel]['tabel'] = (string) $r['tabel'];
+            $links[$sleutel]['velden'][] = implode(', ', array_column($r['velden'], 1)) . ' → ' . implode(', ', array_column($r['velden'], 0));
+            $links[$sleutel]['afgedwongen'] = ($links[$sleutel]['afgedwongen'] ?? false) || $r['afgedwongen'];
+        } elseif ($eenKant) {
+            $sleutel = strtolower((string) $r['vreemdeTabel']);
+            $rechts[$sleutel]['tabel'] = (string) $r['vreemdeTabel'];
+            $rechts[$sleutel]['velden'][] = implode(', ', array_column($r['velden'], 0)) . ' ← ' . implode(', ', array_column($r['velden'], 1));
+            $rechts[$sleutel]['afgedwongen'] = ($rechts[$sleutel]['afgedwongen'] ?? false) || $r['afgedwongen'];
+        }
+    }
+    if ($links === [] && $rechts === []) {
+        return '';
+    }
+    ksort($links);
+    ksort($rechts);
+    $links = array_values($links);
+    $rechts = array_values($rechts);
+
+    $doosB = 190;
+    $doosH = 28;
+    $stap = 46;
+    $gat = 170;
+    $breedte = 3 * $doosB + 2 * $gat;
+    $rijen = max(count($links), count($rechts), 1);
+    $hoogte = $rijen * $stap + 8;
+    $midX = $doosB + $gat;
+    $midH = max($doosH, $hoogte - 16);
+    $midY = ($hoogte - $midH) / 2;
+    $kort = static fn(string $t, int $max): string => mb_strlen($t) > $max ? mb_substr($t, 0, $max - 1) . '…' : $t;
+    $esc = static fn(string $t): string => htmlspecialchars($t, ENT_QUOTES);
+
+    $svg = '<svg class="db-diagram" viewBox="0 0 ' . $breedte . ' ' . $hoogte . '" width="' . $breedte . '" role="img" aria-label="Relaties van '
+        . $esc($tabel) . '" xmlns="http://www.w3.org/2000/svg">';
+    $lijnen = '';
+    $dozen = '<g><rect x="' . $midX . '" y="' . $midY . '" width="' . $doosB . '" height="' . $midH . '" rx="3" class="db-dg-midden"/>'
+        . '<text x="' . ($midX + $doosB / 2) . '" y="' . ($hoogte / 2 + 4) . '" text-anchor="middle" class="db-dg-naam db-dg-naam-midden">' . $esc($kort($tabel, 26)) . '</text></g>';
+
+    $zijde = static function (array $lijst, bool $linkerkant) use (&$lijnen, &$dozen, $doosB, $doosH, $stap, $gat, $hoogte, $midX, $midY, $midH, $kort, $esc): void {
+        $n = count($lijst);
+        $begin = ($hoogte - $n * $stap) / 2;
+        foreach ($lijst as $i => $d) {
+            $y = $begin + $i * $stap + ($stap - $doosH) / 2;
+            $yMid = $y + $doosH / 2;
+            $x = $linkerkant ? 0 : $midX + $doosB + $gat;
+            $xBuiten = $linkerkant ? $x + $doosB : $x;                 // rand van de andere tabel naar het midden toe
+            $xMidden = $linkerkant ? $midX : $midX + $doosB;           // rand van de middentabel
+            $yAanMidden = min(max($yMid, $midY + 10), $midY + $midH - 10);
+            $halve = ($xBuiten + $xMidden) / 2;
+            $stijl = $d['afgedwongen'] ? '' : ' db-dg-los';
+            $lijnen .= '<path class="db-dg-lijn' . $stijl . '" d="M' . $xBuiten . ',' . $yMid . ' C' . $halve . ',' . $yMid . ' ' . $halve . ',' . $yAanMidden . ' ' . $xMidden . ',' . $yAanMidden . '"/>';
+            // 1 aan de kant van "een", n aan de kant van "veel"
+            $lijnen .= '<text class="db-dg-kard" x="' . ($linkerkant ? $xBuiten + 8 : $xBuiten - 8) . '" y="' . ($yMid - 5) . '" text-anchor="middle">' . ($linkerkant ? '1' : 'n') . '</text>';
+            $lijnen .= '<text class="db-dg-kard" x="' . ($linkerkant ? $xMidden - 8 : $xMidden + 8) . '" y="' . ($yAanMidden - 5) . '" text-anchor="middle">' . ($linkerkant ? 'n' : '1') . '</text>';
+            $label = implode('; ', $d['velden']);
+            $lijnen .= '<text class="db-dg-veld" x="' . $halve . '" y="' . ($yMid - 6) . '" text-anchor="middle"><title>' . $esc($label) . '</title>' . $esc($kort($label, 30)) . '</text>';
+            $dozen .= '<a href="#' . dbsummary_tabel_anker($d['tabel']) . '"><g><title>' . $esc($d['tabel']) . '</title><rect x="' . $x . '" y="' . $y
+                . '" width="' . $doosB . '" height="' . $doosH . '" rx="3" class="db-dg-doos"/><text x="' . ($x + $doosB / 2) . '" y="' . ($yMid + 4)
+                . '" text-anchor="middle" class="db-dg-naam">' . $esc($kort($d['tabel'], 26)) . '</text></g></a>';
+        }
+    };
+    $zijde($links, true);
+    $zijde($rechts, false);
+
+    $uit = '<div class="db-diagram-wrap">' . $svg . $lijnen . $dozen . '</svg>';
+    if ($zelf !== []) {
+        $uit .= '<div class="db-diagram-zelf">Verwijst ook naar zichzelf: ' . $esc(implode('; ', $zelf)) . '</div>';
+    }
+    return $uit . '</div>';
+}
+
+/**
  * De beschrijving van een kolom uit odbc_columns (REMARKS) leesbaar maken. Access geeft er een vaste buffer terug: na de tekst staat een
  * NUL-teken en daarachter rommel (gezien als "????¬?" achter de beschrijving). Alles vanaf het eerste NUL-teken gaat weg.
  */

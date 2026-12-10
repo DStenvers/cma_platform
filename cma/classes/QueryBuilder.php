@@ -868,8 +868,33 @@ class QueryBuilder
     }
 
     /**
-     * May this raw SQL be run by the report designer? Null when it may, else the reason. Only a single SELECT: no statements that change
-     * data or structure, no `SELECT ... INTO` (creates a table in Access) and no second statement after a semicolon.
+     * Limit the rows of a raw SQL query in the syntax of the database it runs on. Access and SQL Server get `TOP n` in the SELECT
+     * (a query that starts with WITH is left as it is: there is no general place for TOP); every other database (PostgreSQL, SQLite,
+     * MySQL) gets the query wrapped in `SELECT * FROM (...) LIMIT n`, which works for a WITH query too. Before 1.59.190 every
+     * connection got TOP, which PostgreSQL rejects. A closing semicolon is removed first: it may not stand inside the parentheses.
+     */
+    public static function limitRawSql(string $sql, int $limit, string $dialect): string
+    {
+        $sql = self::withoutClosingSemicolon($sql);
+        if ($limit < 1) {
+            return $sql;
+        }
+        if (\Cma\Sql\SqlDialect::usesTop($dialect)) {
+            return preg_match('/^\s*WITH\b/i', $sql) ? $sql : self::addTop($sql, $limit);
+        }
+        return "SELECT * FROM (\n" . $sql . "\n) AS rapport_beperkt LIMIT " . $limit;
+    }
+
+    /** The raw SQL without a closing semicolon (and the white space around it): COUNT and LIMIT put the query inside parentheses. */
+    public static function withoutClosingSemicolon(string $sql): string
+    {
+        return (string) preg_replace('/[\s;]+$/', '', trim($sql));
+    }
+
+    /**
+     * May this raw SQL be run by the report designer? Null when it may, else the reason. Only a single SELECT, also one that starts with
+     * WITH (common table expressions, PostgreSQL / SQL Server / SQLite): no statements that change data or structure (also not inside
+     * a WITH), no `SELECT ... INTO` (creates a table in Access) and no second statement after a semicolon.
      */
     public static function rawSqlError(string $sql): ?string
     {
@@ -877,7 +902,7 @@ class QueryBuilder
         if ($trimmed === '') {
             return 'SQL-query is verplicht';
         }
-        if (!preg_match('/^SELECT\b/i', $trimmed)) {
+        if (!preg_match('/^(SELECT|WITH)\b/i', $trimmed)) {
             return 'Alleen SELECT-queries zijn toegestaan';
         }
         // Text values and [bracketed names] are data, not commands: `WHERE Status = 'update'` and a column called [Update] are fine
@@ -914,12 +939,9 @@ class QueryBuilder
                 return '';
             }
 
-            // Add TOP limit if not present and limit is specified
-            if ($limit !== null && $limit > 0) {
-                $sql = self::addTop($sql, $limit);
-            }
-
-            return $sql;
+            // Limit in the syntax of the connection (TOP for Access / SQL Server, LIMIT for the rest); without a closing semicolon,
+            // because the count query puts this SQL inside parentheses
+            return self::limitRawSql($sql, (int) ($limit ?? 0), \Cma\Sql\SqlDialect::forConnection($this->connection));
         }
 
         $parts = [];

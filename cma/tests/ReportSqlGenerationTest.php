@@ -32,6 +32,7 @@ require_once dirname(__DIR__) . '/classes/SqlParser.php';
 use Cma\QueryBuilder;
 use Cma\SqlParser;
 use Cma\SqlProcessor;
+use Cma\Sql\SqlDialect;
 
 class ReportSqlGenerationTest extends TestCase
 {
@@ -645,6 +646,35 @@ class ReportSqlGenerationTest extends TestCase
             $this->assertNotNull(QueryBuilder::rawSqlError($gevaarlijk), $gevaarlijk);
         }
         $this->assertStringContainsString('INTO', (string) QueryBuilder::rawSqlError('SELECT * INTO nieuw FROM tblKlant'), 'SELECT ... INTO maakt een tabel aan in Access');
+    }
+
+    /** 1.59.190: SQL-modus op PostgreSQL (Eudonet realtime): een query met WITH mag, en de preview krijgt LIMIT in plaats van TOP. */
+    public function testRawSqlMetWithEnLimitInDeTaalVanDeDatabase(): void
+    {
+        $this->assertNull(QueryBuilder::rawSqlError("WITH k AS (SELECT Naam FROM tblKlant) SELECT * FROM k"));
+        $this->assertNull(QueryBuilder::rawSqlError("  with k as (select 1) select * from k;  "));
+        foreach (['WITH x AS (DELETE FROM tblKlant RETURNING *) SELECT * FROM x', 'WITH x AS (SELECT 1) UPDATE tblKlant SET Naam = 1',
+                  'WITH x AS (SELECT 1) SELECT * INTO nieuw FROM x', 'WITH x AS (SELECT 1) SELECT * FROM x; DROP TABLE tblKlant'] as $gevaarlijk) {
+            $this->assertNotNull(QueryBuilder::rawSqlError($gevaarlijk), $gevaarlijk);
+        }
+
+        $with = 'WITH k AS (SELECT 1 AS a) SELECT * FROM k';
+        $this->assertSame("SELECT * FROM (\n$with\n) AS rapport_beperkt LIMIT 5", QueryBuilder::limitRawSql("$with;  ", 5, SqlDialect::POSTGRES),
+            'PostgreSQL kent geen TOP: vroeger SELECT TOP 5 ..., een syntaxfout');
+        $this->assertSame('SELECT * FROM (' . "\n" . 'SELECT a FROM t' . "\n" . ') AS rapport_beperkt LIMIT 3', QueryBuilder::limitRawSql('SELECT a FROM t', 3, SqlDialect::POSTGRES));
+        $this->assertSame('SELECT DISTINCT TOP 5 a FROM t', QueryBuilder::limitRawSql('SELECT DISTINCT a FROM t;', 5, SqlDialect::ACCESS), 'Access houdt TOP');
+        $this->assertSame($with, QueryBuilder::limitRawSql($with, 5, SqlDialect::SQLSERVER), 'geen TOP midden in een WITH');
+        $this->assertSame($with, QueryBuilder::limitRawSql("$with ;", 0, SqlDialect::POSTGRES), 'zonder limiet alleen de puntkomma eraf');
+
+        // Op een echte verbinding (SQLite, ook geen TOP): preview met limiet en de telling, ook met een afsluitende puntkomma
+        $b = new QueryBuilder(['mode' => 'sql', 'rawSql' => "WITH k AS (SELECT Plaats FROM tblKlant) SELECT * FROM k ORDER BY Plaats;\n"], $this->pdo);
+        $this->assertCount(2, $this->pdo->query($b->toSql(2))->fetchAll(\PDO::FETCH_ASSOC));
+        $telling = $b->executeCount();
+        $this->assertTrue($telling['success'], (string) $telling['error']);
+        $this->assertSame(4, $telling['count']);
+        $voorbeeld = $b->executePreview();
+        $this->assertTrue($voorbeeld['success'], (string) $voorbeeld['error']);
+        $this->assertCount(4, $voorbeeld['data']);
     }
 
     public function testFullJoinBestaatNietInAccessEnWordtLeftMetEenMelding(): void

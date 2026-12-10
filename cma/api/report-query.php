@@ -555,9 +555,6 @@ function handleExecuteRawSql(): void
         return;
     }
 
-    // Add TOP limit if not present (MS Access syntax; after DISTINCT)
-    $processedSql = \Cma\QueryBuilder::addTop((string) $sql, $limit);
-
     try {
         // Get database connection
         $dbConfig = ConfigLoader::getDatabase((int)$databaseId);
@@ -574,6 +571,9 @@ function handleExecuteRawSql(): void
             sendJson(['success' => false, 'error' => 'Kan geen verbinding maken met database'], 500);
             return;
         }
+
+        // Limit in the syntax of this connection: TOP for Access / SQL Server, LIMIT for PostgreSQL / SQLite (TOP was always used before)
+        $processedSql = \Cma\QueryBuilder::limitRawSql((string) $sql, $limit, \Cma\Sql\SqlDialect::forConnection($conn));
 
         // Execute query
         $stmt = $conn->query($processedSql);

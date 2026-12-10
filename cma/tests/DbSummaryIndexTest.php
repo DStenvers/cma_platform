@@ -127,4 +127,21 @@ class DbSummaryIndexTest extends TestCase
         $this->assertSame('Gewone tekst?', dbsummary_remarks('Gewone tekst?'));
         $this->assertSame('', dbsummary_remarks(''));
     }
+
+    public function testRelatiediagramToontLinksVerwijstNaarEnRechtsGebruiktDoor(): void
+    {
+        $relaties = [
+            ['naam' => 'a', 'tabel' => 'tblOpleidingen', 'vreemdeTabel' => 'tblGroepen', 'velden' => [['ID', 'fkOpleiding']], 'afgedwongen' => true, 'cascadeBijwerken' => false, 'cascadeVerwijderen' => false],
+            ['naam' => 'b', 'tabel' => 'tblGroepen', 'vreemdeTabel' => 'tblDeelname', 'velden' => [['ID', 'fkGroep']], 'afgedwongen' => false, 'cascadeBijwerken' => false, 'cascadeVerwijderen' => false],
+            ['naam' => 'c', 'tabel' => 'tblGroepen', 'vreemdeTabel' => 'tblGroepen', 'velden' => [['ID', 'fkOuder']], 'afgedwongen' => true, 'cascadeBijwerken' => false, 'cascadeVerwijderen' => false],
+        ];
+        $svg = dbsummary_relatiediagram($relaties, 'tblGroepen');
+        $this->assertTrue(str_contains($svg, '<svg'));
+        $this->assertTrue(str_contains($svg, 'href="#db-tabel-tblopleidingen"'));
+        $this->assertTrue(str_contains($svg, 'href="#db-tabel-tbldeelname"'));
+        $this->assertTrue(str_contains($svg, 'db-dg-los'), 'niet-afgedwongen relatie is gestippeld');
+        $this->assertTrue(str_contains($svg, 'Verwijst ook naar zichzelf: fkOuder → ID'));
+        $this->assertSame('', dbsummary_relatiediagram($relaties, 'tblLosseTabel'));
+        $this->assertSame('', dbsummary_relatiediagram(null, 'tblGroepen'));
+    }
 }

@@ -2758,9 +2758,9 @@ ToolbarHelper::end(true);
     async function processPastedSql(sql) {
         const dialog = document.getElementById('pasteSqlDialog');
 
-        // Validate it's a SELECT query
+        // Validate it's a SELECT query (also one that starts with WITH)
         const trimmedSql = sql.trim().toUpperCase();
-        if (!trimmedSql.startsWith('SELECT')) {
+        if (!/^(SELECT|WITH)\b/.test(trimmedSql)) {
             showError('Alleen SELECT-queries zijn toegestaan');
             return;
         }
