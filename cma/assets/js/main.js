@@ -728,6 +728,87 @@
         cmaPerf.count('loadPage.iframe');
     }
 
+
+    // =========================================================================
+    // Onderhoud: de server is tijdelijk niet beschikbaar (begin cmaOnderhoud)
+    // =========================================================================
+    var CMA_ONDERHOUD_INTERVAL = 10000;
+
+    /**
+     * Is dit antwoord "de server is tijdelijk niet beschikbaar"? 503 is het onderhoudsscherm van _bootstrap.php tijdens een update
+     * (maintenance.flag, of geen vendor/); 502 en 504 geeft IIS als PHP even niet antwoordt, zoals bij het herstarten van de
+     * app-pool aan het eind van een update.
+     * @param {number} status - HTTP-status
+     * @returns {boolean}
+     */
+    function cmaIsTijdelijkWeg(status) {
+        return status === 502 || status === 503 || status === 504;
+    }
+
+    /**
+     * Wachtscherm in het content-gebied zolang de server tijdelijk niet beschikbaar is. Elke CMA_ONDERHOUD_INTERVAL ms (of na
+     * "Nu opnieuw proberen") vraagt het /cma/blank.php op; antwoordt de server weer gewoon, dan roept het opnieuw() aan, en dat
+     * laadt de pagina die gevraagd werd. Opent de gebruiker intussen een andere pagina, dan staat het scherm niet meer in het
+     * content-gebied en stopt het controleren vanzelf; een nieuw wachtscherm neemt het over van een vorig.
+     * @param {HTMLElement} contentArea - het content-gebied
+     * @param {Function} opnieuw - wat er moet gebeuren zodra de server terug is
+     * @param {boolean} bijwerken - true bij een update (503 met Retry-After), anders "even niet bereikbaar"
+     */
+    window.cmaToonOnderhoud = function(contentArea, opnieuw, bijwerken) {
+        var token = {};
+        window.cmaOnderhoudToken = token;
+        // Bewust geen .cma-content-inner: cacheCurrentPage() zou het wachtscherm anders als de vorige pagina bewaren.
+        contentArea.innerHTML = '<div class="cma-onderhoud" data-cma-onderhoud>' +
+            '<div class="cma-onderhoud__box">' +
+            '<h2 class="cma-onderhoud__titel"><span class="cma-onderhoud__stip"></span>' +
+            (bijwerken ? 'De website wordt bijgewerkt' : 'De server is even niet bereikbaar') + '</h2>' +
+            '<p class="cma-onderhoud__tekst">Dit scherm gaat vanzelf verder zodra de server weer antwoordt. Je hoeft niets te doen.</p>' +
+            '<p class="cma-onderhoud__status">Elke ' + Math.round(CMA_ONDERHOUD_INTERVAL / 1000) + ' seconden gecontroleerd' +
+            '<span data-cma-onderhoud-tijd></span></p>' +
+            '<button type="button" class="btn btn-secondary" data-cma-onderhoud-nu>Nu opnieuw proberen</button>' +
+            '</div></div>';
+        var timer = null;
+        var bezig = false;
+        function nogActief() {
+            return window.cmaOnderhoudToken === token && !!contentArea.querySelector('[data-cma-onderhoud]');
+        }
+        function controleer() {
+            timer = null;
+            if (!nogActief() || bezig) {
+                return;
+            }
+            bezig = true;
+            fetch('/cma/blank.php?onderhoud=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+                .then(function(r) { return !cmaIsTijdelijkWeg(r.status); }, function() { return false; })
+                .then(function(terug) {
+                    bezig = false;
+                    if (!nogActief()) {
+                        return;
+                    }
+                    if (terug) {
+                        window.cmaOnderhoudToken = null;
+                        opnieuw();
+                        return;
+                    }
+                    var tijd = contentArea.querySelector('[data-cma-onderhoud-tijd]');
+                    if (tijd) {
+                        var nu = new Date();
+                        var tw = function(n) { return (n < 10 ? '0' : '') + n; };
+                        tijd.textContent = ', het laatst om ' + nu.getHours() + ':' + tw(nu.getMinutes()) + ':' + tw(nu.getSeconds());
+                    }
+                    timer = setTimeout(controleer, CMA_ONDERHOUD_INTERVAL);
+                });
+        }
+        contentArea.querySelector('[data-cma-onderhoud-nu]').addEventListener('click', function() {
+            if (timer) {
+                clearTimeout(timer);
+            }
+            controleer();
+        });
+        timer = setTimeout(controleer, CMA_ONDERHOUD_INTERVAL);
+    };
+    // (einde cmaOnderhoud)
+
     /**
      * The quick-search term follows the user from one form to the next via the
      * menu (old all.js form() carried SearchFor along): a form page gets ?search=.
@@ -876,6 +957,13 @@
 
                     // For HTTP errors, try to get the response body for error details
                     return response.text().then(html => {
+                        // Server tijdelijk weg (update): wachtscherm dat vanzelf verdergaat, geen foutmelding.
+                        if (cmaIsTijdelijkWeg(response.status)) {
+                            const error = new Error('De server is tijdelijk niet beschikbaar.');
+                            error.tijdelijkWeg = true;
+                            error.bijwerken = response.status === 503 && response.headers.has('Retry-After');
+                            throw error;
+                        }
                         // For 401/403, use server's error HTML if it contains a proper message
                         // This shows user-friendly "Sessie verlopen" or "Geen toegang" messages
                         if ((response.status === 401 || response.status === 403) &&
@@ -1092,6 +1180,13 @@
                     cacheCurrentPage(currentPage);
                 }
 
+                // Server tijdelijk weg (update): geen fout, een wachtscherm dat de pagina laadt zodra de server terug is.
+                if (error.tijdelijkWeg) {
+                    window.cmaToonOnderhoud(contentArea, () => window.loadPage(page, false), error.bijwerken);
+                    clearLoadingState(contentArea);
+                    return;
+                }
+
                 // Report to dev error panel
                 if (typeof CmaErrorHandler !== 'undefined') {
                     CmaErrorHandler.reportServerError('loadPage', error.message, {
@@ -1170,6 +1265,12 @@
             body: formData
         })
             .then(response => {
+                if (cmaIsTijdelijkWeg(response.status)) {
+                    const error = new Error('HTTP ' + response.status);
+                    error.tijdelijkWeg = true;
+                    error.bijwerken = response.status === 503 && response.headers.has('Retry-After');
+                    throw error;
+                }
                 if (!response.ok) throw new Error('HTTP ' + response.status);
                 return response.text();
             })
@@ -1211,6 +1312,12 @@
                 executeScripts(contentArea);
             })
             .catch(error => {
+                if (error.tijdelijkWeg) {
+                    // Wat er gepost werd is niet aangekomen: na de update de pagina opnieuw openen (niet opnieuw posten).
+                    window.cmaToonOnderhoud(contentArea, () => window.loadPage(page, false), error.bijwerken);
+                    clearLoadingState(contentArea);
+                    return;
+                }
                 // Report to dev error panel
                 if (typeof CmaErrorHandler !== 'undefined') {
                     CmaErrorHandler.reportServerError('loadPagePost', error.message, { url: page });
