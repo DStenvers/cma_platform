@@ -3286,6 +3286,10 @@ class LibTable extends HTMLElement {
 
         clone.remove();
         instance.export2file(exportData.data, exportData.mimeType, tableName, exportData.fileExtension);
+        // Meteen laten zien dat de download is gestart (de bibliotheek laadt bij de eerste export, dat duurt even)
+        if (window.libToast && typeof window.libToast.success === 'function') {
+            window.libToast.success('Download gestart: ' + (tableName || 'tabel_export') + exportData.fileExtension);
+        }
     }
 
     _closeExportMenu() {

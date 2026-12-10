@@ -33,6 +33,20 @@ document.addEventListener("DOMContentLoaded", function() {
     bDocReady = true;
 });
 /**
+* Directe download: een onzichtbare link met de export-URL. De server stuurt een bijlage (Content-Disposition), dus de pagina
+* blijft staan en de browser toont de download; geen popupvenster dat even oplicht of door een popupblokkade wordt tegengehouden.
+*/
+function rapportDownload(sUrl, sNaam)
+{
+    var a = document.createElement("a");
+    a.href = sUrl;
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    if (window.libToast) libToast.success("Download gestart: " + sNaam);
+}
+/**
 * Export To Excel
 */
 function export_to_excel()
@@ -43,9 +57,7 @@ function export_to_excel()
             exportBtn.click();
         } else {
             // oude methode
-            var sUrl = window.location + "&export=excel";
-            var x = window.open(sUrl, "export", "");
-            if (x.focus) x.focus();
+            rapportDownload(window.location + "&export=excel", "rapport.xls");
         }
     } else {
         libToast.info("Even geduld aub, het rapport is nog aan het laden...");
@@ -62,9 +74,7 @@ function export_to_CSV()
             exportBtn.click();
         } else {
             // oude methode
-            var sUrl = window.location + "&export=excel&type=CSV";
-            var x = window.open(sUrl, "export", "");
-            if (x.focus) x.focus();
+            rapportDownload(window.location + "&export=excel&type=CSV", "rapport.csv");
         }
     } else {
         libToast.info("Even geduld aub, het rapport is nog aan het laden...");
@@ -81,9 +91,7 @@ function export_to_word()
             exportBtn.click();
         } else {
             // oude methode
-            var sUrl = window.location + "&export=word";
-            var x = window.open (sUrl, "export", "")
-            if (x.focus) x.focus();
+            rapportDownload(window.location + "&export=word", "rapport.doc");
         }
     } else {
         libToast.info("Even geduld aub, het rapport is nog bezig met laden...");
