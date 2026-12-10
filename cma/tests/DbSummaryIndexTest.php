@@ -34,7 +34,7 @@ class DbSummaryIndexTest extends TestCase
     public function testIndexlijst(): void
     {
         $html = dbsummary_indexlijst($this->indexen());
-        $this->assertTrue(str_contains($html, '<td>login</td><td><span class="db-kop-ster">*</span> userLogin, userPassword</td>'));
+        $this->assertTrue(str_contains($html, '<td>login</td><td>userLogin, userPassword</td>'));
         $this->assertTrue(str_contains($html, 'primaire sleutel'));
         $this->assertTrue(str_contains(dbsummary_indexlijst([]), 'Geen indexen'));
         $this->assertTrue(str_contains(dbsummary_indexlijst(null), 'niet te lezen'));

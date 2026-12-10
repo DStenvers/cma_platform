@@ -233,6 +233,7 @@ if ($isAjax && $intDatabase !== '') {
                 // rij eronder blijft leeg tot er geklikt wordt: alle tabellen vooraf
                 // uitlezen zou de pagina onbruikbaar traag maken.
                 $veilig = htmlspecialchars($tableName, ENT_QUOTES);
+                $output .= '<div class="db-tabelblok">';
                 $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . (($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW' ? ' (query)' : '') . ' | ' . $count . ' record(s)';
                 if ($count > 0) {
                     $output .= ' | <a href="#" class="db-sample-link" data-table="' . $veilig
@@ -319,6 +320,7 @@ if ($isAjax && $intDatabase !== '') {
                 if ($isAccess && !$isQuery) {
                     $output .= dbsummary_indexlijst($tabelIndexen);
                 }
+                $output .= '</div>';
             }
 
             // Close native ODBC connection
@@ -357,11 +359,13 @@ if (!$bJSON) {
     // Eigen opmaak in de pagina en niet in de gebundelde stylesheet: het gaat om een paar
     // regels die alleen deze tool gebruikt, en zo hoeft er geen bundelversie omhoog.
     $stijl = '<style>'
-        . 'table.db-indexen{width:100%;margin:6px 0 0;border-collapse:collapse;font-size:var(--font-size-xs)}'
+        . 'table.db-indexen{width:calc(100% - 24px);margin:6px 0 6px 24px;border-collapse:collapse;font-size:var(--font-size-xs)}'
         . 'table.db-indexen th{text-align:left;font-weight:normal;color:#666;padding:4px 12px;border-bottom:1px solid #ddd}'
         . 'table.db-indexen td{padding:4px 12px}'
         . '.db-kop-ster{color:#c0392b;font-weight:bold}'
-        . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);padding:4px 12px}'
+        . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);padding:4px 12px 4px 36px}'
+        . '.db-tabelblok{border:1px solid #c8c8c8;margin-top:14px;padding-bottom:4px}'
+        . '.db-tabelblok .db-table-head{margin-top:0}'
         . '.db-table-head{background:#e8e8e8;padding:4px 8px;font-weight:bold;margin-top:14px}'
         . 'lib-table table.db-structuur{table-layout:fixed;width:100%}'
         . 'table.db-cols6 th:nth-child(1){width:24%}table.db-cols6 th:nth-child(2){width:20%}table.db-cols6 th:nth-child(3),table.db-cols6 th:nth-child(4){width:9%}table.db-cols6 th:nth-child(5){width:9%}'
