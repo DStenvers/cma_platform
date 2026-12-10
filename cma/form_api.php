@@ -325,6 +325,9 @@ function setNoCacheHeaders() {
 
 function outputJson($data) {
     global $_isDevMode, $action, $_apiStartTime, $jsonFormName, $_apiObLevel;
+    // Databasefouten die een gebruiker kan krijgen (bv. verplicht veld leeg, -3701) in gewone taal
+    require_once __DIR__ . '/classes/DbFoutTekst.php';
+    if (is_array($data)) { $data = \Cma\DbFoutTekst::antwoord($data); }
     $data = buildResponse($data);
 
     // Always sanitize UTF-8 before encoding to prevent bad field issues
