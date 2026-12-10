@@ -26,4 +26,12 @@ class ExportDirecteDownloadTest extends TestCase
         $js = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.js');
         $this->assertStringContainsString("window.libToast.success('Download gestart: '", $js);
     }
+
+    public function testParameterformulierHeeftKnoppenInPlaatsVanKeuzerondjes(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__) . '/reportdetails.php');
+        $this->assertStringNotContainsString('<input type=radio', $src);
+        $this->assertStringContainsString('name="export" value="' . "'" . ' . $waarde', $src);
+        $this->assertStringContainsString("'word' => ['Word', 'rapport.doc']", $src);
+    }
 }

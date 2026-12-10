@@ -388,9 +388,14 @@ function main()
                 $rs->MoveNext();
             }
             echo '</select></td></tr>';
+            // Geen keuzerondjes plus Ok meer: elke knop doet meteen wat er staat. Een export is een bijlage (Content-Disposition), dus
+            // de pagina blijft staan en de browser start de download; de melding laat dat meteen zien.
             echo '<tr valign=top><td style=padding-top:6px><b>Aktie</td><td>';
-            echo '<input type=radio checked name=export value="">Toon op het scherm<br><input type=radio name=export value="word">Exporteer naar Microsoft Word<br><input type=radio name=export value="excel">Exporteer naar Microsoft Excel<br><input type=radio name=export value="csv">Exporteer naar CSV</td></tr>';
-            echo '<tr><td><button class="btn btn-primary" onclick="document.forms.main.submit()" id="go">Ok</button></td></tr>';
+            echo '<button type="submit" name="export" value="" class="btn btn-primary" id="go">Toon op het scherm</button> ';
+            foreach (['word' => ['Word', 'rapport.doc'], 'excel' => ['Excel', 'rapport.xls'], 'csv' => ['CSV', 'rapport.csv']] as $waarde => [$naam, $bestand]) {
+                echo '<button type="submit" name="export" value="' . $waarde . '" class="btn btn-primary" onclick="if (window.libToast) libToast.success(\'Download gestart: ' . $bestand . '\')">Exporteer naar ' . $naam . '</button> ';
+            }
+            echo '</td></tr>';
             echo '</table>';
         } else {
             if ($blnExcel) {
