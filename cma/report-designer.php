@@ -185,6 +185,7 @@ ToolbarHelper::end(true);
 
     <!-- Load Report Dialog -->
     <lib-dialog id="loadReportDialog" heading="Rapport laden" size="medium">
+        <input slot="header" type="search" id="reportSearch" class="report-search" placeholder="Zoeken..." autocomplete="off" aria-label="Rapporten zoeken" style="width:200px;padding:4px 8px;border:1px solid #c8c8c8;border-radius:4px;font-size:13px;">
         <div id="reportListContainer">
             <lib-loader id="reportListLoader" text="Rapporten laden..." active></lib-loader>
             <div id="reportList" style="display:none;"></div>
@@ -2678,8 +2679,32 @@ ToolbarHelper::end(true);
         }
     }
 
+    // Zoeken tijdens het typen: toont alleen de rapporten waarvan de naam de tekst bevat
+    function filterReportList() {
+        const zoek = (document.getElementById('reportSearch').value || '').trim().toLowerCase();
+        let zichtbaar = 0;
+        elements.reportList.querySelectorAll('.table-list-item').forEach(item => {
+            const naam = (item.querySelector('.table-name')?.textContent || '').toLowerCase();
+            const toon = zoek === '' || naam.includes(zoek);
+            item.style.display = toon ? '' : 'none';
+            if (toon) zichtbaar++;
+        });
+        let leeg = elements.reportList.querySelector('.report-search-leeg');
+        if (!leeg && elements.reportList.querySelector('.table-list-item')) {
+            leeg = document.createElement('div');
+            leeg.className = 'report-search-leeg empty-state';
+            leeg.innerHTML = '<div class="empty-text">Geen rapporten gevonden</div>';
+            elements.reportList.appendChild(leeg);
+        }
+        if (leeg) leeg.style.display = zichtbaar === 0 ? '' : 'none';
+    }
+
     function showLoadDialog() {
         elements.loadReportDialog.open();
+        const zoekveld = document.getElementById('reportSearch');
+        zoekveld.value = '';
+        zoekveld.oninput = filterReportList;
+        setTimeout(() => zoekveld.focus(), 50);
 
         // Load report list
         fetch('api/report-save.php?action=list')

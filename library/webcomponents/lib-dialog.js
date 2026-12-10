@@ -439,7 +439,7 @@ class LibDialog extends HTMLElement {
 
         header.addEventListener('mousedown', (e) => {
             // Don't drag when clicking buttons/links inside header
-            if (e.target.closest('.dialog-close, .dialog-maximize, a, button')) return;
+            if (e.target.closest('.dialog-close, .dialog-maximize, a, button, input, select, textarea')) return;
             if (this.isMaximized) return;
 
             isDragging = true;
@@ -585,6 +585,8 @@ class LibDialog extends HTMLElement {
                     cursor: move;
                     user-select: none;
                 }
+
+                .dialog-header ::slotted(input) { cursor: text; user-select: text; }
 
                 .dialog-header .dialog-close,
                 .dialog-header .dialog-maximize {
@@ -1092,6 +1094,7 @@ class LibDialog extends HTMLElement {
                             ${type ? '<span class="dialog-icon">' + icon + '</span>' : ''}
                             <h3 class="dialog-title-text"></h3>
                         </div>
+                        <slot name="header"></slot>
                         ${maximizable ? '<a href="javascript:void(0)" class="dialog-maximize" aria-label="Maximaliseren" title="Maximaliseren venstergrootte"><span class="lnr lnr-frame-expand"></span></a>' : ''}
                         ${closable ? '<a href="javascript:void(0)" class="dialog-close" aria-label="Sluiten" title="Sluiten"><span class="dialog-close-x"></span></a>' : ''}
                     </div>
