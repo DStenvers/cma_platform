@@ -78,6 +78,7 @@ class SiteNaamEnVeldActieTest extends TestCase
         $css = (string) file_get_contents(dirname(__DIR__) . '/assets/css/form.css');
         $this->assertStringContainsString('td.c1.veld-delete', $css);
         $this->assertStringContainsString('.next_col > span.veld-delete', $css);
+        $this->assertMatchesRegularExpression('/veld-delete\s*\{[^}]*color:\s*#c00000;[^}]*text-decoration:\s*line-through/', $css, 'rood én doorgestreept');
     }
 
     public function testLoaderLeestDeActie(): void
