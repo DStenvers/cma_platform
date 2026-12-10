@@ -500,6 +500,10 @@ ToolbarHelper::end(true);
 (function() {
     'use strict';
 
+    // Wizard step Uitvoer (index 4, shown as step 5). A SQL report starts here: the steps before it (Tabellen, Parameters, Velden,
+    // Sortering) build the query in the designer, and a SQL report has its query as SQL on the tab Resultaat.
+    const UITVOER_STAP = 4;
+
     // Report state
     const state = {
         mode: <?= json_encode($mode ?: null) ?>,
@@ -903,6 +907,12 @@ ToolbarHelper::end(true);
         // Wizard tab navigation validation
         if (elements.wizardTabs) {
             elements.wizardTabs.addEventListener('beforechange', (e) => {
+                // SQL report: the steps before Uitvoer belong to the designer (they would show an empty design)
+                if (state.mode === 'sql' && e.detail.toIndex < UITVOER_STAP) {
+                    e.preventDefault();
+                    showWarning('Dit is een SQL-rapport: tabellen, velden en sortering staan in de SQL op het tabblad Resultaat. Kies hier het uitvoerformaat en start het rapport.');
+                    return;
+                }
                 // Block navigation away from step 0 if no table selected
                 if (e.detail.fromIndex === 0 && state.selectedTables.length === 0) {
                     e.preventDefault();
@@ -1353,7 +1363,7 @@ ToolbarHelper::end(true);
         }
 
         if (elements.btnPrevStep) {
-            if (currentIndex === 0) {
+            if (currentIndex <= (state.mode === 'sql' ? UITVOER_STAP : 0)) {
                 elements.btnPrevStep.classList.add('hidden');
             } else {
                 elements.btnPrevStep.classList.remove('hidden');
@@ -1893,6 +1903,24 @@ ToolbarHelper::end(true);
         if (queryOptionsSection) {
             queryOptionsSection.style.display = state.mode === 'advanced' ? '' : 'none';
         }
+
+        // SQL mode: the designer opens on the step Uitvoer, not on an empty step Tabellen
+        if (state.mode === 'sql') {
+            naarUitvoerStap();
+        }
+    }
+
+    /**
+     * Put the wizard on the step Uitvoer (when it is on one of the steps before it). Without beforechange: that event blocks leaving
+     * step 0 when no table is selected, and a SQL report has none.
+     */
+    function naarUitvoerStap() {
+        const wizard = elements.wizardTabs;
+        if (!wizard || typeof wizard.selectTab !== 'function') return;
+        if ((wizard.selectedIndex ?? 0) < UITVOER_STAP) {
+            wizard.selectTab(UITVOER_STAP, false);
+        }
+        updateStepNavigation(wizard.selectedIndex ?? UITVOER_STAP);
     }
 
     /**
@@ -2331,6 +2359,7 @@ ToolbarHelper::end(true);
                 // Failed to parse - enable SQL-only mode
                 state.rawSql = sql;
                 state.mode = 'sql';
+                updateWizardForMode();
                 if (preview) {
                     preview.setSql(sql);  // Preserve the raw SQL in the preview
                     preview.setSqlOnlyMode(true, result.error || 'De SQL-query kan niet automatisch worden vertaald naar de visuele editor.');
@@ -2348,6 +2377,7 @@ ToolbarHelper::end(true);
             // Enable SQL-only mode on error
             state.rawSql = sql;
             state.mode = 'sql';
+            updateWizardForMode();
             if (preview) {
                 preview.setSql(sql);  // Preserve the raw SQL in the preview
                 preview.setSqlOnlyMode(true, 'Fout bij het parsen van de SQL: ' + err.message);
@@ -2831,8 +2861,9 @@ ToolbarHelper::end(true);
 
         state.reportId = report.id;
         state.reportName = report.name || '';
-        // Always use advanced mode when loading a report to show all options including parameters
-        state.mode = 'advanced';
+        // A SQL report stays a SQL report: in advanced mode buildReportDefinition() exported an empty design instead of the query
+        // (before 1.59.192). Every other report opens in advanced mode, to show all options including parameters.
+        state.mode = report.mode === 'sql' ? 'sql' : 'advanced';
         // Set advanced mode attribute BEFORE loading tables so alias editing is enabled
         updateWizardForMode();
         state.databaseId = report.database || state.databaseId;
@@ -3034,8 +3065,8 @@ ToolbarHelper::end(true);
         // The reactive listeners will handle SQL sync, sort/group updates, etc.
         endBatch();
 
-        // Ensure step navigation shows correctly for step 0
-        updateStepNavigation(0);
+        // Ensure step navigation shows correctly for the current step (0, or Uitvoer for a SQL report)
+        updateStepNavigation(elements.wizardTabs?.selectedIndex ?? 0);
 
         // Now that report is fully loaded, trigger background tasks
         // Use setTimeout to ensure UI updates first
@@ -3252,6 +3283,11 @@ ToolbarHelper::end(true);
         if (tabName === 'results' && elements.resultsQueryPreview) {
             syncSqlToResultsEditor();
         }
+
+        // SQL report: the designer shows the step Uitvoer
+        if (tabName === 'designer' && state.mode === 'sql') {
+            naarUitvoerStap();
+        }
     }
 
     /**
@@ -3348,6 +3384,7 @@ ToolbarHelper::end(true);
      */
     function enterSqlMode() {
         state.mode = 'sql';
+        updateWizardForMode();
         switchMainTab('results');
 
         // Enter edit mode and focus the SQL editor

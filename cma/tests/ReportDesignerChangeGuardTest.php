@@ -36,4 +36,23 @@ class ReportDesignerChangeGuardTest extends TestCase
             );
         }
     }
+    /**
+     * 1.59.192: een SQL-rapport opent in de ontwerper op de stap Uitvoer (5), niet op een lege stap Tabellen, en blijft bij laden een
+     * SQL-rapport (in advanced mode exporteerde de wizard een leeg ontwerp in plaats van de query).
+     */
+    public function testSqlRapportOpentOpUitvoerEnBlijftSqlBijLaden(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__) . '/report-designer.php');
+        $this->assertStringContainsString("const UITVOER_STAP = 4;", $src);
+        $this->assertStringContainsString("state.mode = report.mode === 'sql' ? 'sql' : 'advanced';", $src, 'laden houdt de SQL-modus');
+        $this->assertTrue((bool) preg_match("/if \\(state\\.mode === 'sql' && e\\.detail\\.toIndex < UITVOER_STAP\\) \\{\\s*e\\.preventDefault\\(\\);/", $src),
+            'de stappen voor Uitvoer zijn in SQL-modus geblokkeerd');
+        $this->assertTrue((bool) preg_match("/if \\(state\\.mode === 'sql'\\) \\{\\s*naarUitvoerStap\\(\\);/", $src), 'updateWizardForMode zet de wizard op Uitvoer');
+        $this->assertTrue((bool) preg_match("/tabName === 'designer' && state\\.mode === 'sql'\\) \\{\\s*naarUitvoerStap\\(\\);/", $src), 'ook bij het wisselen naar Ontwerper');
+        $this->assertTrue((bool) preg_match("/wizard\\.selectTab\\(UITVOER_STAP, false\\)/", $src), 'zonder beforechange (stap 0 zonder tabel blokkeert anders)');
+        // elke plek die de modus op 'sql' zet, werkt de wizard bij
+        $this->assertTrue(preg_match_all("/state\\.mode = 'sql';\\s*(?:\\r?\\n)\\s*updateWizardForMode\\(\\);/", $src) === substr_count($src, "state.mode = 'sql';"),
+            'na elke state.mode = sql volgt updateWizardForMode()');
+    }
+
 }
