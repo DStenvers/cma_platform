@@ -26,7 +26,7 @@ final class IndexAdvisor
     ];
 
     /** Het pad van het .mdb-bestand achter een verbinding (uit de ODBC-DSN), of null. */
-    private static function mdbPath(string $database): ?string
+    public static function mdbPath(string $database): ?string
     {
         $dsn = Database::dsnForConnection($database);
         if ($dsn !== '' && preg_match('/(?:Dbq|Data Source)=([^;]+)/i', $dsn, $m) === 1) {
@@ -37,7 +37,7 @@ final class IndexAdvisor
     }
 
     /** De 32-bit PowerShell (Jet 4.0 laadt niet in 64-bit), of null als die er niet is of exec() uit staat. */
-    private static function powershell32(): ?string
+    public static function powershell32(): ?string
     {
         $pad = (getenv('SystemRoot') ?: 'C:\\Windows') . '\\SysWOW64\\WindowsPowerShell\\v1.0\\powershell.exe';
         if (!function_exists('exec') || in_array('exec', array_map('trim', explode(',', (string) ini_get('disable_functions'))), true) || !is_file($pad)) {
@@ -49,7 +49,7 @@ final class IndexAdvisor
     /**
      * De bestaande indexen van een Access-database, per tabel (kleine letters). Null als ze niet te lezen zijn (geen PowerShell, geen .mdb of een fout).
      *
-     * @return array<string, list<array{name:string, columns:list<string>, primary:bool}>>|null
+     * @return array<string, list<array{name:string, columns:list<string>, primary:bool, unique:bool}>>|null
      */
     public static function existingIndexes(string $database): ?array
     {
@@ -77,8 +77,9 @@ final class IndexAdvisor
                     $uit = null;
                     break;
                 }
-                if (count($d) === 4) {
-                    $uit[strtolower($d[0])][] = ['name' => $d[1], 'columns' => explode(',', $d[2]), 'primary' => strcasecmp($d[3], 'True') === 0];
+                if (count($d) >= 4) {
+                    $uit[strtolower($d[0])][] = ['name' => $d[1], 'columns' => explode(',', $d[2]), 'primary' => strcasecmp($d[3], 'True') === 0,
+                        'unique' => strcasecmp($d[4] ?? '', 'True') === 0];
                 }
             }
         }
@@ -89,6 +90,39 @@ final class IndexAdvisor
             @file_put_contents($cache, json_encode($uit), LOCK_EX);
         }
         return self::$indexCache[$database] = $uit;
+    }
+
+    /**
+     * De dubbele indexen van één tabel: [naam van de overbodige index => naam van de index die blijft]. Dubbel = precies dezelfde velden in
+     * dezelfde volgorde (hoofdletters tellen niet). Van elke groep blijft de primaire sleutel, dan de index van een relatie (die is niet los
+     * te verwijderen), dan een unieke index (de uniekheid mag niet verloren gaan), dan een idx_-naam van het platform, dan de eerste op naam.
+     *
+     * @param list<array{name:string, columns:list<string>, primary?:bool, unique?:bool}> $indexen
+     * @param list<string> $relatieIndexen namen van indexen die bij een relatie horen (in Access heet zo'n index als de relatie)
+     * @return array<string, string>
+     */
+    public static function dubbeleIndexen(array $indexen, array $relatieIndexen = []): array
+    {
+        $relatie = array_flip(array_map('strtolower', $relatieIndexen));
+        $groepen = [];
+        foreach ($indexen as $i) {
+            $groepen[strtolower(implode(',', $i['columns']))][] = $i;
+        }
+        $uit = [];
+        foreach ($groepen as $groep) {
+            if (count($groep) < 2) {
+                continue;
+            }
+            usort($groep, static function (array $a, array $b) use ($relatie): int {
+                $rang = static fn(array $i): array => [empty($i['primary']), !isset($relatie[strtolower($i['name'])]), empty($i['unique']),
+                    stripos($i['name'], 'idx_') !== 0, strtolower($i['name'])];
+                return $rang($a) <=> $rang($b);
+            });
+            foreach (array_slice($groep, 1) as $i) {
+                $uit[(string) $i['name']] = (string) $groep[0]['name'];
+            }
+        }
+        return $uit;
     }
 
     /** Hoe lang een uitgelezen indexlijst geldt (seconden): lang genoeg voor een reeks klikken, kort genoeg om wijzigingen buiten de tool te zien. */

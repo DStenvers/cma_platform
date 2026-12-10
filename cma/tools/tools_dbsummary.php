@@ -220,10 +220,17 @@ if ($isAjax && $intDatabase !== '') {
             // Indexen per tabel (alleen Access, via ADOX/PowerShell); null = niet te lezen
             $alleIndexen = $isAccess ? \Cma\Services\IndexAdvisor::existingIndexes($schemaConn) : null;
             $soortPerNaam = array_column($tablesData, 'type', 'name');
+            // Relaties (Access via DAO/PowerShell, SQLite via PRAGMA); null = niet te lezen of niet ondersteund voor dit databasetype
+            $dbType = Database::getDatabaseType($conn);
+            $alleRelaties = \Cma\Services\RelatieLezer::relaties($schemaConn, $dbType, $conn, $tables);
 
             // Build detailed HTML output
             $colCount = $isAccess && $nativeOdbc ? 6 : 3;
             $output = '';
+            if ($alleRelaties === null) {
+                $output .= '<div class="db-indexen-leeg">' . ($isAccess ? 'Relaties zijn niet te lezen op deze server (DAO via PowerShell ontbreekt).'
+                    : 'Relaties worden alleen getoond bij Access- en SQLite-databases.') . '</div>';
+            }
 
             foreach ($tables as $tableName) {
                 // Get record count
@@ -233,7 +240,7 @@ if ($isAjax && $intDatabase !== '') {
                 // rij eronder blijft leeg tot er geklikt wordt: alle tabellen vooraf
                 // uitlezen zou de pagina onbruikbaar traag maken.
                 $veilig = htmlspecialchars($tableName, ENT_QUOTES);
-                $output .= '<div class="db-tabelblok">';
+                $output .= '<div class="db-tabelblok" id="' . dbsummary_tabel_anker($tableName) . '">';
                 $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . (($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW' ? ' (query)' : '') . ' | ' . $count . ' record(s)';
                 if ($count > 0) {
                     $output .= ' | <a href="#" class="db-sample-link" data-table="' . $veilig
@@ -318,7 +325,17 @@ if ($isAjax && $intDatabase !== '') {
                 }
                 $output .= '</tbody></table></lib-table>';
                 if ($isAccess && !$isQuery) {
-                    $output .= dbsummary_indexlijst($tabelIndexen);
+                    // De index van een relatie heet in Access als de relatie en staat op de kant van "veel"; die blijft bij dubbele indexen staan.
+                    $relatieIndexen = [];
+                    foreach ($alleRelaties ?? [] as $r) {
+                        if (strcasecmp($r['vreemdeTabel'], $tableName) === 0) {
+                            $relatieIndexen[] = $r['naam'];
+                        }
+                    }
+                    $output .= dbsummary_indexlijst($tabelIndexen, \Cma\Services\IndexAdvisor::dubbeleIndexen($tabelIndexen ?? [], $relatieIndexen));
+                }
+                if (!$isQuery) {
+                    $output .= dbsummary_relatielijst($alleRelaties, $tableName);
                 }
                 $output .= '</div>';
             }
@@ -363,6 +380,8 @@ if (!$bJSON) {
         . 'table.db-indexen th{text-align:left;font-weight:normal;color:#666;padding:4px 12px;border-bottom:1px solid #ddd}'
         . 'table.db-indexen td{padding:4px 12px}'
         . '.db-kop-ster{color:#c0392b;font-weight:bold}'
+        . 'table.db-indexen tr.db-index-dubbel td{color:#c0392b}'
+        . 'table.db-relaties{margin-top:2px}'
         . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);padding:4px 12px 4px 36px}'
         . '.db-tabelblok{border:1px solid #c8c8c8;margin-top:14px;padding-bottom:4px}'
         . '.db-tabelblok .db-table-head{margin-top:0}'
@@ -386,7 +405,7 @@ if (!$bJSON) {
     ToolbarHelper::start(true);
     ToolbarHelper::title($toolbarTitle);
     ToolbarHelper::separator();
-    ToolbarHelper::status('Tabellen, kolommen en recordaantallen');
+    ToolbarHelper::status('Tabellen, kolommen, recordaantallen, indexen en relaties');
     if ($intDatabase !== '') {
         ToolbarHelper::startRight();
         $exportBase = 'tools_dbsummary.php?Database=' . urlencode($intDatabase) . '&export=';

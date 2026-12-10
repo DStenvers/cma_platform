@@ -68,11 +68,14 @@ function dbsummary_kolomnaam(string $naam, array $kopkolommen): string
 
 /**
  * De indexen onder de kolomlijst van een tabel, als ingesprongen tabel: naam, kolommen in indexvolgorde (eerste veld = het veld met een * in de kolomlijst) en
- * of het de primaire sleutel is. Null (indexen niet te lezen) geeft een korte uitleg, een tabel zonder indexen "Geen indexen".
+ * de soort. Gesorteerd op veldnaam, zodat indexen op dezelfde velden onder elkaar staan. Een dubbele index (zelfde velden, zie
+ * IndexAdvisor::dubbeleIndexen(); $dubbel = [naam => naam van de index die blijft]) staat in rood, met welke index hem al dekt.
+ * Null (indexen niet te lezen) geeft een korte uitleg, een tabel zonder indexen "Geen indexen".
  *
- * @param list<array{name:string, columns:list<string>, primary:bool}>|null $indexen
+ * @param list<array{name:string, columns:list<string>, primary:bool, unique?:bool}>|null $indexen
+ * @param array<string, string> $dubbel
  */
-function dbsummary_indexlijst(?array $indexen): string
+function dbsummary_indexlijst(?array $indexen, array $dubbel = []): string
 {
     if ($indexen === null) {
         return '<div class="db-indexen db-indexen-leeg">Indexen zijn niet te lezen op deze server (ADOX via PowerShell ontbreekt).</div>';
@@ -80,14 +83,62 @@ function dbsummary_indexlijst(?array $indexen): string
     if ($indexen === []) {
         return '<div class="db-indexen db-indexen-leeg">Geen indexen</div>';
     }
+    usort($indexen, static fn(array $a, array $b): int => [strtolower(implode(',', $a['columns'])), strtolower($a['name'])]
+        <=> [strtolower(implode(',', $b['columns'])), strtolower($b['name'])]);
     $uit = '<table class="db-indexen"><thead><tr><th>Index</th><th>Velden</th><th>Soort</th></tr></thead><tbody>';
     foreach ($indexen as $index) {
         $kolommen = [];
         foreach ($index['columns'] as $kolom) {
             $kolommen[] = htmlspecialchars($kolom);
         }
-        $uit .= '<tr><td>' . htmlspecialchars($index['name']) . '</td><td>' . implode(', ', $kolommen) . '</td><td>'
-            . (!empty($index['primary']) ? 'primaire sleutel' : '') . '</td></tr>';
+        $soort = !empty($index['primary']) ? 'primaire sleutel' : (!empty($index['unique']) ? 'uniek' : '');
+        $isDubbel = isset($dubbel[$index['name']]);
+        if ($isDubbel) {
+            $soort = trim($soort . ' dubbel: zelfde velden als ' . htmlspecialchars($dubbel[$index['name']]));
+        }
+        $uit .= '<tr' . ($isDubbel ? ' class="db-index-dubbel"' : '') . '><td>' . htmlspecialchars($index['name']) . '</td><td>' . implode(', ', $kolommen)
+            . '</td><td>' . $soort . '</td></tr>';
+    }
+    return $uit . '</tbody></table>';
+}
+
+/** Het id van het blok van een tabel, voor de links bij de relaties. */
+function dbsummary_tabel_anker(string $tabel): string
+{
+    return 'db-tabel-' . strtolower((string) preg_replace('/[^A-Za-z0-9_-]/', '_', $tabel));
+}
+
+/**
+ * De relaties van een tabel, onder de indexen: naar welke tabel een veld verwijst en welke tabellen naar deze tabel verwijzen, gesorteerd
+ * op veldnaam. De andere tabel is een link naar zijn eigen blok. $relaties komt uit Cma\Services\RelatieLezer::relaties(); null =
+ * dit databasetype kent geen uitleesbare relaties: dan niets (de tool meldt dat één keer bovenaan).
+ *
+ * @param list<array<string, mixed>>|null $relaties
+ */
+function dbsummary_relatielijst(?array $relaties, string $tabel): string
+{
+    if ($relaties === null) {
+        return '';
+    }
+    $rijen = [];
+    foreach ($relaties as $r) {
+        $regels = !$r['afgedwongen'] ? 'niet afgedwongen' : implode(', ', array_filter(['referentiële integriteit',
+            $r['cascadeBijwerken'] ? 'trapsgewijs bijwerken' : '', $r['cascadeVerwijderen'] ? 'trapsgewijs verwijderen' : '']));
+        if (strcasecmp((string) $r['vreemdeTabel'], $tabel) === 0) {
+            $rijen[] = [implode(', ', array_column($r['velden'], 1)), 'verwijst naar', (string) $r['tabel'], implode(', ', array_column($r['velden'], 0)), $regels];
+        }
+        if (strcasecmp((string) $r['tabel'], $tabel) === 0) {
+            $rijen[] = [implode(', ', array_column($r['velden'], 0)), 'gebruikt door', (string) $r['vreemdeTabel'], implode(', ', array_column($r['velden'], 1)), $regels];
+        }
+    }
+    if ($rijen === []) {
+        return '<div class="db-indexen db-indexen-leeg">Geen relaties</div>';
+    }
+    usort($rijen, static fn(array $a, array $b): int => [strtolower($a[0]), $a[1], strtolower($a[2])] <=> [strtolower($b[0]), $b[1], strtolower($b[2])]);
+    $uit = '<table class="db-indexen db-relaties"><thead><tr><th>Veld</th><th>Relatie</th><th>Tabel</th><th>Regels</th></tr></thead><tbody>';
+    foreach ($rijen as [$veld, $soort, $andere, $andereVelden, $regels]) {
+        $uit .= '<tr><td>' . htmlspecialchars($veld) . '</td><td>' . $soort . '</td><td><a href="#' . dbsummary_tabel_anker($andere) . '">'
+            . htmlspecialchars($andere) . '</a>.' . htmlspecialchars($andereVelden) . '</td><td>' . htmlspecialchars($regels) . '</td></tr>';
     }
     return $uit . '</tbody></table>';
 }

@@ -1315,6 +1315,18 @@
                     "note": "Voegt login_code_hash, login_code_verstuurd, login_code_gebruikt en login_code_fout toe aan tblUsers voor Cma\\Services\\LoginCodeService. Idempotent (bestaande kolommen worden overgeslagen). Stond als 9.26.0 in cma/migrations maar was niet geregistreerd, dus op sites die de code nooit liep ontbraken de kolommen."
                 }
             ]
+        },
+        {
+            "version": "9.29.0",
+            "description": "Dubbele indexen in tblCMAMonitoring weghalen",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.29.0_dubbele_indexen_cmamonitoring.php",
+                    "requires": ["data"],
+                    "note": "9.5.0 maakte idx_CMAMonitoring_datestamp/_Username naast de oudere tblCMAMonitoring_dat/_user op dezelfde velden; ook mon_desc op ID naast de primaire sleutel. Verwijdert per groep met exact dezelfde velden alles behalve de index die blijft (IndexAdvisor::dubbeleIndexen: primaire sleutel, uniek, idx_-naam). Idempotent; zonder leesbare indexen (geen Access/PowerShell) overgeslagen. addIndex slaat sindsdien een index over als er al een op dezelfde velden staat."
+                }
+            ]
         }
     ]
 }

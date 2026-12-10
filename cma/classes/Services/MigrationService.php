@@ -1232,6 +1232,13 @@ class MigrationService
             ];
         }
 
+        // Staat er al een index op dezelfde velden (onder een andere naam, bv. een oudere van de site), dan geen tweede: dat gaf in
+        // tblCMAMonitoring dubbele indexen (9.5.0 naast tblCMAMonitoring_dat/_user). Niet te lezen (geen Access/PowerShell): gewoon aanmaken.
+        $bestaand = IndexAdvisor::indexStatus($database, $table, $indexName, $columns);
+        if ($bestaand['status'] === 'gedekt') {
+            return ['success' => true, 'error' => null, 'message' => "Overgeslagen: index '$indexName' staat er al als '{$bestaand['naam']}'"];
+        }
+
         // Idempotent: re-running a migration must not fail when the index is
         // already present. addIndexPDO may either throw or return a failure
         // array, so tolerate both and treat "already exists" as success.
