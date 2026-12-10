@@ -217,6 +217,10 @@ if ($isAjax && $intDatabase !== '') {
                 }
             }
 
+            // Indexen per tabel (alleen Access, via ADOX/PowerShell); null = niet te lezen
+            $alleIndexen = $isAccess ? \Cma\Services\IndexAdvisor::existingIndexes($schemaConn) : null;
+            $soortPerNaam = array_column($tablesData, 'type', 'name');
+
             // Build detailed HTML output
             $colCount = $isAccess && $nativeOdbc ? 6 : 3;
             $output = '';
@@ -229,7 +233,7 @@ if ($isAjax && $intDatabase !== '') {
                 // rij eronder blijft leeg tot er geklikt wordt: alle tabellen vooraf
                 // uitlezen zou de pagina onbruikbaar traag maken.
                 $veilig = htmlspecialchars($tableName, ENT_QUOTES);
-                $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . ' | ' . $count . ' record(s)';
+                $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . (($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW' ? ' (query)' : '') . ' | ' . $count . ' record(s)';
                 if ($count > 0) {
                     $output .= ' | <a href="#" class="db-sample-link" data-table="' . $veilig
                         . '" onclick="return dbsToonRecords(this)">eerste '
@@ -239,6 +243,9 @@ if ($isAjax && $intDatabase !== '') {
                 if ($count > 0) {
                     $output .= '<div class="db-sample-row" hidden><div></div></div>';
                 }
+                $isQuery = ($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW';
+                $tabelIndexen = ($alleIndexen === null || $isQuery) ? null : ($alleIndexen[strtolower($tableName)] ?? []);
+                $kopkolommen = dbsummary_index_kopkolommen($tabelIndexen ?? []);
                 // Vaste kolombreedtes (zie de stijl hieronder): zo staan de kolommen van alle tabellen onder elkaar.
                 $output .= '<lib-table export="n"><table class="db-summary-table db-structuur ' . ($isAccess && $nativeOdbc ? 'db-cols6' : 'db-cols3') . '">';
 
@@ -260,17 +267,8 @@ if ($isAjax && $intDatabase !== '') {
                             // NULLABLE: 0=NO, 1=YES, 2=UNKNOWN - cast to int as ODBC may return string
                             $nullableVal = (int)($row['NULLABLE'] ?? 1);
                             $nullable = $nullableVal === 0 ? 'Nee' : 'Ja';
-                            // REMARKS may be in Windows-1252 encoding, convert to UTF-8
-                            $remarks = $row['REMARKS'] ?? '';
-                            if ($remarks !== '') {
-                                if (!mb_check_encoding($remarks, 'UTF-8')) {
-                                    $remarks = mb_convert_encoding($remarks, 'UTF-8', 'Windows-1252');
-                                } else {
-                                    $cleaned = @iconv('UTF-8', 'UTF-8//IGNORE', $remarks);
-                                    if ($cleaned !== false) $remarks = $cleaned;
-                                }
-                                $remarks = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $remarks);
-                            }
+                            // REMARKS: vaste buffer met rommel achter de tekst; zie dbsummary_remarks()
+                            $remarks = dbsummary_remarks((string)($row['REMARKS'] ?? ''));
 
                             // Format type with size for string types
                             $typeDisplay = $typeName;
@@ -281,7 +279,7 @@ if ($isAjax && $intDatabase !== '') {
                             }
 
                             $output .= '<tr>';
-                            $output .= '<td>' . htmlspecialchars($colName) . '</td>';
+                            $output .= '<td>' . dbsummary_kolomnaam((string)$colName, $kopkolommen) . '</td>';
                             $output .= '<td nowrap>' . htmlspecialchars($typeDisplay) . '</td>';
                             $output .= '<td align="right">' . htmlspecialchars($colSize) . '</td>';
                             $output .= '<td align="right">' . htmlspecialchars($decimals) . '</td>';
@@ -309,7 +307,7 @@ if ($isAjax && $intDatabase !== '') {
 
                             $checked = $col['nullable'] ? ' checked' : '';
 
-                            $output .= '<tr><td>' . htmlspecialchars($col['name']) . '</td>';
+                            $output .= '<tr><td>' . dbsummary_kolomnaam((string)$col['name'], $kopkolommen) . '</td>';
                             $output .= '<td nowrap>' . htmlspecialchars($typeName) . '</td>';
                             $output .= '<td align="center"><input type="checkbox" onclick="return false"' . $checked . '></td></tr>';
                         }
@@ -318,6 +316,9 @@ if ($isAjax && $intDatabase !== '') {
                     }
                 }
                 $output .= '</tbody></table></lib-table>';
+                if ($isAccess && !$isQuery) {
+                    $output .= dbsummary_indexlijst($tabelIndexen);
+                }
             }
 
             // Close native ODBC connection
@@ -356,6 +357,9 @@ if (!$bJSON) {
     // Eigen opmaak in de pagina en niet in de gebundelde stylesheet: het gaat om een paar
     // regels die alleen deze tool gebruikt, en zo hoeft er geen bundelversie omhoog.
     $stijl = '<style>'
+        . 'ul.db-indexen{margin:4px 0 0;padding-left:22px;font-size:var(--font-size-xs)}'
+        . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);margin-top:4px}'
+        . '.db-index-pk{color:#666;font-style:italic}'
         . '.db-table-head{background:#e8e8e8;padding:4px 8px;font-weight:bold;margin-top:14px}'
         . 'lib-table table.db-structuur{table-layout:fixed;width:100%}'
         . 'table.db-cols6 th:nth-child(1){width:24%}table.db-cols6 th:nth-child(2){width:20%}table.db-cols6 th:nth-child(3),table.db-cols6 th:nth-child(4){width:9%}table.db-cols6 th:nth-child(5){width:9%}'

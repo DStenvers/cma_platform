@@ -18,7 +18,7 @@ class LibTableBooleanFilterTest extends TestCase
     public function testJaNeeKolomKrijgtEenRadiogroep(): void
     {
         $js = $this->lees('library/webcomponents/lib-table.js');
-        $this->assertStringContainsString("radio.setAttribute('options', ':Alles|Ja:Ja|Nee:Nee');", $js);
+        $this->assertStringContainsString("radio.setAttribute('options', ':Alles|Ja:✓|Nee:✗');", $js);
         $this->assertStringContainsString('content.appendChild(this._createBooleanFilter(menu));', $js);
         $this->assertStringContainsString("'lib-timepicker', 'lib-radio-group'", $js);
     }

@@ -2388,7 +2388,8 @@ class LibTable extends HTMLElement {
         const container = document.createElement('div');
         container.className = 'lib-table-boolean-filter';
         const radio = document.createElement('lib-radio-group');
-        radio.setAttribute('options', ':Alles|Ja:Ja|Nee:Nee');
+        // Waarden blijven Ja/Nee (filter en opgeslagen filters); de knoppen tonen een vinkje en een kruisje, net als de cellen.
+        radio.setAttribute('options', ':Alles|Ja:✓|Nee:✗');
         radio.setAttribute('aria-label', menu.caption);
         radio.addEventListener('change', (e) => {
             e.stopPropagation();

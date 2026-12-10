@@ -1096,3 +1096,8 @@ lib-table tfoot tr.lt-sum-row > td {
 lib-table tfoot tr.lt-sum-row > td.lt-num {
     text-align: right;
 }
+
+/* Ja/nee-cel (alleen lezen): vinkje voor ja, kruisje voor nee */
+.lib-bool { display: inline-block; min-width: 1em; text-align: center; font-weight: bold; line-height: 1; }
+.lib-bool--ja { color: darkgreen; }
+.lib-bool--nee { color: #999; }

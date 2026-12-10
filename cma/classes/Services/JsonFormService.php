@@ -817,8 +817,9 @@ class JsonFormService extends BaseFormService
                             ($boolVal ? ' checked' : '') . '></lib-switch>';
                         $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '">' . $prefix . $switchHtml . '</td>';
                     } else {
-                        $value = $boolVal ? 'Ja' : 'Nee';
-                        $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean">' . $prefix . htmlspecialchars((string)$value) . '</td>';
+                        // Alleen lezen: een vinkje voor ja en een kruisje voor nee. data-filter houdt de waarde Ja/Nee voor het filter en het sorteren.
+                        $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="boolean" data-value="' . ($boolVal ? '1' : '0') . '" data-filter="' . ($boolVal ? 'Ja' : 'Nee') . '">'
+                            . $prefix . '<span class="lib-bool ' . ($boolVal ? 'lib-bool--ja' : 'lib-bool--nee') . '" title="' . ($boolVal ? 'Ja' : 'Nee') . '">' . ($boolVal ? '✓' : '✗') . '</span></td>';
                     }
                 } elseif ($colType === 'image') {
                     $html .= $this->renderImageCell($fieldName, $value, $col, $prefix);
