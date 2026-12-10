@@ -1942,6 +1942,7 @@ class LibTable extends HTMLElement {
         const noFilter = th.hasAttribute('data-no-filter');
         const noSearch = th.hasAttribute('data-no-search');
         const isBooleanColumn = this._isBooleanColumn(th, tds);
+        if (isBooleanColumn) this._renderBooleanCells(tds);
 
         const menu = {
             th,
@@ -2373,6 +2374,24 @@ class LibTable extends HTMLElement {
         if (this._table.hasAttribute('data-continuous') || this._table.dataset.continuous === 'true') return false;
         const filled = tds.map(td => this._getCellValue(td).trim()).filter(v => v !== '');
         return filled.length > 0 && filled.every(v => /^(ja|nee)$/i.test(v));
+    }
+
+    // Plain-text Ja/Nee cells of a yes/no column become a check mark or a cross. The value stays Ja/Nee in data-filter
+    // (filter, sorting and export read that), so only the display changes. Cells with controls (switch, checkbox, link) stay.
+    _renderBooleanCells(tds) {
+        tds.forEach(td => {
+            if (td.children.length || td.querySelector('.lib-bool')) return;
+            const value = this._booleanCellValue(td);
+            if (!value) return;
+            const ja = value === 'Ja';
+            td.dataset.filter = value;
+            td.textContent = '';
+            const mark = document.createElement('span');
+            mark.className = 'lib-bool ' + (ja ? 'lib-bool--ja' : 'lib-bool--nee');
+            mark.title = value;
+            mark.textContent = ja ? '\u2713' : '\u2717';
+            td.appendChild(mark);
+        });
     }
 
     // 'Ja', 'Nee' or '' (empty or unknown) for a cell of a yes/no column.
@@ -3196,6 +3215,10 @@ class LibTable extends HTMLElement {
             }
         }
 
+        if (cell.querySelector('.lib-bool')) {
+            return cell.dataset.filter || cell.querySelector('.lib-bool').title || '';
+        }
+
         var libSwitch = cell.querySelector('lib-switch');
         if (libSwitch) {
             return libSwitch.checked ? (libSwitch.getAttribute('label-on') || 'Ja') : (libSwitch.getAttribute('label-off') || 'Nee');
@@ -3255,7 +3278,7 @@ class LibTable extends HTMLElement {
                 var sourceCell = sourceRow ? sourceRow.children[colIndex] : null;
                 var cellToRead = sourceCell || td;
 
-                var hasControls = cellToRead.querySelector('a[href], input, select, textarea, lib-switch');
+                var hasControls = cellToRead.querySelector('a[href], input, select, textarea, lib-switch, .lib-bool');
                 if (hasControls) {
                     td.textContent = self._extractCellValue(cellToRead);
                 }

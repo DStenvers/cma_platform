@@ -26,4 +26,14 @@ class BooleanCelVinkjeTest extends TestCase
         $this->assertStringContainsString('content: "\\2713"', $css);
         $this->assertStringContainsString('content: "\\2717"', $css);
     }
+
+    public function testTekstCellenJaNeeWordenVinkjeEnKruisje(): void
+    {
+        $js = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.js');
+        $this->assertStringContainsString('_renderBooleanCells(tds)', $js);
+        $this->assertStringContainsString("td.dataset.filter = value;", $js);
+        $this->assertStringContainsString("mark.textContent = ja ? '\\u2713' : '\\u2717';", $js);
+        // de export leest Ja/Nee, niet het teken
+        $this->assertStringContainsString("if (cell.querySelector('.lib-bool'))", $js);
+    }
 }
