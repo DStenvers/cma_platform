@@ -59,16 +59,16 @@ function dbsummary_index_kopkolommen(array $indexen): array
     return $uit;
 }
 
-/** De naam van een kolom in de kolomlijst: vet als hij vooraan in een index staat. */
+/** De naam van een kolom in de kolomlijst: met een * ervoor als hij vooraan in een index staat (vet viel te weinig op). */
 function dbsummary_kolomnaam(string $naam, array $kopkolommen): string
 {
     $veilig = htmlspecialchars($naam);
-    return isset($kopkolommen[strtolower($naam)]) ? '<b title="Staat vooraan in een index">' . $veilig . '</b>' : $veilig;
+    return isset($kopkolommen[strtolower($naam)]) ? '<span class="db-kop-ster" title="Staat vooraan in een index">*</span> ' . $veilig : $veilig;
 }
 
 /**
- * De lijst met indexen onder de kolomlijst van een tabel: naam, kolommen in indexvolgorde (het eerste veld vet) en of het de primaire sleutel is.
- * Null (indexen niet te lezen) geeft een korte uitleg, een tabel zonder indexen "Geen indexen".
+ * De indexen onder de kolomlijst van een tabel, als ingesprongen tabel: naam, kolommen in indexvolgorde (het eerste veld met een *) en
+ * of het de primaire sleutel is. Null (indexen niet te lezen) geeft een korte uitleg, een tabel zonder indexen "Geen indexen".
  *
  * @param list<array{name:string, columns:list<string>, primary:bool}>|null $indexen
  */
@@ -80,16 +80,16 @@ function dbsummary_indexlijst(?array $indexen): string
     if ($indexen === []) {
         return '<div class="db-indexen db-indexen-leeg">Geen indexen</div>';
     }
-    $uit = '<ul class="db-indexen">';
+    $uit = '<table class="db-indexen"><thead><tr><th>Index</th><th>Velden</th><th>Soort</th></tr></thead><tbody>';
     foreach ($indexen as $index) {
         $kolommen = [];
         foreach ($index['columns'] as $i => $kolom) {
-            $kolommen[] = $i === 0 ? '<b>' . htmlspecialchars($kolom) . '</b>' : htmlspecialchars($kolom);
+            $kolommen[] = ($i === 0 ? '<span class="db-kop-ster">*</span> ' : '') . htmlspecialchars($kolom);
         }
-        $uit .= '<li>' . htmlspecialchars($index['name']) . ': ' . implode(', ', $kolommen)
-            . (!empty($index['primary']) ? ' <span class="db-index-pk">primaire sleutel</span>' : '') . '</li>';
+        $uit .= '<tr><td>' . htmlspecialchars($index['name']) . '</td><td>' . implode(', ', $kolommen) . '</td><td>'
+            . (!empty($index['primary']) ? 'primaire sleutel' : '') . '</td></tr>';
     }
-    return $uit . '</ul>';
+    return $uit . '</tbody></table>';
 }
 
 /**

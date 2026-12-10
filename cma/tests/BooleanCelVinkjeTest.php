@@ -18,4 +18,12 @@ class BooleanCelVinkjeTest extends TestCase
         $css = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.css');
         $this->assertStringContainsString('.lib-bool--nee', $css);
     }
+
+    public function testSchakelaarInLijstToontVinkjeEnKruisje(): void
+    {
+        $css = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.css');
+        $this->assertStringContainsString('lib-table lib-switch .lib-switch--checked::before', $css);
+        $this->assertStringContainsString('content: "\\2713"', $css);
+        $this->assertStringContainsString('content: "\\2717"', $css);
+    }
 }

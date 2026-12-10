@@ -1,6 +1,6 @@
 <?php
 /**
- * Database-structuurtool: velden vooraan in een index staan vet in de kolomlijst, onder de tabel staat een lijst met de indexen en
+ * Database-structuurtool: velden vooraan in een index staan met een * in de kolomlijst, onder de tabel staat een lijst met de indexen en
  * de beschrijving van een kolom toont geen buffer-rommel meer.
  *
  * Run with: php cma/tests/TestRunner.php DbSummaryIndexTest
@@ -24,17 +24,17 @@ class DbSummaryIndexTest extends TestCase
         $this->assertSame(['id' => true, 'userlogin' => true], dbsummary_index_kopkolommen($this->indexen()));
     }
 
-    public function testKolomnaamIsVetAlsHijVooraanStaat(): void
+    public function testKolomnaamKrijgtEenSterAlsHijVooraanStaat(): void
     {
         $kop = dbsummary_index_kopkolommen($this->indexen());
-        $this->assertSame('<b title="Staat vooraan in een index">userLogin</b>', dbsummary_kolomnaam('userLogin', $kop));
+        $this->assertSame('<span class="db-kop-ster" title="Staat vooraan in een index">*</span> userLogin', dbsummary_kolomnaam('userLogin', $kop));
         $this->assertSame('userPassword', dbsummary_kolomnaam('userPassword', $kop));
     }
 
     public function testIndexlijst(): void
     {
         $html = dbsummary_indexlijst($this->indexen());
-        $this->assertTrue(str_contains($html, '<li>login: <b>userLogin</b>, userPassword</li>'));
+        $this->assertTrue(str_contains($html, '<td>login</td><td><span class="db-kop-ster">*</span> userLogin, userPassword</td>'));
         $this->assertTrue(str_contains($html, 'primaire sleutel'));
         $this->assertTrue(str_contains(dbsummary_indexlijst([]), 'Geen indexen'));
         $this->assertTrue(str_contains(dbsummary_indexlijst(null), 'niet te lezen'));

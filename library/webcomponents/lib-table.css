@@ -1101,3 +1101,22 @@ lib-table tfoot tr.lt-sum-row > td.lt-num {
 .lib-bool { display: inline-block; min-width: 1em; text-align: center; font-weight: bold; line-height: 1; }
 .lib-bool--ja { color: darkgreen; }
 .lib-bool--nee { color: #999; }
+
+/* Schakelaar in een lijst: een vinkje voor ja en een kruisje voor nee (klikken werkt nog steeds), in plaats van de brede schuifknop */
+lib-table lib-switch .lib-switch,
+.listtable lib-switch .lib-switch {
+    width: auto;
+    height: auto;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    top: 0;
+    font-weight: bold;
+    line-height: 1;
+}
+lib-table lib-switch .lib-switch__thumb,
+.listtable lib-switch .lib-switch__thumb { display: none; }
+lib-table lib-switch .lib-switch::before,
+.listtable lib-switch .lib-switch::before { content: "\2717"; color: #999; }
+lib-table lib-switch .lib-switch--checked::before,
+.listtable lib-switch .lib-switch--checked::before { content: "\2713"; color: darkgreen; }
