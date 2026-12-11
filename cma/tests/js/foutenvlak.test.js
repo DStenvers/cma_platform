@@ -99,13 +99,45 @@ test('tijdens het eerste invullen verschijnt er niets', () => {
     assert.gelijk(vlak(w), null);
 });
 
-test('na een fout werkt het verlaten van een hersteld veld de lijst bij, en gaat het vlak weg als alles goed is', () => {
-    const w = maakPagina('<form id="f"><p><input name="naam" data-required="J"></p></form>');
+test('een hersteld veld: zijn regel wordt doorgestreept, het vlak houdt zijn hoogte; bij versturen gaat het weg', () => {
+    // Het vlak staat boven de velden: zou het bij het verlaten van een veld krimpen, dan schuift alles eronder op en mist de
+    // klik op het volgende veld of de knop.
+    const w = maakPagina('<form id="f"><p><input name="naam" data-required="J"></p><p><input name="plaats" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
     w.form_valid(form);
     form.elements.naam.value = 'Jansen';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
-    assert.gelijk(vlak(w), null);
+    const lis = vlak(w).querySelectorAll('li');
+    assert.gelijk(lis.length, 2, 'beide regels staan er nog');
+    assert.gelijk(lis[0].className, 'form_errors__opgelost', 'de herstelde regel is doorgestreept');
+    assert.gelijk(lis[1].className, '', 'de andere niet');
+    form.elements.naam.value = '';
+    form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    assert.gelijk(vlak(w).querySelectorAll('li')[0].className, '', 'weer leeg: weer gewoon');
+    form.elements.naam.value = 'Jansen'; form.elements.plaats.value = 'Utrecht';
+    assert.waar(w.form_valid(form));
+    assert.gelijk(vlak(w), null, 'bij versturen zonder fouten is het vlak weg');
+});
+
+test('een nieuwe fout bij het verlaten van een veld: het veld rood, de regel pas bij versturen; geen oude regel ernaast', () => {
+    const w = maakPagina('<form id="f"><p><label for="m">E-mail</label><input id="m" name="mail" data-required="J" data-validation-type="email"></p>' +
+        '<p><input name="plaats" data-required="J"></p></form>');
+    const form = w.document.getElementById('f');
+    w.form_valid(form);
+    form.elements.mail.value = 'geen-adres';
+    form.elements.mail.dispatchEvent(new w.FocusEvent('blur'));
+    assert.gelijk(vlak(w).querySelectorAll('li').length, 2, 'niets toegevoegd');
+    assert.gelijk(form.elements.mail.getAttribute('aria-invalid'), 'true', 'het veld is wel gemarkeerd');
+    w.form_valid(form);
+    const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.waar(regels.some((r) => r.indexOf('geen geldig') > -1), 'bij versturen de nieuwe melding');
+    assert.onwaar(regels.some((r) => r.indexOf('niet ingevuld') > -1 && r.indexOf('E-mail') > -1), 'en niet meer de oude: ' + regels.join(' | '));
+});
+
+test('een e-mailadres met + of apostrof is geldig', () => {
+    const w = maakPagina('<form id="f"><p><input name="mail" type="email" data-label="E-mail" value="naam+rino@example.org"></p>' +
+        "<p><input name=\"mail2\" type=\"email\" data-label=\"E-mail 2\" value=\"o'brien@example.org\"></p></form>");
+    assert.waar(w.form_valid(w.document.getElementById('f')), vlak(w) ? vlak(w).textContent : '');
 });
 
 test('form_errors_show: fouten van de server in hetzelfde vlak, als tekst; {} haalt het weg', () => {

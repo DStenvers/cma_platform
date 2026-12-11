@@ -810,7 +810,8 @@ function lib_form_multiple_checkbox_select(oFrm, sField, bValue){
 //
 function lib_form_valid_email(objFieldToCheck){
 	var email = objFieldToCheck.value.split(';');
-	var regEmail = /^([a-zA-Z0-9_\.\-])+\@(([a-zA-Z0-9\-])+\.)+([a-zA-Z0-9]{2,13})+$/;
+	// + en ' komen voor in echte adressen (naam+label@..., o'brien@...); de server (filter_var) keurt ze ook goed.
+	var regEmail = /^([a-zA-Z0-9_\.\-\+'])+\@(([a-zA-Z0-9\-])+\.)+([a-zA-Z0-9]{2,13})+$/;
 
 	if (email.length>0) {
 		for (var i = 0; i < email.length; i++) {

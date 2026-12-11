@@ -326,11 +326,39 @@ function form_errors_show( form, fouten ) {
 }
 
 //
-//	Bouw of verplaats de samenvatting bovenaan het formulier. Geeft de div terug, of
-//	null als er niets te melden is (dan is de div ook weg).
+//	Het formulier van een veld. Een webcomponent (lib-datepicker ...) heeft niet altijd een eigenschap form.
 //
-function form_errors_render( form ) {
+function form_field_form( fld ) {
+	if (!fld) return null;
+	if (fld.form) return fld.form;
+	for (var p = fld.parentNode; p; p = p.parentNode) {
+		if (p.tagName && p.tagName.toUpperCase()=='FORM') return p;
+	}
+	return null;
+}
+
+//
+//	Bouw het vlak met de opsomming (of werk het bij). Geeft de div terug, of null als er niets te melden is (dan is de div
+//	ook weg). Met bijwerken (na het verlaten van een veld, zie form_field_blur): alleen de regels van herstelde velden
+//	doorstrepen (li.form_errors__opgelost), een opnieuw foute regel weer gewoon tonen; niets toevoegen of weghalen, zodat
+//	het vlak niet van hoogte verandert.
+//
+function form_errors_render( form, bijwerken ) {
 	if (!form) return null;
+
+	if (bijwerken) {
+		var bestaand = form_errors_find( form );
+		if (bestaand) {
+			var lis = bestaand.getElementsByTagName('li');
+			for (var b=0; b<lis.length; b++) {
+				var p = lis[b].formval_post;
+				if (!p || !p.fld) continue;
+				var nogFout = p.fld.getAttribute('data-error') === p.html;
+				lis[b].className = nogFout ? '' : form_errors_classname + '__opgelost';
+			}
+			return bestaand;
+		}
+	}
 
 	// Alleen fouten van DIT formulier. arrValidationErrors is per validatieronde leeg
 	// gemaakt, maar een veld kan inmiddels hersteld zijn zonder dat de ronde opnieuw
@@ -339,8 +367,9 @@ function form_errors_render( form ) {
 	for (var t=0; t<arrValidationErrors.length; t++) {
 		var post = arrValidationErrors[t];
 		if (post.fld) {
-			if (post.fld.form !== form) continue;
-			if (!post.fld.getAttribute('data-error')) continue;
+			if (form_field_form( post.fld ) !== form) continue;
+			// Alleen de melding die nu bij het veld hoort: na een herstel en een nieuwe fout staat de oude er ook nog in.
+			if (post.fld.getAttribute('data-error') !== post.html) continue;
 		}
 		regels.push( post );
 	}
@@ -393,6 +422,7 @@ function form_errors_render( form ) {
 //
 function form_errors_regel( post ) {
 	var li = document.createElement('li');
+	li.formval_post = post;
 	if (!post.fld) {
 		li.innerHTML = post.html;
 		return li;
@@ -433,6 +463,23 @@ function form_field_reveal( fld ) {
 		}
 	}
 	try { fld.focus(); } catch(e) {}
+	// Een veld dat zelf niet te zien is (een verborgen veld dat een upload bijhoudt, een veld onder een eigen knop): breng
+	// zijn label of het dichtstbijzijnde zichtbare blok eromheen in beeld, anders lijkt de klik in het vlak niets te doen.
+	if (fld.type=='hidden' || (fld.getClientRects && !fld.getClientRects().length)) {
+		var doel = null;
+		if (fld.id && fld.ownerDocument) {
+			var lbls = fld.ownerDocument.getElementsByTagName('label');
+			for (var l=0; l<lbls.length && !doel; l++) {
+				if (lbls[l].getAttribute('for')==fld.id && lbls[l].getClientRects().length) doel = lbls[l];
+			}
+		}
+		for (var o = fld.parentElement; o && !doel; o = o.parentElement) {
+			if (o.getClientRects && o.getClientRects().length) doel = o;
+		}
+		if (doel && doel.scrollIntoView) {
+			try { doel.scrollIntoView({block: 'center'}); } catch(e) { doel.scrollIntoView(); }
+		}
+	}
 }
 
 //
@@ -843,10 +890,11 @@ function form_field_focus( e ) {
 //
 //	Default handler for field focus loss
 //
-//	Herstelt de gebruiker het veld, dan verdwijnt zijn regel meteen uit de samenvatting.
-//	Anders zou daar een fout blijven staan die al opgelost is, en dat is precies het soort
-//	melding waar niemand meer naar kijkt. Alleen bijwerken als de samenvatting al bestaat:
-//	tijdens het invullen van een leeg formulier hoort er nog niets te verschijnen.
+//	Herstelt de gebruiker het veld, dan wordt zijn regel in het vlak doorgestreept (form_errors_render met bijwerken):
+//	niet weggehaald, want het vlak staat boven de velden en zou krimpen, waardoor alles eronder verschuift en een klik op
+//	het volgende veld of de knop misgaat. Een nieuwe fout bij het verlaten van een veld maakt het veld rood maar komt pas
+//	bij het versturen in de lijst (om dezelfde reden). Alleen als het vlak er al staat: tijdens het invullen van een leeg
+//	formulier hoort er nog niets te verschijnen.
 //
 function form_field_blur( e ) {
 	var fld = e.target ? e.target : e.srcElement;
@@ -854,11 +902,9 @@ function form_field_blur( e ) {
 		form_field_set_valid_classname ( fld, true);
 		if (fld.removeAttribute) { fld.removeAttribute("aria-invalid"); }
 	}
-	// Bijwerken of het veld nu goed of fout werd: een fout die tijdens het invullen
-	// ontstaat hoort meteen in de lijst te staan, niet pas bij de volgende submit —
-	// het veld is dan al rood en de lijst zou dat tegenspreken.
-	if (fld.form && form_errors_active( fld.form )) {
-		form_errors_render( fld.form );
+	var form = form_field_form( fld );
+	if (form && form_errors_active( form )) {
+		form_errors_render( form, true );
 	}
 }
 
@@ -872,8 +918,9 @@ function form_field_click( evt ) {
 	elt.setAttribute( "data-error-short", "");
 	// re-evaluate
 	form_valid_field( elt );
-	if (elt.form && form_errors_active( elt.form )) {
-		form_errors_render( elt.form );
+	var form = form_field_form( elt );
+	if (form && form_errors_active( form )) {
+		form_errors_render( form, true );
 	}
 }
 

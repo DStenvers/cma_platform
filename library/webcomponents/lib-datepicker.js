@@ -124,6 +124,11 @@ class LibDatepicker extends HTMLElement {
         this._syncFormValue();
     }
 
+    // Het formulier waar de kiezer in staat, zoals bij een gewoon veld (formval_nl.js zoekt het vlak via fld.form).
+    get form() {
+        return (this._internals && this._internals.form) || this.closest('form');
+    }
+
     // Expose name property for form field lookup (web components don't have this by default)
     get name() {
         return this.getAttribute('name') || '';

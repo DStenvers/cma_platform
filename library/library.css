@@ -31,7 +31,7 @@ textarea {white-space: pre-wrap; min-height: 50px; resize: none}
 /* Foutensamenvatting bovenaan een formulier (form_errors_render in formval_nl.js).
    Vervangt het vlaggetje naast het veld: dat werd absoluut gepositioneerd en stond
    daardoor regelmatig ergens anders dan bij het veld. */
-.form_errors { margin:0 0 16px; padding:12px 16px; border:1px solid #E01F3D; border-left-width:4px; background:#fdf3f4; color:#222 }
+.form_errors { box-sizing:border-box; margin:0 0 16px; padding:12px 16px; border:1px solid #E01F3D; border-left-width:4px; background:#fdf3f4; color:#222 }
 /* In een tabelformulier staat het vlak in een eigen rij over alle kolommen (form_errors_plaats in formval_nl.js). */
 tr.form_errors__rij > td { padding:8px 0 }
 /* Niet vet: de rode rand en de kop zeggen al genoeg, en vetgedrukt bovenop een
@@ -39,6 +39,8 @@ tr.form_errors__rij > td { padding:8px 0 }
 .form_errors__intro { margin:0 0 6px; font-weight:normal }
 .form_errors ul { margin:0; padding-left:20px }
 .form_errors li { margin:2px 0 }
+/* Een regel waarvan het veld intussen hersteld is: doorgestreept tot het volgende versturen (het vlak houdt zijn hoogte). */
+.form_errors li.form_errors__opgelost, .form_errors li.form_errors__opgelost .form_errors__veld { text-decoration:line-through; opacity:.6 }
 /* De regel is een knop (hij brengt een veld in beeld, hij navigeert niet), maar
    leest als een link — vandaar de browserstijl eraf en de linkopmaak erop.
    Zonder streep in rust, mét streep bij hover/focus: een lijst met vijf fouten stond
