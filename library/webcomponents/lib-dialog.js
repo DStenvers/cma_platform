@@ -242,16 +242,54 @@ class LibDialog extends HTMLElement {
 
         this.dispatchEvent(new CustomEvent('dialog-open', { bubbles: true }));
 
-        // Focus first focusable element
-        requestAnimationFrame(() => {
-            const focusable = this.querySelector('input, button, select, textarea, [tabindex]:not([tabindex="-1"])') ||
-                              this.shadowRoot.querySelector('.dialog-btn-confirm, .dialog-btn-cancel');
-            if (focusable) focusable.focus();
-        });
+        // Focus: the first editable field of the dialog (see _focusInitial).
+        requestAnimationFrame(() => this._focusInitial());
 
         return new Promise(resolve => {
             this._resolvePromise = resolve;
         });
+    }
+
+    /**
+     * Initial focus when the dialog opens: the first editable field (text input, textarea, select,
+     * contenteditable; not disabled, read-only or hidden), otherwise the first focusable element,
+     * otherwise the confirm/cancel button.
+     *
+     * The focus always moves into the dialog. A field outside it that still has the focus (a search
+     * box, the cell editor of a spreadsheet) would otherwise receive what the user types, which made
+     * a form in a dialog hard to fill in. With nothing focusable inside, that field is blurred.
+     */
+    _focusInitial() {
+        if (!this._isOpen) return;
+        const doc = this.ownerDocument || document;
+        const target = LibDialog._firstEditable(this) ||
+                       this.querySelector('input, button, select, textarea, [tabindex]:not([tabindex="-1"])') ||
+                       this.shadowRoot.querySelector('.dialog-btn-confirm, .dialog-btn-cancel');
+        const active = doc.activeElement;
+        if (!target && active && active !== doc.body && !this.contains(active) && LibDialog._isEditable(active)) {
+            active.blur();
+        }
+        if (target) target.focus();
+    }
+
+    /** Can the user type into or choose in this element? */
+    static _isEditable(el) {
+        if (!el || el.disabled || el.readOnly) return false;
+        if (el.isContentEditable) return true;
+        const tag = el.tagName;
+        if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        return tag === 'INPUT' && !/^(hidden|button|submit|reset|image|checkbox|radio|file|range|color)$/i.test(el.type || 'text');
+    }
+
+    /** The first visible editable field in root (document order), or null. */
+    static _firstEditable(root) {
+        const velden = root.querySelectorAll('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+        for (const el of velden) {
+            if (!LibDialog._isEditable(el) || el.closest('[hidden], [inert]')) continue;
+            if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) continue;
+            return el;
+        }
+        return null;
     }
 
     /**

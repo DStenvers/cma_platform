@@ -1,0 +1,67 @@
+/**
+ * lib-dialog: de focus bij het openen.
+ *
+ * Een dialoog met een formulier zette de focus op het eerste focusbare element, ook als dat een knop was. En stond de focus
+ * nog in een invoerveld op de pagina (een zoekveld, de cel-editor van een werkblad), dan kwam wat je typte daar terecht en
+ * niet in de dialoog: lastig invullen. Nu gaat de focus naar het eerste wijzigbare veld van de dialoog (geen knop, niet
+ * uitgeschakeld, niet alleen-lezen, niet verborgen); zonder zo'n veld naar het eerste focusbare element; en de focus verlaat
+ * altijd het veld buiten de dialoog.
+ *
+ * Run: node tests/js/run.js lib-dialog-focus
+ */
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+const { JSDOM } = require('jsdom');
+
+const DIALOG = path.join(__dirname, '..', '..', '..', 'library', 'webcomponents', 'lib-dialog.js');
+
+/** Een pagina met een veld buiten de dialoog dat de focus heeft, en een dialoog met de gegeven inhoud. */
+function pagina(inhoud) {
+    const dom = new JSDOM(
+        '<!doctype html><html><body><input id="buiten" type="text"><lib-dialog heading="Test">' + inhoud + '</lib-dialog>' +
+        '<script>' + fs.readFileSync(DIALOG, 'utf8') + '</script></body></html>',
+        { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' }
+    );
+    const doc = dom.window.document;
+    doc.getElementById('buiten').focus();
+    return { win: dom.window, doc: doc, dlg: doc.querySelector('lib-dialog') };
+}
+
+/** Opent de dialoog en wacht tot de focus is gezet (requestAnimationFrame). */
+function open(p) {
+    p.dlg.open();
+    return new Promise((klaar) => p.win.requestAnimationFrame(() => p.win.setTimeout(klaar, 0)));
+}
+
+suite('lib-dialog: focus bij het openen');
+
+test('het eerste wijzigbare veld, niet de knop ervoor', () => {
+    const p = pagina('<button type="button" id="knop">Wijzig</button><input id="naam" type="text">');
+    assert.strictEqual(p.doc.activeElement.id, 'buiten');
+    return open(p).then(() => assert.strictEqual(p.doc.activeElement.id, 'naam'));
+});
+
+test('slaat uitgeschakelde, alleen-lezen, verborgen en niet-tekstvelden over', () => {
+    const p = pagina('<input type="hidden" name="h"><input id="uit" disabled><input id="ro" readonly><div hidden><input id="weg"></div>' +
+        '<input type="checkbox" id="vink"><select id="keuze"><option>a</option></select>');
+    return open(p).then(() => assert.strictEqual(p.doc.activeElement.id, 'keuze'));
+});
+
+test('een tekstvak telt ook', () => {
+    const p = pagina('<button type="button">x</button><textarea id="tekst"></textarea>');
+    return open(p).then(() => assert.strictEqual(p.doc.activeElement.id, 'tekst'));
+});
+
+test('zonder wijzigbaar veld: het eerste focusbare element, en het veld buiten de dialoog heeft de focus niet meer', () => {
+    const p = pagina('<p>Alleen tekst</p><button type="button" id="ok">OK</button>');
+    return open(p).then(() => {
+        assert.strictEqual(p.doc.activeElement.id, 'ok');
+        assert.notStrictEqual(p.doc.activeElement.id, 'buiten');
+    });
+});
+
+test('zonder iets focusbaars in de inhoud: de focus verlaat het veld buiten de dialoog', () => {
+    const p = pagina('<p>Alleen tekst</p>');
+    return open(p).then(() => assert.notStrictEqual(p.doc.activeElement.id, 'buiten'));
+});
