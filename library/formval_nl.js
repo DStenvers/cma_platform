@@ -1121,6 +1121,18 @@ function form_field_label_text( fld ) {
 			if (lbls[l].getAttribute('for')==fld.id) tekst = lbls[l].textContent;
 		}
 	}
+	// Een label om het veld heen (<label>Naam <input></label>): zijn tekst zonder die van het veld zelf (de opties van een select).
+	if (!tekst && fld.type!='radio' && fld.type!='checkbox') {
+		for (var o = fld.parentNode; o && o.tagName && !tekst; o = o.parentNode) {
+			if (o.tagName.toUpperCase()=='FORM') break;
+			if (o.tagName.toUpperCase()=='LABEL') {
+				var kopie = o.cloneNode(true);
+				var weg = kopie.querySelectorAll ? kopie.querySelectorAll('input, select, textarea, button') : [];
+				for (var w=0; w<weg.length; w++) weg[w].parentNode.removeChild(weg[w]);
+				tekst = kopie.textContent;
+			}
+		}
+	}
 	if (!tekst && fld.getAttribute('aria-label')) tekst = fld.getAttribute('aria-label');
 	return (tekst || '').replace(/\s+/g, ' ').replace(/[\s*:]+$/, '').replace(/^\s+/, '');
 }

@@ -167,3 +167,11 @@ test('form_errors_show: een melding die met de naam van het veld begint krijgt d
     assert.gelijk(regels[1], 'BIG-nummer: Een BIG-nummer heeft 11 cijfers.');
     assert.gelijk(vlak(w).querySelector('li .libval__strong').textContent, 'Achternaam', 'de naam vet, zoals bij de standaardtekst');
 });
+
+test('de naam uit een label om het veld heen, zonder de tekst van het veld zelf', () => {
+    const w = maakPagina('<form id="f"><label>Kolomnaam <input name="naam" data-required="J"></label>' +
+        '<label>Soort kolom <select name="soort" data-required="J"><option value="">(kies)</option><option>Tekst</option></select></label></form>');
+    w.form_valid(w.document.getElementById('f'));
+    const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.gelijk(JSON.stringify(regels), JSON.stringify(['Kolomnaam is niet ingevuld', 'Soort kolom is niet geselecteerd']));
+});
