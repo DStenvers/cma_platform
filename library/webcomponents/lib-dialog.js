@@ -49,6 +49,9 @@
  *   its own backdrop is lighter so the dialogs below are dimmed instead of blacked out. Escape, Enter and a click
  *   next to the dialog always act on the top dialog only, with or without stacking.
  *
+ * Styling from outside (::part): content (the box), header (the title bar), title (the heading text), body, footer.
+ *   A site can match its other windows with e.g. lib-dialog::part(header) { padding: 4px 8px; }.
+ *
  * Events:
  *   - dialog-open: Fired when dialog opens
  *   - dialog-close: Fired when dialog closes (detail: { confirmed: boolean })
@@ -1126,11 +1129,11 @@ class LibDialog extends HTMLElement {
                 }
             </style>
             <div class="dialog-backdrop">
-                <div class="dialog-content${type ? ' dialog-' + type : ''}">
-                    <div class="dialog-header">
+                <div class="dialog-content${type ? ' dialog-' + type : ''}" part="content">
+                    <div class="dialog-header" part="header">
                         <div class="dialog-title">
                             ${type ? '<span class="dialog-icon">' + icon + '</span>' : ''}
-                            <h3 class="dialog-title-text"></h3>
+                            <h3 class="dialog-title-text" part="title"></h3>
                         </div>
                         <slot name="header"></slot>
                         ${maximizable ? '<a href="javascript:void(0)" class="dialog-maximize" aria-label="Maximaliseren" title="Maximaliseren venstergrootte"><span class="lnr lnr-frame-expand"></span></a>' : ''}

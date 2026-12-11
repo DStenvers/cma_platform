@@ -65,3 +65,13 @@ test('zonder iets focusbaars in de inhoud: de focus verlaat het veld buiten de d
     const p = pagina('<p>Alleen tekst</p>');
     return open(p).then(() => assert.notStrictEqual(p.doc.activeElement.id, 'buiten'));
 });
+
+suite('lib-dialog: opmaak van buitenaf (::part)');
+
+test('venster, titelbalk, titel, inhoud en voet zijn als part te stylen', () => {
+    const p = pagina('<p>x</p>');
+    const parts = Array.from(p.dlg.shadowRoot.querySelectorAll('[part]')).map((el) => el.getAttribute('part'));
+    for (const naam of ['content', 'header', 'title', 'body', 'footer']) {
+        assert.ok(parts.includes(naam), 'part "' + naam + '" ontbreekt');
+    }
+});
