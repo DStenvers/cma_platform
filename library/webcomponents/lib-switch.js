@@ -31,6 +31,9 @@ class LibSwitch extends HTMLElement {
 
     static formAssociated = true;
 
+    /** Het formulier waar het veld bij hoort (zoals bij een <input>); de validatie (formval_nl.js) zoekt daarmee de naam en het vlak. */
+    get form() { return (this._internals && this._internals.form) || this.closest('form'); }
+
     constructor() {
         super();
         this._checked = false;
@@ -131,7 +134,7 @@ class LibSwitch extends HTMLElement {
     }
 
     updateFormValue() {
-        if (this._internals) {
+        if (this._internals && typeof this._internals.setFormValue === 'function') {
             this._internals.setFormValue(this._checked ? this.value : 'N');
         }
     }

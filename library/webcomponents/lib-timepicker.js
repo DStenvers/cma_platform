@@ -28,6 +28,9 @@ class LibTimepicker extends HTMLElement {
     // in FormData(form) automatically — consumers never read it out by hand.
     static formAssociated = true;
 
+    /** Het formulier waar het veld bij hoort (zoals bij een <input>); de validatie (formval_nl.js) zoekt daarmee de naam en het vlak. */
+    get form() { return (this._internals && this._internals.form) || this.closest('form'); }
+
     static get observedAttributes() {
         return ['value', 'min', 'max', 'disabled', 'readonly', 'step', 'required'];
     }
