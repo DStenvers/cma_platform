@@ -79,6 +79,12 @@ function form_valid(form) {
 			
 			objfield = form.elements[tel];
 			form_set_field_label( objfield );
+			// Een uitgeschakeld veld (ook in een fieldset[disabled]: een sectie die niet van toepassing is) gaat niet mee met
+			// het formulier, dus het hoeft ook niet ingevuld; een oude fout erop verdwijnt.
+			if (form_field_disabled( objfield )) {
+				if (objfield.getAttribute && objfield.getAttribute("data-error")) form_valid_add_error( objfield, '', '' );
+				continue;
+			}
 			if (objfield.type) {
 				switch (objfield.type) {
 					case 'checkbox':
@@ -239,6 +245,7 @@ function form_errors_clear( form ) {
 //
 function form_errors_show( form, fouten ) {
 	if (!form) return null;
+	if (!(form.getAttribute("data-form-init"))) form_init( form );
 	strValidationError = '';
 	arrValidationErrors = [];
 	var objFocus = null;
@@ -249,7 +256,8 @@ function form_errors_show( form, fouten ) {
 	for (var naam in (fouten || {})) {
 		if (!Object.prototype.hasOwnProperty.call(fouten, naam) || !fouten[naam]) continue;
 		var tekst = String(fouten[naam]).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-		var fld = naam ? form.elements[naam] : null;
+		// Een groep vinkjes heet in PHP-stijl naam[]; de server meldt hem als naam.
+		var fld = naam ? (form.elements[naam] || form.elements[naam + '[]']) : null;
 		if (fld && !fld.getAttribute && fld.length) fld = fld[0];   // radiogroep: het eerste rondje
 		if (fld && fld.getAttribute) {
 			form_set_field_label( fld );
@@ -379,8 +387,15 @@ function form_field_reveal( fld ) {
 //
 //	Validate a single form field
 //
+function form_field_disabled( fld ) {
+	if (!fld) return false;
+	if (fld.disabled) return true;
+	try { return !!(fld.matches && fld.matches(':disabled')); } catch(e) { return false; }
+}
+
 function form_valid_field( objfield ) {
 	var bfld_error  = false;
+	if (form_field_disabled( objfield )) return true;
 
 	if (objfield.name) {
 		strfieldname = objfield.name;		
@@ -477,7 +492,8 @@ function form_valid_field( objfield ) {
 					}
 					break;	
 					
-				case 'address', 'adres':
+				case 'address':
+				case 'adres':
 					if (objfield.value.length>0) {
 						if (!objfield.value.lib_contains_numbers()) {
 							form_valid_add_error( objfield, 'bij <span class="libval__strong">' + sNiceField + '</span> ontbreekt het huisnummer','Het huisnummer ontbreekt');
@@ -830,6 +846,10 @@ function form_init_field(objfield) {
 	// Set up field label
 	form_set_field_label(objfield);
 
+	if (objfield.hasAttribute && objfield.hasAttribute("required")) objfield.setAttribute("data-required","J");
+	if (objfield.type=='email' && !objfield.getAttribute("data-validation-type")) objfield.setAttribute("data-validation-type","email");
+	if (objfield.getAttribute("data-validation-type")=='tijd') objfield.setAttribute("data-validation-type","time");
+
 	// Set up validation-type specific handlers
 	var validationType = objfield.getAttribute("data-validation-type");
 	if (validationType) {
@@ -903,6 +923,7 @@ function form_init( form ) {
 	}
 	catch(e){}
 	if (req_fld) flds_arr=lib_array_split( req_fld.value );
+	var blnHtmlRequired = false;
 	
 	for (var tel=0;tel<form.length;tel++) {
 		blnRequired = false
@@ -919,20 +940,33 @@ function form_init( form ) {
 				if (flds_arr) blnRequired = ( lib_array_find(flds_arr, strfieldname) != -1 )
 			} 
 
+			// Het HTML-attribuut required telt ook als verplicht. De browser toont dan niet zijn eigen ballonnetje (zie onder):
+			// de melding komt in de opsomming bovenaan, net als bij data-required.
+			if (!blnRequired && objfield.hasAttribute && objfield.hasAttribute("required")) {
+				blnRequired = true;
+				blnHtmlRequired = true;
+			}
 			// niet het required veld zelf op required zetten!
 			if (blnRequired) {
 				objfield.setAttribute("data-required","J");
 			}
+			if (objfield.type=='email' && !objfield.getAttribute("data-validation-type")) {
+				objfield.setAttribute("data-validation-type","email");
+			}
+			// De Nederlandse naam die schermen gebruiken voor een tijd: dezelfde controle als time.
+			if (objfield.getAttribute("data-validation-type")=='tijd') {
+				objfield.setAttribute("data-validation-type","time");
+			}
 			if (objfield.getAttribute("data-validation-type")=='number') {
 				
-				if (isIE && !isIE10) {
+				if (typeof isIE !== 'undefined' && isIE && !isIE10) {
 					lib_addEvent(objfield, "keydown", lib_form_digitsonly);
 				} else {
 					objfield.setAttribute("onkeydown", "return lib_form_digitsonly(event);")
 				} 
 			}
 			if (objfield.getAttribute("data-validation-type")=='time') {
-				if (isIE && !isIE10) {
+				if (typeof isIE !== 'undefined' && isIE && !isIE10) {
 					lib_addEvent(objfield, "keydown", lib_form_timekey);
 				} else {
 					objfield.setAttribute("onkeydown", "return lib_form_timekey(event);")
@@ -984,7 +1018,60 @@ function form_init( form ) {
 			lib_addEvent(aFlds[i], "focus", form_control_focus);
 		}
 	}
+	// Een formulier met HTML-required velden valideerde de browser zelf, met een ballonnetje bij één veld tegelijk. Dat neemt
+	// form_valid() over: novalidate zet de browsercontrole uit, en bij versturen loopt form_valid() met de opsomming bovenaan.
+	// Alleen voor deze formulieren: een formulier zonder required valideert zoals het altijd deed (zijn eigen onsubmit).
+	if (blnHtmlRequired && !form.formval_submit) {
+		form.formval_submit = true;
+		form.noValidate = true;
+		lib_addEvent(form, "submit", function( e ) {
+			if (!form_valid( form )) {
+				if (e.preventDefault) e.preventDefault();
+				e.returnValue = false;
+				return false;
+			}
+		});
+	}
 	form.setAttribute("data-form-init","J");
+}
+
+//
+//	De zichtbare naam van een veld uit de pagina zelf: bij een keuzegroep (radio/checkbox) de kop van de groep
+//	(aria-labelledby van de role=radiogroup/group eromheen, of de legend van de fieldset), anders <label for=id>,
+//	aria-labelledby of aria-label van het veld. Zonder verplicht-sterretje en dubbele punt. '' als er niets is.
+//
+function form_field_label_text( fld ) {
+	var doc = fld.ownerDocument || document;
+	function tekstVan( ids ) {
+		var delen = [];
+		var lijst = (ids || '').split(/\s+/);
+		for (var i=0; i<lijst.length; i++) {
+			var el = lijst[i] ? doc.getElementById(lijst[i]) : null;
+			if (el) delen.push(el.textContent);
+		}
+		return delen.join(' ');
+	}
+	var tekst = '';
+	if (fld.type=='radio' || fld.type=='checkbox') {
+		for (var p = fld.parentNode; p && p.getAttribute && !tekst; p = p.parentNode) {
+			var rol = p.getAttribute('role');
+			if ((rol=='radiogroup' || rol=='group') && p.getAttribute('aria-labelledby')) tekst = tekstVan( p.getAttribute('aria-labelledby') );
+			else if (p.tagName && p.tagName.toUpperCase()=='FIELDSET') {
+				var lg = p.getElementsByTagName('legend')[0];
+				if (lg) tekst = lg.textContent;
+			}
+			if (p.tagName && p.tagName.toUpperCase()=='FORM') break;
+		}
+	}
+	if (!tekst && fld.getAttribute('aria-labelledby')) tekst = tekstVan( fld.getAttribute('aria-labelledby') );
+	if (!tekst && fld.id && fld.type!='radio' && fld.type!='checkbox') {
+		var lbls = doc.getElementsByTagName('label');
+		for (var l=0; l<lbls.length && !tekst; l++) {
+			if (lbls[l].getAttribute('for')==fld.id) tekst = lbls[l].textContent;
+		}
+	}
+	if (!tekst && fld.getAttribute('aria-label')) tekst = fld.getAttribute('aria-label');
+	return (tekst || '').replace(/\s+/g, ' ').replace(/[\s*:]+$/, '').replace(/^\s+/, '');
 }
 
 function form_set_field_label ( objField ) {
@@ -1000,6 +1087,9 @@ function form_set_field_label ( objField ) {
 				sNiceField = lbl_elt.value;
 			}
 		} 
+		if (sNiceField=='') {
+			sNiceField = form_field_label_text( objField );
+		}
 		if (sNiceField=='') {
 			// revert to fieldname
 			sNiceField = strfieldname;
@@ -1020,7 +1110,7 @@ function form_field_set_valid_classname ( fld, bValid) {
 		if (!fld.getAttribute("data-disable-checkmark")) {
 			// eventuele oude weg
 			if (fld.type=="checkbox" || fld.type=='radio') {
-				fld = form_find_suitable_parent(fld);
+				fld = form_find_suitable_parent(fld) || fld;
 			}
 			fld.className = fld.className.replace( "invalid", "");
 			fld.className = fld.className.replace( "valid", "");

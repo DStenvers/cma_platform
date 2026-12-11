@@ -4698,6 +4698,7 @@ function render_doc_formval(): void
             <tr><td><code>form_valid_report(fouten, knop, form)</code></td><td>Rendert de samenvatting. Overschrijfbaar. Zonder <code>form</code> valt hij terug op een dialoog, zodat een oudere aanroeper geen melding verliest.</td></tr>
         </tbody>
     </table>
+    <p>Een uitgeschakeld veld, ook in een <code>fieldset[disabled]</code> (een sectie die niet van toepassing is), gaat niet mee met het formulier en wordt dus niet gecontroleerd.</p>
     <p>Herstelt iemand een veld, dan verdwijnt die regel bij het verlaten van het veld — maar alleen als de samenvatting al zichtbaar is. Tijdens het invullen van een leeg formulier verschijnt er dus niets; de melding komt pas als je op de knop drukt.</p>
 
     <h2>Attributen op een veld</h2>
@@ -4705,8 +4706,9 @@ function render_doc_formval(): void
         <thead><tr class="listheader"><th style="width:230px">Attribuut</th><th>Betekenis</th></tr></thead>
         <tbody>
             <tr><td><code>data-required</code></td><td>Verplicht. <code>N</code>/<code>false</code>/<code>0</code>/<code>no</code> zetten het uit.</td></tr>
-            <tr><td><code>data-label</code></td><td>Naam in de foutmelding. Wordt afgeleid uit de veldnaam als hij ontbreekt.</td></tr>
-            <tr><td><code>data-validation-type</code></td><td>Extra typecontrole op het veld.</td></tr>
+            <tr><td><code>required</code> (HTML)</td><td>Ook verplicht. Een formulier met zulke velden krijgt <code>novalidate</code> (geen ballonnetje van de browser) en bij versturen loopt <code>form_valid()</code> vanzelf, met de opsomming. Handig als de CSS de verplichte velden wil tonen (<code>:required</code>, <code>:invalid</code>). Een formulier zonder <code>required</code> valideert alleen via zijn eigen <code>onsubmit</code>.</td></tr>
+            <tr><td><code>data-label</code></td><td>Naam in de foutmelding. Ontbreekt hij, dan uit de pagina: bij een keuzegroep de kop van de groep (<code>aria-labelledby</code> van de <code>role=radiogroup</code>/<code>group</code> eromheen, of de <code>legend</code>), anders <code>&lt;label for&gt;</code>, <code>aria-labelledby</code> of <code>aria-label</code> (zonder sterretje en dubbele punt); pas daarna de veldnaam.</td></tr>
+            <tr><td><code>data-validation-type</code></td><td>Extra typecontrole op het veld: <code>number</code>, <code>email</code> (ook vanzelf bij <code>type="email"</code>), <code>time</code>/<code>tijd</code>, <code>datum</code>, <code>adres</code>/<code>address</code>, <code>huisnummer_met_toevoeging</code>, <code>postcode</code>, <code>telefoon</code>, <code>url</code> …</td></tr>
             <tr><td><code>data-length</code>, <code>data-length-max</code></td><td>Minimale en maximale lengte.</td></tr>
             <tr><td><code>data-disable-checkmark</code></td><td>Geen <code>valid</code>/<code>invalid</code>-klasse op dit veld.</td></tr>
             <tr><td><code>data-error</code>, <code>data-error-short</code></td><td>Door de validatie zelf gezet; niet met de hand vullen.</td></tr>

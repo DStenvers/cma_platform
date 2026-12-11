@@ -15,11 +15,16 @@ const path = require('path');
 const { JSDOM } = require('jsdom');
 
 const BRON = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'library', 'formval_nl.js'), 'utf8');
+const LIB = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'library', 'library.js'), 'utf8');
 
 function maakPagina(body) {
     const dom = new JSDOM('<!doctype html><html><body>' + body + '</body></html>',
         { runScripts: 'dangerously', url: 'http://localhost/formulier.php' });
     const s = dom.window.document.createElement('script');
+    // library.js laadt op elke pagina vóór formval_nl.js en levert de hulpjes die de controles gebruiken (lib_trim_all, lib_right ...).
+    const lib = dom.window.document.createElement('script');
+    lib.textContent = LIB;
+    dom.window.document.body.appendChild(lib);
     s.textContent = 'function lib_alertbox(){ window.__alert = true; }\n' + BRON;
     dom.window.document.body.appendChild(s);
     return dom.window;
@@ -100,4 +105,59 @@ test('form_errors_show zet fouten van de server in dezelfde lijst, als tekst', (
     w.form_errors_show(form, {});
     assert.gelijk(box.childNodes.length, 0, 'zonder fouten weer leeg');
     assert.waar(!form.elements.email.getAttribute('aria-invalid'), 'en het veld niet meer gemarkeerd');
+});
+
+test('een veld in een uitgeschakelde fieldset hoeft niet ingevuld', () => {
+    const w = maakPagina('<div class="form_errors"></div><form id="f"><input name="a" data-required="J">' +
+        '<fieldset disabled><input name="b" data-required="J"></fieldset></form>');
+    const form = w.document.getElementById('f');
+    w.form_valid(form);
+    const tekst = w.document.querySelector('div.form_errors').textContent;
+    assert.waar(tekst.indexOf('A ') > -1, 'het gewone veld wordt gemeld');
+    assert.onwaar(tekst.indexOf('B ') > -1, 'het veld in de uitgeschakelde sectie niet');
+});
+
+test('form_errors_show vindt een groep vinkjes naam[] bij de melding voor naam', () => {
+    const w = maakPagina('<div class="form_errors"></div><form id="f"><input type="checkbox" name="rol[]" value="1" data-label="Rol">' +
+        '<input type="checkbox" name="rol[]" value="2"></form>');
+    const form = w.document.getElementById('f');
+    w.form_errors_show(form, { rol: 'Kies er minstens één.' });
+    assert.waar(w.document.querySelector('div.form_errors').textContent.indexOf('Rol: Kies er minstens één.') > -1);
+    assert.gelijk(w.document.querySelector('div.form_errors li button') !== null, true, 'met een knop naar het veld');
+});
+
+test('HTML-required: form_valid neemt het over, met de naam uit het label en zonder browserballon', () => {
+    const w = maakPagina('<div class="form_errors"></div><form id="f">' +
+        '<label for="an">Achternaam</label><span> *</span><input id="an" name="achternaam" required>' +
+        '<span id="g_kop">Geslacht</span><div role="radiogroup" aria-labelledby="g_kop"><input type="radio" name="g" value="v" required><label>Vrouw</label></div>' +
+        '<input type="email" name="mail" aria-label="E-mailadres" value="geen-adres"></form>');
+    const form = w.document.getElementById('f');
+    w.form_init(form);
+    assert.waar(form.noValidate, 'de browsercontrole staat uit');
+    const ev = new w.Event('submit', { cancelable: true });
+    form.dispatchEvent(ev);
+    assert.waar(ev.defaultPrevented, 'versturen gaat niet door');
+    const tekst = w.document.querySelector('div.form_errors').textContent;
+    assert.waar(tekst.indexOf('Achternaam is niet ingevuld') > -1, 'naam uit <label for>: ' + tekst);
+    assert.waar(tekst.indexOf('Geslacht is niet geselecteerd') > -1, 'naam van de groep, niet van het rondje');
+    assert.waar(tekst.indexOf('E-mailadres is geen geldig email adres') > -1, 'type=email wordt gecontroleerd');
+});
+
+test('een formulier zonder required krijgt geen eigen submit-controle', () => {
+    const w = maakPagina('<form id="f"><input name="q"></form>');
+    const form = w.document.getElementById('f');
+    w.form_init(form);
+    assert.onwaar(form.noValidate, 'novalidate blijft zoals het was');
+    assert.onwaar(!!form.formval_submit);
+});
+
+test('data-validation-type tijd en address doen wat ze zeggen', () => {
+    const w = maakPagina('<div class="form_errors"></div><form id="f">' +
+        '<input name="van" data-validation-type="tijd" data-label="Van" value="25:99">' +
+        '<input name="adres" data-validation-type="address" data-label="Adres" value="Kerkstraat"></form>');
+    const form = w.document.getElementById('f');
+    w.form_valid(form);
+    const tekst = w.document.querySelector('div.form_errors').textContent;
+    assert.waar(tekst.indexOf('Van') > -1, 'een onmogelijke tijd wordt gemeld: ' + tekst);
+    assert.waar(tekst.indexOf('Adres') > -1, 'een adres zonder huisnummer wordt gemeld');
 });
