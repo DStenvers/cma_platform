@@ -101,11 +101,14 @@ class FormErrorSummaryTest extends TestCase
             'form_valid_report() lost its fallback for callers without a form');
     }
 
-    public function testSummaryIsInsertedAtTheTopOfTheFormAndAnnounced(): void
+    public function testSummaryIsPlacedAboveTheFirstFieldRowAndAnnounced(): void
     {
-        $body = $this->functionBody($this->lib('formval_nl.js'), 'form_errors_render');
-        $this->assertTrue(strpos($body, 'insertBefore') !== false && strpos($body, 'firstChild') !== false,
-            'the summary is not inserted at the top of the form');
+        // Since 1.59.201 the summary goes above the row of the first input field (form_errors_plaats), not at the top of the
+        // form; where exactly is proven in cma/tests/js/foutenvlak.test.js.
+        $src = $this->lib('formval_nl.js');
+        $body = $this->functionBody($src, 'form_errors_render');
+        $this->assertTrue(strpos($body, 'form_errors_plaats(') !== false && strpos($this->functionBody($src, 'form_errors_plaats'), 'insertBefore') !== false,
+            'the summary is not placed above the first field row');
         $this->assertTrue(strpos($body, "'role', 'alert'") !== false || strpos($body, '"role", "alert"') !== false,
             'the summary is not announced to a screen reader');
     }
