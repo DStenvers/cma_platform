@@ -1021,6 +1021,8 @@ html.dark-mode .hex-dark { display: inline; }
                     <dd>Grootte: <code>small</code>, <code>medium</code>, <code>large</code>, <code>xlarge</code>, <code>auto</code>, <code>fullscreen</code> (default: <code>"medium"</code>). <code>xlarge</code> is een vaste 80vw bij 90vh met behoud van de footer — voor inhoud die je bekijkt in plaats van leest (een kaart, een galerij, een brede tabel). <code>fullscreen</code> gaat verder (95vw bij 95vh) maar verbergt de footer.</dd>
                     <dt>width / height</dt>
                     <dd><code>width</code> / <code>height</code>: een expliciete maat in elke CSS-lengte (<code>80%</code>, <code>900px</code>, <code>80vh</code>). Gaat vóór <code>size</code>, dat alleen een naam voor een voorinstelling is. Een <code>height</code> is een maat om te vullen, geen plafond — inhoud die zich naar zijn container schaalt (een kaart) heeft anders niets om zich naar te richten.</dd>
+                    <dt>max-height</dt>
+                    <dd>Alleen een plafond: de inhoud bepaalt de hoogte, daarboven scrollt hij (<code>height</code> gaat voor)</dd>
                     <dt>closable</dt>
                     <dd>Toon sluitknop. Stel in op <code>"false"</code> om te verbergen (default: <code>true</code>)</dd>
                     <dt>no-maximize</dt>
@@ -2816,7 +2818,7 @@ LibTip.reset();</div>
         <div class="component-header">
             <h2>lib-toaster</h2>
             <span class="tag lib">library</span>
-            <p class="component-description">Toast notificaties via libToast.info/success/warning/error/validation()</p>
+            <p class="component-description">Toast notificaties via libToast.info/success/warning/error/validation(). <code>libToast</code> bestaat op elke pagina met <code>library.js</code>: de eerste aanroep laadt <code>lib-toaster.js</code> zelf (net als <code>libAlert</code> en <code>lib-dialog.js</code>), dus een pagina hoeft het script niet zelf te laden.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
@@ -3004,6 +3006,11 @@ window.sbFvDatums = function (form) {
     <button class="btn btn-primary" onclick="libAlert('Kan het bestand niet opslaan', {type:'danger', title:'Fout', details:'Error: EPERM - permission denied\nPath: /var/data/export.csv\nTimestamp: 2026-02-09T08:42:00Z'})">Met details</button>
 </div>
 
+<p><span class="storybook__strong">Breder venster</span> (<code>width</code>)</p>
+<div class="demo-row">
+    <button class="btn btn-primary" onclick="libAlert('&lt;p&gt;Ingelezen:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;12 rijen bijgewerkt&lt;/li&gt;&lt;li&gt;3 rijen nieuw&lt;/li&gt;&lt;li&gt;1 rij overgeslagen: de datum 31-02-2027 bestaat niet&lt;/li&gt;&lt;/ul&gt;', {title:'Excel ingelezen', width:560, html:true})">Breed (560px)</button>
+</div>
+
 <p><span class="storybook__strong">Await / chaining</span></p>
 <div class="demo-row">
     <button class="btn btn-primary" onclick="libAlert('Stap 1: Eerste melding').then(() => libAlert('Stap 2: Tweede melding', {type:'success', title:'Voltooid'}))">Chained alerts</button>
@@ -3030,6 +3037,8 @@ window.sbFvDatums = function (form) {
                     <dd>true = message als HTML renderen (auto-detect als niet opgegeven)</dd>
                     <dt>options.details</dt>
                     <dd>Technische details in een inklapbare sectie</dd>
+                    <dt>options.size / options.width / options.maxHeight</dt>
+                    <dd>Grootte van het venster (ook bij libConfirm en libPrompt): <code>size</code> zoals op <code>lib-dialog</code>, <code>width</code> en <code>maxHeight</code> als getal (px) of CSS-lengte, bv. <code>{width: 560}</code> voor een melding met een lijst</dd>
                 </dl>
                 <h4>Return</h4>
                 <dl>

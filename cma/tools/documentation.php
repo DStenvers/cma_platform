@@ -2332,7 +2332,7 @@ function render_doc_overview(): void
 
     <h2>Andere bronnen</h2>
     <ul>
-        <li><a href="storybook.php"><span class="lnr lnr-bubble"></span> Component Storybook</a> — levende voorbeelden van alle <code>lib-*</code> en <code>cma-*</code> web components, plus JS-helpers (libAlert, libConfirm, libToast, libLog).</li>
+        <li><a href="storybook.php"><span class="lnr lnr-bubble"></span> Component Storybook</a> — levende voorbeelden van alle <code>lib-*</code> en <code>cma-*</code> web components, plus JS-helpers (libAlert, libConfirm, libToast, libLog). <code>libAlert</code>, <code>libConfirm</code>, <code>libPrompt</code> en <code>libToast</code> bestaan op elke pagina met <code>library.js</code>: de eerste aanroep laadt <code>lib-dialog.js</code> of <code>lib-toaster.js</code> uit <code>/library/webcomponents/</code> (ook als <code>library.js</code> in een bundel zit). Grootte van een melding: <code>{size, width, maxHeight}</code>.</li>
         <li>Package repository: <a href="https://github.com/DStenvers/cma_platform" target="_blank" rel="noopener">github.com/DStenvers/cma_platform</a></li>
         <li><code>CLAUDE.md</code> (in repo root) — werkprincipes, hard rules, documentation-maintenance workflow.</li>
     </ul>

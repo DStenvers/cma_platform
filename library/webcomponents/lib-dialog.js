@@ -83,7 +83,7 @@ function _getTopBody() {
 
 class LibDialog extends HTMLElement {
     static get observedAttributes() {
-        return ['heading', 'title', 'type', 'size', 'width', 'height', 'maximizable', 'no-maximize', 'maximized']; // 'heading' preferred, 'title' for backward compat
+        return ['heading', 'title', 'type', 'size', 'width', 'height', 'max-height', 'maximizable', 'no-maximize', 'maximized']; // 'heading' preferred, 'title' for backward compat
     }
 
     constructor() {
@@ -126,7 +126,8 @@ class LibDialog extends HTMLElement {
         // A height is a box to fill, not just a ceiling: content that sizes
         // itself to its container needs something to size against.
         box['--lib-dialog-height'] = height;
-        box['--lib-dialog-max-height'] = height;
+        // max-height: alleen een plafond (de inhoud bepaalt de hoogte, daarboven scrollt hij); height wint.
+        box['--lib-dialog-max-height'] = height || this.getAttribute('max-height');
         for (const [prop, value] of Object.entries(box)) {
             if (value) {
                 this.style.setProperty(prop, value);
@@ -155,7 +156,7 @@ class LibDialog extends HTMLElement {
                 }
             } else if (name === 'type') {
                 this._updateType(newValue);
-            } else if (name === 'width' || name === 'height') {
+            } else if (name === 'width' || name === 'height' || name === 'max-height') {
                 this._applyBox();
             }
         }
@@ -1190,12 +1191,25 @@ class LibDialog extends HTMLElement {
     // =========================================================================
 
     /**
+     * options.width / options.maxHeight van alert, confirm en prompt: een getal is pixels, anders een CSS-lengte ("80vw").
+     * Zelfde attributen als op het element (width, max-height).
+     */
+    static _applyOptionBox(dialog, options) {
+        const lengte = (v) => (typeof v === 'number' ? v + 'px' : String(v));
+        if (options.width) dialog.setAttribute('width', lengte(options.width));
+        if (options.maxHeight) dialog.setAttribute('max-height', lengte(options.maxHeight));
+    }
+
+    /**
      * Show an alert dialog (single button, closable)
      * @param {string} message - The message to display
      * @param {Object} options - Configuration options
      * @param {string} options.title - Dialog title (default: 'Melding')
      * @param {string} options.buttonText - Button text (default: 'OK')
      * @param {string} options.type - 'info' | 'warning' | 'danger' | 'success' (default: 'info')
+     * @param {string} options.size - 'small' | 'medium' | 'large' | … (default: small, medium met details)
+     * @param {number|string} options.width - breedte (getal = px), bv. 560 of '80vw'
+     * @param {number|string} options.maxHeight - hoogste hoogte; daarboven scrollt de inhoud
      * @param {string} options.details - Technical details (shown in collapsible section, admin/dev only)
      * @returns {Promise<void>}
      */
@@ -1218,7 +1232,8 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
         dialog.setAttribute('type', type);
-        dialog.setAttribute('size', details ? 'medium' : 'small');
+        dialog.setAttribute('size', options.size || (details ? 'medium' : 'small'));
+        LibDialog._applyOptionBox(dialog, options);
 
         // Build dialog content - escape HTML unless html option is true
         let content = html ? message : `<p>${LibDialog._escapeHtml(message)}</p>`;
@@ -1298,7 +1313,8 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
         dialog.setAttribute('type', type);
-        dialog.setAttribute('size', 'small');
+        dialog.setAttribute('size', options.size || 'small');
+        LibDialog._applyOptionBox(dialog, options);
         // Confirm is NOT closable - user MUST click a button
         dialog.setAttribute('closable', 'false');
 
@@ -1357,7 +1373,8 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
         dialog.setAttribute('type', type);
-        dialog.setAttribute('size', 'small');
+        dialog.setAttribute('size', options.size || 'small');
+        LibDialog._applyOptionBox(dialog, options);
         // Prompt is closable - close/Escape treated as cancel (returns null)
 
         const inputId = 'lib-dialog-prompt-input-' + Date.now();

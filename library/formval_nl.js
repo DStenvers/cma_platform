@@ -470,6 +470,15 @@ function form_field_reveal( fld ) {
 			} catch(e) {}
 		}
 	}
+	// Een veld in een paneel van <cma-tabs> (slot="tab-N"): dat tabblad openen.
+	for (var anc = fld.parentElement; anc; anc = anc.parentElement) {
+		var slot = anc.getAttribute && anc.getAttribute('slot');
+		var m = slot && /^tab-(\d+)$/.exec(slot);
+		var tabs = m && anc.parentElement;
+		if (tabs && tabs.tagName && tabs.tagName.toUpperCase()=='CMA-TABS' && typeof tabs.selectTab=='function') {
+			try { tabs.selectTab(parseInt(m[1], 10)); } catch(e) {}
+		}
+	}
 	try { fld.focus(); } catch(e) {}
 	// Een veld dat zelf niet te zien is (een verborgen veld dat een upload bijhoudt, een veld onder een eigen knop): breng
 	// zijn label of het dichtstbijzijnde zichtbare blok eromheen in beeld, anders lijkt de klik in het vlak niets te doen.

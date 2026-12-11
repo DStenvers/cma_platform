@@ -240,3 +240,12 @@ test('keuzegroep: een ander rondje kiezen streept de regel van de groep door', (
     assert.gelijk(lis.length, 2);
     assert.gelijk(lis[0].className, 'form_errors__opgelost', lis[0].textContent);
 });
+
+test('een fout in een ander tabblad van <cma-tabs>: dat tabblad gaat open', () => {
+    const w = maakPagina('<form id="f"><cma-tabs id="t"><div slot="tab-0"><p><input name="a" value="x"></p></div>' +
+        '<div slot="tab-1"><p><input name="b" data-required="J" data-label="B"></p></div></cma-tabs></form>');
+    const tabs = w.document.getElementById('t');
+    tabs.selectTab = (i) => { tabs.gekozen = i; };
+    w.form_valid(w.document.getElementById('f'));
+    assert.gelijk(tabs.gekozen, 1);
+});

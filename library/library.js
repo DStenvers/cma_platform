@@ -18,17 +18,20 @@
 // De echte functies geven een Promise terug; de stubs dus ook, zodat
 // `await libConfirm(...)` en `.then(...)` blijven werken.
 (function () {
-    // Al aanwezig? Dan is lib-dialog expliciet ingesloten — niets te doen.
-    if (window.LibDialog) { return; }
+    // Al aanwezig? Dan is lib-dialog expliciet ingesloten: geen stubs voor de dialogen (wel voor libToast, hieronder).
+    var dialogAl = !!window.LibDialog;
 
     // Pad afleiden van ONS eigen script-element: library.js en library.min.js staan
     // beide in /library/, met lib-dialog in /library/webcomponents/. Laad de variant
     // die past bij hoe wij zelf geladen zijn (min bij min), zodat de
     // serve-raw-when-stale-regel van het project intact blijft.
+    // Zit library.js in een bundel (minify.php, lib_AssetBundle), dan is ons script-element de bundel en klopt die map niet:
+    // dan de vaste plek /library/webcomponents/.
     var eigenSrc = (document.currentScript && document.currentScript.src) || '';
-    var basis = eigenSrc.replace(/[^\/]*$/, '');
-    var bestand = /\.min\.js(\?|$)/.test(eigenSrc) ? 'lib-dialog.min.js' : 'lib-dialog.js';
-    var url = basis ? (basis + 'webcomponents/' + bestand) : ('/library/webcomponents/' + bestand);
+    var losBestand = /\/library(\.min)?\.js(\?|$)/.test(eigenSrc);
+    var basis = losBestand ? eigenSrc.replace(/[^\/]*$/, '') + 'webcomponents/' : '/library/webcomponents/';
+    var min = /\.min\.js(\?|$)/.test(eigenSrc);
+    var url = basis + (min ? 'lib-dialog.min.js' : 'lib-dialog.js');
 
     var bezig = null;   // één laadbelofte, ook als er drie dialogen tegelijk komen
     function laadDialog() {
@@ -66,9 +69,43 @@
         };
     }
 
-    window.libAlert   = maakStub('alert');
-    window.libConfirm = maakStub('confirm');
-    window.libPrompt  = maakStub('prompt');
+    if (!dialogAl) {
+        window.libAlert   = maakStub('alert');
+        window.libConfirm = maakStub('confirm');
+        window.libPrompt  = maakStub('prompt');
+    }
+
+    // libToast: ook zonder lib-toaster.js op de pagina te gebruiken. De eerste aanroep laadt het script (dat window.libToast
+    // door de echte vervangt) en geeft de melding dan door. Lukt laden niet, dan de melding als libAlert: liever een dialoog
+    // dan een stille fout.
+    if (!window.libToast) {
+        var toastUrl = basis + (min ? 'lib-toaster.min.js' : 'lib-toaster.js');
+        var toastBezig = null;
+        var laadToaster = function () {
+            if (toastBezig) { return toastBezig; }
+            toastBezig = new Promise(function (klaar, mislukt) {
+                var el = document.createElement('script');
+                el.src = toastUrl;
+                el.onload = function () { klaar(); };
+                el.onerror = function () { toastBezig = null; mislukt(new Error('lib-toaster kon niet geladen worden: ' + toastUrl)); };
+                (document.head || document.documentElement).appendChild(el);
+            });
+            return toastBezig;
+        };
+        var stub = {};
+        var toastStub = function (methode) {
+            return function () {
+                var args = arguments;
+                laadToaster().then(function () {
+                    if (window.libToast && window.libToast !== stub) { window.libToast[methode].apply(window.libToast, args); }
+                }).catch(function () {
+                    if (methode !== 'clear' && methode !== 'configure') { window.libAlert(String(args[0] || '')); }
+                });
+            };
+        };
+        ['show', 'info', 'success', 'warning', 'error', 'validation', 'clear', 'configure'].forEach(function (m) { stub[m] = toastStub(m); });
+        window.libToast = stub;
+    }
 })();
 //
 // Conditional logging helper - delegates to the logger in lib-log.js if available
