@@ -163,27 +163,105 @@ function form_valid_report( strValidErrors, strSubmitButton, form) {
 }
 
 //
-//	De bestaande div.form_errors van dit formulier, of null.
+//	De div.form_errors van dit formulier, of null. De plek staat bij voorkeur al leeg in de
+//	pagina (<div class="form_errors"></div>), bovenaan het scherm: dan weet het scherm zelf
+//	waar de opsomming komt en schuift er niets in de opmaak. Gezocht wordt, in deze volgorde:
+//	 1. een div.form_errors binnen het formulier;
+//	 2. een div.form_errors met data-form="<id of name van het formulier>", waar dan ook;
+//	 3. een div.form_errors buiten elk formulier en zonder data-form: de ene plek bovenaan het
+//	    scherm (staan er meer formulieren op het scherm, dan delen ze die).
+//	Niets gevonden: form_errors_render maakt er een bovenaan het formulier (data-auto).
 //
+function form_errors_is_box( elt ) {
+	return !!(elt && elt.className !== undefined && (' '+elt.className+' ').indexOf(' '+form_errors_classname+' ')>-1);
+}
+function form_errors_in_form( elt ) {
+	for (var p = elt.parentNode; p; p = p.parentNode) {
+		if (p.tagName && p.tagName.toUpperCase()=='FORM') return true;
+	}
+	return false;
+}
 function form_errors_find( form ) {
 	if (!form || !form.getElementsByTagName) return null;
 	var kandidaten = form.getElementsByTagName('div');
 	for (var t=0; t<kandidaten.length; t++) {
-		if ((' '+kandidaten[t].className+' ').indexOf(' '+form_errors_classname+' ')>-1) {
+		if (form_errors_is_box( kandidaten[t] )) {
 			return kandidaten[t];
 		}
 	}
-	return null;
+	var doc = form.ownerDocument || document;
+	var alle = doc.getElementsByTagName('div');
+	var sleutels = [form.getAttribute('id'), form.getAttribute('name')];
+	var scherm = null;
+	for (var a=0; a<alle.length; a++) {
+		if (!form_errors_is_box( alle[a] )) continue;
+		var voor = alle[a].getAttribute('data-form');
+		if (voor) {
+			if (voor===sleutels[0] || voor===sleutels[1]) return alle[a];
+		} else if (!scherm && !form_errors_in_form( alle[a] )) {
+			scherm = alle[a];
+		}
+	}
+	return scherm;
 }
 
 //
-//	Haal de samenvatting weg (formulier is in orde).
+//	Toont de samenvatting van dit formulier al iets? Alleen dan werken blur en klik hem bij: een
+//	lege plek bovenaan het scherm hoort tijdens het eerste invullen leeg te blijven.
+//
+function form_errors_active( form ) {
+	var box = form_errors_find( form );
+	return !!(box && box.firstChild);
+}
+
+//
+//	Haal de samenvatting weg (formulier is in orde). Een div die de pagina zelf neerzette
+//	blijft staan, leeg (library.css verbergt .form_errors:empty): bij de volgende fout is
+//	het weer dezelfde plek. Alleen een div die form_errors_render zelf maakte gaat weg.
 //
 function form_errors_clear( form ) {
 	var box = form_errors_find( form );
-	if (box && box.parentNode) {
-		box.parentNode.removeChild( box );
+	if (!box) return;
+	if (box.getAttribute('data-auto')) {
+		if (box.parentNode) box.parentNode.removeChild( box );
+	} else {
+		while (box.firstChild) box.removeChild( box.firstChild );
 	}
+}
+
+//
+//	Fouten van de server in dezelfde opsomming (een formulier dat met fetch/$.ajax bewaart en
+//	een antwoord met fouten terugkrijgt). fouten: { veldnaam: 'melding', ... }; een sleutel die
+//	geen veld van het formulier is (of '') komt als regel zonder veld in de lijst. De melding
+//	is tekst, geen HTML. Geeft de div terug (null als er niets te melden is).
+//
+//	    form_errors_show(form, j.fouten);
+//
+function form_errors_show( form, fouten ) {
+	if (!form) return null;
+	strValidationError = '';
+	arrValidationErrors = [];
+	var objFocus = null;
+	for (var t=0; t<form.length; t++) {
+		var f = form.elements[t];
+		if (f && f.getAttribute && f.getAttribute('data-error')) form_valid_add_error( f, '', '' );
+	}
+	for (var naam in (fouten || {})) {
+		if (!Object.prototype.hasOwnProperty.call(fouten, naam) || !fouten[naam]) continue;
+		var tekst = String(fouten[naam]).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+		var fld = naam ? form.elements[naam] : null;
+		if (fld && !fld.getAttribute && fld.length) fld = fld[0];   // radiogroep: het eerste rondje
+		if (fld && fld.getAttribute) {
+			form_set_field_label( fld );
+			form_valid_add_error( fld, '<span class="libval__strong">' + fld.getAttribute('data-label') + '</span>: ' + tekst, String(fouten[naam]) );
+			if (!objFocus) objFocus = fld;
+		} else {
+			form_valid_add_error( null, tekst, String(fouten[naam]) );
+		}
+	}
+	var box = form_errors_render( form );
+	if (objFocus) form_field_reveal( objFocus );
+	return box;
 }
 
 //
@@ -215,10 +293,12 @@ function form_errors_render( form ) {
 	if (!box) {
 		box = document.createElement('div');
 		box.className = form_errors_classname;
-		// role=alert laat een schermlezer de melding voorlezen zodra hij verschijnt.
-		box.setAttribute('role', 'alert');
+		box.setAttribute('data-auto', 'J');
 		form.insertBefore( box, form.firstChild );
 	}
+	// role=alert laat een schermlezer de melding voorlezen zodra hij verschijnt; ook op een div
+	// die de pagina zelf leeg neerzette.
+	box.setAttribute('role', 'alert');
 	while (box.firstChild) box.removeChild( box.firstChild );
 
 	var kop = document.createElement('p');
@@ -710,7 +790,7 @@ function form_field_blur( e ) {
 	// Bijwerken of het veld nu goed of fout werd: een fout die tijdens het invullen
 	// ontstaat hoort meteen in de lijst te staan, niet pas bij de volgende submit —
 	// het veld is dan al rood en de lijst zou dat tegenspreken.
-	if (fld.form && form_errors_find( fld.form )) {
+	if (fld.form && form_errors_active( fld.form )) {
 		form_errors_render( fld.form );
 	}
 }
@@ -725,7 +805,7 @@ function form_field_click( evt ) {
 	elt.setAttribute( "data-error-short", "");
 	// re-evaluate
 	form_valid_field( elt );
-	if (elt.form && form_errors_find( elt.form )) {
+	if (elt.form && form_errors_active( elt.form )) {
 		form_errors_render( elt.form );
 	}
 }
