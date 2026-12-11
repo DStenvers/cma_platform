@@ -657,6 +657,17 @@ if (!customElements.get('lib-tip')) {
         },
 
         /**
+         * Waar de lijst met weggeklikte tips/rondleidingen op de server staat. Alleen in de CMA (daar is de gebruiker een
+         * CMA-gebruiker); op een front-end bestaat die gebruiker niet (de API gaf daar 401): dan alleen localStorage.
+         * LibTip.configure({ serverUrl: '…' }) of { serverUrl: null } zet het anders.
+         */
+        _serverUrl: (location.pathname.indexOf('/cma/') === 0) ? '/cma/api/user_tips.php' : null,
+
+        configure(options) {
+            if (options && Object.prototype.hasOwnProperty.call(options, 'serverUrl')) this._serverUrl = options.serverUrl || null;
+        },
+
+        /**
          * Load skip list from server
          */
         async _loadSkipList() {
@@ -671,8 +682,13 @@ if (!customElements.get('lib-tip')) {
                 if (stored) localList = JSON.parse(stored) || [];
             } catch (e) { /* ignore */ }
 
+            if (!this._serverUrl) {
+                skipList = localList;
+                this._skipListLoaded = true;
+                return skipList;
+            }
             try {
-                const response = await fetch('/cma/api/user_tips.php?action=get_skip_list');
+                const response = await fetch(this._serverUrl + '?action=get_skip_list');
                 if (response.ok) {
                     const data = await response.json();
                     skipList = data.skipList || [];
@@ -746,8 +762,9 @@ if (!customElements.get('lib-tip')) {
                 localStorage.setItem(SKIP_STORAGE_KEY, JSON.stringify(skipList));
             } catch (e) { /* ignore */ }
 
+            if (!this._serverUrl) return;
             try {
-                const response = await fetch('/cma/api/user_tips.php', {
+                const response = await fetch(this._serverUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'dismiss', id })
@@ -774,7 +791,7 @@ if (!customElements.get('lib-tip')) {
          */
         async reset(id = null) {
             try {
-                await fetch('/cma/api/user_tips.php', {
+                if (this._serverUrl) await fetch(this._serverUrl, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ action: 'reset', id })

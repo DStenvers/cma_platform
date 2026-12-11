@@ -2715,7 +2715,7 @@ html.dark-mode .hex-dark { display: inline; }
         <div class="component-header">
             <h2>lib-tip</h2>
             <span class="tag lib">library</span>
-            <p class="component-description">Tips en tours met element highlighting en navigatie</p>
+            <p class="component-description">Tips en tours met element highlighting en navigatie. Een weggeklikte tip of rondleiding blijft weg: in de CMA bewaard op de server (<code>/cma/api/user_tips.php</code>, per CMA-gebruiker), op een front-end in <code>localStorage</code> (daar is geen CMA-gebruiker). Anders instellen met <code>LibTip.configure({serverUrl: '…'})</code>.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
