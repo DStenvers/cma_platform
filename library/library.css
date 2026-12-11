@@ -32,8 +32,8 @@ textarea {white-space: pre-wrap; min-height: 50px; resize: none}
    Vervangt het vlaggetje naast het veld: dat werd absoluut gepositioneerd en stond
    daardoor regelmatig ergens anders dan bij het veld. */
 .form_errors { margin:0 0 16px; padding:12px 16px; border:1px solid #E01F3D; border-left-width:4px; background:#fdf3f4; color:#222 }
-/* De lege plek die een scherm bovenaan neerzet (<div class="form_errors"></div>) neemt geen ruimte in tot er iets te melden is. */
-.form_errors:empty { display:none }
+/* In een tabelformulier staat het vlak in een eigen rij over alle kolommen (form_errors_plaats in formval_nl.js). */
+tr.form_errors__rij > td { padding:8px 0 }
 /* Niet vet: de rode rand en de kop zeggen al genoeg, en vetgedrukt bovenop een
    waarschuwing in dezelfde kleur maakt het blok schreeuwerig zonder iets toe te voegen. */
 .form_errors__intro { margin:0 0 6px; font-weight:normal }

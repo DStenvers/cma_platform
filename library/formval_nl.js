@@ -169,24 +169,12 @@ function form_valid_report( strValidErrors, strSubmitButton, form) {
 }
 
 //
-//	De div.form_errors van dit formulier, of null. De plek staat bij voorkeur al leeg in de
-//	pagina (<div class="form_errors"></div>), bovenaan het scherm: dan weet het scherm zelf
-//	waar de opsomming komt en schuift er niets in de opmaak. Gezocht wordt, in deze volgorde:
-//	 1. een div.form_errors binnen het formulier;
-//	 2. een div.form_errors met data-form="<id of name van het formulier>", waar dan ook;
-//	 3. een div.form_errors buiten elk formulier en zonder data-form: de ene plek bovenaan het
-//	    scherm (staan er meer formulieren op het scherm, dan delen ze die). Niet voor een formulier
-//	    in een dialoog: de plek bovenaan het scherm staat dan achter de dialoog.
-//	Niets gevonden: form_errors_render maakt er een bovenaan het formulier (data-auto).
+//	Het vlak met de opsomming (div.form_errors) maakt de validatie zelf aan en haalt het weer weg: er staat niets voor klaar
+//	in de pagina. Het komt boven de rij van het eerste invoerveld (form_errors_plaats), over de volle breedte van het
+//	formulier: onder de uitleg en kopjes, boven label en veld.
 //
 function form_errors_is_box( elt ) {
 	return !!(elt && elt.className !== undefined && (' '+elt.className+' ').indexOf(' '+form_errors_classname+' ')>-1);
-}
-function form_errors_in_form( elt ) {
-	for (var p = elt.parentNode; p; p = p.parentNode) {
-		if (p.tagName && p.tagName.toUpperCase()=='FORM') return true;
-	}
-	return false;
 }
 function form_errors_find( form ) {
 	if (!form || !form.getElementsByTagName) return null;
@@ -196,49 +184,99 @@ function form_errors_find( form ) {
 			return kandidaten[t];
 		}
 	}
-	var doc = form.ownerDocument || document;
-	var inDialoog = false;
-	for (var d = form.parentNode; d && d.tagName; d = d.parentNode) {
-		var tag = d.tagName.toUpperCase();
-		if (tag=='DIALOG' || tag=='LIB-DIALOG' || d.getAttribute('role')=='dialog' || (' '+d.className+' ').indexOf(' ui-dialog ')>-1) { inDialoog = true; break; }
-	}
-	var alle = doc.getElementsByTagName('div');
-	var sleutels = [form.getAttribute('id'), form.getAttribute('name')];
-	var scherm = null;
-	for (var a=0; a<alle.length; a++) {
-		if (!form_errors_is_box( alle[a] )) continue;
-		var voor = alle[a].getAttribute('data-form');
-		if (voor) {
-			if (voor===sleutels[0] || voor===sleutels[1]) return alle[a];
-		} else if (!scherm && !inDialoog && !form_errors_in_form( alle[a] )) {
-			scherm = alle[a];
-		}
-	}
-	return scherm;
+	return null;
 }
 
 //
-//	Toont de samenvatting van dit formulier al iets? Alleen dan werken blur en klik hem bij: een
-//	lege plek bovenaan het scherm hoort tijdens het eerste invullen leeg te blijven.
+//	Staat het vlak er? Alleen dan werken blur en klik het bij: tijdens het eerste invullen hoort er nog niets te verschijnen.
 //
 function form_errors_active( form ) {
-	var box = form_errors_find( form );
-	return !!(box && box.firstChild);
+	return !!form_errors_find( form );
 }
 
 //
-//	Haal de samenvatting weg (formulier is in orde). Een div die de pagina zelf neerzette
-//	blijft staan, leeg (library.css verbergt .form_errors:empty): bij de volgende fout is
-//	het weer dezelfde plek. Alleen een div die form_errors_render zelf maakte gaat weg.
+//	Haal het vlak weg (formulier is in orde), met de tabelrij die er voor gemaakt was.
 //
 function form_errors_clear( form ) {
 	var box = form_errors_find( form );
 	if (!box) return;
-	if (box.getAttribute('data-auto')) {
-		if (box.parentNode) box.parentNode.removeChild( box );
-	} else {
-		while (box.firstChild) box.removeChild( box.firstChild );
+	var weg = box;
+	var cel = box.parentNode;
+	if (cel && cel.parentNode && (' '+cel.parentNode.className+' ').indexOf(' '+form_errors_classname+'__rij ')>-1) weg = cel.parentNode;
+	if (weg.parentNode) weg.parentNode.removeChild( weg );
+}
+
+//
+//	Is dit een invoerveld dat iemand kan invullen (geen verborgen veld, knop, fieldset; niet uitgeschakeld of verborgen)?
+//
+function form_errors_invoerveld( el ) {
+	if (!el || !el.tagName) return false;
+	var tag = el.tagName.toUpperCase();
+	if (tag=='FIELDSET' || tag=='OUTPUT' || tag=='OBJECT' || tag=='BUTTON') return false;
+	var type = (el.type || '').toLowerCase();
+	if (type=='hidden' || type=='button' || type=='submit' || type=='reset' || type=='image') return false;
+	if (form_field_disabled( el )) return false;
+	for (var p = el; p && p.getAttribute; p = p.parentNode) {
+		if (p.hasAttribute('hidden')) return false;
 	}
+	return true;
+}
+
+//
+//	Zet het vlak boven de rij van het eerste invoerveld. Het eerste dat zichtbaar is (staat het formulier in tabbladen, dan
+//	het eerste veld van het tabblad dat open staat); zonder opmaakgegevens het eerste invoerveld.
+//	 - Staat het veld in een tabelrij: een eigen rij ervoor (tr.form_errors__rij), met één cel over alle kolommen.
+//	 - Anders: vóór het grootste blok rond het veld dat geen ander invoerveld bevat (de regel met label en veld); staat
+//	   het veld los in het formulier, dan vóór zijn label.
+//	 - Geen invoerveld: bovenaan het formulier.
+//
+function form_errors_plaats( form, box ) {
+	var velden = [];
+	for (var t=0; t<form.elements.length; t++) {
+		if (form_errors_invoerveld( form.elements[t] )) velden.push( form.elements[t] );
+	}
+	var veld = null;
+	for (var v=0; v<velden.length && !veld; v++) {
+		if (velden[v].getClientRects && velden[v].getClientRects().length) veld = velden[v];
+	}
+	if (!veld) veld = velden[0] || null;
+	if (!veld) {
+		form.insertBefore( box, form.firstChild );
+		return;
+	}
+
+	// In een tabelrij (binnen dit formulier): een rij ervoor over de volle breedte.
+	for (var p = veld.parentNode; p && p !== form; p = p.parentNode) {
+		if (p.tagName && p.tagName.toUpperCase()=='TR') {
+			var kolommen = 0;
+			for (var c=0; c<p.cells.length; c++) kolommen += (p.cells[c].colSpan || 1);
+			var rij = document.createElement('tr');
+			rij.className = form_errors_classname + '__rij';
+			var cel = document.createElement('td');
+			cel.colSpan = Math.max( kolommen, 1 );
+			cel.appendChild( box );
+			rij.appendChild( cel );
+			p.parentNode.insertBefore( rij, p );
+			return;
+		}
+	}
+
+	// Anders: het blok rond het veld zonder andere invoervelden (radio's en vinkjes met dezelfde naam tellen als één veld).
+	function andersVeld( blok ) {
+		for (var a=0; a<velden.length; a++) {
+			var el = velden[a];
+			if (el !== veld && !(veld.name && el.name === veld.name) && blok.contains( el )) return true;
+		}
+		return false;
+	}
+	var anker = veld;
+	while (anker.parentNode && anker.parentNode !== form && !andersVeld( anker.parentNode )) {
+		anker = anker.parentNode;
+	}
+	// Een los label vlak vóór het veld hoort bij de rij.
+	var vorige = anker.previousElementSibling;
+	if (vorige && vorige.tagName && vorige.tagName.toUpperCase()=='LABEL' && !andersVeld( vorige )) anker = vorige;
+	anker.parentNode.insertBefore( box, anker );
 }
 
 //
@@ -307,12 +345,10 @@ function form_errors_render( form ) {
 	if (!box) {
 		box = document.createElement('div');
 		box.className = form_errors_classname;
-		box.setAttribute('data-auto', 'J');
-		form.insertBefore( box, form.firstChild );
+		// role=alert laat een schermlezer de melding voorlezen zodra hij verschijnt.
+		box.setAttribute('role', 'alert');
+		form_errors_plaats( form, box );
 	}
-	// role=alert laat een schermlezer de melding voorlezen zodra hij verschijnt; ook op een div
-	// die de pagina zelf leeg neerzette.
-	box.setAttribute('role', 'alert');
 	while (box.firstChild) box.removeChild( box.firstChild );
 
 	var kop = document.createElement('p');
@@ -326,8 +362,8 @@ function form_errors_render( form ) {
 	}
 	box.appendChild( lijst );
 
-	// De div staat bovenaan het formulier; bij een lang formulier of een fout in een
-	// andere tab staat dat buiten beeld. Zonder dit lijkt het of er niets gebeurt.
+	// Bij een lang formulier of een fout in een andere tab staat het vlak buiten beeld.
+	// Zonder dit lijkt het of er niets gebeurt.
 	if (box.scrollIntoView) {
 		try { box.scrollIntoView({block: 'nearest'}); } catch(e) { box.scrollIntoView(); }
 	}
