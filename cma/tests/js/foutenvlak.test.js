@@ -157,3 +157,13 @@ test('data-validation-type tijd en address doen wat ze zeggen', () => {
     assert.waar(vlak(w).textContent.indexOf('Van') > -1, 'een onmogelijke tijd wordt gemeld');
     assert.waar(vlak(w).textContent.indexOf('Adres') > -1, 'een adres zonder huisnummer wordt gemeld');
 });
+
+test('form_errors_show: een melding die met de naam van het veld begint krijgt die naam niet nog eens ervoor', () => {
+    const w = maakPagina('<form id="f"><p><label for="a">Achternaam</label><input id="a" name="achternaam"></p>' +
+        '<p><label for="b">BIG-nummer</label><input id="b" name="big"></p></form>');
+    w.form_errors_show(w.document.getElementById('f'), { achternaam: 'Achternaam is niet ingevuld.', big: 'Een BIG-nummer heeft 11 cijfers.' });
+    const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.gelijk(regels[0], 'Achternaam is niet ingevuld.');
+    assert.gelijk(regels[1], 'BIG-nummer: Een BIG-nummer heeft 11 cijfers.');
+    assert.gelijk(vlak(w).querySelector('li .libval__strong').textContent, 'Achternaam', 'de naam vet, zoals bij de standaardtekst');
+});

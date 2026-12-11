@@ -283,7 +283,9 @@ function form_errors_plaats( form, box ) {
 //	Fouten van de server in dezelfde opsomming (een formulier dat met fetch/$.ajax bewaart en
 //	een antwoord met fouten terugkrijgt). fouten: { veldnaam: 'melding', ... }; een sleutel die
 //	geen veld van het formulier is (of '') komt als regel zonder veld in de lijst. De melding
-//	is tekst, geen HTML. Geeft de div terug (null als er niets te melden is).
+//	is tekst, geen HTML. Begint hij met de naam van het veld (de standaardtekst "Naam is niet
+//	ingevuld."), dan komt die naam er niet nog eens voor. Geeft de div terug (null als er niets
+//	te melden is).
 //
 //	    form_errors_show(form, j.fouten);
 //
@@ -305,7 +307,14 @@ function form_errors_show( form, fouten ) {
 		if (fld && !fld.getAttribute && fld.length) fld = fld[0];   // radiogroep: het eerste rondje
 		if (fld && fld.getAttribute) {
 			form_set_field_label( fld );
-			form_valid_add_error( fld, '<span class="libval__strong">' + fld.getAttribute('data-label') + '</span>: ' + tekst, String(fouten[naam]) );
+			// Begint de melding al met de naam van het veld ("Achternaam is niet ingevuld.", de standaardtekst), dan niet nog eens
+			// de naam ervoor; anders "Naam: melding".
+			var lbl = fld.getAttribute('data-label') || '';
+			var lblHtml = lbl.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+			var html = (lbl && tekst.toLowerCase().indexOf( lblHtml.toLowerCase() + ' ' )===0)
+				? '<span class="libval__strong">' + tekst.substring(0, lblHtml.length) + '</span>' + tekst.substring(lblHtml.length)
+				: '<span class="libval__strong">' + lblHtml + '</span>: ' + tekst;
+			form_valid_add_error( fld, html, String(fouten[naam]) );
 			if (!objFocus) objFocus = fld;
 		} else {
 			form_valid_add_error( null, tekst, String(fouten[naam]) );
