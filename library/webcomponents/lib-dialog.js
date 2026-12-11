@@ -383,6 +383,7 @@ class LibDialog extends HTMLElement {
     }
 
     _updateType(type) {
+        if (type === 'error') type = 'danger';   // 'error' (lib_alertbox, libToast) is hier 'danger'
         const content = this.shadowRoot.querySelector('.dialog-content');
         if (content) {
             content.className = 'dialog-content' + (type ? ' dialog-' + type : '');
@@ -513,7 +514,7 @@ class LibDialog extends HTMLElement {
     render() {
         // Support both 'heading' (preferred) and 'title' (backward compat) attributes
         const title = this.getAttribute('heading') || this.getAttribute('title') || '';
-        const type = this.getAttribute('type') || '';
+        const type = (this.getAttribute('type') === 'error') ? 'danger' : (this.getAttribute('type') || '');
         const closable = this.isClosable;
         const maximizable = !this.hasAttribute('no-maximize');
         const icon = this._getIcon(type);
@@ -1231,7 +1232,7 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('data-programmatic', '');
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
-        dialog.setAttribute('type', type);
+        dialog.setAttribute('type', type === 'error' ? 'danger' : type);
         dialog.setAttribute('size', options.size || (details ? 'medium' : 'small'));
         LibDialog._applyOptionBox(dialog, options);
 
@@ -1312,7 +1313,7 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('data-programmatic', '');
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
-        dialog.setAttribute('type', type);
+        dialog.setAttribute('type', type === 'error' ? 'danger' : type);
         dialog.setAttribute('size', options.size || 'small');
         LibDialog._applyOptionBox(dialog, options);
         // Confirm is NOT closable - user MUST click a button
@@ -1372,7 +1373,7 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('data-programmatic', '');
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
-        dialog.setAttribute('type', type);
+        dialog.setAttribute('type', type === 'error' ? 'danger' : type);
         dialog.setAttribute('size', options.size || 'small');
         LibDialog._applyOptionBox(dialog, options);
         // Prompt is closable - close/Escape treated as cancel (returns null)
