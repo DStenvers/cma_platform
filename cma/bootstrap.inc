@@ -618,6 +618,7 @@ function cma_js_bundle(): array {
         '../library/webcomponents/lib-loader.js',
         '../library/webcomponents/lib-switch.js',
         '../library/webcomponents/lib-radio-group.js',
+        '../library/webcomponents/lib-scale.js',
         '../library/webcomponents/lib-dialog.js',
         '../library/webcomponents/lib-message.js',
         '../library/webcomponents/lib-toaster.js',

@@ -480,6 +480,7 @@ html.dark-mode .hex-dark { display: inline; }
                 { label: 'lib-statusbars', href: '#lib-statusbars', icon: 'lnr-chart-bars' },
                 { label: 'lib-switch', href: '#lib-switch', icon: 'lnr-sync' },
                 { label: 'lib-radio-group', href: '#lib-radio-group', icon: 'lnr-list' },
+                { label: 'lib-scale', href: '#lib-scale', icon: 'lnr-star-half' },
                 { label: 'lib-field', href: '#lib-field', icon: 'lnr-pencil' },
                 { label: 'lib-table', href: '#lib-table', icon: 'lnr-table' },
                 { label: 'lib-table: totalenrij', href: '#lib-table-sum', icon: 'lnr-table' },
@@ -2152,6 +2153,120 @@ html.dark-mode .hex-dark { display: inline; }
                 <dl>
                     <dt>change</dt>
                     <dd>Bij wijziging. Detail: <code>{checked, value, field}</code></dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="lib-scale">
+        <div class="component-header">
+            <h2>lib-scale</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Beoordelingsschaal: bolletjes op een balk; het gekozen bolletje is een knop, de balk is gevuld tot daar, en eronder staat de omschrijving van de keuze. Elke stap is een echt keuzerondje, dus het werkt in elk formulier als een gewone groep rondjes. Vervangt de jQuery-plugin radiosToSlider.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><div class="demo-row">
+    <span class="demo-label">Met omschrijving (opties als kinderen):</span>
+    <lib-scale name="sc1" value="3" required>
+        <option value="0" label="?">Niet gezien/niet te evalueren</option>
+        <option value="1">Ver onder het vereiste eindniveau</option>
+        <option value="2">Onder het vereiste eindniveau</option>
+        <option value="3">Bijna op het vereiste eindniveau</option>
+        <option value="4">Op/boven het vereiste eindniveau</option>
+    </lib-scale>
+</div>
+<div class="demo-row">
+    <span class="demo-label">options-attribuut (1-10):</span>
+    <lib-scale name="sc2" options="1|2|3|4|5|6|7|8|9|10"></lib-scale>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Bestaande rondjes (title = omschrijving):</span>
+    <lib-scale>
+        <input type="radio" name="sc3" id="sc3_1" value="1"><label for="sc3_1" title="Slecht">1</label>
+        <input type="radio" name="sc3" id="sc3_2" value="2"><label for="sc3_2" title="Matig">2</label>
+        <input type="radio" name="sc3" id="sc3_3" value="3" checked><label for="sc3_3" title="Goed">3</label>
+        <input type="radio" name="sc3" id="sc3_nvt" value="nvt"><label for="sc3_nvt" title="Niet van toepassing">nvt</label>
+    </lib-scale>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Readonly:</span>
+    <lib-scale name="sc4" value="2" readonly options="1|2|3|4"></lib-scale>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Disabled:</span>
+    <lib-scale name="sc5" value="4" disabled options="1|2|3|4|5"></lib-scale>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Eigen kleuren en maat:</span>
+    <lib-scale name="sc6" value="2" options="1|2|3" style="--lib-scale-step: 60px; --lib-scale-knob: #00a04a; --lib-scale-color: #00a04a; --lib-scale-fill: #c9ecd6"></lib-scale>
+</div>
+
+<p><span class="storybook__strong">Methodes / Properties</span></p>
+<div class="demo-row">
+    <span class="demo-label">Demo:</span>
+    <lib-scale id="scMethods" name="scDemo" options="1|2|3|4|5"></lib-scale>
+</div>
+<div class="demo-row" style="gap: 6px; flex-wrap: wrap;">
+    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('#scMethods').value='1'">value='1'</button>
+    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('#scMethods').value='4'">value='4'</button>
+    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('#scMethods input[value=&quot;2&quot;]').checked=true">radio.checked (zonder event)</button>
+    <button class="btn btn-cancel" onclick="libAlert('value: '+this.closest('.playground-preview').querySelector('#scMethods').value)">getValue()</button>
+</div></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>name</dt>
+                    <dd>Veldnaam van de rondjes (bij opties als kinderen of <code>options</code>).</dd>
+                    <dt>value</dt>
+                    <dd>De gekozen waarde bij het opbouwen; daarna zet het attribuut de keuze.</dd>
+                    <dt>options</dt>
+                    <dd>Stappen als <code>value:label|value:label</code>, zonder omschrijving. Zonder dubbele punt is value gelijk aan label.</dd>
+                    <dt>&lt;option&gt;-kinderen</dt>
+                    <dd><code>value</code>, <code>label</code> (op het bolletje, standaard de value) en als tekst de omschrijving.</dd>
+                    <dt>rondjes als kinderen</dt>
+                    <dd>Bestaande <code>&lt;input type="radio"&gt;</code> met hun <code>&lt;label for&gt;</code> worden de stappen; attributen (zoals <code>data-required</code>) en klassen blijven staan, de <code>title</code> van een label is de omschrijving.</dd>
+                    <dt>required</dt>
+                    <dd>De rondjes krijgen <code>data-required="Y"</code>: de formuliercontrole eist een keuze.</dd>
+                    <dt>readonly</dt>
+                    <dd>Zichtbaar, niet te wijzigen; de waarde wordt wel verstuurd. Ook als een script de rondjes zelf <code>readonly</code> maakt.</dd>
+                    <dt>disabled</dt>
+                    <dd>Niet te wijzigen en niet verstuurd.</dd>
+                    <dt>descriptions="false"</dt>
+                    <dd>Geen omschrijving onder de balk.</dd>
+                </dl>
+                <h4>Properties</h4>
+                <dl>
+                    <dt>value</dt>
+                    <dd>String — get/set de gekozen waarde (<code>''</code> = niets).</dd>
+                    <dt>inputs</dt>
+                    <dd>De rondjes (array).</dd>
+                </dl>
+                <h4>Events</h4>
+                <dl>
+                    <dt>change / input</dt>
+                    <dd>De gewone events van de rondjes; <code>e.target</code> is het rondje.</dd>
+                </dl>
+                <h4>CSS-variabelen</h4>
+                <dl>
+                    <dt>--lib-scale-step / --lib-scale-height</dt>
+                    <dd>Breedte van een stap (44px) en hoogte van de balk (32px).</dd>
+                    <dt>--lib-scale-track / --lib-scale-fill</dt>
+                    <dd>Kleur van de balk en van het gevulde deel.</dd>
+                    <dt>--lib-scale-knob / --lib-scale-color / --lib-scale-knob-color</dt>
+                    <dd>Knop, cijfers en het cijfer op de knop.</dd>
+                    <dt>--lib-scale-text-color / --lib-scale-text-size</dt>
+                    <dd>De omschrijving.</dd>
+                    <dt>--lib-scale-knob-readonly / --lib-scale-fill-readonly</dt>
+                    <dd>Kleuren bij readonly en disabled.</dd>
+                </dl>
+                <h4>Toetsenbord</h4>
+                <dl>
+                    <dt>Tab, ← / →</dt>
+                    <dd>Zoals een gewone groep rondjes.</dd>
                 </dl>
             </div>
         </div>

@@ -1186,3 +1186,166 @@ lib-loader:not(:defined)[text]::after {
     color: var(--lib-loader-text-color, var(--text-secondary, #666));
 }
 @keyframes lib-loader-spin { to { transform: rotate(360deg); } }
+
+/* ============================================================
+   lib-scale
+   Rating scale: dots on a pill-shaped track. The chosen dot is a
+   knob, the track is filled up to it, and the description of the
+   chosen step is shown below the track. Every step is a real radio
+   (lib-scale__input); all visual state comes from :checked, so a
+   value set by a script is shown without any event.
+   ============================================================ */
+lib-scale {
+    display: inline-block;
+    vertical-align: top;
+    max-width: 100%;
+    --lib-scale-step: 44px;
+    --lib-scale-height: 32px;
+}
+
+.lib-scale__track {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(var(--lib-scale-count, 5), minmax(24px, var(--lib-scale-step, 44px)));
+    row-gap: 4px;
+}
+
+/* The step wrapper is transparent to the grid: its dot goes in row 1, its text in row 2. */
+.lib-scale__step {
+    display: contents;
+}
+/* A hidden step is part of the scale (a script can choose it), but not shown. */
+.lib-scale__step[hidden] {
+    display: none;
+}
+
+.lib-scale__input {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.lib-scale__dot {
+    grid-row: 1;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: var(--lib-scale-height, 32px);
+    margin: 0;
+    padding: 0;
+    background: var(--lib-scale-track, #eff2f4);
+    color: var(--lib-scale-color, var(--color-primary, #204496));
+    font-size: var(--lib-scale-font-size, 14px);
+    font-weight: 600;
+    line-height: 1;
+    cursor: pointer;
+    user-select: none;
+    box-sizing: border-box;
+}
+
+/* Rounded ends of the track: the first dot and the last step that still has a dot. */
+.lib-scale__step:first-child .lib-scale__dot {
+    border-top-left-radius: calc(var(--lib-scale-height, 32px) / 2);
+    border-bottom-left-radius: calc(var(--lib-scale-height, 32px) / 2);
+}
+.lib-scale__step:not([hidden]):not(:has(~ .lib-scale__step:not([hidden]) .lib-scale__dot)) .lib-scale__dot {
+    border-top-right-radius: calc(var(--lib-scale-height, 32px) / 2);
+    border-bottom-right-radius: calc(var(--lib-scale-height, 32px) / 2);
+}
+
+/* Filled up to the chosen step; the chosen dot is half filled with the knob on it. */
+.lib-scale__step:has(~ .lib-scale__step:not([hidden]) .lib-scale__input:checked) .lib-scale__dot {
+    background: var(--lib-scale-fill, #d0d7df);
+}
+.lib-scale__input:checked + .lib-scale__dot {
+    background: linear-gradient(to right, var(--lib-scale-fill, #d0d7df) 50%, var(--lib-scale-track, #eff2f4) 50%);
+    color: var(--lib-scale-knob-color, #ffffff);
+}
+.lib-scale__step:first-child .lib-scale__input:checked + .lib-scale__dot {
+    background: var(--lib-scale-track, #eff2f4);
+}
+.lib-scale__input:checked + .lib-scale__dot::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--lib-scale-height, 32px);
+    height: var(--lib-scale-height, 32px);
+    transform: translate(-50%, -50%);
+    border-radius: 50%;
+    background: var(--lib-scale-knob, var(--color-primary, #204496));
+    z-index: 0;
+}
+/* The label text above the knob. */
+.lib-scale__dot {
+    isolation: isolate;
+}
+.lib-scale__input:checked + .lib-scale__dot::before {
+    z-index: -1;
+}
+
+@media (hover: hover) {
+    .lib-scale__input:not(:checked) + .lib-scale__dot:hover {
+        box-shadow: inset 0 0 0 2px var(--lib-scale-fill, #d0d7df);
+    }
+}
+
+.lib-scale__input:focus-visible + .lib-scale__dot {
+    outline: 2px solid var(--color-primary, #204496);
+    outline-offset: 1px;
+}
+
+/* The description of the chosen step, over the full width below the track. */
+.lib-scale__text {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    display: none;
+    color: var(--lib-scale-text-color, var(--text-secondary, #555555));
+    font-size: var(--lib-scale-text-size, 12px);
+    line-height: 1.35;
+}
+.lib-scale__input:checked ~ .lib-scale__text {
+    display: block;
+}
+.lib-scale--no-text .lib-scale__text {
+    display: none !important;
+}
+
+/* Read-only (attribute, or radios made readonly by a page script) and disabled. */
+lib-scale[readonly],
+lib-scale[disabled],
+lib-scale:has(.lib-scale__input[readonly]) {
+    --lib-scale-knob: var(--lib-scale-knob-readonly, #555555);
+    --lib-scale-fill: var(--lib-scale-fill-readonly, #dde0e1);
+}
+lib-scale[readonly] .lib-scale__dot,
+lib-scale[disabled] .lib-scale__dot,
+lib-scale:has(.lib-scale__input[readonly]) .lib-scale__dot {
+    cursor: default;
+    pointer-events: none;
+}
+lib-scale[disabled] {
+    opacity: 0.6;
+}
+lib-scale[readonly] .lib-scale__dot:hover,
+lib-scale[disabled] .lib-scale__dot:hover,
+lib-scale:has(.lib-scale__input[readonly]) .lib-scale__dot:hover {
+    box-shadow: none;
+}
+
+/* Before the component is defined, options given as children are not shown as loose text. */
+lib-scale:not(:defined) > option {
+    display: none;
+}
+
+.dark-mode lib-scale {
+    --lib-scale-track: #2a2f3a;
+    --lib-scale-fill: #3d4452;
+    --lib-scale-color: #e6e9ef;
+}

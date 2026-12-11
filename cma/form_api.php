@@ -185,14 +185,15 @@ sendDebugHeader();
 
 // Cache control based on action type
 switch ($action) {
-    // Static lookup data - cache for 30 minutes (public, shared across users)
-    // Lookup data rarely changes and can be safely cached longer
+    // Combo and checklist options: not in the browser's HTTP cache. A record added in one
+    // form (a new option) must show up in the combo of another form right after saving.
+    // The form controller keeps its own per-tab cache (cmaComboCache, sessionStorage) and
+    // clears it on every save and delete; an HTTP cache entry cannot be cleared from
+    // script, so with max-age the old options kept coming back until it expired.
     case 'combo':
     case 'combos':
     case 'checklist':
-        $cacheMaxAge = (int) \App\Library\Settings::get('lookup_cache_ttl');
-        header('Cache-Control: public, max-age=' . $cacheMaxAge . ', stale-while-revalidate=300');
-        header('Expires: ' . gmdate('D, d M Y H:i:s', time() + $cacheMaxAge) . ' GMT');
+        header('Cache-Control: private, no-cache');
         header('Vary: Accept-Encoding');
         break;
 
