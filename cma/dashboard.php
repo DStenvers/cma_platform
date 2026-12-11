@@ -136,13 +136,15 @@ if ($isAdmin) {
     if (!isset($menuGroups['Systeem'])) {
         $menuGroups['Systeem'] = [];
     }
-    // Add at the beginning
-    array_unshift($menuGroups['Systeem'],
+    // Add at the beginning. Cache leegmaken via tools.php?tool=: "tools/clearcache" werd in de schil page=clearcache (404).
+    // Een link die het menu al heeft (bv. "Alle beheerstools" naar tools.php) komt er niet nog eens bij.
+    $alInSysteem = array_map(static fn($item) => strtolower($item['href']), $menuGroups['Systeem']);
+    array_unshift($menuGroups['Systeem'], ...array_values(array_filter([
         ['name' => 'Gebruikers', 'href' => 'form.php?form=users'],
         ['name' => 'Groepen', 'href' => 'form.php?form=groups'],
         ['name' => 'Tools', 'href' => 'tools.php'],
-        ['name' => 'Cache leegmaken', 'href' => 'tools/clearcache']
-    );
+        ['name' => 'Cache leegmaken', 'href' => 'tools.php?tool=clearcache'],
+    ], static fn($item) => !in_array(strtolower($item['href']), $alInSysteem, true))));
 }
 ?>
 <!DOCTYPE html>

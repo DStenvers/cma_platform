@@ -11948,6 +11948,9 @@ class CmaFormController {
     hideDetailPanel() {
         document.body.classList.remove('has-record');
         document.body.classList.remove('is-creating');
+        // Zonder record ook geen subtabs: na Verwijderen bleven "Login", "Neemt deel aan" … staan onder "Selecteer een record"
+        // (11 december 2026, deelnemers).
+        document.body.classList.remove('has-subform');
         this.updateFormLayoutState({ hasRecord: false, isCreating: false });
     }
 

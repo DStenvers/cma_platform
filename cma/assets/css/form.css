@@ -446,8 +446,8 @@ body.mode-detail.mode-table main.detail-panel { display: block; }
 /* Show foldH when subforms are defined (reserves space) or loaded.
    Not while creating: there is no record id yet, so there is nothing below the
    fold to resize — the same :not() guard the .subform-section rules carry. */
-body.has-subforms-defined:not(.is-creating) .fold-horizontal,
-body.has-subform:not(.is-creating) .fold-horizontal {
+body.has-subforms-defined.has-record:not(.is-creating) .fold-horizontal,
+body.has-subform.has-record:not(.is-creating) .fold-horizontal {
     display: flex;
 }
 
@@ -601,12 +601,13 @@ form#mainForm {
 
 /* Show subform section to reserve space when form has subforms defined (but not yet loaded) */
 /* Exclude is-creating state - new records should not show subforms until saved */
-body.has-subforms-defined:not(.is-creating) .subform-section {
+/* Only with a record (has-record): without one ("Selecteer een record", ook na Verwijderen) geen subtabs */
+body.has-subforms-defined.has-record:not(.is-creating) .subform-section {
     display: flex !important;
 }
 
 /* Show subform section when subforms are loaded (redundant but explicit) */
-body.has-subform:not(.is-creating) .subform-section {
+body.has-subform.has-record:not(.is-creating) .subform-section {
     display: flex !important;
 }
 

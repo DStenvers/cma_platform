@@ -324,7 +324,7 @@ class JsonFormService extends BaseFormService
         $tableName = $jsonData['table'] ?? '';
         $idField = $jsonData['idField'] ?? 'ID';
         $database = $jsonData['database'] ?? '';
-        $listQuery = $jsonData['listQuery'] ?? '';
+        $listQuery = rtrim((string) ($jsonData['listQuery'] ?? ''), " \t\r\n;");   // een afsluitende ";" (Access) gaf na de ORDER BY "Characters found after end of SQL statement" (kbt_templates)
         $listColumns = $jsonData['listColumns'] ?? [];
 
         // Build field lookup for type detection from legacy format (has Q_SCHEMA_DATATYPE computed)
@@ -1641,7 +1641,7 @@ class JsonFormService extends BaseFormService
             $database = $jsonData['database'] ?? 'data';
             $tableName = $jsonData['table'] ?? '';
             $idField = $jsonData['idField'] ?? 'ID';
-            $listQuery = $jsonData['listQuery'] ?? '';
+            $listQuery = rtrim((string) ($jsonData['listQuery'] ?? ''), " \t\r\n;");
             $listColumns = $jsonData['listColumns'] ?? [];
 
             // Get database connection

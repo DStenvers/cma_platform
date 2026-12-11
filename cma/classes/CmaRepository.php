@@ -104,7 +104,7 @@ class CmaRepository
 
         // Get form configuration from JSON
         $idField = $formDef['idField'] ?? '';
-        $baseQuery = $formDef['listQuery'] ?? '';
+        $baseQuery = rtrim((string) ($formDef['listQuery'] ?? ''), " \t\r\n;");   // een afsluitende ";" (Access) zou de toegevoegde WHERE/ORDER BY breken
         $group1Field = $formDef['group1Field'] ?? '';
         $group2Field = $formDef['group2Field'] ?? '';
         $group3Field = $formDef['group3Field'] ?? '';
