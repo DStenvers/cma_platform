@@ -161,3 +161,11 @@ test('data-validation-type tijd en address doen wat ze zeggen', () => {
     assert.waar(tekst.indexOf('Van') > -1, 'een onmogelijke tijd wordt gemeld: ' + tekst);
     assert.waar(tekst.indexOf('Adres') > -1, 'een adres zonder huisnummer wordt gemeld');
 });
+
+test('een formulier in een dialoog meldt in de dialoog, niet achter de dialoog bovenaan het scherm', () => {
+    const w = maakPagina('<div class="form_errors"></div><dialog open><form id="f"><input name="naam" data-required="J"></form></dialog>');
+    const form = w.document.getElementById('f');
+    w.form_valid(form);
+    assert.gelijk(w.document.querySelector('body > div.form_errors').childNodes.length, 0, 'de plek bovenaan blijft leeg');
+    assert.gelijk(form.firstChild.className, 'form_errors', 'de opsomming staat bovenin het formulier in de dialoog');
+});

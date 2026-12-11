@@ -175,7 +175,8 @@ function form_valid_report( strValidErrors, strSubmitButton, form) {
 //	 1. een div.form_errors binnen het formulier;
 //	 2. een div.form_errors met data-form="<id of name van het formulier>", waar dan ook;
 //	 3. een div.form_errors buiten elk formulier en zonder data-form: de ene plek bovenaan het
-//	    scherm (staan er meer formulieren op het scherm, dan delen ze die).
+//	    scherm (staan er meer formulieren op het scherm, dan delen ze die). Niet voor een formulier
+//	    in een dialoog: de plek bovenaan het scherm staat dan achter de dialoog.
 //	Niets gevonden: form_errors_render maakt er een bovenaan het formulier (data-auto).
 //
 function form_errors_is_box( elt ) {
@@ -196,6 +197,11 @@ function form_errors_find( form ) {
 		}
 	}
 	var doc = form.ownerDocument || document;
+	var inDialoog = false;
+	for (var d = form.parentNode; d && d.tagName; d = d.parentNode) {
+		var tag = d.tagName.toUpperCase();
+		if (tag=='DIALOG' || tag=='LIB-DIALOG' || d.getAttribute('role')=='dialog' || (' '+d.className+' ').indexOf(' ui-dialog ')>-1) { inDialoog = true; break; }
+	}
 	var alle = doc.getElementsByTagName('div');
 	var sleutels = [form.getAttribute('id'), form.getAttribute('name')];
 	var scherm = null;
@@ -204,7 +210,7 @@ function form_errors_find( form ) {
 		var voor = alle[a].getAttribute('data-form');
 		if (voor) {
 			if (voor===sleutels[0] || voor===sleutels[1]) return alle[a];
-		} else if (!scherm && !form_errors_in_form( alle[a] )) {
+		} else if (!scherm && !inDialoog && !form_errors_in_form( alle[a] )) {
 			scherm = alle[a];
 		}
 	}
