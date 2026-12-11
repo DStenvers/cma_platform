@@ -207,3 +207,36 @@ test('de naam uit een label om het veld heen, zonder de tekst van het veld zelf'
     const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
     assert.gelijk(JSON.stringify(regels), JSON.stringify(['Kolomnaam is niet ingevuld', 'Soort kolom is niet geselecteerd']));
 });
+
+test('twee meldingen op één veld (eigen controle én standaard): allebei in het vlak', () => {
+    const w = maakPagina('<form id="f" data-validation="extra(form)"><p><label for="m">E-mail</label>' +
+        '<input id="m" name="mail" data-validation-type="email" value="geen-adres"></p></form>');
+    w.extra = (form) => w.form_valid_add_error(form.elements.mail, '<span class="libval__strong">E-mail</span> is al in gebruik', 'In gebruik');
+    assert.onwaar(w.form_valid(w.document.getElementById('f')));
+    const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.gelijk(regels.length, 2, regels.join(' | '));
+    assert.waar(regels[0].indexOf('geen geldig') > -1 && regels[1].indexOf('al in gebruik') > -1, regels.join(' | '));
+});
+
+test('form_errors_show: twee meldingen van de server voor één veld (een lijst) worden allebei getoond', () => {
+    const w = maakPagina('<form id="f"><p><label for="n">Naam</label><input id="n" name="naam" value="x"></p>' +
+        '<p><input name="plaats" data-label="Plaats" value="y"></p></form>');
+    const form = w.document.getElementById('f');
+    w.form_errors_show(form, { naam: ['Naam is te kort.', 'Naam bevat een cijfer.'], plaats: 'Plaats is onbekend.', '': 'Bewaren mislukt.' });
+    const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.gelijk(JSON.stringify(regels), JSON.stringify(['Naam is te kort.', 'Naam bevat een cijfer.', 'Plaats is onbekend.', 'Bewaren mislukt.']));
+});
+
+test('keuzegroep: een ander rondje kiezen streept de regel van de groep door', () => {
+    const w = maakPagina('<form id="f"><p><input type="radio" name="soort" value="a" data-required="J" data-label="Soort">' +
+        '<input type="radio" name="soort" value="b" data-required="J" data-label="Soort"></p><p><input name="naam" data-required="J"></p></form>');
+    const form = w.document.getElementById('f');
+    w.form_valid(form);
+    const b = form.querySelectorAll('input[type=radio]')[1];
+    b.checked = true;
+    b.focus();
+    b.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    const lis = vlak(w).querySelectorAll('li');
+    assert.gelijk(lis.length, 2);
+    assert.gelijk(lis[0].className, 'form_errors__opgelost', lis[0].textContent);
+});

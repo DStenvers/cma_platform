@@ -281,7 +281,8 @@ function form_errors_plaats( form, box ) {
 
 //
 //	Fouten van de server in dezelfde opsomming (een formulier dat met fetch/$.ajax bewaart en
-//	een antwoord met fouten terugkrijgt). fouten: { veldnaam: 'melding', ... }; een sleutel die
+//	een antwoord met fouten terugkrijgt). fouten: { veldnaam: 'melding', ... }, of met meer meldingen
+//	voor één veld { veldnaam: ['melding 1', 'melding 2'] } (elke melding een regel); een sleutel die
 //	geen veld van het formulier is (of '') komt als regel zonder veld in de lijst. De melding
 //	is tekst, geen HTML. Begint hij met de naam van het veld (de standaardtekst "Naam is niet
 //	ingevuld."), dan komt die naam er niet nog eens voor. Geeft de div terug (null als er niets
@@ -299,9 +300,16 @@ function form_errors_show( form, fouten ) {
 		var f = form.elements[t];
 		if (f && f.getAttribute && f.getAttribute('data-error')) form_valid_add_error( f, '', '' );
 	}
-	for (var naam in (fouten || {})) {
-		if (!Object.prototype.hasOwnProperty.call(fouten, naam) || !fouten[naam]) continue;
-		var tekst = String(fouten[naam]).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+	// Een veld met meer meldingen: { veld: ['melding 1', 'melding 2'] }; elke melding een eigen regel.
+	var paren = [];
+	for (var sleutel in (fouten || {})) {
+		if (!Object.prototype.hasOwnProperty.call(fouten, sleutel) || !fouten[sleutel]) continue;
+		var waarden = Object.prototype.toString.call(fouten[sleutel])==='[object Array]' ? fouten[sleutel] : [fouten[sleutel]];
+		for (var w=0; w<waarden.length; w++) { if (waarden[w]) paren.push([sleutel, waarden[w]]); }
+	}
+	for (var pi=0; pi<paren.length; pi++) {
+		var naam = paren[pi][0], melding = String(paren[pi][1]);
+		var tekst = melding.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 		// Een groep vinkjes heet in PHP-stijl naam[]; de server meldt hem als naam.
 		var fld = naam ? (form.elements[naam] || form.elements[naam + '[]']) : null;
 		if (fld && !fld.getAttribute && fld.length) fld = fld[0];   // radiogroep: het eerste rondje
@@ -314,10 +322,10 @@ function form_errors_show( form, fouten ) {
 			var html = (lbl && tekst.toLowerCase().indexOf( lblHtml.toLowerCase() + ' ' )===0)
 				? '<span class="libval__strong">' + tekst.substring(0, lblHtml.length) + '</span>' + tekst.substring(lblHtml.length)
 				: '<span class="libval__strong">' + lblHtml + '</span>: ' + tekst;
-			form_valid_add_error( fld, html, String(fouten[naam]) );
+			form_valid_add_error( fld, html, melding );
 			if (!objFocus) objFocus = fld;
 		} else {
-			form_valid_add_error( null, tekst, String(fouten[naam]) );
+			form_valid_add_error( null, tekst, melding );
 		}
 	}
 	var box = form_errors_render( form );
@@ -353,7 +361,7 @@ function form_errors_render( form, bijwerken ) {
 			for (var b=0; b<lis.length; b++) {
 				var p = lis[b].formval_post;
 				if (!p || !p.fld) continue;
-				var nogFout = p.fld.getAttribute('data-error') === p.html;
+				var nogFout = form_field_heeft_fout( p.fld, p.html );
 				lis[b].className = nogFout ? '' : form_errors_classname + '__opgelost';
 			}
 			return bestaand;
@@ -368,8 +376,8 @@ function form_errors_render( form, bijwerken ) {
 		var post = arrValidationErrors[t];
 		if (post.fld) {
 			if (form_field_form( post.fld ) !== form) continue;
-			// Alleen de melding die nu bij het veld hoort: na een herstel en een nieuwe fout staat de oude er ook nog in.
-			if (post.fld.getAttribute('data-error') !== post.html) continue;
+			// Alleen meldingen die nu bij het veld horen: na een herstel en een nieuwe fout staat de oude er ook nog in.
+			if (!form_field_heeft_fout( post.fld, post.html )) continue;
 		}
 		regels.push( post );
 	}
@@ -499,10 +507,10 @@ function form_valid_field( objfield ) {
 		strfieldname = objfield.name;		
 		sNiceField = objfield.getAttribute("data-label");
 		
-		// reset error
-		// form_valid_add_error( objfield, "", ""); 
+		// reset error (ook de lijst met meldingen van dit veld, zie form_valid_add_error)
 		objfield.setAttribute("data-error", "")
 		objfield.setAttribute("data-error-short", "")
+		objfield.formval_fouten = [];
 		
 		// trim value
 		if (objfield.type=="text") { 
@@ -850,6 +858,19 @@ function form_valid_add_error( fld, cLongError, cShortError) {
 		}
 	}
 	if (fld) {
+		// Een veld kan meer dan één melding hebben (verplicht én een eigen controle in data-validation, of twee meldingen van
+		// de server): die staan allemaal in fld.formval_fouten en allemaal in het vlak. Leeg (cLongError '') = het veld is goed.
+		if (cLongError) {
+			if (!fld.formval_fouten) fld.formval_fouten = [];
+			if (fld.formval_fouten.indexOf( cLongError )==-1) fld.formval_fouten.push( cLongError );
+		} else {
+			form_field_groep( fld ).forEach(function( g ) {
+				g.formval_fouten = [];
+				if (g !== fld && g.getAttribute && g.getAttribute("data-error")) {
+					g.setAttribute("data-error", ""); g.setAttribute("data-error-short", ""); g.removeAttribute("aria-invalid");
+				}
+			});
+		}
 		fld.setAttribute( "data-error", cLongError);
 		fld.setAttribute( "data-error-short", cShortError);
 		// aria-invalid maakt de foutstatus ook zonder kleur kenbaar.
@@ -859,6 +880,26 @@ function form_valid_add_error( fld, cLongError, cShortError) {
 		}
 		form_field_show_error( fld );
 	}
+}
+
+//
+//	De rondjes of vinkjes van dezelfde groep (zelfde naam in hetzelfde formulier), of alleen het veld zelf. De melding van een
+//	groep hangt aan één rondje; kiest iemand een ander rondje, dan is de hele groep goed.
+//
+function form_field_groep( fld ) {
+	var form = form_field_form( fld );
+	if (!form || !fld.name || (fld.type!='radio' && fld.type!='checkbox')) return [fld];
+	var uit = [];
+	for (var i=0; i<form.elements.length; i++) {
+		var e = form.elements[i];
+		if (e.name==fld.name && e.type==fld.type) uit.push(e);
+	}
+	return uit.length ? uit : [fld];
+}
+
+//	Staat deze melding nog bij het veld (of is het veld inmiddels hersteld)?
+function form_field_heeft_fout( fld, html ) {
+	return !!(fld && fld.formval_fouten && fld.formval_fouten.indexOf( html ) > -1);
 }
 
 //

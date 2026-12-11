@@ -495,6 +495,7 @@ html.dark-mode .hex-dark { display: inline; }
             label: 'Library functies',
             icon: 'lnr-code',
             children: [
+                { label: 'Formuliervalidatie', href: '#formuliervalidatie', icon: 'lnr-checkmark-circle' },
                 { label: 'libAlert', href: '#libAlert', icon: 'lnr-warning' },
                 { label: 'libConfirm', href: '#libConfirm', icon: 'lnr-question-circle' },
                 { label: 'libPrompt', href: '#libPrompt', icon: 'lnr-text-format' },
@@ -2885,6 +2886,91 @@ LibTip.reset();</div>
     <!-- ================================================================ -->
     <!-- LIBRARY FUNCTIES -->
     <!-- ================================================================ -->
+
+    <section class="component-section" id="formuliervalidatie">
+        <div class="component-header">
+            <h2>Formuliervalidatie</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">De ene validatie van invoerformulieren, ook op de front-end: <code>form_valid(form)</code> uit <code>library/formval_nl.js</code>. Bij versturen maakt hij zelf een vlak met wat nog aandacht vraagt, boven de rij van het eerste invoerveld (in een tabel een eigen rij over alle kolommen), en haalt het weg als alles klopt. Er staat niets voor klaar in de pagina. Geen eigen controles in JS, geen <code>libAlert('Vul … in')</code>, geen foutvakjes per veld.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><p><span class="storybook__strong">Tabelformulier: verplichte velden en een soort controle</span> &mdash; druk op Bewaren zonder iets in te vullen, vul dan een veld in en verlaat het: zijn regel wordt doorgestreept</p>
+<form onsubmit="form_valid(this); return false">
+    <table>
+        <tr><td><label for="sb_fv_naam">Naam</label></td><td><input id="sb_fv_naam" name="naam" required></td></tr>
+        <tr><td><label for="sb_fv_mail">E-mailadres</label></td><td><input id="sb_fv_mail" name="mail" type="email" required></td></tr>
+        <tr><td><label for="sb_fv_pc">Postcode</label></td><td><input id="sb_fv_pc" name="postcode" data-validation-type="postcode"></td></tr>
+        <tr><td><span id="sb_fv_soort">Soort</span></td><td role="radiogroup" aria-labelledby="sb_fv_soort">
+            <label><input type="radio" name="soort" value="a" required> Supervisor</label>
+            <label><input type="radio" name="soort" value="b" required> Leertherapeut</label></td></tr>
+        <tr><td></td><td><button class="btn btn-primary">Bewaren</button></td></tr>
+    </table>
+</form>
+
+<p><span class="storybook__strong">Controle over meer velden</span> &mdash; <code>data-validation</code> op het formulier met <code>form_valid_add_error()</code>; een eigen tekst omdat hij iets zegt wat de standaard niet zegt</p>
+<form onsubmit="form_valid(this); return false" data-validation="sbFvDatums(form)">
+    <p><label for="sb_fv_van">Startdatum</label> <input id="sb_fv_van" name="van" data-validation-type="datum" value="12-11-2026" required></p>
+    <p><label for="sb_fv_tot">Einddatum</label> <input id="sb_fv_tot" name="tot" data-validation-type="datum" value="01-11-2026" required></p>
+    <p><button class="btn btn-primary">Bewaren</button></p>
+</form>
+<script>
+window.sbFvDatums = function (form) {
+    var d = function (v) { var p = v.split('-'); return new Date(p[2], p[1] - 1, p[0]); };
+    if (form.van.value && form.tot.value && d(form.tot.value) < d(form.van.value)) {
+        form_valid_add_error(form.tot, '<span class="libval__strong">Einddatum</span> ligt vóór de startdatum', 'Einddatum vóór startdatum');
+    }
+};
+</script>
+
+<p><span class="storybook__strong">Fouten van de server</span> (formulier dat met fetch bewaart) &mdash; <code>form_errors_show(form, fouten)</code>, ook meer meldingen voor één veld en een melding zonder veld</p>
+<form id="sb_fv_server" onsubmit="return false">
+    <p><label for="sb_fv_big">BIG-nummer</label> <input id="sb_fv_big" name="big" value="1234"></p>
+    <p><label for="sb_fv_plaats">Plaats</label> <input id="sb_fv_plaats" name="plaats" value="Amsterdam"></p>
+    <p><button type="button" class="btn btn-primary" onclick="form_errors_show(this.form, {big: ['Een BIG-nummer heeft 11 cijfers.', 'BIG-nummer is niet gevonden in het BIG-register.'], '': 'Bewaren is mislukt; probeer het later opnieuw.'})">Bewaren (server meldt fouten)</button>
+    <button type="button" class="btn btn-secondary" onclick="form_errors_show(this.form, {})">Wissen</button></p>
+</form></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Op het veld</h4>
+                <dl>
+                    <dt>required / data-required="J"</dt>
+                    <dd>Verplicht. Met <code>required</code> zet de validatie <code>novalidate</code> en neemt het versturen over (alleen als het formulier verplichte velden heeft)</dd>
+                    <dt>&lt;label for&gt; / aria-labelledby / data-label</dt>
+                    <dd>De naam in de melding: het label van het veld, bij een keuzegroep de kop van de groep (<code>aria-labelledby</code>), een label om het veld heen, of <code>data-label</code></dd>
+                    <dt>data-validation-type</dt>
+                    <dd><code>number</code>, <code>email</code> (ook <code>type="email"</code>), <code>datum</code>, <code>time</code>/<code>tijd</code>, <code>postcode</code>, <code>huisnummer_met_toevoeging</code>, <code>adres</code>, <code>url</code> …</dd>
+                    <dt>data-length / data-length-max</dt>
+                    <dd>Precies of hoogstens zoveel tekens</dd>
+                    <dt>disabled / fieldset[disabled]</dt>
+                    <dd>Wordt overgeslagen: gaat niet mee met het formulier</dd>
+                </dl>
+                <h4>Functies</h4>
+                <dl>
+                    <dt>form_valid(form)</dt>
+                    <dd>Valideert, toont het vlak (of haalt het weg) en zet de focus op het eerste foute veld; geeft true/false</dd>
+                    <dt>form_valid_add_error(veld, html, kort)</dt>
+                    <dd>Een eigen melding, in <code>data-validation="fn(form)"</code> op het formulier. <code>veld</code> mag <code>null</code> zijn (regel zonder veld)</dd>
+                    <dt>form_errors_show(form, fouten)</dt>
+                    <dd>Meldingen van de server: <code>{veld: 'melding'}</code>, <code>{veld: ['melding 1', 'melding 2']}</code>, <code>{'': 'zonder veld'}</code>. Tekst, geen HTML. <code>{}</code> haalt het vlak weg</dd>
+                    <dt>form_single_submit(form, knopId)</dt>
+                    <dd>Met <code>data-validate="true"</code> op de knop: eerst <code>form_valid</code>, en geen dubbele verzending (front-end, <code>general.js</code>)</dd>
+                </dl>
+                <h4>Gedrag</h4>
+                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                    <li>Het vlak komt pas bij versturen, niet tijdens het eerste invullen</li>
+                    <li>Een veld kan meer meldingen hebben: elke melding een eigen regel</li>
+                    <li>Na het verlaten van een hersteld veld wordt zijn regel doorgestreept; het vlak verandert niet van hoogte, zodat de klik op het volgende veld of de knop niet mist. Bij opnieuw versturen wordt de lijst opnieuw opgebouwd</li>
+                    <li>Een regel is een knop: hij brengt het veld in beeld (ook in een ander tabblad)</li>
+                    <li>Een ongeldig veld krijgt alleen een rode rand, geen icoon</li>
+                    <li>Meldingen zijn de standaardtekst (<em>Naam is niet ingevuld</em>, <em>… is niet geselecteerd</em>, <em>… is niet aangevinkt</em>), behalve als een eigen tekst iets toevoegt (<em>Een BIG-nummer heeft 11 cijfers</em>). Niet: <em>Vul dit in</em>, <em>Maak een keuze</em></li>
+                    <li>De server controleert altijd zelf ook</li>
+                </ul>
+            </div>
+        </div>
+    </section>
 
     <section class="component-section" id="libAlert">
         <div class="component-header">
