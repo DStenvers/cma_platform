@@ -174,7 +174,7 @@ echo '<div id="c" class="tools">';
 <lib-table><table class="listtable">
     <thead>
         <tr class="listheader">
-            <th style="width:280px">Variabele</th>
+            <th class="llm-variabele">Variabele</th>
             <th>Waarde</th>
         </tr>
     </thead>
@@ -187,34 +187,34 @@ echo '<div id="c" class="tools">';
     </tbody>
 </table></lib-table>
 
-<h2 style="margin-top:25px;"><span class="lnr lnr-database"></span> Lokale modellen <span class="text-muted" style="font-weight:normal;font-size:var(--font-size-sm);">(<?= htmlspecialchars($modelsDir) ?>)</span></h2>
+<h2 class="llm-sectie"><span class="lnr lnr-database"></span> Lokale modellen <span class="text-muted llm-map">(<?= htmlspecialchars($modelsDir) ?>)</span></h2>
 <?php if (!$installed): ?>
 <lib-message type="warning">
     Nog geen GGUF-modellen geïnstalleerd. Een lokale LLM heeft een model nodig om mee te starten —
     bekijk de aanbevolen modellen + installatie-stappen op de LLM-management pagina.
-    <div style="margin-top:10px;"><a class="btn btn-primary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-brain"></span> Naar LLM-management</a></div>
+    <div class="llm-knop"><a class="btn btn-primary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-brain"></span> Naar LLM-management</a></div>
 </lib-message>
 <?php else: ?>
 <lib-table><table class="listtable">
     <thead>
         <tr class="listheader">
             <th>Bestand</th>
-            <th style="width:120px;text-align:right;">Grootte</th>
+            <th class="llm-grootte">Grootte</th>
         </tr>
     </thead>
     <tbody>
         <?php foreach ($installed as $f): ?>
         <tr>
             <td><code><?= htmlspecialchars(basename($f)) ?></code></td>
-            <td style="text-align:right;"><?= number_format((float)((filesize($f) ?: 0) / (1024 * 1024)), 0) ?> MB</td>
+            <td class="llm-grootte"><?= number_format((float)((filesize($f) ?: 0) / (1024 * 1024)), 0) ?> MB</td>
         </tr>
         <?php endforeach; ?>
     </tbody>
 </table></lib-table>
-<div style="margin-top:10px;"><a class="btn btn-secondary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-plus"></span> Meer modellen</a></div>
+<div class="llm-knop"><a class="btn btn-secondary" href="<?= htmlspecialchars($modelsRoute) ?>"><span class="lnr lnr-plus"></span> Meer modellen</a></div>
 <?php endif; ?>
 
-<h2 style="margin-top:25px;"><span class="lnr lnr-cloud-sync"></span> Endpoint-probe</h2>
+<h2 class="llm-sectie"><span class="lnr lnr-cloud-sync"></span> Endpoint-probe</h2>
 <?php if ($llmUrl === ''): ?>
 <lib-message type="info">
     <code>LLM_URL</code> is niet gezet — alle LLM-calls vallen direct terug op de Anthropic-fallback.
@@ -229,8 +229,8 @@ echo '<div id="c" class="tools">';
     <lib-label type="success">HTTP <?= (int)$probe['http'] ?></lib-label>
     <span class="text-muted">(<?= htmlspecialchars($probe['kind']) ?>-shape)</span>
     <?php if ($probe['models']): ?>
-    <div style="margin-top:8px;">Geladen modellen volgens de server:</div>
-    <ul style="margin:4px 0 0 1.2rem;padding:0;">
+    <div class="llm-regel">Geladen modellen volgens de server:</div>
+    <ul class="llm-modellen">
         <?php foreach ($probe['models'] as $m): ?>
         <li><code><?= htmlspecialchars($m) ?></code><?= $llmModel !== '' && stripos($m, $llmModel) !== false ? ' <lib-label type="success">matches LLM_MODEL</lib-label>' : '' ?></li>
         <?php endforeach; ?>
@@ -241,18 +241,18 @@ echo '<div id="c" class="tools">';
 <lib-message type="error">
     Endpoint onbereikbaar — HTTP <?= (int)$probe['http'] ?>.
     <?php if ($probe['err'] !== ''): ?><br><code><?= htmlspecialchars($probe['err']) ?></code><?php endif; ?>
-    <div style="margin-top:8px;" class="text-muted">Het Anthropic-vangnet werkt nog wel zolang <code>OCR_VISION_KEY</code> of <code>LLM_KEY</code> is gezet.</div>
+    <div class="text-muted llm-regel">Het Anthropic-vangnet werkt nog wel zolang <code>OCR_VISION_KEY</code> of <code>LLM_KEY</code> is gezet.</div>
 </lib-message>
 <?php endif; ?>
 
-<h2 style="margin-top:25px;"><span class="lnr lnr-bug"></span> Recente fouten in <code>logs/php_errors.log</code></h2>
+<h2 class="llm-sectie"><span class="lnr lnr-bug"></span> Recente fouten in <code>logs/php_errors.log</code></h2>
 <?php if ($recentErrors): ?>
-<pre class="log-output" style="max-height:18rem;overflow-y:auto;color:var(--color-error,#c0392b);"><?= htmlspecialchars(implode("\n", $recentErrors)) ?></pre>
+<pre class="log-output llm-fouten"><?= htmlspecialchars(implode("\n", $recentErrors)) ?></pre>
 <?php else: ?>
 <lib-message type="info" compact>Geen recente <code>[Llm]</code> regels in de laatste 64KB van het logbestand.</lib-message>
 <?php endif; ?>
 
-<h2 style="margin-top:25px;"><span class="lnr lnr-list"></span> Volgende stappen</h2>
+<h2 class="llm-sectie"><span class="lnr lnr-list"></span> Volgende stappen</h2>
 <ol>
     <li>Geen model geïnstalleerd? <a href="<?= htmlspecialchars($modelsRoute) ?>">Open LLM-management</a> voor aanbevolen modellen + <code>ollama pull</code> commando's.</li>
     <li>Na install: zet <code>LLM_PROVIDER</code>, <code>LLM_URL</code> en <code>LLM_MODEL</code> in <code>.env</code>.</li>

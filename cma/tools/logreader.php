@@ -480,14 +480,14 @@ if ($selectedLog === 'perf' && !empty($logContent)) {
 
         // Add color styling based on ms value
         if ($ms > 500) {
-            $msFormatted = '<span style="color: var(--color-error); font-weight: bold;">' . $msFormatted . '</span>';
+            $msFormatted = '<span class="lr-traag">' . $msFormatted . '</span>';
         } elseif ($ms > 100) {
-            $msFormatted = '<span style="color: var(--color-warning);">' . $msFormatted . '</span>';
+            $msFormatted = '<span class="lr-waarschuwing">' . $msFormatted . '</span>';
         }
 
         $ctx = '';
         if (isset($entry['ctx']) && Arr::isArray($entry['ctx'])) {
-            $ctx = '<code style="font-size: var(--font-size-xs);">' . Server::htmlEncode(json_encode($entry['ctx'], JSON_UNESCAPED_UNICODE)) . '</code>';
+            $ctx = '<code class="lr-klein">' . Server::htmlEncode(json_encode($entry['ctx'], JSON_UNESCAPED_UNICODE)) . '</code>';
         }
 
         $tableData[] = [
@@ -501,7 +501,7 @@ if ($selectedLog === 'perf' && !empty($logContent)) {
 }
 
 cma_html_header('Logbestanden lezen');
-echo '<body class="contentbody tools">';
+echo '<body class="contentbody tools tool-logreader">';
 
 // Toolbar with title, filters and refresh button
 ToolbarHelper::start(true);
@@ -525,14 +525,14 @@ ToolbarHelper::title('Logbestanden lezen');
     }
     if (!empty($datesToShow)):
     ?>
-    <select name="date" onchange="submitLogFilter()" class="form-control" style="width: 100px;">
+    <select name="date" onchange="submitLogFilter()" class="form-control lr-w100">
         <?php foreach ($datesToShow as $logDate): ?>
         <option value="<?= $logDate ?>" <?= $selectedDate === $logDate ? 'selected' : '' ?>><?= $logDate ?></option>
         <?php endforeach; ?>
     </select>
     <?php endif; ?>
     <input type="hidden" name="lines" value="999999">
-    <input type="text" name="filter" value="<?= Server::htmlEncode($filter) ?>" class="form-control" style="width: 150px;" placeholder="Filter...">
+    <input type="text" name="filter" value="<?= Server::htmlEncode($filter) ?>" class="form-control lr-w150" placeholder="Filter...">
     <button type="button" onclick="submitLogFilter()" class="btn btn-primary btn-sm">Laden</button>
     <?php if ($selectedLog === 'perf' && $sqlThreshold > 0): ?>
     <span class="sql-threshold-indicator" title="SQL queries worden gefilterd op ≥ <?= $sqlThreshold ?>ms. Wijzig via Instellingen.">
@@ -695,23 +695,23 @@ document.addEventListener('click', function(e) {
 });
 </script>
 <?php if (!empty($flashMessage)): ?>
-<lib-message type="success" style="margin: 20px 20px 0;"><?= Server::htmlEncode($flashMessage) ?></lib-message>
+<lib-message class="lr-melding" type="success"><?= Server::htmlEncode($flashMessage) ?></lib-message>
 <?php endif; ?>
 <?php if (!empty($deleteMessage) && empty($deleteResult)): ?>
-<lib-message type="warning" style="margin: 20px 20px 0;"><?= Server::htmlEncode($deleteMessage) ?></lib-message>
+<lib-message class="lr-melding" type="warning"><?= Server::htmlEncode($deleteMessage) ?></lib-message>
 <?php endif;
 ?>
 <div id="c" class="tools">
 
     <?php if ($error): ?>
-    <lib-message type="warning" style="margin-bottom: 15px;">
+    <lib-message class="lr-melding-onder" type="warning">
         <?= Server::htmlEncode($error) ?>
     </lib-message>
     <?php endif; ?>
 
-    <div class="log-settings-info" id="logSettingsInfo" style="display: none;">
-        <p style="margin: 0 0 10px;"><span class="cma-tool__strong">Log instellingen</span> (via Voorkeuren → Systeeminstellingen)</p>
-        <lib-table><table class="listtable" style="width: auto;">
+    <div class="log-settings-info" id="logSettingsInfo" hidden>
+        <p class="lr-kop"><span class="cma-tool__strong">Log instellingen</span> (via Voorkeuren → Systeeminstellingen)</p>
+        <lib-table><table class="listtable lr-smal">
             <thead>
                 <tr>
                     <th>Log type</th>
@@ -723,9 +723,9 @@ document.addEventListener('click', function(e) {
             <?php foreach ($logSettings as $key => $setting): ?>
                 <tr>
                     <td><?= Server::htmlEncode($setting['label']) ?></td>
-                    <td><?= $setting['enabled'] ? '<span style="color: var(--color-success);">Actief</span>' : '<span style="color: var(--text-muted);">Uit</span>' ?></td>
+                    <td><?= $setting['enabled'] ? '<span class="lr-goed">Actief</span>' : '<span class="lr-uit">Uit</span>' ?></td>
                     <td><?php if ($setting['enabled']): ?>
-                        <?= $setting['exists'] ? '<span style="color: var(--color-success);">Aanwezig</span>' : '<span style="color: var(--color-warning);">Niet gevonden</span>' ?>
+                        <?= $setting['exists'] ? '<span class="lr-goed">Aanwezig</span>' : '<span class="lr-waarschuwing">Niet gevonden</span>' ?>
                     <?php else: ?>
                         -
                     <?php endif; ?></td>
@@ -733,12 +733,12 @@ document.addEventListener('click', function(e) {
             <?php endforeach; ?>
             </tbody>
         </table></lib-table>
-        <p style="margin: 10px 0 0;"><button type="button" class="btn btn-primary" onclick="navigateToPreferences()">Instellingen wijzigen</button></p>
+        <p class="lr-knoppen"><button type="button" class="btn btn-primary" onclick="navigateToPreferences()">Instellingen wijzigen</button></p>
     </div>
     <script>
     function toggleLogSettingsInfo() {
         var panel = document.getElementById('logSettingsInfo');
-        panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        panel.hidden = !panel.hidden;
     }
     function navigateToPreferences() {
         if (window.parent && window.parent.CMA && window.parent.CMA.loadPage) {
@@ -767,16 +767,16 @@ document.addEventListener('click', function(e) {
         <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
-                    <th data-type="datetime" data-field="datestamp" style="width: 140px;">Datum/tijd</th>
+                    <th class="lr-w140" data-type="datetime" data-field="datestamp">Datum/tijd</th>
                     <th data-type="string" data-field="message">Foutmelding</th>
-                    <th data-type="string" data-field="source" style="width: 200px;">Pagina</th>
+                    <th class="lr-w200" data-type="string" data-field="source">Pagina</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($jsErrorsData as $index => $row): ?>
                 <tr class="jserror-row" data-index="<?= $index ?>">
-                    <td data-field="datestamp" style="white-space: nowrap; font-size: var(--font-size-xs);"><?= Server::htmlEncode($row['datestamp']) ?></td>
-                    <td data-field="message" style="max-width: 500px; overflow: hidden; text-overflow: ellipsis; color: var(--color-error, #e01f3d);" title="<?= Server::htmlEncode($row['message']) ?>"><?php
+                    <td class="lr-tijd" data-field="datestamp"><?= Server::htmlEncode($row['datestamp']) ?></td>
+                    <td data-field="message" class="lr-bericht" title="<?= Server::htmlEncode($row['message']) ?>"><?php
                         if (!empty($row['message'])) {
                             echo Server::htmlEncode(substr($row['message'], 0, 150));
                             if (strlen($row['message']) > 150) echo '...';
@@ -784,7 +784,7 @@ document.addEventListener('click', function(e) {
                             echo '<span class="empty-value">(leeg)</span>';
                         }
                     ?></td>
-                    <td data-field="source" style="font-size: var(--font-size-xs);"><?= Server::htmlEncode($row['source'] ?: '-') ?></td>
+                    <td class="lr-klein" data-field="source"><?= Server::htmlEncode($row['source'] ?: '-') ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -828,7 +828,7 @@ document.addEventListener('click', function(e) {
                     '</div></td></tr>';
             }
             if (entry.userAgent) {
-                html += '<tr><th>Browser</th><td style="font-size: var(--font-size-xs);">' + escapeHtml(entry.userAgent) + '</td></tr>';
+                html += '<tr><th>Browser</th><td class="lr-klein">' + escapeHtml(entry.userAgent) + '</td></tr>';
             }
             html += '</table>';
 
@@ -856,21 +856,21 @@ document.addEventListener('click', function(e) {
         <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
-                    <th data-type="string" data-field="tijd" style="width: 180px;">Datum/tijd</th>
-                    <th data-type="string" data-field="type" style="width: 100px;">Type</th>
+                    <th class="lr-w180" data-type="string" data-field="tijd">Datum/tijd</th>
+                    <th class="lr-w100" data-type="string" data-field="type">Type</th>
                     <th data-type="string" data-field="naam">Naam</th>
-                    <th data-type="number" data-field="ms" style="width: 80px; text-align: right;">ms</th>
+                    <th class="lr-ms" data-type="number" data-field="ms">ms</th>
                     <th data-type="string" data-field="context" data-no-filter>Context</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($tableData as $index => $row): ?>
                 <tr class="log-row" data-index="<?= $index ?>">
-                    <td data-field="tijd" style="white-space: nowrap; font-size: var(--font-size-xs);"><?= $row['Tijd'] ?></td>
+                    <td class="lr-tijd" data-field="tijd"><?= $row['Tijd'] ?></td>
                     <td data-field="type"><?= $row['Type'] ?></td>
                     <td data-field="naam"><?= $row['Naam'] ?></td>
-                    <td data-field="ms" style="text-align: right;"><?= $row['ms'] ?></td>
-                    <td data-field="context" style="max-width: 400px; overflow: hidden; text-overflow: ellipsis;"><?= $row['Context'] ?></td>
+                    <td class="lr-rechts" data-field="ms"><?= $row['ms'] ?></td>
+                    <td class="lr-context" data-field="context"><?= $row['Context'] ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -904,29 +904,29 @@ document.addEventListener('click', function(e) {
         <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
-                    <th data-type="string" data-field="tijd" style="width: 140px;">Datum/tijd</th>
-                    <th data-type="string" data-field="type" style="width: 100px;">Type</th>
+                    <th class="lr-w140" data-type="string" data-field="tijd">Datum/tijd</th>
+                    <th class="lr-w100" data-type="string" data-field="type">Type</th>
                     <th data-type="string" data-field="url">Gevraagde URL</th>
                     <?php if ($lijst === NotFoundLists::HACK): ?>
                     <th data-type="string" data-field="ip" class="notfound-table__ip">IP</th>
                     <?php endif; ?>
-                    <th data-type="string" data-field="referer" style="width: 200px;">Referer</th>
+                    <th class="lr-w200" data-type="string" data-field="referer">Referer</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($notFoundTabs[$lijst] as $index => $row): ?>
                 <tr class="notfound-row" data-index="<?= $index ?>">
-                    <td data-field="tijd" style="white-space: nowrap; font-size: var(--font-size-xs);"><?= Server::htmlEncode($row['ts'] ?? '-') ?></td>
+                    <td class="lr-tijd" data-field="tijd"><?= Server::htmlEncode($row['ts'] ?? '-') ?></td>
                     <td data-field="type"><?php
                         $type = $row['type'] ?? 'not_found';
-                        $typeLabel = $type === 'icon_redirect' ? '<span style="color: var(--color-success);">redirect</span>' : '<span style="color: var(--color-error);">404</span>';
+                        $typeLabel = $type === 'icon_redirect' ? '<span class="lr-goed">redirect</span>' : '<span class="lr-fout">404</span>';
                         echo $typeLabel;
                     ?></td>
-                    <td data-field="url" style="font-family: monospace; font-size: var(--font-size-xs);" title="<?= Server::htmlEncode($row['url'] ?? '') ?>"><?= Server::htmlEncode($row['url'] ?? '-') ?></td>
+                    <td data-field="url" class="lr-url" title="<?= Server::htmlEncode($row['url'] ?? '') ?>"><?= Server::htmlEncode($row['url'] ?? '-') ?></td>
                     <?php if ($lijst === NotFoundLists::HACK): ?>
                     <td data-field="ip" class="notfound-table__ip"><?= Server::htmlEncode($row['ip'] ?? '-') ?></td>
                     <?php endif; ?>
-                    <td data-field="referer" style="font-size: var(--font-size-xs); max-width: 200px; overflow: hidden; text-overflow: ellipsis;" title="<?= Server::htmlEncode($row['referer'] ?? '') ?>"><?= Server::htmlEncode($row['referer'] ?: '-') ?></td>
+                    <td data-field="referer" class="lr-referer" title="<?= Server::htmlEncode($row['referer'] ?? '') ?>"><?= Server::htmlEncode($row['referer'] ?: '-') ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -1090,7 +1090,7 @@ document.addEventListener('click', function(e) {
             if (!entry) return;
             var html = '<table class="log-detail-table">';
             html += '<tr><th>Datum/tijd</th><td>' + escapeHtml(entry.ts || '-') + '</td></tr>';
-            html += '<tr><th>Type</th><td>' + (entry.type === 'icon_redirect' ? '<span style="color: var(--color-success);">Redirect naar juiste locatie</span>' : '<span style="color: var(--color-error);">Niet gevonden (404)</span>') + '</td></tr>';
+            html += '<tr><th>Type</th><td>' + (entry.type === 'icon_redirect' ? '<span class="lr-goed">Redirect naar juiste locatie</span>' : '<span class="lr-fout">Niet gevonden (404)</span>') + '</td></tr>';
             // Het pad is waarmee je verder werkt: ermee zoeken in de broncode of
             // kijken of het bestand bestaat. De knop kopieert dus het pad, ook
             // als er een volledige URL staat.
@@ -1106,7 +1106,7 @@ document.addEventListener('click', function(e) {
             html += '<tr><th>Methode</th><td>' + escapeHtml(entry.method || 'GET') + '</td></tr>';
             html += '<tr><th>IP</th><td>' + escapeHtml(entry.ip || '-') + '</td></tr>';
             if (entry.ua) {
-                html += '<tr><th>Browser</th><td style="font-size: var(--font-size-xs);">' + escapeHtml(entry.ua) + '</td></tr>';
+                html += '<tr><th>Browser</th><td class="lr-klein">' + escapeHtml(entry.ua) + '</td></tr>';
             }
             // Alles wat de logbron verder meestuurt. Dit venster toonde een vaste lijst
             // velden, dus eigen velden van een bron stonden wel in het bestand maar nergens
@@ -1122,7 +1122,7 @@ document.addEventListener('click', function(e) {
                 if (waarde === null) { waarde = 'null'; }
                 else if (typeof waarde === 'object') { waarde = JSON.stringify(waarde); }
                 else { waarde = String(waarde); }
-                html += '<tr><th>' + escapeHtml(veld) + '</th><td style="font-size: var(--font-size-xs);">' + escapeHtml(waarde) + '</td></tr>';
+                html += '<tr><th>' + escapeHtml(veld) + '</th><td class="lr-klein">' + escapeHtml(waarde) + '</td></tr>';
             });
             html += '</table>';
 
@@ -1159,19 +1159,19 @@ document.addEventListener('click', function(e) {
         <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
-                    <th data-type="string" data-field="tijd" style="width: 140px;">Datum/tijd</th>
-                    <th data-type="string" data-field="reden" style="width: 130px;">Reden</th>
-                    <th data-type="string" data-field="inlijst" style="width: 90px;">In lijst?</th>
+                    <th class="lr-w140" data-type="string" data-field="tijd">Datum/tijd</th>
+                    <th class="lr-w130" data-type="string" data-field="reden">Reden</th>
+                    <th class="lr-w90" data-type="string" data-field="inlijst">In lijst?</th>
                     <th data-type="string" data-field="bestand">Bestand</th>
-                    <th data-type="string" data-field="login" style="width: 80px;">Login</th>
-                    <th data-type="string" data-field="rol" style="width: 90px;">Rol</th>
-                    <th data-type="string" data-field="ip" style="width: 120px;">IP</th>
+                    <th class="lr-w80" data-type="string" data-field="login">Login</th>
+                    <th class="lr-w90" data-type="string" data-field="rol">Rol</th>
+                    <th class="lr-w120" data-type="string" data-field="ip">IP</th>
                 </tr>
             </thead>
             <tbody>
                 <?php foreach ($logContent as $row): ?>
                 <tr>
-                    <td data-field="tijd" style="white-space: nowrap; font-size: var(--font-size-xs);"><?= Server::htmlEncode($row['ts'] ?? '-') ?></td>
+                    <td class="lr-tijd" data-field="tijd"><?= Server::htmlEncode($row['ts'] ?? '-') ?></td>
                     <td data-field="reden"><?php
                         $reason = (string)($row['reason'] ?? '');
                         $reasonLabels = [
@@ -1179,15 +1179,15 @@ document.addEventListener('click', function(e) {
                             'role_denied'   => 'rol geweigerd',
                             'not_logged_in' => 'niet ingelogd',
                         ];
-                        echo '<span style="color: var(--color-error);">' . Server::htmlEncode($reasonLabels[$reason] ?? $reason) . '</span>';
+                        echo '<span class="lr-fout">' . Server::htmlEncode($reasonLabels[$reason] ?? $reason) . '</span>';
                     ?></td>
                     <td data-field="inlijst"><?= !empty($row['listed'])
                         ? 'ja'
-                        : '<span style="color: var(--color-warning);">nee</span>' ?></td>
-                    <td data-field="bestand" style="font-family: monospace; font-size: var(--font-size-xs); word-break: break-all;" title="<?= Server::htmlEncode($row['uri'] ?? '') ?>"><?= Server::htmlEncode($row['file'] ?? '-') ?></td>
+                        : '<span class="lr-waarschuwing">nee</span>' ?></td>
+                    <td data-field="bestand" class="lr-bestand" title="<?= Server::htmlEncode($row['uri'] ?? '') ?>"><?= Server::htmlEncode($row['file'] ?? '-') ?></td>
                     <td data-field="login"><?= Server::htmlEncode((string)($row['login'] ?? '-')) ?></td>
                     <td data-field="rol"><?= Server::htmlEncode((string)($row['role'] ?? '-')) ?></td>
-                    <td data-field="ip" style="font-size: var(--font-size-xs);"><?= Server::htmlEncode($row['ip'] ?? '-') ?></td>
+                    <td class="lr-klein" data-field="ip"><?= Server::htmlEncode($row['ip'] ?? '-') ?></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -1242,7 +1242,7 @@ document.addEventListener('click', function(e) {
         $existsNote = (!empty($currentLog['path']) && !file_exists($currentLog['path'])) ? ' (bestand bestaat nog niet)' : '';
     ?>
     <lib-message type="info">Geen log entries gevonden.<br>
-        <span style="font-size: var(--font-size-xs, 12px); color: var(--text-muted, #888);">Gezocht in: <code><?= Server::htmlEncode($lookedIn) ?></code><?= Server::htmlEncode($existsNote) ?></span>
+        <span class="lr-gezocht">Gezocht in: <code><?= Server::htmlEncode($lookedIn) ?></code><?= Server::htmlEncode($existsNote) ?></span>
     </lib-message>
     <?php endif; ?>
 </div>
@@ -1293,251 +1293,6 @@ document.addEventListener('click', function(e) {
 </script>
 <?php endif; ?>
 
-<style>
-.toolbar-filters {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin-left: 20px;
-}
-.toolbar-filters .form-control {
-    height: 28px;
-    padding: 2px 8px;
-    font-size: var(--font-size-sm);
-}
-.toolbar-filters .btn-sm {
-    height: 28px;
-    padding: 2px 12px !important;
-    font-size: var(--font-size-sm);
-}
-.sql-threshold-indicator {
-    font-size: var(--font-size-xs);
-    color: var(--color-primary, #007bff);
-    background: var(--bg-hover);
-    padding: 4px 8px;
-    border-radius: 4px;
-    cursor: help;
-    white-space: nowrap;
-}
-.log-output {
-    background: var(--bg-surface);
-    padding: 15px;
-    border-radius: 8px;
-    border: 1px solid var(--border-color);
-    flex: 1;
-    overflow: auto;
-    font-family: monospace;
-    font-size: var(--font-size-sm);
-    white-space: pre-wrap;
-    word-break: break-all;
-    color: var(--text-primary);
-}
-.log-separator {
-    border: none;
-    border-top: 1px solid var(--border-color, #ccc);
-    margin: 12px 0;
-}
-.log-entry {
-    padding: 6px 10px;
-    margin: 0 0 6px;
-    border-left: 3px solid transparent;
-    border-radius: 3px;
-}
-.log-entry--error {
-    background: var(--color-error-bg, rgba(224, 31, 61, 0.08));
-    border-left-color: var(--color-error, #e01f3d);
-    color: var(--color-error, #e01f3d);
-}
-.log-entry--warn {
-    background: var(--color-warning-bg, rgba(230, 162, 60, 0.08));
-    border-left-color: var(--color-warning, #e6a23c);
-}
-#c.tools:has(.log-output) {
-    height: 100%;
-}
-/* Force overflow visible on #c to allow dropdown to show */
-#c.tools {
-    overflow: visible !important;
-}
-lib-table {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: visible;
-}
-lib-table table {
-    overflow: visible;
-}
-/* Ensure filter dropdowns are visible above all other content */
-lib-table thead {
-    position: relative;
-    z-index: 100;
-}
-lib-table thead tr {
-    position: relative;
-}
-lib-table th {
-    position: relative;
-    overflow: visible;
-}
-lib-table .dropdown-filter-content {
-    position: fixed !important;
-    z-index: 10000 !important;
-}
-tr.log-row,
-tr.jserror-row,
-tr.notfound-row {
-    cursor: pointer;
-}
-tr.log-row:hover td,
-tr.jserror-row:hover td,
-tr.notfound-row:hover td {
-    background: var(--bg-hover);
-}
-/* De detailvensters tonen stacktraces en JSON: op de standaardbreedte van
-   size="large" (640px) breekt elke regel en scroll je jezelf suf. De component
-   biedt --lib-dialog-max-width als haak; 1100px past op elk scherm dat de CMA
-   aankan en laat een stackregel in één keer lezen. */
-#jsErrorDetailDialog {
-    --lib-dialog-max-width: 1100px;
-}
-/* En in de hoogte: het venster mag 90vh worden, dus laat de stacktrace die ruimte
-   ook gebruiken in plaats van in een blok van 300px te scrollen. */
-#jsErrorDetailDialog .log-detail-json {
-    max-height: 60vh;
-}
-.log-detail-trace {
-    font-size: var(--font-size-xs);
-}
-
-.log-detail-table {
-    width: 100%;
-    border-collapse: collapse;
-}
-.log-detail-table th {
-    text-align: left;
-    vertical-align: top;
-    padding: 8px 12px 8px 0;
-    width: 80px;
-    background: var(--bg-surface, #f5f5f5);
-    border-bottom: 1px solid var(--border-color, #ddd);
-}
-.log-detail-table td {
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border-color, #ddd);
-}
-.log-detail-json {
-    margin: 0;
-    padding: 10px;
-    background: var(--bg-surface, #f5f5f5);
-    border-radius: 4px;
-    font-size: var(--font-size-sm);
-    max-height: 300px;
-    overflow: auto;
-    white-space: pre-wrap;
-    word-break: break-word;
-}
-
-/* Kopieerknop bij een detailregel. Hij staat rechts van de waarde en pas als de
-   regel de volle breedte heeft, zodat een lange URL niet om de knop heen hoeft
-   te breken. De knop blijft altijd zichtbaar: verschijnen-bij-hover kost een
-   ontdekking die deze knop juist moet besparen. */
-.log-detail-value {
-    display: flex;
-    align-items: flex-start;
-    gap: 8px;
-    justify-content: space-between;
-}
-.log-detail-value__text {
-    min-width: 0;
-    word-break: break-all;
-}
-.log-detail-copy {
-    flex: 0 0 auto;
-    padding: 2px 8px;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 4px;
-    background: var(--bg-surface, #f5f5f5);
-    color: var(--text-muted, #777);
-    font-size: var(--font-size-xs);
-    line-height: 1.6;
-    cursor: pointer;
-    white-space: nowrap;
-}
-.log-detail-copy:hover {
-    color: var(--text-primary, #222);
-    border-color: var(--text-muted, #777);
-}
-.log-detail-copy.is-copied {
-    color: var(--color-success, #2e7d32);
-    border-color: var(--color-success, #2e7d32);
-}
-.log-detail-mono {
-    font-family: monospace;
-}
-.log-detail-ok {
-    color: var(--color-success, #2e7d32);
-}
-.log-detail-fout {
-    color: var(--color-error, #c62828);
-    font-weight: 600;
-}
-.empty-value {
-    color: var(--text-muted, #999);
-    font-style: italic;
-}
-
-/* 404: tabbladen Gemist / Hackpogingen / Genegeerd / Patronen */
-.notfound-tab {
-    padding-top: 12px;
-}
-.notfound-table__ip {
-    width: 120px;
-    white-space: nowrap;
-    font-family: monospace;
-    font-size: var(--font-size-xs);
-}
-.notfound-acties {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    justify-content: flex-end;
-    margin-top: 16px;
-}
-.notfound-acties__status {
-    color: var(--text-muted, #777);
-    margin-right: auto;
-}
-.notfound-patronen__uitleg {
-    max-width: 720px;
-    margin: 0 0 12px;
-    color: var(--text-muted, #777);
-}
-.notfound-patronen__toevoegen {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    margin: 0 0 16px;
-}
-.notfound-patronen__invoer {
-    width: 280px;
-}
-.notfound-patronen__kop {
-    margin: 20px 0 8px;
-}
-.notfound-patronen__leeg {
-    color: var(--text-muted, #999);
-    font-style: italic;
-}
-.notfound-patronen__tabel {
-    width: auto;
-    min-width: 480px;
-}
-.notfound-patronen__actie {
-    width: 1%;
-    text-align: right;
-}
-</style>
 
 </body>
 </html>

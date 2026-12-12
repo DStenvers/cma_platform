@@ -292,12 +292,12 @@ if ($isAjax && $intDatabase !== '') {
                             $output .= '<td align="right">' . htmlspecialchars($colSize) . '</td>';
                             $output .= '<td align="right">' . htmlspecialchars($decimals) . '</td>';
                             $output .= '<td align="center">' . $nullable . '</td>';
-                            $output .= '<td style="color:#666;font-size:var(--font-size-xs);">' . htmlspecialchars($remarks) . '</td>';
+                            $output .= '<td class="db-opmerking">' . htmlspecialchars($remarks) . '</td>';
                             $output .= '</tr>';
                         }
                         @odbc_free_result($colResult);
                     } else {
-                        $output .= '<tr><td colspan="6" style="color:#999;">Kan kolommen niet ophalen</td></tr>';
+                        $output .= '<tr><td class="db-geen-kolommen" colspan="6">Kan kolommen niet ophalen</td></tr>';
                     }
                 } else {
                     // Standard view using SchemaHelper (include hidden columns for full inspection)
@@ -320,7 +320,7 @@ if ($isAjax && $intDatabase !== '') {
                             $output .= '<td align="center"><input type="checkbox" onclick="return false"' . $checked . '></td></tr>';
                         }
                     } else {
-                        $output .= '<tr><td colspan="3" style="color:#999;">Kan kolommen niet ophalen</td></tr>';
+                        $output .= '<tr><td class="db-geen-kolommen" colspan="3">Kan kolommen niet ophalen</td></tr>';
                     }
                 }
                 $output .= '</tbody></table></lib-table>';
@@ -349,7 +349,7 @@ if ($isAjax && $intDatabase !== '') {
             $result = $output;
         }
     } catch (\Exception $e) {
-        $result = '<p style="color:red">Fout: ' . htmlspecialchars($e->getMessage()) . '</p>';
+        $result = '<p class="db-fout">Fout: ' . htmlspecialchars($e->getMessage()) . '</p>';
     }
 
     // Check for error messages and wrap in lib-message
@@ -374,41 +374,7 @@ if (!$bJSON) {
         $toolbarTitle = 'Database structuur | ' . $dbName;
     }
 
-    // Eigen opmaak in de pagina en niet in de gebundelde stylesheet: het gaat om een paar
-    // regels die alleen deze tool gebruikt, en zo hoeft er geen bundelversie omhoog.
-    $stijl = '<style>'
-        . 'table.db-indexen{width:calc(100% - 24px);margin:6px 0 6px 24px;border-collapse:collapse;font-size:var(--font-size-xs)}'
-        . 'table.db-indexen th{text-align:left;font-weight:normal;color:#666;padding:4px 12px;border-bottom:1px solid #ddd}'
-        . 'table.db-indexen td{padding:4px 12px}'
-        . '.db-kop-ster{color:#c0392b;font-weight:bold}'
-        . 'table.db-indexen tr.db-index-dubbel td{color:#c0392b}'
-        . 'table.db-relaties{margin-top:2px}'
-        . '.db-diagram-wrap{margin:8px 12px 4px 24px;overflow-x:auto}'
-        . 'svg.db-diagram{max-width:100%;height:auto;display:block;font-size:12px}'
-        . '.db-dg-doos{fill:#fff;stroke:#999}a:hover .db-dg-doos{fill:#eef4fb;stroke:#4a7ab5}'
-        . '.db-dg-midden{fill:#e8e8e8;stroke:#666}'
-        . '.db-dg-naam{fill:#333}.db-dg-naam-midden{font-weight:bold}'
-        . '.db-dg-lijn{fill:none;stroke:#666;stroke-width:1.5}.db-dg-lijn.db-dg-los{stroke-dasharray:4 3;stroke:#999}'
-        . '.db-dg-veld{fill:#666;font-size:10px}.db-dg-kard{fill:#333;font-size:11px;font-weight:bold}'
-        . '.db-diagram-zelf{font-size:var(--font-size-xs);color:#666;padding-top:2px}'
-        . '.db-indexen-leeg{color:#999;font-size:var(--font-size-xs);padding:4px 12px 4px 36px}'
-        . '.db-tabelblok{border:1px solid #c8c8c8;margin-top:14px;padding-bottom:4px}'
-        . '.db-tabelblok .db-table-head{margin-top:0}'
-        . '.db-table-head{background:#e8e8e8;padding:4px 8px;font-weight:bold;margin-top:14px}'
-        . 'lib-table table.db-structuur{table-layout:fixed;width:100%}'
-        . 'table.db-cols6 th:nth-child(1){width:24%}table.db-cols6 th:nth-child(2){width:20%}table.db-cols6 th:nth-child(3),table.db-cols6 th:nth-child(4){width:9%}table.db-cols6 th:nth-child(5){width:9%}'
-        . 'table.db-cols3 th:nth-child(1){width:40%}table.db-cols3 th:nth-child(2){width:40%}table.db-cols3 th:nth-child(3){width:20%}'
-        . 'table.db-structuur td{overflow:hidden;text-overflow:ellipsis}'
-        . '.db-sample-row[hidden]{display:none}'
-        // Alle kolommen betekent breed. Binnen zijn eigen kader schuiven, zodat de
-        // structuurtabel eronder blijft staan waar hij staat.
-        . '.db-sample{overflow-x:auto;max-width:100%;padding:4px 0}'
-        . '.db-sample-table{font-size:var(--font-size-xs);white-space:nowrap}'
-        . '.db-sample-null{color:var(--text-muted,#999);font-style:italic}'
-        . '.db-sample-empty{color:var(--text-muted,#999);font-style:italic;padding:6px}'
-        . '.db-sample-link{font-weight:normal}'
-        . '</style>';
-    cma_html_header('Database structuur', $stijl, false);
+    cma_html_header('Database structuur', '', false);
     ToolbarHelper::writeJS();
     echo '</HEAD><BODY class="contentbody tools tool-dbsummary">';
     ToolbarHelper::start(true);
@@ -478,7 +444,7 @@ if ($intDatabase === '') {
                     const loader = document.getElementById("loading-spinner");
                     if (loader && loader.hide) loader.hide();
                     document.getElementById("db-content").innerHTML =
-                        "<p style=\"color:red\">Fout bij laden: " + error.message + "</p>";
+                        "<p class=\"db-fout\">Fout bij laden: " + error.message + "</p>";
                 });
         })();
     </script>';

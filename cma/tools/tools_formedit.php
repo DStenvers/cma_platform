@@ -629,12 +629,7 @@ $extraScript = '
             var rows = document.querySelectorAll("#formTableBody tr");
             var needle = (term || "").toLowerCase().trim();
             rows.forEach(function(row) {
-                if (!needle) {
-                    row.style.display = "";
-                    return;
-                }
-                var text = row.textContent.toLowerCase();
-                row.style.display = text.indexOf(needle) !== -1 ? "" : "none";
+                row.hidden = !!needle && row.textContent.toLowerCase().indexOf(needle) === -1;
             });
         },
 
@@ -709,13 +704,13 @@ $extraScript = '
             var btnTable = document.getElementById("btn_viewTable");
 
             if (mode === "table") {
-                if (treeArea) treeArea.style.display = "none";
-                if (tableArea) tableArea.style.display = "";
+                if (treeArea) treeArea.hidden = true;
+                if (tableArea) tableArea.hidden = false;
                 document.body.classList.add("fe-view-table");
             } else {
                 mode = "tree";
-                if (treeArea) treeArea.style.display = "";
-                if (tableArea) tableArea.style.display = "none";
+                if (treeArea) treeArea.hidden = false;
+                if (tableArea) tableArea.hidden = true;
                 document.body.classList.remove("fe-view-table");
             }
             if (btnTree) btnTree.classList.toggle("fe-view-active", mode === "tree");
@@ -758,12 +753,11 @@ $extraScript = '
 
                 var html = "";
                 rows.forEach(function(r) {
-                    var indent = r.depth > 0 ? "padding-left:" + (r.depth * 16) + "px" : "";
                     html += "<tr data-form-name=\"" + self.escapeHtml(r.name) + "\">";
-                    html += "<td style=\"" + indent + "\">" + self.escapeHtml(r.name) + "</td>";
+                    html += "<td" + (r.depth > 0 ? " class=\"fe-diepte-" + Math.min(r.depth, 6) + "\"" : "") + ">" + self.escapeHtml(r.name) + "</td>";
                     html += "<td>" + self.escapeHtml(r.label) + "</td>";
                     html += "<td>" + self.escapeHtml(tableMap[r.name] || "") + "</td>";
-                    html += "<td style=\"text-align:center\">" + (r.subCount > 0 ? r.subCount : "") + "</td>";
+                    html += "<td class=\"fe-midden\">" + (r.subCount > 0 ? r.subCount : "") + "</td>";
                     html += "</tr>";
                 });
                 tbody.innerHTML = html;
@@ -787,12 +781,12 @@ $extraScript = '
         loadForm: function(name) {
             var self = this;
             var spinner = document.getElementById("formLoadSpinner");
-            if (spinner) spinner.style.display = "";
+            if (spinner) spinner.hidden = false;
 
             fetch("tools_formedit.php?action=loadForm&formName=" + encodeURIComponent(name))
                 .then(function(r) { return r.json(); })
                 .then(function(def) {
-                    if (spinner) spinner.style.display = "none";
+                    if (spinner) spinner.hidden = true;
                     if (def.error) {
                         libToast.error(def.error);
                         return;
@@ -808,7 +802,7 @@ $extraScript = '
                     self.populateUI(def);
                 })
                 .catch(function(e) {
-                    if (spinner) spinner.style.display = "none";
+                    if (spinner) spinner.hidden = true;
                     cmaLog.error("loadForm:", e);
                 });
         },
@@ -820,8 +814,8 @@ $extraScript = '
         populateUI: function(def) {
             // Hide welcome message and show editor area
             var welcomeMsg = document.getElementById("welcomeMsg");
-            if (welcomeMsg) welcomeMsg.style.display = "none";
-            document.getElementById("editorArea").style.display = "";
+            if (welcomeMsg) welcomeMsg.hidden = true;
+            document.getElementById("editorArea").hidden = false;
 
             // General settings
             document.getElementById("gs-name").value = def.name || "";
@@ -1050,7 +1044,7 @@ $extraScript = '
                         self._lastSavedName = self.currentForm + ".json";
                         var formNameSafe = self.escapeHtml(self.currentForm);
                         var msg = "Opgeslagen: /assets/forms/" + formNameSafe + ".json. Update lokale kopie\u00ebn zodat deze meegaat in updates in het versiebeheer-systeem. " +
-                                  \'<button type="button" class="btn btn-primary btn-sm" id="feSaveDownloadBtn" style="margin-left:8px"><span class="lnr lnr-download"></span> Downloaden</button>\';
+                                  \'<button type="button" class="btn btn-primary btn-sm" id="feSaveDownloadBtn"><span class="lnr lnr-download"></span> Downloaden</button>\';
                         notice.show(msg, "info");
                         var dlBtn = document.getElementById("feSaveDownloadBtn");
                         if (dlBtn) {
@@ -1188,12 +1182,12 @@ $extraScript = '
             if (tabsEl && typeof tabsEl.setTabHidden === "function" && srcIndex >= 0) {
                 tabsEl.setTabHidden(srcIndex, !isSource);
             } else if (srcTab) {
-                srcTab.style.display = isSource ? "" : "none";
+                srcTab.hidden = !isSource;
             }
             // Show height field only for memo
             var heightRow = document.getElementById("fe-height-row");
             if (heightRow) {
-                heightRow.style.display = type === "memo" ? "" : "none";
+                heightRow.hidden = type !== "memo";
             }
         },
 
@@ -1339,11 +1333,11 @@ $extraScript = '
             columns.forEach(function(col, idx) {
                 var tr = document.createElement("tr");
                 tr.innerHTML =
-                    \'<td><input type="text" class="lc-field" value="\' + self.escapeHtml(col.field || "") + \'" style="width:120px"></td>\' +
-                    \'<td><input type="text" class="lc-title" value="\' + self.escapeHtml(col.title || "") + \'" style="width:120px"></td>\' +
-                    \'<td><input type="text" class="lc-width" value="\' + self.escapeHtml(col.width || "") + \'" style="width:80px"></td>\' +
-                    \'<td><select class="lc-type" style="width:90px"><option value="text">text</option><option value="boolean">boolean</option><option value="date">date</option><option value="datetime">datetime</option><option value="number">number</option></select></td>\' +
-                    \'<td><select class="lc-align" style="width:80px"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></td>\' +
+                    \'<td><input type="text" class="lc-field" value="\' + self.escapeHtml(col.field || "") + \'"></td>\' +
+                    \'<td><input type="text" class="lc-title" value="\' + self.escapeHtml(col.title || "") + \'"></td>\' +
+                    \'<td><input type="text" class="lc-width" value="\' + self.escapeHtml(col.width || "") + \'"></td>\' +
+                    \'<td><select class="lc-type"><option value="text">text</option><option value="boolean">boolean</option><option value="date">date</option><option value="datetime">datetime</option><option value="number">number</option></select></td>\' +
+                    \'<td><select class="lc-align"><option value="left">left</option><option value="center">center</option><option value="right">right</option></select></td>\' +
                     \'<td><button class="btn btn-small btn-danger" data-action="deleteCol" data-idx="\' + idx + \'" title="Verwijder"><span class="lnr lnr-trash"></span></button></td>\';
 
                 // Set select values
@@ -1520,12 +1514,12 @@ $extraScript = '
                 // Knopnummer (slot): eigen "slot" of anders de positie (zoals JsonFormLoader::extraButtonsBySlot)
                 var slot = btn.slot ? btn.slot : idx + 1;
                 tr.innerHTML =
-                    \'<td><input type="number" class="eb-slot" min="1" max="5" value="\' + self.escapeHtml(String(slot)) + \'" style="width:50px"></td>\' +
-                    \'<td><input type="text" class="eb-icon" value="\' + self.escapeHtml(btn.icon || "") + \'" style="width:150px"></td>\' +
-                    \'<td><input type="text" class="eb-title" value="\' + self.escapeHtml(btn.title || "") + \'" style="width:120px"></td>\' +
-                    \'<td><input type="text" class="eb-url" value="\' + self.escapeHtml(btn.url || "") + \'" style="width:200px"></td>\' +
-                    \'<td><select class="eb-target" style="width:80px"><option value="_self">_self</option><option value="_blank">_blank</option><option value="_parent">_parent</option><option value="_top">_top</option></select></td>\' +
-                    \'<td style="text-align:center"><input type="checkbox" class="eb-openInNewWindow"\' + (btn.openInNewWindow ? \' checked\' : \'\') + \'></td>\' +
+                    \'<td><input type="number" class="eb-slot" min="1" max="5" value="\' + self.escapeHtml(String(slot)) + \'"></td>\' +
+                    \'<td><input type="text" class="eb-icon" value="\' + self.escapeHtml(btn.icon || "") + \'"></td>\' +
+                    \'<td><input type="text" class="eb-title" value="\' + self.escapeHtml(btn.title || "") + \'"></td>\' +
+                    \'<td><input type="text" class="eb-url" value="\' + self.escapeHtml(btn.url || "") + \'"></td>\' +
+                    \'<td><select class="eb-target"><option value="_self">_self</option><option value="_blank">_blank</option><option value="_parent">_parent</option><option value="_top">_top</option></select></td>\' +
+                    \'<td class="fe-midden"><input type="checkbox" class="eb-openInNewWindow"\' + (btn.openInNewWindow ? \' checked\' : \'\') + \'></td>\' +
                     \'<td><button class="btn btn-small btn-danger" data-action="deleteEB" data-idx="\' + idx + \'"><span class="lnr lnr-trash"></span></button></td>\';
 
                 var targetSelect = tr.querySelector(".eb-target");
@@ -1599,8 +1593,8 @@ $extraScript = '
             (tips || []).forEach(function(tip, idx) {
                 var tr = document.createElement("tr");
                 tr.innerHTML =
-                    \'<td><input type="text" class="tip-id" value="\' + self.escapeHtml(tip.id || "") + \'" style="width:120px"></td>\' +
-                    \'<td><input type="text" class="tip-content" value="\' + self.escapeHtml(tip.content || "") + \'" style="width:300px"></td>\' +
+                    \'<td><input type="text" class="tip-id" value="\' + self.escapeHtml(tip.id || "") + \'"></td>\' +
+                    \'<td><input type="text" class="tip-content" value="\' + self.escapeHtml(tip.content || "") + \'"></td>\' +
                     \'<td><button class="btn btn-small btn-danger" data-action="deleteTip" data-idx="\' + idx + \'"><span class="lnr lnr-trash"></span></button></td>\';
 
                 tr.querySelector("[data-action=deleteTip]").addEventListener("click", function() {
@@ -1657,8 +1651,8 @@ $extraScript = '
             options.forEach(function(opt, idx) {
                 var tr = document.createElement("tr");
                 tr.innerHTML =
-                    \'<td><input type="text" class="so-value" value="\' + self.escapeHtml(opt.value !== undefined ? String(opt.value) : "") + \'" style="width:100px"></td>\' +
-                    \'<td><input type="text" class="so-text" value="\' + self.escapeHtml(opt.text || opt.label || "") + \'" style="width:200px"></td>\' +
+                    \'<td><input type="text" class="so-value" value="\' + self.escapeHtml(opt.value !== undefined ? String(opt.value) : "") + \'"></td>\' +
+                    \'<td><input type="text" class="so-text" value="\' + self.escapeHtml(opt.text || opt.label || "") + \'"></td>\' +
                     \'<td><button class="btn btn-small btn-danger" data-action="deleteSO"><span class="lnr lnr-trash"></span></button></td>\';
 
                 tr.querySelector("[data-action=deleteSO]").addEventListener("click", function() {
@@ -1702,9 +1696,9 @@ $extraScript = '
             var self = this;
             var tr = document.createElement("tr");
             tr.innerHTML =
-                \'<td><input type="text" class="dep-field" value="\' + self.escapeHtml(dep.field || "") + \'" style="width:100px"></td>\' +
-                \'<td><select class="dep-condition" style="width:80px"><option value="=">=</option><option value="!=">!=</option><option value=">">></option><option value="<"><</option><option value="contains">contains</option><option value="empty">empty</option><option value="notEmpty">notEmpty</option></select></td>\' +
-                \'<td><input type="text" class="dep-value" value="\' + self.escapeHtml(dep.value !== undefined ? String(dep.value) : "") + \'" style="width:100px"></td>\' +
+                \'<td><input type="text" class="dep-field" value="\' + self.escapeHtml(dep.field || "") + \'"></td>\' +
+                \'<td><select class="dep-condition"><option value="=">=</option><option value="!=">!=</option><option value=">">></option><option value="<"><</option><option value="contains">contains</option><option value="empty">empty</option><option value="notEmpty">notEmpty</option></select></td>\' +
+                \'<td><input type="text" class="dep-value" value="\' + self.escapeHtml(dep.value !== undefined ? String(dep.value) : "") + \'"></td>\' +
                 \'<td><button type="button" class="btn btn-small btn-danger" data-action="deleteDep"><span class="lnr lnr-trash"></span></button></td>\';
 
             var condSelect = tr.querySelector(".dep-condition");
@@ -1756,7 +1750,7 @@ $extraScript = '
             var self = this;
             var tr = document.createElement("tr");
             tr.innerHTML =
-                \'<td><input type="text" class="val-rule" value="\' + self.escapeHtml(val || "") + \'" style="width:200px"></td>\' +
+                \'<td><input type="text" class="val-rule" value="\' + self.escapeHtml(val || "") + \'"></td>\' +
                 \'<td><button type="button" class="btn btn-small btn-danger" data-action="deleteVal"><span class="lnr lnr-trash"></span></button></td>\';
             tr.querySelector("[data-action=deleteVal]").addEventListener("click", function() {
                 tr.remove();
@@ -1887,10 +1881,10 @@ $extraScript = '
                 var link = saveBtn.querySelector("a");
                 if (this.isDirty) {
                     saveBtn.classList.remove("disabled");
-                    if (link) link.style.color = "var(--color-danger, #e74c3c)";
+                    if (link) link.classList.add("fe-opslaan-nodig");
                 } else {
                     saveBtn.classList.add("disabled");
-                    if (link) link.style.color = "";
+                    if (link) link.classList.remove("fe-opslaan-nodig");
                 }
             }
         },
@@ -1924,216 +1918,10 @@ $extraScript = '
 })();
 </script>
 
-<style>
-/* Split layout */
-body.fe-layout {
-    display: flex;
-    flex-direction: row;
-    height: 100vh;
-    overflow: hidden;
-    margin: 0;
-    padding: 0;
-}
-body.fe-layout #leftlist {
-    flex: 0 0 280px;
-    min-width: 150px;
-    max-width: 500px;
-    height: 100%;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    background: var(--bg-surface);
-    border-right: 1px solid var(--border-color);
-}
-body.fe-layout #leftlist .toolbar-left {
-    flex: 1;
-}
-body.fe-layout #leftlist .fe-toolbar-search {
-    flex: 1;
-    min-width: 0;
-    margin: 0 4px;
-}
-body.fe-layout #leftlist .tree-area {
-    flex: 1;
-    overflow: auto;
-    padding: 8px;
-}
-body.fe-layout #leftlist .table-area {
-    flex: 1;
-    overflow: auto;
-    padding: 4px;
-}
-body.fe-layout #leftlist .table-area table {
-    font-size: var(--font-size-sm);
-    width: 100%;
-}
-body.fe-layout #leftlist .table-area tbody tr {
-    cursor: pointer;
-}
-body.fe-layout #leftlist .table-area tbody tr:hover td {
-    background: var(--bg-hover);
-}
-body.fe-layout #leftlist .table-area tbody tr.selected td {
-    background: var(--selected-bg, #e3f2fd);
-}
-/* Active view toggle button — soft "selected" state (light fill + primary
-   text + info border) so the current view is unmistakable. */
-#btn_viewTree.fe-view-active,
-#btn_viewTable.fe-view-active {
-    background-color: var(--tree-hover-bg, #e8f4fc);
-    border: 1px solid var(--color-info, #077ab2);
-}
-#btn_viewTree.fe-view-active a,
-#btn_viewTable.fe-view-active a,
-#btn_viewTree.fe-view-active a:hover,
-#btn_viewTable.fe-view-active a:hover {
-    color: var(--color-primary, #204496);
-}
-/* Hide expand/collapse in table mode */
-body.fe-view-table #btn_expand,
-body.fe-view-table #btn_collapse {
-    display: none;
-}
-body.fe-layout cma-fold {
-    flex: 0 0 8px;
-    height: 100%;
-}
-body.fe-layout #rightPanel {
-    flex: 1;
-    height: 100%;
-    overflow: auto;
-    display: flex;
-    flex-direction: column;
-}
-body.fe-layout #rightPanel #editorScroll {
-    flex: 1;
-    overflow: auto;
-}
-
-/* Section content (used in both main panel and dialogs) */
-.fe-section,
-.dlg-form {
-    padding: 10px;
-}
-.fe-section {
-    border-left: 1px solid var(--border-color);
-    border-right: 1px solid var(--border-color);
-}
-.fe-section .form-row,
-.dlg-form .form-row {
-    display: flex;
-    gap: 16px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
-}
-.fe-section .form-row > div,
-.dlg-form .form-row > div {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-}
-.fe-section label,
-.dlg-form label {
-    font-size: var(--font-size-sm);
-    padding-left: 9px;
-    color: #aaa;
-    font-weight: 100;
-}
-.fe-section input[type="text"],
-.fe-section select,
-.fe-section textarea,
-.dlg-form input[type="text"],
-.dlg-form select,
-.dlg-form textarea {
-    padding: 5px 8px;
-    border-radius: 3px;
-    font-size: var(--font-size);
-}
-.fe-section textarea,
-.dlg-form textarea {
-    font-family: "Consolas", "Monaco", monospace;
-    font-size: var(--font-size-sm);
-    resize: vertical;
-}
-
-/* Switch row */
-.switch-row {
-    display: flex;
-    gap: 20px;
-    flex-wrap: wrap;
-    margin-bottom: 10px;
-}
-.switch-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-}
-.switch-item label {
-    font-weight: normal;
-}
-
-/* Toolbar title within form editor sections */
-.fe-section .toolbar-title {
-    font-size: var(--font-size);
-    font-weight: 200;
-    padding-left: 4px;
-    color: var(--color-header, #003366);
-}
-
-/* Actions cell */
-.actions-cell {
-    white-space: nowrap;
-}
-.actions-cell .btn-small {
-    padding: 2px 6px;
-    min-width: auto;
-    font-size: var(--font-size-xs);
-}
-
-/* Groupbox end separator for div-based sections */
-div.groupbox-end {
-    height: 8px;
-    border-top: 1px solid var(--border-color);
-    background: transparent;
-}
-
-/* Field editor dialog body */
-#fieldEditorDialog::part(body) {
-    padding-top: 0;
-    padding-left: 0;
-    padding-right: 0;
-    min-height: 300px;
-}
-#fieldEditorDialog .dlg-form {
-    padding: 20px;
-}
-
-/* Form wizard dialog body */
-#formwizDialog::part(body) {
-    padding: 0;
-}
-
-/* JSON preview */
-#jsonPreviewArea {
-    width: 100%;
-    height: 400px;
-    font-family: "Consolas", "Monaco", monospace;
-    font-size: var(--font-size-sm);
-    padding: 10px;
-}
-
-/* Btn danger */
-.btn-danger {
-    color: var(--color-error, #e74c3c);
-}
-.btn-danger:hover {
-    background: var(--color-error, #e74c3c);
-    color: #fff;
-}
-</style>';
+';
 
 cma_html_header('CMA - Formulierdefinities', $extraScript);
-echo '<body class="fe-layout">';
+echo '<body class="fe-layout tool-formedit">';
 
 // ========== Left panel: Tree ==========
 echo '<div id="leftlist">';
@@ -2148,7 +1936,7 @@ ToolbarHelper::end(false);
 echo '<div class="tree-area">';
 echo '<cma-tree id="formTree" storage-key="tree_formedit"></cma-tree>';
 echo '</div>';
-echo '<div class="table-area" style="display:none">';
+echo '<div class="table-area" hidden>';
 echo '<lib-table id="formTableView">';
 echo '<table>';
 echo '<thead><tr><th>Naam</th><th>Titel</th><th>Tabel</th><th>Sub</th></tr></thead>';
@@ -2173,7 +1961,7 @@ ToolbarHelper::button('javascript:void(0)', 'lnr-code', false, 'JSON', 'JSON bek
 ToolbarHelper::startRight();
 // lib-loader in plaats van een draaiende lnr-sync: die glyph is een ellips (160x128),
 // dus draaien ziet er scheef uit. Zie FormTemplate voor dezelfde afweging.
-echo '<span id="formLoadSpinner" style="display:none; color: var(--border-hover, #077ab2);" data-tooltip="Laden..."><lib-loader size="small" delay="0" active></lib-loader></span>';
+echo '<span id="formLoadSpinner" hidden data-tooltip="Laden..."><lib-loader size="small" delay="0" active></lib-loader></span>';
 ToolbarHelper::end(false);
 
 echo '<lib-message id="fe-save-notice" type="info" hidden></lib-message>';
@@ -2181,27 +1969,27 @@ echo '<lib-message id="fe-save-notice" type="info" hidden></lib-message>';
 echo '<div id="editorScroll">';
 
 // Welcome message (shown when no form selected)
-echo '<div id="welcomeMsg" style="padding: 40px 20px; text-align: center; color: var(--text-muted)">';
+echo '<div id="welcomeMsg">';
 echo '<p>Selecteer een formulier in de boomstructuur om te bewerken.</p>';
 echo '</div>';
 
 // Editor area (hidden until form loaded)
-echo '<div id="editorArea" style="display:none; padding: 8px">';
+echo '<div id="editorArea" hidden>';
 
 // ========== Section: General Settings ==========
 echo '<cma-groupbox group-id="1" form-id="0" data-section="general" caption="Algemene instellingen"></cma-groupbox>';
 echo '<div data-group-row="1" class="fe-section">';
 echo '<div class="form-row">';
-echo '<div><label>Naam (niet wijzigbaar)</label><input type="text" id="gs-name" readonly required style="width:200px; background:var(--bg-surface)"></div>';
-echo '<div><label>Omschrijving (meervoud)</label><input type="text" id="gs-title" style="width:200px"></div>';
-echo '<div><label>Omschrijving (enkelvoud)</label><input type="text" id="gs-titleSingular" style="width:200px"></div>';
+echo '<div><label>Naam (niet wijzigbaar)</label><input type="text" id="gs-name" readonly required></div>';
+echo '<div><label>Omschrijving (meervoud)</label><input type="text" id="gs-title"></div>';
+echo '<div><label>Omschrijving (enkelvoud)</label><input type="text" id="gs-titleSingular"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Database</label><lib-combo id="gs-database" name="gs-database" style="width:150px"></lib-combo></div>';
-echo '<div style="flex:1"><label>Tabel</label><lib-combo id="gs-table" name="gs-table" style="width:100%" required searchable></lib-combo></div>';
+echo '<div><label>Database</label><lib-combo id="gs-database" name="gs-database"></lib-combo></div>';
+echo '<div class="fe-breed"><label>Tabel</label><lib-combo id="gs-table" name="gs-table" required searchable></lib-combo></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>Parent formulier</label><lib-combo id="gs-parentForm" name="gs-parentForm" style="width:100%" searchable placeholder="(geen - hoofdformulier)"></lib-combo></div>';
+echo '<div class="fe-breed"><label>Parent formulier</label><lib-combo id="gs-parentForm" name="gs-parentForm" searchable placeholder="(geen - hoofdformulier)"></lib-combo></div>';
 echo '</div>';
 echo '</div>';
 echo '<div class="groupbox-end" data-group-row="1"></div>';
@@ -2215,7 +2003,7 @@ echo '<div class="switch-item"><lib-switch id="gs-allowDelete" size="small"></li
 echo '<div class="switch-item"><lib-switch id="gs-allowCopy" size="small"></lib-switch><label>Kopiëren</label></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Preview URL <span style="color:#888;font-weight:normal">(altijd in nieuw venster)</span></label><input type="text" id="adv-previewUrl" style="width:400px"></div>';
+echo '<div><label>Preview URL <span class="fe-toelichting">(altijd in nieuw venster)</span></label><input type="text" id="adv-previewUrl"></div>';
 echo '</div>';
 
 // Extra buttons sub-toolbar
@@ -2234,14 +2022,14 @@ echo '<div class="groupbox-end" data-group-row="6"></div>';
 echo '<cma-groupbox group-id="2" form-id="0" data-section="list" caption="Lijst instellingen"></cma-groupbox>';
 echo '<div data-group-row="2" class="fe-section">';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>Lijst query</label><textarea id="ls-listQuery" rows="6" style="width:100%"></textarea></div>';
+echo '<div class="fe-breed"><label>Lijst query</label><textarea id="ls-listQuery" rows="6"></textarea></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>ID veld</label><input type="text" id="gs-idField" style="width:120px"></div>';
-echo '<div><label>Detail veld</label><input type="text" id="ls-detailField" style="width:150px"></div>';
-echo '<div><label>Groep veld 1</label><input type="text" id="ls-groupField1" style="width:150px"></div>';
-echo '<div><label>Groep veld 2</label><input type="text" id="ls-groupField2" style="width:150px"></div>';
-echo '<div><label>Groep veld 3</label><input type="text" id="ls-groupField3" style="width:150px"></div>';
+echo '<div><label>ID veld</label><input type="text" id="gs-idField"></div>';
+echo '<div><label>Detail veld</label><input type="text" id="ls-detailField"></div>';
+echo '<div><label>Groep veld 1</label><input type="text" id="ls-groupField1"></div>';
+echo '<div><label>Groep veld 2</label><input type="text" id="ls-groupField2"></div>';
+echo '<div><label>Groep veld 3</label><input type="text" id="ls-groupField3"></div>';
 echo '</div>';
 
 // List columns sub-toolbar
@@ -2263,7 +2051,7 @@ echo '<cma-toolbar variant="subform">';
 echo '<left><span class="tb-btn" id="addFieldBtn"><a href="javascript:void(0)" title="Veld toevoegen"><span class="lnr lnr-file-add"></span><span class="tb-btn-text">Toevoegen</span></a></span></left>';
 echo '</cma-toolbar>';
 echo '<lib-table export="n"><table class="filtering">';
-echo '<thead><tr><th>Naam</th><th>Type</th><th>Label</th><th style="width:160px" data-no-sort data-no-filter>Acties</th></tr></thead>';
+echo '<thead><tr><th>Naam</th><th>Type</th><th>Label</th><th class="fe-acties" data-no-sort data-no-filter>Acties</th></tr></thead>';
 echo '<tbody id="fieldsListBody"></tbody>';
 echo '</table></lib-table>';
 echo '</div>';
@@ -2276,7 +2064,7 @@ echo '<cma-toolbar variant="subform">';
 echo '<left><span class="tb-btn" id="addSubformBtn"><a href="javascript:void(0)" title="Subformulier toevoegen"><span class="lnr lnr-file-add"></span><span class="tb-btn-text">Toevoegen</span></a></span></left>';
 echo '</cma-toolbar>';
 echo '<lib-table export="n"><table class="filtering">';
-echo '<thead><tr><th>Titel</th><th>Formulier</th><th>Parent veld</th><th style="width:160px" data-no-sort data-no-filter>Acties</th></tr></thead>';
+echo '<thead><tr><th>Titel</th><th>Formulier</th><th>Parent veld</th><th class="fe-acties" data-no-sort data-no-filter>Acties</th></tr></thead>';
 echo '<tbody id="subformsListBody"></tbody>';
 echo '</table></lib-table>';
 echo '</div>';
@@ -2290,22 +2078,22 @@ echo '<div class="switch-item"><lib-switch id="gs-securityByUser" size="small"><
 echo '<div class="switch-item"><lib-switch id="gs-storeLastModified" size="small"></lib-switch><label>Laatste wijziging opslaan</label></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Snelzoek velden</label><input type="text" id="gs-quickSearchFields" style="width:300px" placeholder="veld1,veld2,veld3"></div>';
-echo '<div><label>Actief veld</label><input type="text" id="gs-activeField" style="width:150px" placeholder="bijv. bActief"></div>';
-echo '<div><label>Labelbreedte (px)</label><input type="number" id="gs-labelColumnWidth" min="60" max="800" step="10" style="width:110px" placeholder="automatisch" title="Leeg laten: de breedte wordt berekend uit de langste veldnaam"></div>';
+echo '<div><label>Snelzoek velden</label><input type="text" id="gs-quickSearchFields" placeholder="veld1,veld2,veld3"></div>';
+echo '<div><label>Actief veld</label><input type="text" id="gs-activeField" placeholder="bijv. bActief"></div>';
+echo '<div><label>Labelbreedte (px)</label><input type="number" id="gs-labelColumnWidth" min="60" max="800" step="10" placeholder="automatisch" title="Leeg laten: de breedte wordt berekend uit de langste veldnaam"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>After post URL</label><input type="text" id="adv-afterPostUrl" style="width:400px"></div>';
+echo '<div><label>After post URL</label><input type="text" id="adv-afterPostUrl"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Afdwingen filtering op veld</label><input type="text" id="adv-filterField" style="width:200px"></div>';
-echo '<div><label>Filter omschrijving</label><input type="text" id="adv-filterDescr" style="width:200px"></div>';
+echo '<div><label>Afdwingen filtering op veld</label><input type="text" id="adv-filterField"></div>';
+echo '<div><label>Filter omschrijving</label><input type="text" id="adv-filterDescr"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>Filter SQL</label><textarea id="adv-filterSql" rows="3" style="width:100%"></textarea></div>';
+echo '<div class="fe-breed"><label>Filter SQL</label><textarea id="adv-filterSql" rows="3"></textarea></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>onLoad JavaScript</label><textarea id="adv-onLoadJs" rows="3" style="width:100%"></textarea></div>';
+echo '<div class="fe-breed"><label>onLoad JavaScript</label><textarea id="adv-onLoadJs" rows="3"></textarea></div>';
 echo '</div>';
 
 // Tips sub-toolbar
@@ -2331,20 +2119,20 @@ echo '<cma-tabs id="fieldEditorTabs" tabs=\'["Basis","Data","Bron","Geavanceerd"
 echo '<div slot="tab-0" data-tab-id="basis">';
 echo '<div class="dlg-form">';
 echo '<div class="form-row">';
-echo '<div><label>Naam</label><input type="text" id="fe-name" required style="width:200px"></div>';
-echo '<div><label>Type</label><select id="fe-type" required style="width:150px">';
+echo '<div><label>Naam</label><input type="text" id="fe-name" required></div>';
+echo '<div><label>Type</label><select id="fe-type" required>';
 foreach (['textbox','memo','checkbox','combobox','date','time','datetime','dropdown','email','password','file','image','video','url','checklist','checklisttree','checklistinline','sortlist','label','groupseparator','readonly','radiogroup','custom','userlist','xmlstore','directory'] as $ft) {
     echo '<option value="' . $ft . '">' . $ft . '</option>';
 }
 echo '</select></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Label</label><input type="text" id="fe-caption" style="width:250px"></div>';
-echo '<div><label>Label (Engels)</label><input type="text" id="fe-captionEn" style="width:250px"></div>';
+echo '<div><label>Label</label><input type="text" id="fe-caption"></div>';
+echo '<div><label>Label (Engels)</label><input type="text" id="fe-captionEn"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Hint</label><input type="text" id="fe-hint" style="width:250px"></div>';
-echo '<div><label>Hint (Engels)</label><input type="text" id="fe-hintEn" style="width:250px"></div>';
+echo '<div><label>Hint</label><input type="text" id="fe-hint"></div>';
+echo '<div><label>Hint (Engels)</label><input type="text" id="fe-hintEn"></div>';
 echo '</div>';
 echo '<div class="switch-row">';
 echo '<div class="switch-item"><lib-switch id="fe-required" size="small"></lib-switch><label>Verplicht</label></div>';
@@ -2358,15 +2146,15 @@ echo '</div>';
 echo '<div slot="tab-1" data-tab-id="data">';
 echo '<div class="dlg-form">';
 echo '<div class="form-row">';
-echo '<div><label>Data type</label><input type="text" id="fe-dataType" style="width:150px" placeholder="text, boolean, number, ..."></div>';
-echo '<div><label>Max lengte</label><input type="text" id="fe-maxLength" style="width:100px"></div>';
+echo '<div><label>Data type</label><input type="text" id="fe-dataType" placeholder="text, boolean, number, ..."></div>';
+echo '<div><label>Max lengte</label><input type="text" id="fe-maxLength"></div>';
 echo '</div>';
 echo '<div class="form-row" id="fe-height-row">';
-echo '<div><label>Hoogte (regels)</label><input type="text" id="fe-height" style="width:100px"></div>';
+echo '<div><label>Hoogte (regels)</label><input type="text" id="fe-height"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Formaat</label><input type="text" id="fe-format" style="width:150px" placeholder="date, datetime, currency, ..."></div>';
-echo '<div><label>Standaardwaarde</label><input type="text" id="fe-defaultValue" style="width:200px"></div>';
+echo '<div><label>Formaat</label><input type="text" id="fe-format" placeholder="date, datetime, currency, ..."></div>';
+echo '<div><label>Standaardwaarde</label><input type="text" id="fe-defaultValue"></div>';
 echo '</div>';
 echo '</div>';
 echo '</div>';
@@ -2374,26 +2162,26 @@ echo '</div>';
 // Tab: Bron (source)
 echo '<div slot="tab-2" data-tab-id="source">';
 echo '<div class="dlg-form">';
-echo '<h4 style="margin:0 0 8px">Tabel bron</h4>';
+echo '<h4 class="fe-subkop-eerste">Tabel bron</h4>';
 echo '<div class="form-row">';
-echo '<div><label>Brontabel</label><input type="text" id="fe-sourceTable" style="width:200px"></div>';
-echo '<div><label>ID veld</label><input type="text" id="fe-sourceIdField" style="width:150px"></div>';
-echo '<div><label>Weergave veld</label><input type="text" id="fe-sourceDisplayField" style="width:150px"></div>';
+echo '<div><label>Brontabel</label><input type="text" id="fe-sourceTable"></div>';
+echo '<div><label>ID veld</label><input type="text" id="fe-sourceIdField"></div>';
+echo '<div><label>Weergave veld</label><input type="text" id="fe-sourceDisplayField"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Filter</label><input type="text" id="fe-sourceFilter" style="width:250px"></div>';
-echo '<div><label>Filter op veld</label><input type="text" id="fe-filterByField" style="width:150px" placeholder="bijv. fkOpleiding" title="Filtert combo-opties op de waarde van een ander veld op hetzelfde formulier. De brontabel moet een kolom hebben met deze naam."></div>';
+echo '<div><label>Filter</label><input type="text" id="fe-sourceFilter"></div>';
+echo '<div><label>Filter op veld</label><input type="text" id="fe-filterByField" placeholder="bijv. fkOpleiding" title="Filtert combo-opties op de waarde van een ander veld op hetzelfde formulier. De brontabel moet een kolom hebben met deze naam."></div>';
 echo '</div>';
-echo '<h4 style="margin:12px 0 8px">OF: SQL query</h4>';
+echo '<h4 class="fe-subkop">OF: SQL query</h4>';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>SQL</label><textarea id="fe-sql" rows="3" style="width:100%"></textarea></div>';
+echo '<div class="fe-breed"><label>SQL</label><textarea id="fe-sql" rows="3"></textarea></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Database</label><input type="text" id="fe-sqlDatabase" style="width:150px"></div>';
+echo '<div><label>Database</label><input type="text" id="fe-sqlDatabase"></div>';
 echo '</div>';
-echo '<h4 style="margin:12px 0 8px">Statische opties (radiogroup/dropdown)</h4>';
+echo '<h4 class="fe-subkop">Statische opties (radiogroup/dropdown)</h4>';
 echo '<lib-table export="n"><table class="filtering"><thead><tr><th>Waarde</th><th>Tekst</th><th></th></tr></thead><tbody id="staticOptionsBody"></tbody></table></lib-table>';
-echo '<button class="btn btn-small" style="margin-top:5px" onclick="var b=document.getElementById(\'staticOptionsBody\');var r=document.createElement(\'tr\');r.innerHTML=\'<td><input type=text class=so-value style=width:100px></td><td><input type=text class=so-text style=width:200px></td><td><button class=\\\'btn btn-small btn-danger\\\' onclick=\\\'this.closest(\\\\\\\'tr\\\\\\\').remove()\\\'><span class=\\\'lnr lnr-trash\\\'></span></button></td>\';b.appendChild(r)"><span class="lnr lnr-file-add"></span> Optie toevoegen</button>';
+echo '<button class="btn btn-small fe-toevoegen" onclick="var b=document.getElementById(\'staticOptionsBody\');var r=document.createElement(\'tr\');r.innerHTML=\'<td><input type=text class=so-value></td><td><input type=text class=so-text></td><td><button class=\\\'btn btn-small btn-danger\\\' onclick=\\\'this.closest(\\\\\\\'tr\\\\\\\').remove()\\\'><span class=\\\'lnr lnr-trash\\\'></span></button></td>\';b.appendChild(r)"><span class="lnr lnr-file-add"></span> Optie toevoegen</button>';
 echo '</div>';
 echo '</div>';
 
@@ -2401,23 +2189,23 @@ echo '</div>';
 echo '<div slot="tab-3" data-tab-id="adv">';
 echo '<div class="dlg-form">';
 echo '<div class="form-row">';
-echo '<div><label>Renderer</label><input type="text" id="fe-renderer" style="width:200px"></div>';
-echo '<div><label>CSS</label><input type="text" id="fe-css" style="width:200px"></div>';
-echo '<div><label>Class</label><input type="text" id="fe-class" style="width:200px"></div>';
+echo '<div><label>Renderer</label><input type="text" id="fe-renderer"></div>';
+echo '<div><label>CSS</label><input type="text" id="fe-css"></div>';
+echo '<div><label>Class</label><input type="text" id="fe-class"></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div style="flex:1"><label>Options JSON (object)</label><textarea id="fe-optionsJson" rows="3" style="width:100%"></textarea></div>';
+echo '<div class="fe-breed"><label>Options JSON (object)</label><textarea id="fe-optionsJson" rows="3"></textarea></div>';
 echo '</div>';
 
 // Dependencies
-echo '<h4 style="margin:12px 0 8px">Afhankelijkheden</h4>';
+echo '<h4 class="fe-subkop">Afhankelijkheden</h4>';
 echo '<lib-table export="n"><table class="filtering"><thead><tr><th>Veld</th><th>Conditie</th><th>Waarde</th><th></th></tr></thead><tbody id="depsBody"></tbody></table></lib-table>';
-echo '<button type="button" class="btn btn-small" style="margin-top:5px" onclick="FormEditor.addDependency()"><span class="lnr lnr-file-add"></span> Afhankelijkheid toevoegen</button>';
+echo '<button type="button" class="btn btn-small fe-toevoegen" onclick="FormEditor.addDependency()"><span class="lnr lnr-file-add"></span> Afhankelijkheid toevoegen</button>';
 
 // Validation
-echo '<h4 style="margin:12px 0 8px">Validatie</h4>';
+echo '<h4 class="fe-subkop">Validatie</h4>';
 echo '<lib-table export="n"><table class="filtering"><thead><tr><th>Regel</th><th></th></tr></thead><tbody id="validationBody"></tbody></table></lib-table>';
-echo '<button type="button" class="btn btn-small" style="margin-top:5px" onclick="FormEditor.addValidation()"><span class="lnr lnr-file-add"></span> Regel toevoegen</button>';
+echo '<button type="button" class="btn btn-small fe-toevoegen" onclick="FormEditor.addValidation()"><span class="lnr lnr-file-add"></span> Regel toevoegen</button>';
 
 echo '</div>';
 echo '</div>';
@@ -2433,13 +2221,13 @@ echo '</lib-dialog>';
 echo '<lib-dialog id="subformEditorDialog" heading="Subformulier bewerken" size="medium">';
 echo '<div class="dlg-form">';
 echo '<div class="form-row">';
-echo '<div><label>Formulier</label><lib-combo id="sf-form" placeholder="Selecteer formulier..." style="width:350px"></lib-combo></div>';
+echo '<div><label>Formulier</label><lib-combo id="sf-form" placeholder="Selecteer formulier..."></lib-combo></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Titel</label><input type="text" id="sf-title" required style="width:350px"></div>';
+echo '<div><label>Titel</label><input type="text" id="sf-title" required></div>';
 echo '</div>';
 echo '<div class="form-row">';
-echo '<div><label>Parent veld</label><input type="text" id="sf-parentField" style="width:350px"></div>';
+echo '<div><label>Parent veld</label><input type="text" id="sf-parentField"></div>';
 echo '</div>';
 echo '</div>';
 echo '<div slot="footer">';
@@ -2459,7 +2247,7 @@ echo '</lib-dialog>';
 
 // ========== Form Wizard Dialog ==========
 echo '<lib-dialog id="formwizDialog" heading="Nieuw formulier" size="large" maximizable>';
-echo '<iframe id="formwizIframe" src="about:blank" style="width:100%;height:500px;border:none"></iframe>';
+echo '<iframe id="formwizIframe" src="about:blank"></iframe>';
 echo '</lib-dialog>';
 
 echo '</div>'; // editorScroll

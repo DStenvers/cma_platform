@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/classes/Services/ProcessRunner.php';
 
 use App\Library\Request;
 use Cma\Services\ProcessRunner;
+use Cma\ToolbarHelper;
 
 // Check if this is an AJAX request for status
 $action = Request::query('action', '');
@@ -78,64 +79,14 @@ BASH;
     }
 }
 
-include dirname(__DIR__) . '/include/header.inc';
+cma_html_header('Test van de process runner');
+echo '<body class="contentbody tools tool-process-test">';
+ToolbarHelper::report('Test van de process runner', false, false, false, false, 'Start een langlopend proces vanuit PHP, synchroon of op de achtergrond');
+echo '<div id="c" class="tools">';
 ?>
 
-<style>
-.test-container {
-    max-width: 800px;
-    margin: 20px auto;
-    padding: 20px;
-}
-.form-group {
-    margin-bottom: 15px;
-}
-.form-group label {
-    display: block;
-    margin-bottom: 5px;
-    font-weight: bold;
-}
-.form-group input[type="number"],
-.form-group select {
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    width: 200px;
-}
-.output-box {
-    background: #1e1e1e;
-    color: #00ff00;
-    font-family: 'Consolas', 'Monaco', monospace;
-    padding: 15px;
-    border-radius: 4px;
-    white-space: pre-wrap;
-    max-height: 400px;
-    overflow-y: auto;
-}
-.result-info {
-    background: #f5f5f5;
-    padding: 10px;
-    border-radius: 4px;
-    margin-bottom: 10px;
-}
-.result-info.success {
-    border-left: 4px solid #28a745;
-}
-.result-info.error {
-    border-left: 4px solid #dc3545;
-}
-.status-running {
-    color: #007bff;
-}
-.status-completed {
-    color: #28a745;
-}
-</style>
 
 <div class="test-container">
-    <h2>Test van de process runner</h2>
-    <p>Test running long-duration processes from PHP.</p>
-
     <form method="post" id="testForm">
         <div class="form-group">
             <label for="duration">Duur (seconden):</label>
@@ -154,13 +105,13 @@ include dirname(__DIR__) . '/include/header.inc';
     </form>
 
     <?php if ($jobStarted): ?>
-    <div id="asyncStatus" style="margin-top: 20px;">
+    <div id="asyncStatus" class="pt-blok">
         <h3>Achtergrondproces gestart</h3>
         <p>Job ID: <code><?= htmlspecialchars($jobStarted) ?></code></p>
         <p>Status: <span id="jobStatus" class="status-running">Wordt uitgevoerd...</span></p>
         <h4>Output:</h4>
         <div id="asyncOutput" class="output-box">Wachten op output...</div>
-        <button id="cleanupBtn" class="btn" style="margin-top: 10px; display: none;">Opruimen</button>
+        <button id="cleanupBtn" class="btn" hidden>Opruimen</button>
     </div>
 
     <script>
@@ -182,7 +133,7 @@ include dirname(__DIR__) . '/include/header.inc';
                         statusSpan.textContent = 'Voltooid (exit code: ' + data.exitCode + ')';
                         statusSpan.className = data.success ? 'status-completed' : 'status-error';
                         clearInterval(pollInterval);
-                        cleanupBtn.style.display = 'inline-block';
+                        cleanupBtn.hidden = false;
                     }
                 });
         }
@@ -202,7 +153,7 @@ include dirname(__DIR__) . '/include/header.inc';
     <?php endif; ?>
 
     <?php if ($result): ?>
-    <div style="margin-top: 20px;">
+    <div class="pt-blok">
         <h3>Resultaat</h3>
         <div class="result-info <?= $result['success'] ? 'success' : 'error' ?>">
             <span class="cma-tool__strong">Status:</span> <?= $result['success'] ? 'Geslaagd' : 'Mislukt' ?><br>
@@ -215,10 +166,12 @@ include dirname(__DIR__) . '/include/header.inc';
 
         <?php if (!empty($result['errors'])): ?>
         <h4>Fouten:</h4>
-        <div class="output-box" style="color: #ff6b6b;"><?= htmlspecialchars($result['errors']) ?></div>
+        <div class="output-box pt-fouten"><?= htmlspecialchars($result['errors']) ?></div>
         <?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
 
-<?php include dirname(__DIR__) . '/include/footer.inc'; ?>
+</div>
+</body>
+</html>

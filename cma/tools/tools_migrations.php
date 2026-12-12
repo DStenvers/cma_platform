@@ -172,14 +172,14 @@ $meerdereBronnen = count($bronVolgorde) > 1;
 $toonVersie = static function (array $m) use ($meerdereBronnen): string {
     $v = htmlspecialchars((string)($m['version'] ?? ''));
     if (!$meerdereBronnen) { return $v; }
-    return '<span style="opacity:.65;font-weight:normal">' . htmlspecialchars((string)($m['_source'] ?? 'platform')) . '</span> ' . $v;
+    return '<span class="migratie-bron">' . htmlspecialchars((string)($m['_source'] ?? 'platform')) . '</span> ' . $v;
 };
 $history = $migrationService->getMigrationHistory();
 $errors = $migrationService->getErrors();
 
 cma_html_header('Platform updates');
 cma_script('/cma/assets/js/migration-log.js');
-echo '<body class="contentbody tools migrations">';
+echo '<body class="contentbody tools migrations tool-migrations' . ($meerdereBronnen ? ' migratie-meer-bronnen' : '') . '">';
 ToolbarHelper::report('Platform updates', false, false, false, false, 'Stappen die na een update van het platform op deze site worden uitgevoerd');
 echo '<div id="c" class="tools">';
 
@@ -209,11 +209,11 @@ if ($result !== null) {
 
 // Show errors from service
 if (!empty($errors)) {
-    echo '<lib-message type="error" closable><span class="cma-tool__strong">Fouten:</span><ul style="margin:5px 0 0 0;">';
+    echo '<lib-message type="error" closable><span class="cma-tool__strong">Fouten:</span><ul class="migratie-meldingen">';
     foreach ($errors as $error) {
         // Converteer newlines naar <br> voor betere weergave van multi-line errors
         $formattedError = nl2br(htmlspecialchars($error));
-        echo '<li style="white-space:pre-wrap;margin-bottom:10px;">' . $formattedError . '</li>';
+        echo '<li>' . $formattedError . '</li>';
     }
     echo '</ul></lib-message>';
 }
@@ -221,9 +221,9 @@ if (!empty($errors)) {
 // Show non-fatal advisories (version collisions, site-migration numbering).
 $warnings = $migrationService->getWarnings();
 if (!empty($warnings)) {
-    echo '<lib-message type="warning" closable><span class="cma-tool__strong">Let op:</span><ul style="margin:5px 0 0 0;">';
+    echo '<lib-message type="warning" closable><span class="cma-tool__strong">Let op:</span><ul class="migratie-meldingen">';
     foreach ($warnings as $warning) {
-        echo '<li style="white-space:pre-wrap;margin-bottom:10px;">' . nl2br(htmlspecialchars($warning)) . '</li>';
+        echo '<li>' . nl2br(htmlspecialchars($warning)) . '</li>';
     }
     echo '</ul></lib-message>';
 }
@@ -462,15 +462,15 @@ function markMigrationComplete(version) {
         // Replace radio button with checkmark
         var radioCell = row.querySelector("td:first-child");
         if (radioCell) {
-            radioCell.innerHTML = "<span style=\"color:#28a745;font-size:var(--font-size-xl);\">✓</span>";
+            radioCell.innerHTML = "<span class=\"migratie-teken migratie-teken--ok\">✓</span>";
         }
         // Update status badge
         var statusCell = row.querySelector("td:last-child");
         if (statusCell) {
             statusCell.innerHTML = "<span class=\"badge badge-success\">Toegepast</span>";
         }
-        // Change row background
-        row.style.background = "#e8f5e9";
+        row.classList.remove("migratie-open", "migratie-bezig");
+        row.classList.add("migratie-klaar");
     }
 }
 
@@ -480,15 +480,15 @@ function markMigrationFailed(version, error) {
         // Replace radio button with X
         var radioCell = row.querySelector("td:first-child");
         if (radioCell) {
-            radioCell.innerHTML = "<span style=\"color:#dc3545;font-size:var(--font-size-xl);\">✗</span>";
+            radioCell.innerHTML = "<span class=\"migratie-teken migratie-teken--fout\">✗</span>";
         }
         // Update status badge
         var statusCell = row.querySelector("td:last-child");
         if (statusCell) {
             statusCell.innerHTML = "<span class=\"badge badge-error\">Mislukt</span>";
         }
-        // Change row background
-        row.style.background = "#ffebee";
+        row.classList.remove("migratie-open", "migratie-bezig");
+        row.classList.add("migratie-mislukt");
     }
 }
 
@@ -505,8 +505,8 @@ function markMigrationInProgress(version) {
         if (statusCell) {
             statusCell.innerHTML = "<span class=\"badge badge-info\">Bezig...</span>";
         }
-        // Change row background
-        row.style.background = "#e3f2fd";
+        row.classList.remove("migratie-open");
+        row.classList.add("migratie-bezig");
     }
 }
 
@@ -637,7 +637,7 @@ async function submitMigration(e) {
     // Hide backup checkbox during migration
     var backupDiv = autoBackupCheckbox ? autoBackupCheckbox.closest("div") : null;
     if (backupDiv) {
-        backupDiv.style.display = "none";
+        backupDiv.hidden = true;
     }
 
     // Apply migrations one by one
@@ -720,10 +720,10 @@ async function submitMigration(e) {
 
         // If no more pending, hide button and warning
         if (pendingVersions.length === 0) {
-            button.style.display = "none";
+            button.hidden = true;
             var warningDiv = document.querySelector(\'lib-message[type="warning"]\');
             if (warningDiv) {
-                warningDiv.style.display = "none";
+                warningDiv.hidden = true;
             }
         } else {
             button.textContent = "Alle updates toepassen";
@@ -851,37 +851,10 @@ async function rerunMigration(version) {
     return false;
 }
 </script>
-<style>
-.migration-spinner {
-    display: inline-block;
-    width: 16px;
-    height: 16px;
-    border: 2px solid #ccc;
-    border-top-color: #007bff;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-}
-@keyframes spin {
-    to { transform: rotate(360deg); }
-}
-.badge-info {
-    background: #17a2b8;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 3px;
-    font-size: var(--font-size-xs);
-}
-.badge-error {
-    background: #dc3545;
-    color: white;
-    padding: 2px 8px;
-    border-radius: 3px;
-    font-size: var(--font-size-xs);
-}
-</style>';
+';
 
 // Hidden form for rerun functionality
-echo '<form method="post" action="/cma/tools/tools_migrations.php" id="rerunForm" style="display:none;">';
+echo '<form method="post" action="/cma/tools/tools_migrations.php" id="rerunForm" hidden>';
 echo '<input type="hidden" name="action" value="rerun">';
 echo '<input type="hidden" name="target_version" id="rerunVersion" value="">';
 echo '</form>';
@@ -931,37 +904,36 @@ echo '<div class="migration-tab-content">';
 // Tab 1: Pending migrations
 echo '<div class="migration-tab-panel" id="tabPending">';
 if (empty($pendingMigrationsList)) {
-    echo '<p style="color:var(--text-muted);padding:15px 0;">Geen openstaande updates.</p>';
+    echo '<p class="migratie-leeg">Geen openstaande updates.</p>';
 
     // Diagnostic panel — when there's nothing to do, show which DBs
     // the runner is actually connected to. Helps confirm you're
     // looking at the right environment (lokaal vs prod, etc.).
     $dbStatus = $migrationService->getCurrentVersions();
     if (!empty($dbStatus)) {
-        echo '<div style="padding:0 0 15px;color:var(--text-muted);font-size:var(--font-size-sm);">';
+        echo '<div class="migratie-databases">';
         echo '<span class="cma-tool__strong">Bekeken databases:</span>';
-        echo '<ul style="margin:6px 0 0 0;padding-left:20px;">';
+        echo '<ul>';
         foreach ($dbStatus as $name => $info) {
             $isErr = in_array($info, ['fout', 'geen verbinding', 'onbekend'], true);
             $icon  = $isErr ? '✗' : '✓';
-            $color = $isErr ? 'var(--color-error,#c0392b)' : 'var(--color-success,#2e7d4f)';
-            echo '<li><span style="color:' . $color . ';">' . $icon . '</span> '
-                . htmlspecialchars($name) . ' <span style="opacity:.7;">— ' . htmlspecialchars((string)$info) . '</span></li>';
+            echo '<li><span class="' . ($isErr ? 'migratie-db-fout' : 'migratie-db-ok') . '">' . $icon . '</span> '
+                . htmlspecialchars($name) . ' <span class="migratie-db-info">— ' . htmlspecialchars((string)$info) . '</span></li>';
         }
         echo '</ul></div>';
     }
 } else {
     echo '<table class="lib_table">';
     echo '<thead><tr>';
-    echo '<th style="width:40px">Doel</th>';
-    echo '<th style="width:' . ($meerdereBronnen ? 150 : 80) . 'px">Versie</th><th>Beschrijving</th><th style="width:100px">Status</th></tr></thead>';
+    echo '<th class="migratie-doel">Doel</th>';
+    echo '<th class="migratie-versie">Versie</th><th>Beschrijving</th><th class="migratie-status">Status</th></tr></thead>';
     echo '<tbody id="pendingMigrations">';
     // In uitvoervolgorde (per bron, oplopend), zodat "tot hier" op het scherm hetzelfde
     // betekent als in de loper.
     foreach ($sortedPending as $migration) {
         $id = (string)($migration['_id'] ?? '');
-        echo '<tr data-migration="' . htmlspecialchars($id) . '" style="background:#fff8e6;">';
-        echo '<td style="text-align:center;">';
+        echo '<tr data-migration="' . htmlspecialchars($id) . '" class="migratie-open">';
+        echo '<td class="migratie-kies">';
         $isLast = ($id === $lastPendingId);
         $checked = $isLast ? ' checked' : '';
         echo '<input type="radio" name="target_version" value="' . htmlspecialchars($id) . '" form="migrationForm"' . $checked . ' onchange="updateMigrationButton()">';
@@ -969,7 +941,7 @@ if (empty($pendingMigrationsList)) {
         echo '<td><span class="cma-tool__strong">' . $toonVersie($migration) . '</span></td>';
         echo '<td>' . htmlspecialchars($migration['description']);
         if (!empty($migration['_drift'])) {
-            echo '<br><span style="opacity:.75">Eerder toegepast, maar ' . htmlspecialchars((string)$migration['_drift']) . '</span>';
+            echo '<br><span class="migratie-drift">Eerder toegepast, maar ' . htmlspecialchars((string)$migration['_drift']) . '</span>';
         }
         echo '</td>';
         echo '<td><span class="badge badge-warning">' . (empty($migration['_drift']) ? 'Openstaand' : 'Opnieuw nodig') . '</span></td>';
@@ -980,13 +952,13 @@ if (empty($pendingMigrationsList)) {
 echo '</div>';
 
 // Tab 2: Completed migrations
-echo '<div class="migration-tab-panel" id="tabCompleted" style="display:none;">';
+echo '<div class="migration-tab-panel" id="tabCompleted" hidden>';
 if (empty($completedMigrationsList)) {
-    echo '<p style="color:var(--text-muted);padding:15px 0;">Geen uitgevoerde updates.</p>';
+    echo '<p class="migratie-leeg">Geen uitgevoerde updates.</p>';
 } else {
     echo '<table class="lib_table">';
     echo '<thead><tr>';
-    echo '<th style="width:' . ($meerdereBronnen ? 150 : 80) . 'px">Versie</th><th>Beschrijving</th><th style="width:170px">Status</th></tr></thead>';
+    echo '<th class="migratie-versie">Versie</th><th>Beschrijving</th><th class="migratie-status migratie-status--breed">Status</th></tr></thead>';
     echo '<tbody id="completedMigrations">';
     foreach ($completedMigrationsList as $migration) {
         $id = (string)($migration['_id'] ?? '');
@@ -1014,19 +986,19 @@ echo '<script>
 document.getElementById("migrationTabs").addEventListener("tab-select", function(e) {
     var panels = document.querySelectorAll(".migration-tab-panel");
     panels.forEach(function(panel, index) {
-        panel.style.display = (index === e.detail.index) ? "" : "none";
+        panel.hidden = index !== e.detail.index;
     });
 });
 </script>';
 
 if ($hasPending) {
-    echo '<div style="margin-top:20px;">';
+    echo '<div class="migratie-toepassen">';
     echo '<form method="post" action="/cma/tools/tools_migrations.php" id="migrationForm" onsubmit="return submitMigration(event);">';
     echo '<input type="hidden" name="action" value="apply_all">';
     // Only show backup checkbox if no migration was just executed
     if ($result === null) {
-        echo '<div style="margin-bottom:15px;">';
-        echo '<label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">';
+        echo '<div class="migratie-backup">';
+        echo '<label>';
         echo '<input type="checkbox" name="auto_backup" id="autoBackupCheckbox" value="1" checked>';
         echo '<span>Maak een backup vóór het bijwerken</span>';
         echo '</label>';
@@ -1035,7 +1007,7 @@ if ($hasPending) {
     echo '<button type="submit" class="btn btn-primary" id="applyButton">';
     echo 'Alle updates toepassen';
     echo '</button>';
-    echo '<span id="migrationCount" style="margin-left:15px;color:#666;"></span>';
+    echo '<span id="migrationCount"></span>';
     echo '</form>';
     echo '</div>';
     // Initialize the count display

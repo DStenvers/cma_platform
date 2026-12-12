@@ -88,7 +88,7 @@ function updateFieldTypeUI(selectEl, idx) {
 
     // Handle combobox configuration row
     if (comboRow) {
-        comboRow.style.display = selectEl.value === "combobox" ? "table-row" : "none";
+        comboRow.hidden = selectEl.value !== "combobox";
     }
 }
 
@@ -297,7 +297,7 @@ document.addEventListener("DOMContentLoaded", function() {
             <table class="filtering">
                 <thead>
                     <tr>
-                        <th style="width:30px"><input type="checkbox" id="select-all" checked></th>
+                        <th class="formwiz-kies"><input type="checkbox" id="select-all" checked></th>
                         <th>Kolom</th>
                         <th>DB type</th>
                         <th>Control type</th>
@@ -338,14 +338,14 @@ document.addEventListener("DOMContentLoaded", function() {
                 "<td><input type=\\"checkbox\\" name=\\"col_include[]\\" value=\\"" + col.COLUMN_NAME + "\\"" + (isId ? "" : " checked") + " data-idx=\\"" + idx + "\\"></td>" +
                 "<td><code>" + col.COLUMN_NAME + "</code></td>" +
                 "<td><small>" + col.DATA_TYPE + (col.MAX_LENGTH ? "(" + col.MAX_LENGTH + ")" : "") + "</small></td>" +
-                "<td><select name=\\"col_type[]\\" data-idx=\\"" + idx + "\\" style=\\"width:120px\\" onchange=\\"updateFieldTypeUI(this, " + idx + ")\\">" + typeOptions + "</select></td>" +
-                "<td style=\\"text-align:center\\"><lib-switch name=\\"col_html[]\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (isMemo ? "" : " disabled") + "></lib-switch></td>" +
-                "<td><input type=\\"text\\" name=\\"col_caption[]\\" value=\\"" + caption + "\\" data-idx=\\"" + idx + "\\" style=\\"width:150px\\"></td>" +
-                "<td style=\\"text-align:center\\"><lib-switch name=\\"col_required\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (isRequired ? " checked" : "") + "></lib-switch></td>" +
-                "<td style=\\"text-align:center\\"><input type=\\"radio\\" name=\\"col_primary\\" value=\\"" + col.COLUMN_NAME + "\\"" + (isId ? " checked" : "") + "></td>" +
-                "<td style=\\"text-align:center\\"><lib-switch name=\\"col_list\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (idx < 3 ? " checked" : "") + "></lib-switch></td>" +
+                "<td><select name=\\"col_type[]\\" data-idx=\\"" + idx + "\\" class=\\"formwiz-type\\" onchange=\\"updateFieldTypeUI(this, " + idx + ")\\">" + typeOptions + "</select></td>" +
+                "<td class=\\"formwiz-midden\\"><lib-switch name=\\"col_html[]\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (isMemo ? "" : " disabled") + "></lib-switch></td>" +
+                "<td><input type=\\"text\\" name=\\"col_caption[]\\" value=\\"" + caption + "\\" data-idx=\\"" + idx + "\\" class=\\"formwiz-kop\\"></td>" +
+                "<td class=\\"formwiz-midden\\"><lib-switch name=\\"col_required\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (isRequired ? " checked" : "") + "></lib-switch></td>" +
+                "<td class=\\"formwiz-midden\\"><input type=\\"radio\\" name=\\"col_primary\\" value=\\"" + col.COLUMN_NAME + "\\"" + (isId ? " checked" : "") + "></td>" +
+                "<td class=\\"formwiz-midden\\"><lib-switch name=\\"col_list\\" data-idx=\\"" + idx + "\\" size=\\"small\\"" + (idx < 3 ? " checked" : "") + "></lib-switch></td>" +
                 "</tr>" +
-                "<tr id=\\"combo-config-" + idx + "\\" class=\\"combo-config-row\\"" + (isCombobox ? "" : " style=\\"display:none\\"") + ">" +
+                "<tr id=\\"combo-config-" + idx + "\\" class=\\"combo-config-row\\"" + (isCombobox ? "" : " hidden") + ">" +
                 "<td></td>" +
                 "<td colspan=\\"8\\">" +
                 "<div class=\\"combo-config-fields\\">" +
@@ -434,8 +434,8 @@ document.addEventListener("DOMContentLoaded", function() {
             let html = `
                 <lib-message type="success">Formulier definitie gegenereerd! Je kunt de JSON hieronder aanpassen voor opslaan.</lib-message>
                 <h3>Preview: ${result.filename}</h3>
-                <textarea id="json-editor" style="width:100%;height:400px;font-family:Consolas,Monaco,monospace;font-size:var(--font-size-sm);padding:10px;border:1px solid #ddd;background:var(--bg-primary);color:var(--text-primary);">${escapeHtml(JSON.stringify(result.definition, null, 2))}</textarea>
-                <div style="margin-top:10px">
+                <textarea id="json-editor">${escapeHtml(JSON.stringify(result.definition, null, 2))}</textarea>
+                <div class="formwiz-knoppen">
                     <button class="btn btn-primary" id="save-btn">Opslaan naar bestand</button>
                     <button class="btn" id="copy-btn">Kopieer naar klembord</button>
                 </div>
@@ -569,25 +569,10 @@ document.addEventListener("DOMContentLoaded", function() {
     }
 });
 </script>
-<style>
-.loading { padding: 20px; text-align: center; color: #666; }
-#columns-container { margin: 20px 0; }
-#preview-container { margin: 20px 0; }
-.form-row { display: flex; gap: 20px; margin-bottom: 15px; }
-.form-row label { display: block; margin-bottom: 5px; font-weight: bold; }
-.form-row input[type="text"] { width: 250px; padding: 6px 10px; }
-.combo-config-row { background-color: var(--bg-input); }
-.combo-config-row td { border-top: none !important; padding: 8px 12px; }
-.combo-config-fields { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
-.combo-config-label { display: flex; align-items: center; gap: 6px; font-weight: normal; }
-.combo-config-label span { color: var(--text-secondary); }
-.combo-table-select { width: 180px; }
-.combo-id-select { width: 120px; }
-.combo-display-select { width: 150px; }
-</style>';
+';
 
 cma_html_header('Formulier wizard', $extraScript);
-echo '<body class="contentbody tools">';
+echo '<body class="contentbody tools tool-formwiz">';
 
 ToolbarHelper::report('Formulier wizard', false, false, false, false, 'Genereer automatisch een JSON formulierdefinitie vanuit een database tabel');
 echo '<div id="c" class="tools">';
@@ -601,7 +586,7 @@ echo ToolsDatabaseSelect($defaultDbId, true, false, false);
 echo '</div>';
 echo '<div>';
 echo '<label for="table">Tabel</label>';
-echo '<select id="table" name="table" style="width:250px" disabled>';
+echo '<select id="table" name="table" disabled>';
 echo '<option value="">-- Selecteer eerst een database --</option>';
 echo '</select>';
 echo '</div>';
@@ -620,18 +605,18 @@ echo '</div>';
 echo '</div>';
 
 // Form options
-echo '<div class="form-row" style="flex-wrap:wrap;gap:10px 30px;">';
-echo '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:normal;"><input type="checkbox" id="opt-allowAdd" checked> Toevoegen toegestaan</label>';
-echo '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:normal;"><input type="checkbox" id="opt-allowDelete" checked> Verwijderen toegestaan</label>';
-echo '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:normal;"><input type="checkbox" id="opt-allowCopy"> Kopiëren toegestaan</label>';
-echo '<label style="display:inline-flex;align-items:center;gap:6px;font-weight:normal;"><input type="checkbox" id="opt-storeLastModified"> Laatste wijziging opslaan</label>';
+echo '<div class="form-row formwiz-opties">';
+echo '<label><input type="checkbox" id="opt-allowAdd" checked> Toevoegen toegestaan</label>';
+echo '<label><input type="checkbox" id="opt-allowDelete" checked> Verwijderen toegestaan</label>';
+echo '<label><input type="checkbox" id="opt-allowCopy"> Kopiëren toegestaan</label>';
+echo '<label><input type="checkbox" id="opt-storeLastModified"> Laatste wijziging opslaan</label>';
 echo '</div>';
 
 // Columns editor
 echo '<div id="columns-container"></div>';
 
 // Generate button
-echo '<div style="margin: 20px 0;">';
+echo '<div class="formwiz-genereer">';
 echo '<button id="generate-btn" class="btn btn-primary" disabled>Genereer formulier</button>';
 echo '</div>';
 

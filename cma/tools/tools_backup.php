@@ -472,8 +472,7 @@ echo '<tab-item title="Backups beheren" data-count="' . count($backupFiles) . '"
 echo '</cma-tabs>';
 
 // ========== CREATE TAB ==========
-$createTabStyle = $tab === 'create' ? '' : 'display:none;';
-echo '<div id="tabCreate" style="' . $createTabStyle . '">';
+echo '<div id="tabCreate"' . ($tab === 'create' ? '' : ' hidden') . '>';
 {
     // Show results if any
     if (!empty($results)) {
@@ -537,16 +536,16 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
                 $dataLocked++;
             }
         }
-        echo '<p style="margin:.75rem var(--tool-inhoud-links, 14px) 0;">Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
+        echo '<p class="backup-vrijgeven-uitleg">Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
            . 'Staat een database op <span class="cma-tool__strong">In gebruik</span>, dan zet <span class="cma-tool__strong">Vrijgeven</span> de site in onderhoud en laat IIS de werkprocessen herstarten '
            . '(persistente verbindingen, <code>DB_PERSISTENT=on</code>). Ververs daarna de lijst tot de status <span class="cma-tool__strong">Vrij</span> is. '
            . 'De users-database gebruikt de CMA zelf en kan niet worden vrijgegeven.</p>';
         echo '<form id="releaseForm" method="post"><input type="hidden" name="action" value="release">'
            . '<input type="hidden" name="message" value="' . htmlspecialchars('Wij voeren onderhoud aan de database uit. De site is zo weer beschikbaar.') . '"></form>';
-        echo '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem;margin:.5rem var(--tool-inhoud-links, 14px) .75rem;">';
+        echo '<div class="backup-vrijgeven">';
         echo '<a class="btn" href="?tab=create"><span class="lnr lnr-sync"></span> Opnieuw controleren</a>';
         if ($releaseOn) {
-            echo '<form method="post" style="margin:0"><input type="hidden" name="action" value="release_off"><button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Weer starten</button></form>';
+            echo '<form method="post"><input type="hidden" name="action" value="release_off"><button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Weer starten</button></form>';
             echo ($dataLocked === 0
                 ? '<span class="tool-status-ok"><span class="cma-tool__strong">Alle databases buiten de CMA zelf zijn vrij.</span></span>'
                 : '<span class="tool-status-waarsch">' . $dataLocked . ' database(s) nog in gebruik: wacht enkele seconden en controleer opnieuw.</span>');
@@ -622,7 +621,7 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
 
         echo '<div class="backup-form">';
         echo '<label for="description">Omschrijving (optioneel):</label>';
-        echo '<input type="text" name="description" id="description" placeholder="Bijv. backup voor update of backup voor migratie" class="backup-input" style="height:31px">';
+        echo '<input type="text" name="description" id="description" placeholder="Bijv. backup voor update of backup voor migratie" class="backup-input">';
         echo '<button type="submit" id="backupBtn" class="btn btn-primary" disabled><span class="lnr lnr-download"></span> Backup maken</button>';
         echo '</div>';
         echo '</form>';
@@ -631,8 +630,7 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
 echo '</div>'; // End tabCreate
 
 // ========== MANAGE TAB ==========
-$manageTabStyle = $tab === 'manage' ? '' : 'display:none;';
-echo '<div id="tabManage" style="' . $manageTabStyle . '">';
+echo '<div id="tabManage"' . ($tab === 'manage' ? '' : ' hidden') . '>';
 {
     // Show restore result if any
     if ($restoreResult !== null) {
@@ -704,9 +702,7 @@ echo '<div id="tabManage" style="' . $manageTabStyle . '">';
         // Show list of backups
 
         if (empty($backupFiles)) {
-            // 16 px padding zodat de empty-state niet pal tegen de
-            // toolbar / tab-randen aan zit.
-            echo '<div style="padding: 16px;">';
+            echo '<div class="backup-leeg">';
             echo '<p class="text-muted">Geen backups gevonden in /backup</p>';
             echo '<p><a href="?tab=create" class="btn btn-primary"><span class="lnr lnr-download"></span> Backup maken</a></p>';
             echo '</div>';
@@ -767,13 +763,8 @@ document.addEventListener('DOMContentLoaded', function() {
     if (tabs && tabCreate && tabManage) {
         tabs.addEventListener('tab-select', function(e) {
             var index = e.detail.index;
-            if (index === 0) {
-                tabCreate.style.display = '';
-                tabManage.style.display = 'none';
-            } else {
-                tabCreate.style.display = 'none';
-                tabManage.style.display = '';
-            }
+            tabCreate.hidden = index !== 0;
+            tabManage.hidden = index === 0;
             // Update URL without reload (for bookmarking/refresh)
             var tabParam = index === 0 ? 'create' : 'manage';
             history.replaceState(null, '', '?tab=' + tabParam);

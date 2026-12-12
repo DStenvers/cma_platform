@@ -249,16 +249,16 @@ echo '<div id="resultsPanel"></div>';
 // Test files list
 if (!empty($testFiles)):
 ?>
-<h3>Beschikbare tests <span style="font-weight:normal;color:var(--text-muted);">(<?= count($testFiles) ?> bestanden)</span></h3>
+<h3>Beschikbare tests <span class="phpunit-aantal">(<?= count($testFiles) ?> bestanden)</span></h3>
 
 <table class="tests-table">
     <thead>
         <tr>
-            <th style="width:5%;"><input type="checkbox" id="selectAll" title="Alles selecteren"></th>
-            <th style="width:30%;">Test</th>
-            <th style="width:25%;">Bestand</th>
-            <th style="width:15%;">Laatst gewijzigd</th>
-            <th style="width:25%;">Resultaat</th>
+            <th class="phpunit-kies"><input type="checkbox" id="selectAll" title="Alles selecteren"></th>
+            <th class="phpunit-test">Test</th>
+            <th class="phpunit-bestand">Bestand</th>
+            <th class="phpunit-datum">Laatst gewijzigd</th>
+            <th class="phpunit-resultaat">Resultaat</th>
         </tr>
     </thead>
     <tbody>
@@ -270,76 +270,14 @@ if (!empty($testFiles)):
             <td><?= \App\Library\Date::displayDate($test['mtime'], true) ?></td>
             <td class="test-result"></td>
         </tr>
-        <tr class="test-output-row" data-test-output="<?= htmlspecialchars($test['name']) ?>" style="display:none;">
-            <td colspan="5" style="padding:0;"><pre class="test-output"></pre></td>
+        <tr class="test-output-row" data-test-output="<?= htmlspecialchars($test['name']) ?>" hidden>
+            <td colspan="5" class="phpunit-uitvoer"><pre class="test-output"></pre></td>
         </tr>
     <?php endforeach; ?>
     </tbody>
 </table>
 <?php endif; ?>
 
-<style>
-.tests-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 15px;
-}
-.tests-table th, .tests-table td {
-    padding: 10px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-color);
-}
-.tests-table th {
-    background: var(--bg-header);
-    font-weight: 600;
-}
-.tests-table tr:hover td {
-    background: var(--bg-hover);
-}
-.tests-table code {
-    font-size: var(--font-size-sm);
-    background: var(--bg-code, #f0f0f0);
-    padding: 2px 6px;
-    border-radius: 3px;
-}
-
-#resultsPanel:not(:empty) {
-    margin-bottom: 20px;
-}
-
-.test-output {
-    background: #1e1e1e;
-    color: #d4d4d4;
-    padding: 16px;
-    margin: 0;
-    font-family: 'Consolas', 'Monaco', monospace;
-    font-size: var(--font-size);
-    line-height: 1.5;
-    white-space: pre-wrap;
-    max-height: 400px;
-    overflow-y: auto;
-}
-.test-output .pass { color: #4ec9b0; }
-.test-output .fail { color: #f14c4c; }
-.test-output .header { color: #569cd6; font-weight: bold; }
-
-/* Row states */
-tr.test-passed > td:first-child { border-left: 3px solid var(--color-success); }
-tr.test-failed > td:first-child { border-left: 3px solid var(--color-error); }
-
-/* Test detail list inside result cell */
-.test-detail-list {
-    margin: 4px 0 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-}
-.test-detail-list li { padding: 1px 0; }
-.test-detail-list .lnr { margin-right: 4px; }
-
-.test-output-row td { background: #1e1e1e; }
-</style>
 
 <script>
 (function() {
@@ -417,7 +355,7 @@ tr.test-failed > td:first-child { border-left: 3px solid var(--color-error); }
         if (data.details && data.details.length > 0) {
             html += '<ul class="test-detail-list">';
             data.details.forEach(function(d) {
-                var icon = d.pass ? '<span class="lnr lnr-checkmark-circle" style="color:var(--color-success)"></span>' : '<span class="lnr lnr-cross-circle" style="color:var(--color-error)"></span>';
+                var icon = d.pass ? '<span class="lnr lnr-checkmark-circle phpunit-ok"></span>' : '<span class="lnr lnr-cross-circle phpunit-fout"></span>';
                 html += '<li>' + icon + d.method + '</li>';
             });
             html += '</ul>';
@@ -430,9 +368,9 @@ tr.test-failed > td:first-child { border-left: 3px solid var(--color-error); }
         if (outputRow && data.output) {
             outputRow.querySelector('.test-output').innerHTML = formatOutput(data.output);
             // Click on result row toggles output
-            row.style.cursor = 'pointer';
+            row.classList.add('phpunit-klikbaar');
             row.onclick = function() {
-                outputRow.style.display = outputRow.style.display === 'none' ? '' : 'none';
+                outputRow.hidden = !outputRow.hidden;
             };
         }
     }
@@ -442,11 +380,11 @@ tr.test-failed > td:first-child { border-left: 3px solid var(--color-error); }
         if (!row) return;
         var cell = row.querySelector('.test-result');
         if (cell) {
-            cell.innerHTML = '<span class="lnr lnr-sync" style="animation:spin 1s linear infinite;display:inline-block;"></span>';
+            cell.innerHTML = '<span class="lnr lnr-sync phpunit-bezig"></span>';
         }
         // Hide output row
         var outputRow = document.querySelector('tr[data-test-output="' + testName + '"]');
-        if (outputRow) outputRow.style.display = 'none';
+        if (outputRow) outputRow.hidden = true;
     }
 
     function showSummary(data) {
@@ -524,12 +462,6 @@ tr.test-failed > td:first-child { border-left: 3px solid var(--color-error); }
 })();
 </script>
 
-<style>
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-</style>
 
 <?php
 echo '</div></BODY></HTML>';

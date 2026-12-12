@@ -150,13 +150,13 @@ if ($action === 'schedule_recovery') {
         echo '<span class="cma-tool__em">Let op: Alle niet-opgeslagen wijzigingen in de WAL gaan verloren!</span>';
         echo '</lib-message>';
 
-        echo '<p style="margin-top:15px;">';
+        echo '<p class="sqlite-knoppen">';
         echo '<a href="?action=cancel_recovery" class="btn btn-secondary"><span class="lnr lnr-cross"></span> Herstel annuleren</a> ';
         echo '<a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Terug naar status</a>';
         echo '</p>';
     } else {
         echo '<lib-message type="error">Kon het herstel niet inplannen. Controleer schrijfrechten op de db/ map.</lib-message>';
-        echo '<p style="margin-top:15px;"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Terug</a></p>';
+        echo '<p class="sqlite-knoppen"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Terug</a></p>';
     }
     echo '</div></body></html>';
     exit;
@@ -171,7 +171,7 @@ if ($action === 'cancel_recovery') {
     } else {
         echo '<lib-message type="info">Er was geen noodherstel ingepland.</lib-message>';
     }
-    echo '<p style="margin-top:15px;"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Terug naar status</a></p>';
+    echo '<p class="sqlite-knoppen"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Terug naar status</a></p>';
     echo '</div></body></html>';
     exit;
 }
@@ -214,7 +214,7 @@ if ($action === 'reindex') {
             $messages[] = ['type' => 'error', 'text' => 'Database is beschadigd en kan niet worden gerepareerd met REINDEX.'];
             $messages[] = ['type' => 'info', 'text' => '<span class="cma-tool__strong">Aanbevolen actie:</span> Probeer eerst "Noodherstel" om de WAL/SHM bestanden te verwijderen. Dit herstelt de database naar de laatste stabiele staat.'];
             $messages[] = ['type' => 'info', 'text' => 'Als dat niet werkt, moet de database worden hersteld vanaf een backup.'];
-            echo '<p style="margin-top:15px;"><a href="?action=rebuild" class="btn btn-primary"><span class="lnr lnr-warning"></span> Noodherstel uitvoeren</a></p>';
+            echo '<p class="sqlite-knoppen"><a href="?action=rebuild" class="btn btn-primary"><span class="lnr lnr-warning"></span> Noodherstel uitvoeren</a></p>';
         } else {
             $messages[] = ['type' => 'error', 'text' => 'Fout bij herstellen: ' . htmlspecialchars($errorMsg)];
         }
@@ -224,7 +224,7 @@ if ($action === 'reindex') {
         echo '<lib-message type="' . $msg['type'] . '">' . $msg['text'] . '</lib-message>';
     }
 
-    echo '<p style="margin-top:15px;"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Opnieuw controleren</a></p>';
+    echo '<p class="sqlite-knoppen"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Opnieuw controleren</a></p>';
     echo '</div></body></html>';
     exit;
 }
@@ -247,7 +247,7 @@ if ($action === 'rebuild') {
         echo '• De database corrupt of vergrendeld is<br>';
         echo '• Bovenstaande controle een fout gaf';
         echo '</lib-message>';
-        echo '<p style="margin-top:15px;">';
+        echo '<p class="sqlite-knoppen">';
         echo '<a href="?action=rebuild&confirm=ja" class="btn btn-primary" onclick="event.preventDefault(); var href=this.href; libConfirm(\'Het noodherstel uitvoeren?\', {title: \'Noodherstel\', confirmText: \'Noodherstel uitvoeren\', cancelText: \'Annuleren\', type: \'danger\'}).then(function(ok){if(ok){window.location.href=href}})"><span class="lnr lnr-warning"></span> Noodherstel uitvoeren</a> ';
         echo '<a href="?" class="btn btn-secondary">Annuleren</a>';
         echo '</p>';
@@ -307,7 +307,7 @@ if ($action === 'rebuild') {
         echo '<lib-message type="' . $msg['type'] . '">' . $msg['text'] . '</lib-message>';
     }
 
-    echo '<p style="margin-top:15px;"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Opnieuw controleren</a></p>';
+    echo '<p class="sqlite-knoppen"><a href="?" class="btn btn-primary"><span class="lnr lnr-sync"></span> Opnieuw controleren</a></p>';
     echo '</div></body></html>';
     exit;
 }
@@ -335,7 +335,7 @@ if (file_exists($dbPath)) {
         $walExists = true;
         $walSize = filesize($walPath);
         $walMod = \App\Library\Date::displayDate(filemtime($walPath), true);
-        $walClass = $walSize > 100000 ? 'style="color: var(--warning-color, orange);"' : '';
+        $walClass = $walSize > 100000 ? 'class="sqlite-wal-groot"' : '';
         echo '<tr><td>WAL bestand</td><td ' . $walClass . '>' . formatSize($walSize) . ' (laatst gewijzigd: ' . $walMod . ')';
         if ($walSize > 100000) {
             echo ' <span class="lnr lnr-warning"></span>';
@@ -464,7 +464,7 @@ if (file_exists($dbPath)) {
 
         // Output results table
         echo '<table class="tools-table">';
-        echo '<tr><th style="width:200px;">Controle</th><th>Status</th><th>Details</th></tr>';
+        echo '<tr><th class="sqlite-controle">Controle</th><th>Status</th><th>Details</th></tr>';
         foreach ($results as $name => $result) {
             $statusIcon = match($result['status']) {
                 'ok' => '<span class="status-ok lnr lnr-checkmark-circle"></span>',
@@ -475,7 +475,7 @@ if (file_exists($dbPath)) {
             $detail = ($result['html'] ?? false) ? $result['detail'] : htmlspecialchars($result['detail']);
             echo '<tr>';
             echo '<td>' . htmlspecialchars($name) . '</td>';
-            echo '<td style="text-align:center;">' . $statusIcon . '</td>';
+            echo '<td class="sqlite-status">' . $statusIcon . '</td>';
             echo '<td>' . $detail . '</td>';
             echo '</tr>';
         }
@@ -483,7 +483,7 @@ if (file_exists($dbPath)) {
 
         // Overall status message and repair options
         if ($hasProblems) {
-            echo '<lib-message type="warning" style="margin-top:15px;">';
+            echo '<lib-message type="warning" class="sqlite-melding">';
             echo '<span class="cma-tool__strong">Database heeft problemen.</span>';
             echo '</lib-message>';
 
@@ -517,7 +517,7 @@ if (file_exists($dbPath)) {
 
             echo '</div>';
         } else {
-            echo '<lib-message type="success" style="margin-top:15px;">Database is in orde.</lib-message>';
+            echo '<lib-message type="success" class="sqlite-melding">Database is in orde.</lib-message>';
         }
 
     } catch (PDOException $e) {
@@ -526,7 +526,7 @@ if (file_exists($dbPath)) {
         echo '<span class="cma-tool__strong">Database fout:</span> ' . htmlspecialchars($e->getMessage());
         echo '</lib-message>';
 
-        echo '<lib-message type="warning" style="margin-top:10px;">';
+        echo '<lib-message type="warning" class="sqlite-melding-krap">';
         echo 'De database kan niet worden geopend. Probeer noodherstel om de WAL/SHM bestanden te verwijderen.';
         echo '</lib-message>';
 
@@ -555,45 +555,5 @@ if (file_exists($dbPath)) {
 }
 
 echo '</div>';
-
-// Styles
-echo '<style>
-.status-ok { color: var(--success-color, #28a745); }
-.status-fail { color: var(--danger-color, #dc3545); }
-.status-warning { color: var(--warning-color, #ffc107); }
-.status-info { color: var(--info-color, #17a2b8); }
-.info-text {
-    color: var(--text-muted);
-    font-size: 0.9em;
-    margin: 15px 0;
-}
-.info-text .lnr {
-    margin-right: 5px;
-}
-.repair-options {
-    display: flex;
-    gap: 20px;
-    margin-top: 15px;
-}
-.repair-option {
-    flex: 1;
-    padding: 15px;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 8px;
-    background: var(--bg-surface, #fff);
-}
-.repair-option h4 {
-    margin: 0 0 10px 0;
-    font-size: var(--font-size-md);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.repair-option p {
-    margin: 0 0 15px 0;
-    font-size: var(--font-size);
-    color: var(--text-muted);
-}
-</style>';
 
 echo '</body></html>';

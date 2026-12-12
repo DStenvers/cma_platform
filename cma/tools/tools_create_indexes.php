@@ -484,7 +484,7 @@ if ($actie === 'create_one') {
 echo '<form id="idxForm" method="post"><input type="hidden" name="action" value="create_one"></form>';
 
 // ---- Eén lijst: indexen met hun performance-meting ------------------------------------------------------------------
-echo '<h2 style="margin:.5rem 0;">Indexen</h2>';
+echo '<h2 class="idx-kop">Indexen</h2>';
 if (IndexAdvisor::existingIndexes('users') === null) {
     echo '<lib-message type="info" compact>Of een index al bestaat kan hier niet worden uitgelezen (32-bit PowerShell ontbreekt of mag niet draaien). '
         . 'De knop meldt na afloop of de index er al was.</lib-message>';
@@ -495,7 +495,7 @@ if (!$slow['enabled']) {
 } elseif ($slow['agg'] === []) {
     echo '<lib-message type="success" compact>Geen trage calls (&ge; ' . $slow['slowMs'] . ' ms) in de performance-log van de afgelopen dagen: niets te optimaliseren.</lib-message>';
 }
-echo '<p style="margin:.5rem 0;">CMA-standaard indexen en voorstellen uit de performance-log (laatste 5 dagen, &ge; ' . $slow['slowMs'] . ' ms), elk met de meting van zijn tabel: '
+echo '<p class="idx-uitleg">CMA-standaard indexen en voorstellen uit de performance-log (laatste 5 dagen, &ge; ' . $slow['slowMs'] . ' ms), elk met de meting van zijn tabel: '
    . 'het aantal trage calls, de gemiddelde en de totale tijd. De voorstellen zijn verwijzingen naar andere tabellen, de sorteerkolom van de lijst en de snelzoekvelden. '
    . 'Bovenaan staat wat nog actie vraagt, gesorteerd op impact; die impact hoort bij de hele tabel, niet bij één kolom. '
    . 'Aangemaakte indexen blijven staan, met de meting van voor en na.</p>';
@@ -509,7 +509,7 @@ foreach ($rijen as $key => $r) {
     }
 }
 if ($standaardOpen > 0) {
-    echo '<form method="post" style="margin:.75rem 0 1.5rem;"><input type="hidden" name="action" value="create">'
+    echo '<form method="post" class="idx-maken"><input type="hidden" name="action" value="create">'
        . '<button type="submit" class="btn btn-primary"><span class="lnr lnr-plus-circle"></span> Alle standaard-indexen aanmaken</button> '
        . '<span class="text-muted">Indexen die er al zijn worden overgeslagen.</span></form>';
 }
@@ -527,8 +527,8 @@ foreach ($slow['agg'] as $sleutel => $rij) {
     }
 }
 if ($overig !== []) {
-    echo '<h3 style="margin:1.25rem 0 .5rem;">Overige metingen</h3>';
-    echo '<p class="text-muted" style="margin:0 0 .5rem;">Endpoints (init, tree, save, ...) horen niet bij één tabel, en voor sommige formulieren is geen index voorgesteld.</p>';
+    echo '<h3 class="idx-overig-kop">Overige metingen</h3>';
+    echo '<p class="text-muted idx-overig">Endpoints (init, tree, save, ...) horen niet bij één tabel, en voor sommige formulieren is geen index voorgesteld.</p>';
     echo '<lib-table><table class="listtable"><thead><tr><th>Soort</th><th>Formulier / tabel</th><th data-type="number">Trage calls</th>'
        . '<th data-type="number">Gemiddeld</th><th data-type="number">Max</th></tr></thead><tbody>';
     foreach ($overig as $rij) {
@@ -537,6 +537,6 @@ if ($overig !== []) {
            . number_format($gem, 0, ',', '.') . ' ms</td><td>' . number_format($rij['max'], 0, ',', '.') . ' ms</td></tr>';
     }
     echo '</tbody></table></lib-table>';
-    echo '<p class="text-muted" style="margin:.5rem 0 1rem;">De metingen komen uit de API-calls per formulier; query-niveau logging (met exacte tabel en kolommen) staat nog niet aan.</p>';
+    echo '<p class="text-muted idx-bron">De metingen komen uit de API-calls per formulier; query-niveau logging (met exacte tabel en kolommen) staat nog niet aan.</p>';
 }
 

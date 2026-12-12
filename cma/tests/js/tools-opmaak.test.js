@@ -1,0 +1,85 @@
+/**
+ * Opmaak van de toolpagina's (cma/tools/*.php) staat in cma/assets/css/tools.css, gescoped op body.tool-<naam>:
+ * geen <style>-blok, geen style="…" en geen el.style.x = … in de pagina. Zo gaat de opmaak geminified en
+ * gecachet mee in de CMA-bundel.
+ *
+ * Toegestaan (en hieronder met naam uitgezonderd):
+ * - opcache_reset.php: een losse pagina zonder de bundel (draait ook als de rest van de CMA niet laadt);
+ * - de inhoud van een <textarea> in de storybook: dat is de bewerkbare voorbeeldcode van een playground;
+ * - CSS-variabelen die een webcomponent zo verwacht (style="--lib-…");
+ * - waarden die pas in de browser bekend zijn op één element dat beweegt of meegroeit: de voortgangsbalk en de
+ *   vergelijkingsschuif van de WebP-tool, de meegroeiende chatinvoer van de LLM-tool, de afbeelding als achtergrond;
+ * - de storybook-demo van ResponsiveImage::imgTag(), die een style-attribuut als argument laat zien.
+ */
+const fs = require('fs');
+const path = require('path');
+
+const TOOLS = path.join(__dirname, '..', '..', 'tools');
+const CSS = path.join(__dirname, '..', '..', 'assets', 'css', 'tools.css');
+
+const PATRONEN = [
+    { naam: '<style>-blok', re: /<style\b/i },
+    { naam: 'style="…"', re: /\sstyle=\\{0,3}["']/i },
+    { naam: 'el.style.x =', re: /\.style\.[a-zA-Z]+\s*=(?!=)/ },
+    { naam: 'style.cssText', re: /\.style\.cssText/ },
+];
+
+const UITZONDERING = [
+    (f) => f === 'opcache_reset.php',
+    (f, r) => /\sstyle="--[\w-]+\s*:/.test(r) && !/style="(?!--)[^"]*;\s*(?!--)[a-z-]+\s*:/.test(r),
+    (f, r) => f === 'tools_webp_convert.php' && /progressBar\.style\.width|fgDiv\.style\.clipPath|splitter\.style\.left|style="background-image:url\(' \+/.test(r),
+    (f, r) => f === 'tools_llm.php' && /ta\.style\.height/.test(r),
+    (f, r) => f === 'storybook.php' && /\['style' => '/.test(r),
+    (f, r) => f === 'tools_serverinfo.php' && /preg_replace\('\/<style/.test(r),   // haalt de opmaak uit de phpinfo()-uitvoer
+];
+
+function treffers() {
+    const uit = [];
+    for (const f of fs.readdirSync(TOOLS).filter((n) => /\.(php|inc)$/.test(n)).sort()) {
+        let tekst = fs.readFileSync(path.join(TOOLS, f), 'utf8');
+        if (f === 'storybook.php') {
+            // De playground-code in een <textarea> blijft letterlijk; regelnummers houden door alleen de inhoud te legen
+            tekst = tekst.replace(/(<textarea\b[^>]*>)([\s\S]*?)(<\/textarea>)/g, (m, a, b, c) => a + b.replace(/[^\n]/g, ' ') + c);
+        }
+        tekst.split('\n').forEach((r, i) => {
+            for (const p of PATRONEN) {
+                if (!p.re.test(r)) continue;
+                if (UITZONDERING.some((u) => u(f, r))) continue;
+                uit.push(f + ':' + (i + 1) + '  ' + p.naam + '  ' + r.trim().slice(0, 110));
+            }
+        });
+    }
+    return uit;
+}
+
+suite('Toolpagina\'s: opmaak in tools.css, niet in de pagina');
+
+test('geen <style>, style="…" of el.style.x = in cma/tools (behalve de uitzonderingen)', () => {
+    assert.gelijk(JSON.stringify(treffers(), null, 1), '[]');
+});
+
+test('tools.css zit in de CMA-bundel, na main.css', () => {
+    const boot = fs.readFileSync(path.join(__dirname, '..', '..', 'bootstrap.inc'), 'utf8');
+    const lijsten = boot.match(/'assets\/css\/main\.css',\s*(\/\/[^\n]*\n\s*)?'assets\/css\/tools\.css'/g) || [];
+    assert.gelijk(lijsten.length, 2, 'CMA_CSS_FILES én cma_css_bundle() noemen tools.css direct na main.css');
+});
+
+test('elke regel in tools.css is gescoped (body.tool-…, .tool-docs, #c.documentatie, .webp-voorbeeld; @font-face en @keyframes los)', () => {
+    const css = fs.readFileSync(CSS, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const fout = [];
+    let diepte = 0, kop = '';
+    for (const c of css) {
+        if (c === '{') {
+            const sel = kop.trim();
+            if (diepte === 0 && !/^@(font-face|media|supports|keyframes)/.test(sel)) {
+                for (const deel of sel.split(/,(?![^(]*\))/)) {
+                    const d = deel.trim();
+                    if (!/^(body\.tool[s-]|html[.\w-]* body\.tool-|\.tool-docs\b|#c\.documentatie\b|body\.contentbody #c\.documentatie\b|\.webp-voorbeeld|html\.dark-mode \.webp-voorbeeld)/.test(d)) fout.push(d);
+                }
+            }
+            diepte++; kop = '';
+        } else if (c === '}') { diepte--; kop = ''; } else if (diepte === 0 || c !== ';') { kop += c; if (c === ';' && diepte === 0) kop = ''; }
+        if (diepte > 0 && c === ';') kop = '';
+    }
+    assert.gelijk(JSON.stringify(fout, null, 1), '[]');
+});

@@ -282,77 +282,9 @@ ToolbarHelper::end();
 // The tool-docs class sits on the #c wrapper (not only on <body>): inside the
 // main.php shell this page is loadPage-injected into #contentArea and the
 // <body> tag (with its classes) is stripped by the HTML parser — every
-// .tool-docs-scoped rule below would silently stop matching there.
+// .tool-docs-scoped rule in cma/assets/css/tools.css would silently stop matching there.
 echo '<div id="c" class="documentatie tool-docs">';
 ?>
-
-<style>
-/* Own wrapper class instead of the shared `tools` one: no outer padding
-   (the sidebar + content layout below brings its own internal spacing;
-   the 20px of #c.tools pushed everything off-center and added a visible
-   double border), just the scroll container. */
-#c.documentatie, body.contentbody #c.documentatie { padding: 0 var(--tool-inhoud-links, 14px); overflow: auto; }
-/* .tools lib-message (form.css) no longer applies now that the wrapper has
-   its own class — keep the spacing the callouts had. */
-#c.documentatie lib-message { margin-bottom: 15px; }
-
-/* No fixed height — the layout grows with its content so the page never looks
-   misformed (cut off / double scrollbar). Sidebar and content can still scroll
-   internally via their own overflow:auto when they individually overflow. */
-.tool-docs .docs-layout { display: flex; gap: 0; align-items: stretch; }
-/* The fold divider must span the full layout height. The component's own
-   height:100% resolves to auto here (this flex row has no definite height),
-   leaving a stub — stretch it along the cross axis instead. */
-.tool-docs .docs-layout > cma-fold { height: auto; align-self: stretch; }
-.tool-docs .docs-sidebar { flex: 0 0 260px; padding: 14px 8px 14px 14px; overflow: auto; background: var(--bg-surface-alt, #f6f8fa); border-right: 1px solid var(--border-color, #e0e0e0); }
-.tool-docs .docs-content { flex: 1; min-width: 0; padding: 16px 22px; overflow: auto; }
-/* Sidebar search box + cross-document results list. When results are shown the
-   cma-tree is hidden (see .docs-sidebar.is-searching) so the two never stack. */
-.tool-docs .docs-search { margin-bottom: 10px; }
-.tool-docs .docs-search__input { width: 100%; box-sizing: border-box; padding: 6px 10px; font-size: var(--font-size-sm); border: 1px solid var(--border-color, #d0d4d9); border-radius: 4px; background: #fff; }
-.tool-docs .docs-search__input:focus { outline: none; border-color: var(--color-info, #077ab2); box-shadow: 0 0 0 2px rgba(7, 122, 178, 0.15); }
-.tool-docs .docs-sidebar.is-searching #docsNav { display: none; }
-.tool-docs .docs-search__results { list-style: none; margin: 0; padding: 0; }
-.tool-docs .docs-search__results li { margin: 0 0 2px; }
-.tool-docs .docs-search__results a { display: block; padding: 7px 9px; border-radius: 4px; text-decoration: none; color: inherit; }
-.tool-docs .docs-search__results a:hover, .tool-docs .docs-search__results a:focus { background: var(--bg-surface-alt, #eef1f4); outline: none; }
-.tool-docs .docs-search__results .docs-search__topic { display: block; font-weight: 600; font-size: var(--font-size-sm); color: var(--color-info, #077ab2); }
-.tool-docs .docs-search__results .docs-search__snippet { display: block; font-size: var(--font-size-xs, 12px); color: var(--text-muted, #6c757d); line-height: 1.4; margin-top: 1px; }
-.tool-docs .docs-search__results mark, .tool-docs .docs-content mark { background: #fff2a8; color: inherit; padding: 0 1px; border-radius: 2px; }
-.tool-docs .docs-search__empty { padding: 7px 9px; color: var(--text-muted, #6c757d); font-size: var(--font-size-sm); }
-.tool-docs .docs-content h1 { margin: 0 0 6px; }
-.tool-docs .docs-content h2 { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--border-color, #e0e0e0); }
-.tool-docs .docs-content h3 { margin-top: 18px; }
-.tool-docs .docs-content p { line-height: 1.55; }
-.tool-docs .docs-content code { padding: 1px 4px; background: var(--bg-surface-alt, #f6f8fa); border-radius: 3px; font-size: 0.9em; }
-.tool-docs .docs-content pre { padding: 12px 14px; background: #1e1e1e; color: #d4d4d4; border-radius: 4px; overflow-x: auto; font-size: var(--font-size-sm); }
-.tool-docs .docs-content pre code { padding: 0; background: transparent; color: inherit; font-size: inherit; }
-.tool-docs .docs-content ul, .tool-docs .docs-content ol { padding-left: 22px; line-height: 1.55; }
-.tool-docs .docs-content table { width: 100%; margin: 12px 0; }
-.tool-docs .docs-content .docs-callout { padding: 12px 14px; margin: 12px 0; border-left: 3px solid var(--color-info, #077ab2); background: var(--bg-surface-alt, #f6f8fa); border-radius: 4px; }
-.tool-docs .docs-content .docs-callout--warn { border-left-color: var(--color-warning, #d4a017); background: #fffbe6; }
-.tool-docs .docs-content .docs-callout--danger { border-left-color: var(--color-error, #c0392b); background: #fdedec; }
-.tool-docs .docs-meta { color: var(--text-muted, #6c757d); font-size: var(--font-size-sm); margin: 6px 0 18px; }
-/* "Los op"-knop in de check-tabel: op een eigen regel onder de fix-tekst. */
-.tool-docs .docs-fix-btn { display: inline-block; margin-top: 6px; white-space: nowrap; }
-.tool-docs .docs-content .seealso { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-color, #e0e0e0); color: var(--text-muted, #6c757d); font-size: var(--font-size-sm); }
-
-/* Generic copy button — injected on every <pre> block by the script below.
-   Top-right, fades in on hover/focus, copies the block as plain text. */
-.tool-docs .docs-content pre { position: relative; }
-.tool-docs .docs-copy-btn {
-    position: absolute; top: 6px; right: 6px;
-    padding: 3px 9px; font-size: var(--font-size-xs, 12px); line-height: 1.4;
-    color: #d4d4d4; background: rgba(255, 255, 255, 0.10);
-    border: 1px solid rgba(255, 255, 255, 0.20); border-radius: 4px;
-    cursor: pointer; opacity: 0;
-    transition: opacity 0.12s ease, background 0.12s ease;
-}
-.tool-docs .docs-content pre:hover .docs-copy-btn,
-.tool-docs .docs-copy-btn:focus { opacity: 1; }
-.tool-docs .docs-copy-btn:hover { background: rgba(255, 255, 255, 0.20); }
-.tool-docs .docs-copy-btn.copied { color: #4ec9b0; border-color: #4ec9b0; }
-</style>
 
 <div class="docs-layout">
     <nav class="docs-sidebar" id="docsSidebar">
@@ -673,22 +605,8 @@ function docsInitCopyButtons() {
                     btn.classList.remove('copied');
                 }, 1500);
             };
-            var fallback = function () {
-                var ta = document.createElement('textarea');
-                ta.value = text;
-                ta.style.position = 'fixed';
-                ta.style.opacity = '0';
-                document.body.appendChild(ta);
-                ta.select();
-                try { document.execCommand('copy'); } catch (e) {}
-                ta.remove();
-                done();
-            };
-            if (navigator.clipboard && navigator.clipboard.writeText) {
-                cmaCopyToClipboard(text).then(done).catch(fallback);
-            } else {
-                fallback();
-            }
+            // cmaCopyToClipboard (cma-utils.js) valt zelf terug op execCommand als de Clipboard API ontbreekt
+            cmaCopyToClipboard(text).then(done).catch(function () {});
         });
         pre.appendChild(btn);
     });
@@ -1650,7 +1568,7 @@ function cma_doc_render_settings_tables(): void {
     }
     foreach ($groups as $group) {
         echo '<h4>' . htmlspecialchars($group['caption']) . '</h4>' . PHP_EOL;
-        echo '<table class="listtable"><thead><tr class="listheader"><th style="width:220px">Variabele</th><th style="width:110px">Default</th><th style="width:180px">Instelling</th><th>Gelezen door &amp; effect</th></tr></thead><tbody>' . PHP_EOL;
+        echo '<table class="listtable"><thead><tr class="listheader"><th class="docs-kol-220">Variabele</th><th class="docs-kol-110">Default</th><th class="docs-kol-180">Instelling</th><th>Gelezen door &amp; effect</th></tr></thead><tbody>' . PHP_EOL;
         foreach ($group['rows'] as $key => $def) {
             $default = $def['default'];
             if (is_bool($default)) {
@@ -2051,7 +1969,7 @@ function cma_doc_render_check_table(string $title, array $results): void {
         </lib-message>
     <?php endif; ?>
     <table class="listtable">
-        <thead><tr class="listheader"><th>Check</th><th style="width:110px">Status</th><th>Detail</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th>Check</th><th class="docs-kol-110">Status</th><th>Detail</th><th>Fix</th></tr></thead>
         <tbody>
             <?php $fixers = cma_doc_fixers_available() ? cma_doc_fixers() : []; ?>
             <?php foreach ($results as $r): ?>
@@ -2271,7 +2189,7 @@ function render_doc_overview(): void
 
     <h2>Voor beheerders</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Onderwerp</th><th>Inhoud</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Onderwerp</th><th>Inhoud</th></tr></thead>
         <tbody>
             <tr><td><a href="documentation.php?topic=installation"><span class="lnr lnr-download"></span> Installatie</a></td><td>Nieuwe site opzetten: composer, file-rechten, _bootstrap.php template chain.</td></tr>
             <tr><td><a href="documentation.php?topic=environment"><span class="lnr lnr-cog"></span> Omgeving &amp; .env</a></td><td>APP_ENVIRONMENT, file-pick volgorde, omgeving-codes en de env-wissel knop.</td></tr>
@@ -2286,7 +2204,7 @@ function render_doc_overview(): void
 
     <h2>Voor ontwikkelaars</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Onderwerp</th><th>Inhoud</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Onderwerp</th><th>Inhoud</th></tr></thead>
         <tbody>
             <tr><td><a href="documentation.php?topic=architecture"><span class="lnr lnr-layers"></span> Architectuur</a></td><td>Layer-map, namespace-conventies, boot sequence, legacy ASP-erfenis.</td></tr>
             <tr><td><a href="documentation.php?topic=new_tool"><span class="lnr lnr-construction"></span> Een CMA-tool toevoegen</a></td><td>File-skeleton, registratie in tools.php tile-grid, URL-aliassen, isAdmin/isDeveloper.</td></tr>
@@ -2303,7 +2221,7 @@ function render_doc_overview(): void
 
     <h2>Troubleshooting &amp; referentie</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Onderwerp</th><th>Inhoud</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Onderwerp</th><th>Inhoud</th></tr></thead>
         <tbody>
             <tr><td><a href="documentation.php?topic=troubleshooting"><span class="lnr lnr-warning"></span> Troubleshooting</a></td><td>Catalog van bekende symptomen + root cause + fix-versie.</td></tr>
             <tr><td><a href="documentation.php?topic=mail"><span class="lnr lnr-envelope"></span> Mail-configuratie</a></td><td>Email API, SMTP config-keys, test/local-mode, EmailLogService afterSend hook.</td></tr>
@@ -2318,7 +2236,7 @@ function render_doc_overview(): void
        site-documentatie blijft de boom ongewijzigd.</p>
     <p>De site levert het aan als data, niet als code — dit platform kent de inhoud niet:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:280px">Bestand in de site</th><th>Functie</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-280">Bestand in de site</th><th>Functie</th></tr></thead>
         <tbody>
             <tr><td><code>doc/documentation.json</code></td><td>Hoofdstukregistratie: <code>slug</code>, <code>label</code>, <code>icon</code>, <code>parent</code>, <code>file</code>, <code>order</code>. Per site verschillend.</td></tr>
             <tr><td><code>doc/chapters/*.html</code></td><td>De inhoud, als HTML-<span class="cma-page__em">fragment</span> (geen <code>&lt;html&gt;</code>/<code>&lt;body&gt;</code>). Dezelfde opmaakregels gelden: geen <code>&lt;strong&gt;</code>/<code>&lt;em&gt;</code>, wel <code>cma-page__strong</code> / <code>cma-page__em</code>.</td></tr>
@@ -2422,7 +2340,7 @@ DEPLOY_SECRET=&lt;64-char hex via openssl rand -hex 32&gt;</code></pre>
     <h2>File-rechten checklist</h2>
     <p>De IIS app-pool user (typisch <code>IIS APPPOOL\&lt;sitename&gt;</code>) heeft schrijfrechten nodig op:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:240px">Pad</th><th>Waarom</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-240">Pad</th><th>Waarom</th></tr></thead>
         <tbody>
             <tr><td><code>vendor/</code></td><td><code>composer update</code> tijdens deploys.</td></tr>
             <tr><td><code>logs/</code></td><td>deploy.log, php_errors.log (mits <code>php.ini</code> daar wijst).</td></tr>
@@ -2479,7 +2397,7 @@ function render_doc_environment(): void
     <h2>Omgeving-codes</h2>
     <p>Alle omgeving-bewuste code leest <code>Application::get('omgeving')</code> dat een ééncijferige code teruggeeft:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:80px">Code</th><th>Naam</th><th>Gebruik</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-80">Code</th><th>Naam</th><th>Gebruik</th></tr></thead>
         <tbody>
             <tr><td><code>O</code></td><td>Ontwikkeling</td><td>Lokale dev-omgeving van de developer.</td></tr>
             <tr><td><code>L</code></td><td>Lokaal</td><td>Lokale acceptatie-clone met productie-achtige data.</td></tr>
@@ -2526,7 +2444,7 @@ function render_doc_environment(): void
 
     <h3>Omgeving</h3>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Variabele</th><th style="width:150px">Default</th><th>Gelezen door &amp; effect</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Variabele</th><th class="docs-kol-150">Default</th><th>Gelezen door &amp; effect</th></tr></thead>
         <tbody>
             <tr><td><code>APP_ENVIRONMENT</code></td><td><code>P</code></td><td><code>Bootstrap</code> — de omgevingscode (<code>O</code>/<code>L</code>/<code>T</code>/<code>A</code>/<code>P</code>) uit de tabel bovenaan. Bepaalt debug-gedrag, niet welk bestand geladen wordt. Een OS-level waarde in de app-pool overrulet het bestand.</td></tr>
         </tbody>
@@ -2960,8 +2878,8 @@ function render_doc_deployment(): void
     <table class="listtable">
         <thead>
             <tr class="listheader">
-                <th style="width:230px">Variabele</th>
-                <th style="width:90px">Verplicht</th>
+                <th class="docs-kol-230">Variabele</th>
+                <th class="docs-kol-90">Verplicht</th>
                 <th>Default</th>
                 <th>Doel</th>
             </tr>
@@ -3018,7 +2936,7 @@ function render_doc_deployment(): void
 
     <h2>Troubleshooting</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:300px">Symptoom</th><th>Oorzaak / Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-300">Symptoom</th><th>Oorzaak / Fix</th></tr></thead>
         <tbody>
             <tr><td>Webhook delivery faalt met 401</td><td><code>DEPLOY_SECRET</code> op de server stemt niet overeen met GitHub. Roteer beide tegelijk.</td></tr>
             <tr><td>Webhook accepteert (202) maar niks gebeurt</td><td>Pipeline-fout. Kijk in <code>logs/deploy.log</code> onder de <code>RUN:</code> / <code>EXIT: 1</code> regels, of check <code>logs/deploy.failed</code> (de marker die <code>/deploy.php</code> bij een FAILED-deploy achterlaat). <code>deploy_status.php</code> geeft <code>status: FAILED</code> + <code>log_tail</code>.</td></tr>
@@ -3045,7 +2963,7 @@ function render_doc_backups(): void
     <h2>Backup-systeem in een notendop</h2>
     <p><a href="tools.php?tool=backup" target="_top">Tools → Database beheer</a> draait op <code>Cma\Services\BackupService</code>. Per geconfigureerde database maakt het een backup op de juiste manier:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:160px">DB-type</th><th>Backup-strategie</th><th>Bestand</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-160">DB-type</th><th>Backup-strategie</th><th>Bestand</th></tr></thead>
         <tbody>
             <tr><td>SQLite</td><td>File copy (atomic via temp + rename)</td><td><code>backup/&lt;yyyy-mm-dd-hh-mm&gt;_&lt;name&gt;_backup.sqlite</code></td></tr>
             <tr><td>MS Access (.mdb)</td><td>File copy</td><td><code>backup/&lt;…&gt;_backup.mdb</code></td></tr>
@@ -3059,7 +2977,7 @@ function render_doc_backups(): void
     <h2>Welke databases verschijnen in de lijst</h2>
     <p>De lijst komt uit <code>Bootstrap::loadDatabasesConfig()</code>, dus uit <code>data/databases.json</code>. Daarnaast vult de tool de logische connecties <code>data</code>/<code>users</code>/<code>rep</code> aan die <span class="cma-tool__em">niet</span> in databases.json staan maar wél door de runtime geconfigureerd zijn — via de legacy <code>conn_*</code>-globals of de standaard Access-bestanden (<code>db/main.mdb</code>, <code>db/CMAUsers.mdb</code>). Zo matcht de backuplijst exact de connecties die <code>Bootstrap::initDatabaseConnections()</code> opbouwt.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:280px">Symptoom</th><th>Oorzaak &amp; oplossing</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-280">Symptoom</th><th>Oorzaak &amp; oplossing</th></tr></thead>
         <tbody>
             <tr><td><code>Geen databases gevonden</code> terwijl de app wél een <code>data</code>-connectie heeft</td><td>De backup-tool moet meer lezen dan alléén databases.json, anders mist hij de <code>conn_*</code>/Access-default-laag die de runtime óók gebruikt. Sinds de fix worden geconfigureerde <code>data</code>/<code>users</code>/<code>rep</code>-connecties altijd aangevuld via <code>Database::isConfigured()</code>. Blijft de lijst leeg, dan is er écht geen connectie geregistreerd — controleer <code>data/databases.json</code> of de <code>conn_*</code>-globals in <code>app.php</code>.</td></tr>
         </tbody>
@@ -3117,7 +3035,7 @@ function render_doc_logs(): void
     <h2>Welke log waar?</h2>
     <p>Alle paden relatief aan de site-root (typisch <code>C:\wwwroot\&lt;site&gt;\</code>).</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:160px">Naam</th><th style="width:280px">Schrijflocatie</th><th>Inhoud</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-160">Naam</th><th class="docs-kol-280">Schrijflocatie</th><th>Inhoud</th></tr></thead>
         <tbody>
             <tr><td>PHP error log</td><td><code>.logs/phperrors/php_errors_&lt;datum&gt;.log</code></td><td>Alle uncaught exceptions, fatal errors, warnings (in dev), en <code>error_log()</code>-output. <span class="cma-tool__strong">Eén bestand per dag; bewaartermijn <code>ERROR_LOG_RETENTION_DAYS</code> (default 7), instelbaar via Beheerstools → Systeeminstellingen.</span> De opruiming draait bij de eerste fout van een nieuwe dag, niet bij elke schrijfactie, en bepaalt de leeftijd aan de datum in de bestandsnaam — niet aan mtime, want een tool die het bestand opent zou het anders eeuwig levend houden.</td></tr>
             <tr><td>Deploy log</td><td><code>logs/deploy.log</code></td><td>Output van elke deploy-pipeline; banner per run. Override via <code>DEPLOY_LOG_FILE</code>.</td></tr>
@@ -3203,7 +3121,7 @@ PerformanceLogger::logMemory('after_query');</code></pre>
     <h2>Meldingen per e-mail</h2>
     <p>Twee logs kunnen zichzelf melden. Beide staan standaard uit en worden aangezet via <a href="tools_settings.php" target="_top">Beheerstools → Systeeminstellingen</a>, groep <span class="cma-tool__strong">Meldingen per e-mail</span>; de check bovenaan deze pagina laat zien wat er op deze site actief is.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:200px">Melding</th><th style="width:260px">Instelling</th><th>Wanneer en wat</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-200">Melding</th><th class="docs-kol-260">Instelling</th><th>Wanneer en wat</th></tr></thead>
         <tbody>
             <tr><td>Fout (500)</td><td><code>ERROR_MAIL_ENABLED</code> + <code>ERROR_MAIL_TO</code></td><td><code>ErrorHandler</code> mailt direct bij elke niet-afgevangen exception of fatal error: melding, bestand en regel, URL, verwijzing, IP, browser en stack trace. Dezelfde fout (klasse, melding, bestand, regel) gaat hoogstens één keer per uur de deur uit — het markerbestand per fout staat in <code>.logs/phperrors/mailed/</code>. Een mailfout vervangt nooit de foutpagina; die landt als regel in de PHP error log.</td></tr>
             <tr><td>404-overzicht</td><td><code>NOTFOUND_MAIL_ENABLED</code> + <code>NOTFOUND_MAIL_TO</code></td><td><code>NotFoundDigest</code> mailt één keer per dag, bij het eerste gebootstrapte request na middernacht, de 404-log van gisteren: totaal, hoeveel daarvan hackpogingen en genegeerde paden waren (volgens <code>data/notfound_lists.json</code>), het aandeel zoekmachines en scanners (op user-agent), en de dertig meest gemiste paden met een verwijzende pagina. Het markerbestand <code>.logs/404/digest_&lt;datum&gt;.sent</code> claimt de dag vóór het versturen, zodat gelijktijdige requests niet dubbel mailen. De mail zelf gaat bij shutdown de deur uit, dus de pagina die hem triggert wacht niet op SMTP.</td></tr>
@@ -3551,7 +3469,7 @@ function render_doc_portability(): void
 
     <h2>Drie lagen, drie verschillende antwoorden</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:150px">Laag</th><th>Gebonden aan</th><th>Kosten van de overstap</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-150">Laag</th><th>Gebonden aan</th><th>Kosten van de overstap</th></tr></thead>
         <tbody>
             <tr>
                 <td><span class="cma-tool__strong">PHP-code</span></td>
@@ -3580,7 +3498,7 @@ function render_doc_portability(): void
 
     <h2>Wat je op de webserverlaag opnieuw moet maken</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:230px">Op IIS</th><th>Op Apache / nginx</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-230">Op IIS</th><th>Op Apache / nginx</th></tr></thead>
         <tbody>
             <tr>
                 <td>Rewriteregels in <code>web.config</code> (friendly URLs, <code>/cma/dashboard</code>, formulier-deeplinks)</td>
@@ -3709,7 +3627,7 @@ function render_doc_iis_config(): void
 
     <div class="docs-callout docs-callout--danger">
         <p><span class="cma-tool__strong">CMA-routes leven in het parent web.config</span>, niet in <code>cma/web.config</code>. Distributed rules in de child-config lopen vast op (1) inheritance-issues bij een Virtual Directory, (2) outbound-rule duplicate-name conflicts (500.50) en (3) patterns die niet matchen wanneer <code>cma/</code> geen IIS Application is. Migratie <code>9.9.0_cma_routes_to_parent_webconfig.php</code> zet de rewrite-rules daarom direct in de parent, waar IIS er altijd bij kan. Idempotent via marker-comment, backup wordt automatisch gemaakt. De migratie valideert de gepatchte config vóór én na de write — XML well-formedness, duplicate rule-names (het 500.50-symptoom), PCRE-syntax van de eigen patterns, read-back, en tenslotte een live HTTP smoke-test op <code>/cma/dashboard</code>; bij een 5xx rolt hij automatisch terug uit de backup. (De <code>appcmd</code> schema-check is advisory: draait de migratie als de app-pool-identity dan mag appcmd de centrale IIS-config vaak niet lezen — exit 5 "insufficient permissions" — wat géén afkeuring van de patch is en dus NIET terugrolt.) Run via de tool <span class="cma-tool__strong">Platform updates</span> (Alle beheertools → Platform updates).</p>
-        <p style="margin:8px 0 0 0;">De Composer <code>Installer</code> past diezelfde routes óók automatisch toe bij elke <code>composer update stenversonline/platform</code> — bestaande sites krijgen de fix dus zonder de migratie handmatig te draaien. De file-level safeguards (simplexml-check, XML well-formedness, duplicate-name, PCRE-regex, backup, atomic write, read-back, rollback) zitten in de gedeelde helper <code>App\Library\WebConfigCmaRoutes</code> die migratie én Installer delen; de <code>appcmd</code>- en live-smoke-test-stappen blijven migration-only (de composer-CLI heeft geen draaiende IIS + HTTP-context). Idempotent via dezelfde marker, dus veilig om elke update te draaien.</p>
+        <p class="docs-vervolg">De Composer <code>Installer</code> past diezelfde routes óók automatisch toe bij elke <code>composer update stenversonline/platform</code> — bestaande sites krijgen de fix dus zonder de migratie handmatig te draaien. De file-level safeguards (simplexml-check, XML well-formedness, duplicate-name, PCRE-regex, backup, atomic write, read-back, rollback) zitten in de gedeelde helper <code>App\Library\WebConfigCmaRoutes</code> die migratie én Installer delen; de <code>appcmd</code>- en live-smoke-test-stappen blijven migration-only (de composer-CLI heeft geen draaiende IIS + HTTP-context). Idempotent via dezelfde marker, dus veilig om elke update te draaien.</p>
     </div>
 
     <h2>cma/web.config in detail</h2>
@@ -3723,7 +3641,7 @@ function render_doc_iis_config(): void
     <h2>Friendly URLs voor CMA-tools</h2>
     <p>De rewrite-regel <code>CMA Tools Friendly URL</code> (in de site-root <code>web.config</code>, niet in <code>cma/web.config</code>) maakt korte URLs voor veelgebruikte tools:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:230px">Friendly URL</th><th>Maps naar</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-230">Friendly URL</th><th>Maps naar</th></tr></thead>
         <tbody>
             <tr><td><code>/cma/tools/clearcache</code></td><td><code>tools/tools_clearcache.php</code></td></tr>
             <tr><td><code>/cma/tools/migrations</code></td><td><code>tools/tools_migrations.php</code></td></tr>
@@ -3810,7 +3728,7 @@ function render_doc_iis_config(): void
 
     <h2>Troubleshooting</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak / Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak / Fix</th></tr></thead>
         <tbody>
             <tr><td><code>/cma/dashboard</code> → 404, <code>/cma/dashboard.php</code> werkt wél</td><td>De CMA-routes leven in het <span class="cma-tool__strong">parent</span> web.config (zie callout boven). Meest voorkomende oorzaken: (0) <span class="cma-tool__strong">de routes staan er wel, maar worden nooit bereikt</span> — een regel met <code>stopProcessing="true"</code> die op <code>/cma/…</code> matcht staat ervóór en stopt de keten (ook die van <code>cma/web.config</code>); de live-check "volgorde" bovenaan wijst hem aan en verplaatst hem met één knop. (1) <span class="cma-tool__strong">CMA-routes ontbreken in de parent web.config</span> — run <code>composer update stenversonline/platform</code> (past ze automatisch + fail-safe toe) of migratie <code>9.9.0</code>; de live-check "Parent web.config: CMA friendly-URL routes" bovenaan toont dit direct. (2) <span class="cma-tool__strong">URL Rewrite Module is niet geïnstalleerd</span> (een Windows-update kan hem verwijderen) — herinstalleer van <a href="https://www.iis.net/downloads/microsoft/url-rewrite" target="_blank" rel="noopener">iis.net/downloads/microsoft/url-rewrite</a>. (3) <span class="cma-tool__strong"><code>applicationHost.config</code> heeft <code>&lt;section name="rewrite" overrideMode="Deny"/&gt;</code></span> waardoor web.config-rewrites genegeerd worden — zet om naar <code>Allow</code>. <span class="cma-tool__strong">Niet nodig:</span> cma/ als IIS Application inrichten — de parent-routes werken ongeacht of cma/ een Application of Virtual Directory is.</td></tr>
             <tr><td><code>/cma/preferences</code> → 404 (en <code>/cma/dashboard</code> ook)</td><td>Zelfde diagnose als hierboven — alle extensionless URLs in de child-config falen samen.</td></tr>
@@ -3846,7 +3764,7 @@ function render_doc_architecture(): void
 
     <h2>Lagen</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:170px">Map</th><th>Namespace</th><th>Inhoud</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-170">Map</th><th>Namespace</th><th>Inhoud</th></tr></thead>
         <tbody>
             <tr><td><code>src/helpers/</code></td><td><code>App\Library\*</code> (PSR-4, Composer-autoloaded)</td><td>Stateless static-method helpers: Database, Application, Bootstrap, Request, Response, RecordSet, SQL, Session, Email, etc. Worden door alle consumer-sites geconsumeerd via composer.</td></tr>
             <tr><td><code>library/</code></td><td>—</td><td>Gedeelde frontend: jQuery, CSS, JS, plus legacy <code>lib_*.inc</code> include files met procedurele helpers. <code>library/webcomponents/</code> bevat alle <code>lib-*</code> web components.</td></tr>
@@ -3921,7 +3839,7 @@ function render_doc_routing(): void
 
     <h2>De keten</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:230px">Stap</th><th>Wat er gebeurt</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-230">Stap</th><th>Wat er gebeurt</th></tr></thead>
         <tbody>
             <tr><td><code>cma/web.config</code> (IIS rewrite)</td><td><code>/cma/form/opleidingen/4984</code> → <code>main.php?page=form.php?form=opleidingen&amp;formID=4984</code>. De record-id komt binnen als <code>formID</code>; subforms als <code>popup</code>/<code>popupID</code>.</td></tr>
             <tr><td><code>main.php</code> (nomenu)</td><td>Splitst de <code>page</code>-querystring, zet de params in <code>$_GET</code>, en <code>include</code>t <code>form.php</code>.</td></tr>
@@ -4008,9 +3926,19 @@ echo '&lt;/div&gt;&lt;/body&gt;';
     <h2>Klassen voor de chrome</h2>
     <ul>
         <li><span class="cma-tool__strong"><code>contentbody tools</code></span> op het body-element — gebruikt door de basis CSS voor padding, font, etc.</li>
-        <li><span class="cma-tool__strong"><code>tool-&lt;name&gt;</code></span> als derde class — geeft je een prefix om tool-specifieke CSS scopen onder (zoals <code>.tool-llm .llm-grid { … }</code>).</li>
+        <li><span class="cma-tool__strong"><code>tool-&lt;name&gt;</code></span> als derde class — de scope van de opmaak van deze tool in <code>tools.css</code> (zie hieronder).</li>
         <li><span class="cma-tool__strong"><code>&lt;div id="c" class="tools"&gt;</code></span> als content-wrapper — vereist door layout JS dat scroll-behavior, sticky elements en form-state hierin verwacht.</li>
     </ul>
+
+    <h2>Opmaak: in <code>cma/assets/css/tools.css</code>, niet in de pagina</h2>
+    <p>Een toolpagina heeft geen <code>&lt;style&gt;</code>-blok, geen <code>style="…"</code> en geen opmaak via <code>el.style</code>. Alle opmaak van de tools staat in <code>cma/assets/css/tools.css</code>, dat in de CMA-bundel zit (direct na <code>main.css</code>): zo gaat hij geminified en gecachet mee, en staat hij op één plek.</p>
+    <ul>
+        <li><span class="cma-tool__strong">Eén sectie per tool</span>, met bovenaan de naam en het pad (<code>/* LLM: /cma/tools/tools_llm.php */</code>), en elke regel gescoped op <code>body.tool-&lt;name&gt;</code>: <code>body.tool-llm .llm-grid { … }</code>.</li>
+        <li><span class="cma-tool__strong">Let op het gewicht.</span> <code>body.tool-&lt;name&gt;</code> maakt een regel zwaarder dan hij in een <code>&lt;style&gt;</code>-blok was. Wint hij daardoor van een regel die hij niet hoort te raken (bv. de labels in een <code>lib-table</code>), sluit die elementen dan uit met <code>:where(:not(…))</code>, dat zelf geen gewicht toevoegt. Andersom: een vervangen <code>style="…"</code> won van alles; tegen <code>body.tools #c &gt; h2</code> heeft de klasse ook <code>#c &gt;</code> nodig.</li>
+        <li><span class="cma-tool__strong">Tonen en verbergen</span> met het attribuut <code>hidden</code> (<code>el.hidden = true</code>), niet met <code>style.display</code>. Bovenaan <code>tools.css</code> staat <code>body.tools [hidden] { display: none !important; }</code>, zodat <code>hidden</code> ook wint van een regel die het element <code>display: flex</code> of <code>block</code> geeft. Een toestand (opslaan nodig, mislukt, ingesprongen) wordt een klasse via <code>classList</code>.</li>
+        <li><span class="cma-tool__strong">Wat wél inline mag</span>: een waarde die pas in de browser bekend is, op één element dat beweegt of meegroeit (een voortgangsbalk, een schuif, een meegroeiend tekstvak, een afbeelding als achtergrond), en CSS-variabelen die een webcomponent zo verwacht (<code>style="--lib-pagination-accent: …"</code>). Een lange lijst regels uit JavaScript (zoals de iconen in de storybook) gaat in een eigen stylesheet: <code>new CSSStyleSheet()</code> + <code>document.adoptedStyleSheets</code>.</li>
+    </ul>
+    <p><code>cma/tests/js/tools-opmaak.test.js</code> scant <code>cma/tools/</code> en faalt op elk <code>&lt;style&gt;</code>, <code>style="…"</code> of toewijzing aan <code>el.style</code> buiten die uitzonderingen, en op een regel in <code>tools.css</code> die niet gescoped is. Alleen <code>opcache_reset.php</code> houdt zijn eigen opmaak: die pagina laadt de bundel niet, zodat hij ook werkt als de rest van de CMA niet laadt.</p>
 
     <h2>Toolbar helpers</h2>
     <p>Gebruik <code>Cma\ToolbarHelper</code> in plaats van zelf HTML te bouwen:</p>
@@ -4044,7 +3972,7 @@ ToolbarHelper::end();
 
     <h2>Welke access-gate?</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:200px">Wanneer</th><th>Gate</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-200">Wanneer</th><th>Gate</th></tr></thead>
         <tbody>
             <tr><td>Tool muteert site-data of triggert side-effects (deploy, migration, backup, cache clear).</td><td><code>SecurityHelper::isAdmin()</code></td></tr>
             <tr><td>Tool toont alleen platform-internals of code-reflectie (storybook, formulier-editor, env-switch, test-mail).</td><td><code>SecurityHelper::isDeveloper()</code></td></tr>
@@ -4274,7 +4202,7 @@ function render_doc_migrations(): void
 
     <h2>Change-types in <code>changes[]</code></h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:180px">Type</th><th>Doel</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-180">Type</th><th>Doel</th></tr></thead>
         <tbody>
             <tr><td><code>createVersionTable</code></td><td>Eerste keer-setup van het tracking-table.</td></tr>
             <tr><td><code>addColumn</code> / <code>dropColumn</code></td><td>Schema-wijziging op een bestaande tabel.</td></tr>
@@ -4289,7 +4217,7 @@ function render_doc_migrations(): void
     <h2>Eén dialect schrijven, alle backends bedienen</h2>
     <p>Schrijf de SQL in een migratie in het <span class="cma-page__strong">Access-dialect</span> waarin het platform is geschreven, en voer hem uit via de <code>Database</code>-klasse. Die vertaalt naar wat de aangesloten backend accepteert. Een migratie die zelf op de driver vertakt, of die rechtstreeks <code>$conn-&gt;exec()</code> aanroept, draagt zijn eigen dialect mee en werkt dan per definitie maar op één soort database.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:300px">Gebruik</th><th>Waarvoor</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-300">Gebruik</th><th>Waarvoor</th></tr></thead>
         <tbody>
             <tr><td><code>Database::executeDdl($conn, $sql)</code></td><td>Elke <code>CREATE TABLE</code>, <code>ALTER TABLE</code>, <code>CREATE/DROP INDEX</code>. Gooit bij een fout, net als de <code>PDO::exec()</code> die het vervangt.</td></tr>
             <tr><td><code>Database::executeOn($conn, $sql)</code></td><td><code>UPDATE</code>/<code>DELETE</code>/<code>INSERT</code>. Ook <code>query()</code>, <code>fetchAll()</code>, <code>openRS()</code> en de <code>safe*</code>-helpers vertalen mee.</td></tr>
@@ -4298,7 +4226,7 @@ function render_doc_migrations(): void
     </table>
     <p>Wat de vertaling doet, per dialect:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Access schrijft</th><th style="width:220px">SQLite krijgt</th><th>SQL Server krijgt</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Access schrijft</th><th class="docs-kol-220">SQLite krijgt</th><th>SQL Server krijgt</th></tr></thead>
         <tbody>
             <tr><td><code>ID AUTOINCREMENT PRIMARY KEY</code></td><td><code>ID INTEGER PRIMARY KEY AUTOINCREMENT</code></td><td><code>ID INT IDENTITY(1,1) PRIMARY KEY</code></td></tr>
             <tr><td><code>MEMO</code></td><td><code>TEXT</code></td><td><code>NVARCHAR(MAX)</code></td></tr>
@@ -4315,7 +4243,7 @@ function render_doc_migrations(): void
     <h3>De drie Access-datumfuncties</h3>
     <p><code>DateAdd</code>, <code>DateDiff</code> en <code>Format</code> hebben hun eigen vertaler, omdat ze een interval- of formaatstring als argument nemen — precies de literal die je bij een vertaling buiten literals om zou willen laten. Ze worden daarom met een eigen scanner uit de SQL gehaald: die telt haakjes en slaat stringliterals over, zodat <code>Format([Datum], 'dd, mmm')</code> twee argumenten heeft en niet drie, en <code>'Format(x)'</code> in een tekstveld gegevens blijft.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:300px">Access</th><th>SQLite</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-300">Access</th><th>SQLite</th></tr></thead>
         <tbody>
             <tr><td><code>DateAdd('d', -30, Now())</code></td><td><code>datetime(…, (-30) || ' days')</code> — intervallen <code>yyyy q m y d w ww h n s</code>. Het aantal mag een expressie of een kolom zijn.</td></tr>
             <tr><td><code>DateDiff('m', a, b)</code></td><td>Het aantal <span class="cma-tool__strong">grenzen</span> tussen a en b, zoals Access telt — niet de verstreken tijd. Van 09:50 naar 10:10 is <code>DateDiff("h")</code> in Access 1 en niet 0, dus beide kanten worden eerst op de eenheid afgekapt. Intervallen <code>yyyy q m y d w h n s</code>.</td></tr>
@@ -4513,7 +4441,7 @@ JsonFormLoader::setFileCacheEnabled(false);               // disable disk-cache
     <h3>Top-level opties</h3>
     <p>(<span class="cma-tool__strong">*</span> = verplicht)</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:190px">Key</th><th>Betekenis</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-190">Key</th><th>Betekenis</th></tr></thead>
         <tbody>
             <tr><td><code>name</code> <span class="cma-tool__strong">*</span></td><td>Unieke form-identifier (lowercase, underscores toegestaan).</td></tr>
             <tr><td><code>table</code> <span class="cma-tool__strong">*</span></td><td>Database-tabel waar records in staan.</td></tr>
@@ -4545,7 +4473,7 @@ JsonFormLoader::setFileCacheEnabled(false);               // disable disk-cache
 
     <h3>Veld-opties (<code>fields[]</code>)</h3>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:190px">Key</th><th>Betekenis</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-190">Key</th><th>Betekenis</th></tr></thead>
         <tbody>
             <tr><td><code>name</code> <span class="cma-tool__strong">*</span></td><td>Kolomnaam in de tabel.</td></tr>
             <tr><td><code>type</code> <span class="cma-tool__strong">*</span></td><td>Control-type — zie de lijst hieronder.</td></tr>
@@ -4623,7 +4551,7 @@ JsonFormLoader::setFileCacheEnabled(false);               // disable disk-cache
     <h2>form.php entry point</h2>
     <p>Alle form-views lopen door <code>cma/form.php</code>. Belangrijke URL-parameters:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:160px">Parameter</th><th>Effect</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-160">Parameter</th><th>Effect</th></tr></thead>
         <tbody>
             <tr><td><code>form=&lt;name&gt;</code></td><td>Welk form laden (verplicht).</td></tr>
             <tr><td><code>ID=&lt;n&gt;</code></td><td>Detail-view voor record <code>n</code>.</td></tr>
@@ -4696,7 +4624,7 @@ function render_doc_formval(): void
     <p><span class="cma-tool__strong">Een knop, geen link.</span> De regel navigeert niet — hij opent het tabblad waarin het veld staat en zet de focus erop (<code>form_field_reveal()</code>). Als <code>&lt;a href="#"&gt;</code> kondigde een schermlezer een rij links aan die nergens heen gaan (de box draagt <code>role=alert</code>, dus de hele lijst wordt voorgelezen), en elk pad dat <code>preventDefault()</code> misloopt schrijft een <code>#</code> in de URL — waar deze applicatie state in bewaart. De knop draagt <code>type="button"</code>: de samenvatting staat BINNEN het formulier en een knop zonder type verstuurt het. Opmaak via <code>.form_errors__veld</code> in <code>library/library.css</code>, die de browserstijl afpelt zodat de regel als tekst leest.</p>
     <p><span class="cma-tool__strong">Er staat geen melding naast het veld.</span> Dat was er wel — een klein vlaggetje, gepositioneerd met <code>lib_getAbsoluteOffsetLeft/Top()</code>. Die berekening klopt niet zodra het veld in een tab zit, in een container die scrollt, of in een element waarvan <code>offsetWidth</code> 0 is; het vlaggetje stond dan bij een ander veld. En het toonde er één, terwijl je wilt weten wat er in totaal nog moet.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:230px">Functie</th><th>Doet</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-230">Functie</th><th>Doet</th></tr></thead>
         <tbody>
             <tr><td><code>form_errors_render(form)</code></td><td>Maakt het vlak (boven de rij van het eerste invoerveld) of werkt het bij; geeft <code>null</code> terug en haalt het weg als er niets te melden is</td></tr>
             <tr><td><code>form_errors_clear(form)</code></td><td>Formulier is in orde: haalt het vlak weg</td></tr>
@@ -4714,7 +4642,7 @@ function render_doc_formval(): void
 
     <h2>Attributen op een veld</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:230px">Attribuut</th><th>Betekenis</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-230">Attribuut</th><th>Betekenis</th></tr></thead>
         <tbody>
             <tr><td><code>data-required</code></td><td>Verplicht. <code>N</code>/<code>false</code>/<code>0</code>/<code>no</code> zetten het uit.</td></tr>
             <tr><td><code>required</code> (HTML)</td><td>Ook verplicht. Een formulier met zulke velden krijgt <code>novalidate</code> (geen ballonnetje van de browser) en bij versturen loopt <code>form_valid()</code> vanzelf, met de opsomming. Handig als de CSS de verplichte velden wil tonen (<code>:required</code>, <code>:invalid</code>). Een formulier zonder <code>required</code> valideert alleen via zijn eigen <code>onsubmit</code>.</td></tr>
@@ -4731,7 +4659,7 @@ function render_doc_formval(): void
     <h2>Datums</h2>
     <p>Een veld met <code>data-validation-type="datum"</code> laat <code>lib_datum_ontleed()</code> beslissen wat een datum is. Die functie staat in <code>library/library.js</code> en is de browser-helft van <code>App\Library\Date::normalize()</code> — <span class="cma-tool__strong">dezelfde regels aan beide kanten</span>, zodat het formulier niets doorlaat wat op de server alsnog <code>NULL</code> wordt.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:260px">Functie</th><th>Geeft terug</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-260">Functie</th><th>Geeft terug</th></tr></thead>
         <tbody>
             <tr><td><code>lib_datum_ontleed(waarde[, minJaar, maxJaar])</code></td><td><code>{ geldig, iso, dag, maand, jaar, reden }</code> — <code>reden</code> is <code>leeg</code>, <code>formaat</code>, <code>dag</code>, <code>maand</code>, <code>jaar</code> of <code>bestaat niet</code></td></tr>
             <tr><td><code>lib_datum_normaliseer(waarde)</code></td><td><code>jjjj-mm-dd</code>, of <code>''</code></td></tr>
@@ -4779,7 +4707,7 @@ function render_doc_web_components(): void
     <p>Houd het bij kleuren en maatvoering. Gedrag hoort in het platform: een site die functionaliteit overschrijft loopt stil uit de pas en dat merk je pas bij de volgende update.</p>
     <p>Twee dingen zijn niet met een gewone regel te overschrijven en hebben daarom een variabele:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:280px">Variabele</th><th>Waarvoor</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-280">Variabele</th><th>Waarvoor</th></tr></thead>
         <tbody>
             <tr><td><code>--table-kebab-color</code></td><td>De drie puntjes van het exportmenu in een kolomkop. Ze zijn getekend met <code>radial-gradient</code>, dus een <code>color</code>-regel doet niets. Standaard <code>#2196F3</code>.</td></tr>
             <tr><td><code>--table-kebab-hover-color</code></td><td>Diezelfde puntjes bij hover. Standaard <code>#e84f18</code>.</td></tr>
@@ -4790,7 +4718,7 @@ function render_doc_web_components(): void
     <h2>Drie banen — welk blad hoort bij welk publiek</h2>
     <p>Een site met een eigen front-end deelt de webcomponenten met de CMA. Een aanpassing landt daarom in beide, tenzij je hem in het juiste blad zet:</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:300px">Blad</th><th style="width:110px">Bereik</th><th>Wanneer</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-300">Blad</th><th class="docs-kol-110">Bereik</th><th>Wanneer</th></tr></thead>
         <tbody>
             <tr><td><code>library/webcomponents/lib-table.css</code> (platform)</td><td>iedereen</td><td>Alleen wanneer élke consument de wijziging hoort te krijgen. Het is de standaardopmaak van het component, niet de huisstijl van één site.</td></tr>
             <tr><td><code>assets/css/cma-overrides.css</code></td><td>alleen CMA</td><td><code>cma_css_bundle()</code> plakt hem als laatste aan de CMA-bundel. Zet hier wat de CMA anders moet doen.</td></tr>
@@ -4801,7 +4729,7 @@ function render_doc_web_components(): void
 
     <h2>Prefix-conventies</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:140px">Prefix</th><th>Locatie</th><th>Bedoeld voor</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-140">Prefix</th><th>Locatie</th><th>Bedoeld voor</th></tr></thead>
         <tbody>
             <tr><td><code>lib-*</code></td><td><code>library/webcomponents/</code></td><td>Reusable building blocks zonder CMA-specifieke afhankelijkheden. Voorbeelden: lib-dialog, lib-combo, lib-datepicker, lib-sheet, lib-pagination. Ook bruikbaar in front-end pages van consumer-sites.</td></tr>
             <tr><td><code>cma-*</code></td><td><code>cma/webcomponents/</code></td><td>CMA-specifieke componenten die afhankelijk zijn van CMA-context (tools, forms, layout). Voorbeelden: cma-tree, cma-toolbar, cma-tabs, cma-fold, cma-groupbox, cma-launcher.</td></tr>
@@ -4811,7 +4739,7 @@ function render_doc_web_components(): void
     <h2>Meldingen — drie kanalen, één keuze</h2>
     <p>Drie componenten tonen een melding. Ze zijn geen alternatieven voor elkaar: ze verschillen in hoeveel aandacht ze van de gebruiker eisen.</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:190px">Kanaal</th><th style="width:230px">Aanroep</th><th>Wanneer</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-190">Kanaal</th><th class="docs-kol-230">Aanroep</th><th>Wanneer</th></tr></thead>
         <tbody>
             <tr><td><code>lib-toaster</code></td><td><code>libToast.success('Opgeslagen')</code></td><td>Bevestiging van iets dat de gebruiker zelf net deed. Zweeft in een hoek en verdwijnt na 4000&nbsp;ms; <code>duration&nbsp;0</code> laat hem staan. Met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code> (script, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit); zo'n melding hoeft geen dialoog te zijn.</td></tr>
             <tr><td><code>lib-message</code></td><td><code>libMessage.error(tekst, {container})</code></td><td>Een toestand die blijft gelden zolang de pagina open staat — geen toegang, formulier onvolledig, lege lijst. Staat in de pagina zelf, op de plek waar het over gaat.</td></tr>
@@ -4826,7 +4754,7 @@ function render_doc_web_components(): void
 
     <h2>Vensters — wie doet wat</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:220px">Manier</th><th>Waarvoor</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-220">Manier</th><th>Waarvoor</th></tr></thead>
         <tbody>
             <tr><td><code>lib-dialog</code></td><td>Het eenvoudige werk: <code>libAlert()</code>, <code>libConfirm()</code>, <code>libPrompt()</code>, en dialogen die je gewoon in de opmaak zet. Bij het openen gaat de focus naar het eerste wijzigbare veld (tekstveld, tekstvak, keuzelijst; niet uitgeschakeld, alleen-lezen of verborgen), anders naar het eerste focusbare element. De focus gaat altijd de dialoog in, ook als hij nog in een invoerveld op de pagina eronder stond: anders kwam wat je typt daar terecht. Een site die de dialoog op zijn eigen vensters wil laten lijken, stylet hem van buitenaf met <code>::part()</code>: <code>content</code> (het venster), <code>header</code> (de titelbalk), <code>title</code>, <code>body</code> en <code>footer</code>.</td></tr>
             <tr><td><code>lib_OpenWindowCentered(url, naam, b, h, titel, inhoud)</code></td><td>De uitgebreide variant: een hele pagina in een iframe, verplaatsbaar, maximaliseerbaar, stapelbaar. Geef HTML mee als zesde argument om zonder iframe te tonen.</td></tr>
@@ -5254,7 +5182,7 @@ function render_doc_releasing(): void
 
     <h2>Semver-richtlijn</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:120px">Bump</th><th>Wanneer</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-120">Bump</th><th>Wanneer</th></tr></thead>
         <tbody>
             <tr><td><span class="cma-tool__strong">PATCH</span> (x.y.Z)</td><td>Alleen bugfixes; geen gedragsverandering voor callers.</td></tr>
             <tr><td><span class="cma-tool__strong">MINOR</span> (x.Y.0)</td><td>Nieuwe features, interne uitbreidingen, removal van internal-only surfaces.</td></tr>
@@ -5310,7 +5238,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Versies, vendor &amp; install</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Van een lijst aangevinkte checkboxen of een meervoudige keuzelijst wordt alleen de laatste opgeslagen</td><td>De velden hebben dezelfde naam zonder <code>[]</code>. PHP bewaart dan alleen de laatste waarde; geconverteerde ASP-code verwacht <code>"a, b"</code>. Bij een multipart-formulier (met bestandsupload) kan het platform dat niet herstellen.</td><td>Update het platform (<code>Request::joinRepeatedFields()</code>); zit het formulier in een multipart-post, geef de velden dan <code>[]</code> in de naam en lees ze als array.</td></tr>
             <tr><td>Een wijziging in de database (pauze, status) is pas na een dag op de site te zien</td><td>Het scherm leest uit <code>Cache::retrieve()</code>, en de code wist na het wijzigen met <code>Cache::delete('PDO_…')</code>. Die wist één exacte sleutel zonder het <code>cache_</code>-voorvoegsel dat <code>retrieve()</code> gebruikt, dus er wordt niets gewist en het oude resultaat blijft staan tot de TTL verloopt.</td><td>Wis met <code>Cache::clearPrefix('PDO_…')</code>; zie <a href="documentation.php?topic=database">Database &amp; RecordSet</a>.</td></tr>
@@ -5330,7 +5258,7 @@ function render_doc_troubleshooting(): void
 
     <h2>IIS &amp; URL Rewrite</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td><code>/cma/dashboard</code> → 404, maar <code>/cma/dashboard.php</code> wel 200</td><td>Een regel in de parent <code>web.config</code> matcht op <code>/cma/…</code>, heeft <code>stopProcessing="true"</code> en staat vóór het CMA-blok. De keten stopt daar, dus geen enkele CMA-route wordt herschreven — en ook <code>cma/web.config</code> komt niet meer aan bod.</td><td>Verplaats die regel naar ná het CMA-blok; de <a href="documentation.php?topic=iis_config">IIS-configuratie</a>-topic meet dit en heeft er een knop bij.</td></tr>
             <tr><td>500 op alle <code>/cma/*</code> requests, parent IIS-error over locked config-sectie</td><td>Allowed server variables nog niet ontgrendeld op server-niveau.</td><td><code>appcmd unlock</code> — zie <a href="documentation.php?topic=installation">Installatie</a>.</td></tr>
@@ -5359,7 +5287,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Database-connecties (Access/ODBC)</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td><code>Database connection 'data' failed</code> met <code>SQLSTATE[HY000] SQLDriverConnect: 63 … Unable to open registry key Temporary (volatile) Ace DSN for process</code> — hele site plat</td><td>De Access-driver legt per proces een tijdelijke DSN aan in het register onder het gebruikersprofiel van de app-pool-identiteit. Heeft die identiteit geen laadbaar profiel (Load User Profile staat op False) of geen schrijfrechten op de ODBC-sleutel, dan mislukt elke verbinding naar de <code>.mdb</code>. Dit is géén config- of cacheprobleem: <code>Bootstrap::loadDatabasesConfig()</code> leest <code>data/databases.json</code> bij elke request opnieuw van schijf, er wordt niets van gecachet.</td><td>IIS Manager → Application Pools → de pool van de site → Advanced Settings → Process Model → <code>Load User Profile</code> op <code>True</code>, daarna de pool recyclen. Blijft het staan: geef <code>IIS APPPOOL\&lt;sitename&gt;</code> modify-rechten op de temp-map van dat profiel (<code>C:\Windows\Temp</code>, en voor 32-bit pools <code>C:\Windows\SysWOW64\config\systemprofile\AppData\Local\Temp</code>) en full control op <code>HKLM\SOFTWARE\ODBC\ODBC.INI</code> (32-bit: ook onder <code>WOW6432Node</code>).</td></tr>
             <tr><td>DSN in de foutmelding wijst naar <code>&lt;siteroot&gt;\db\main.mdb</code> terwijl <code>data/databases.json</code> een heel ander pad noemt</td><td>Levert <code>databases.json</code> geen <code>data</code>-connectie, dan slaat de Access-conventie <code>&lt;siteroot&gt;\db\main.mdb</code> aan. Precies dat pad in de melding betekent dus: het bestand is overgeslagen — het ontbreekt, is onleesbaar voor de app-pool-identiteit, of is geen geldige JSON (UTF-8 BOM, komma te veel).</td><td>De regel <code>Config:</code> in de foutmelding (en in de connectietabel van de error-pagina) noemt het bestand dat écht geladen is; staat daar <code>no usable databases.json</code>, dan is dit het geval. Het errorlog noemt de reden. Valideer de JSON, controleer NTFS-leesrechten voor <code>IIS APPPOOL\&lt;sitename&gt;</code> op <code>data\</code>, en sla op zonder BOM.</td></tr>
@@ -5373,7 +5301,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Migraties &amp; SQL-dialect</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td><code>SQLSTATE[HY000]: General error: 1 near "AUTOINCREMENT": syntax error</code> — migratie mislukt op een SQLite-site</td><td>Schema-SQL die rechtstreeks naar de driver ging in plaats van via <code>Database::executeDdl()</code>. Het platform schrijft zijn DDL in het Access-dialect; SQLite spelt de tellerkolom <code>INTEGER PRIMARY KEY AUTOINCREMENT</code> en kent <code>MEMO</code>, <code>LONG</code> en <code>YESNO</code> niet.</td><td>Vervang <code>$conn-&gt;exec($sql)</code> door <code>Database::executeDdl($conn, $sql)</code> — één statement, elk backend. Zie <a href="documentation.php?topic=migrations">Platform updates schrijven</a>.</td></tr>
             <tr><td>Migratie meldt succes op SQLite maar wijzigt nul rijen</td><td>Een <code>WHERE … = True</code>: Access bewaart True als <code>-1</code> en SQLite als <code>1</code>, dus de onvertaalde vergelijking matcht niets. Geen fout, alleen een lege uitkomst.</td><td>Voer de <code>UPDATE</code> uit via <code>Database::executeOn($conn, $sql)</code> in plaats van <code>$conn-&gt;exec()</code>; die vertaalt de booleans mee.</td></tr>
@@ -5387,7 +5315,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Omgeving / .env</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Env-switch knop drukt, refresh, niks gewijzigd</td><td>De knop schreef ooit altijd naar een hardcoded <code>.env</code>, ook als bootstrap <code>.env.test</code> of <code>.env.production</code> had geladen. Regel landde in het verkeerde bestand.</td><td>Schrijft naar het ACTIEVE env-bestand (zichtbaar als "Actief .env bestand" op de Omgeving-tab).</td></tr>
             <tr><td>"Schrijven naar .env mislukt" foutmelding</td><td>IIS-user heeft geen schrijfrechten op het env-bestand.</td><td>NTFS ACL aanpassen voor <code>IIS APPPOOL\&lt;sitename&gt;</code>.</td></tr>
@@ -5397,7 +5325,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Deployment &amp; webhook</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>GitHub-webhook delivery faalt met 401</td><td><code>DEPLOY_SECRET</code> mismatch tussen server en GitHub.</td><td>Roteer beide tegelijk; valideer met curl tegen het endpoint.</td></tr>
             <tr><td>202 Accepted maar er gebeurt niks zichtbaars</td><td>Pipeline-fout post-acceptatie.</td><td>Tail <code>logs/deploy.log</code> — failed step staat onder <code>RUN: ...</code> / <code>EXIT: 1</code>.</td></tr>
@@ -5410,7 +5338,7 @@ function render_doc_troubleshooting(): void
 
     <h2>LLM &amp; LLM-status</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>"Probe-fout: Connection timed out…" op een engine die je niet gebruikt</td><td>Toonde tools_llm.php de raw probe-error op elke kaart, ook engines die niet geïnstalleerd zijn.</td><td>Onderdrukt de regel voor niet-in-use engines en gebruikt "niet geïnstalleerd" badge in neutrale styling.</td></tr>
             <tr><td>"Modellen installeren" knop deed niks</td><td>llm_models.php's install-knop liep tegen permissions/PowerShell-paden aan.</td><td> retirde de page; aanbevolen modellen leven nu inline op de Ollama-kaart met <code>ollama pull &lt;tag&gt;</code> copy-paste.</td></tr>
@@ -5421,7 +5349,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Logging / log-reader</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Logreader → Performance: "Geen log entries gevonden", maar er IS verkeer.</td><td>logreader leest <code>.logs/perf/perf_*.log</code>; <code>PerformanceLogger</code> schrijft naar <code>.logs/perf/perf_*.log</code>. De UI kijkt in de verkeerde map.</td><td>Bekijk de files direct op disk in <code>.logs/perf/</code> totdat een release de paden synchroniseert. Open issue.</td></tr>
             <tr><td>Logreader → Debug: "Geen log entries gevonden", libLog console-logging staat aan.</td><td>Zelfde patroon: logreader leest <code>.logs/debug/debug_*.log</code>; <code>cma/api/log.php</code> schrijft naar <code>.logs/debug/debug_*.log</code>.</td><td>Bekijk de files in <code>.logs/</code>. Same fix.</td></tr>
@@ -5432,7 +5360,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Web components</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>lib-sheet animeert niet bij open (paneel "klapt" direct op zijn plek, geen slide)</td><td><code>@keyframes</code> die binnen een shadow root zijn gedefinieerd worden niet betrouwbaar geëvalueerd (met name iOS/WebKit). Het paneel springt dan meteen naar zijn rest-state zonder zichtbare beweging. Een oudere consumer-site die nog niet ge-<code>composer update</code>'d is, draait nog op die kapotte @keyframes-versie.</td><td>Slidet via de Web Animations API (<code>panel.animate([...])</code> met inline keyframes in <code>lib-sheet.js</code>) i.p.v. CSS @keyframes — die loopt wél in een shadow root. Zie je het symptoom nog? Controleer of de site daadwerkelijk heeft (<code>composer update stenversonline/platform</code>) en hard-refresh zodat de gecachte <code>lib-sheet.min.js</code> wordt vervangen.</td></tr>
             <tr><td>lib-sheet doet niets: de storybook-demo geeft <code>document.getElementById(...).open is not a function</code>, <code>customElements.get('lib-sheet')</code> is leeg</td><td>lib-sheet.js zat niet in <code>cma_js_bundle()</code> (net als lib-field, lib-arrowsteps en lib-fileuploader), terwijl het commentaar boven die lijst "ALL must be included" zegt. Het element bleef een kale HTMLElement.</td><td>De vier staan in de bundel; lib-log blijft er bewust buiten (geen element, neemt console over). Guard: <code>cma/tests/JsBundleAlleWebcomponentsTest.php</code>; gedrag: <code>cypress/e2e/components/lib-sheet.cy.js</code>. Ziet een site het nog? <code>composer update</code> plus hard-refresh: de asset-versie is meegebumpt.</td></tr>
@@ -5459,7 +5387,7 @@ function render_doc_troubleshooting(): void
     <p class="docs-meta">Twee afspraken houden dit heel. <span class="cma-tool__strong">Eén element scrollt</span>: welk dat is vraagt <code>getListScrollContainer()</code> aan de DOM (de eerste voorouder met een scrollende <code>overflow-y</code>), niet aan de DOM-positie — zowel de scroll-listener als de "past deze lijst op het scherm?"-vraag van de teller gebruiken dat ene antwoord, zodat ze niet uiteen kunnen lopen. <span class="cma-tool__strong">Eén eigenaar van de teller</span>: het blad bepaalt of <code>#recordCount</code> getoond wordt (de klasse <code>table-mode-only</code>, per modus), JavaScript schrijft alleen de tekst via <code>CMA.utils.setRecordCount()</code> — en niets te melden is een lege tekst, niet een verborgen element. <span class="cma-tool__strong">Bij een kolomfilter is de teller leeg</span>: zo'n filter werkt alleen op de rijen die al geladen zijn, dus een telling van de hele lijst zegt dan niets, en de trechter in de kolomkop laat al zien dat er gefilterd wordt. <code>setRecordCount()</code> vraagt dat aan de DOM (<code>CMA.utils.listHasColumnFilter()</code>: een <code>.dropdown-filter-icon.active</code> in <code>#listContent</code>), zodat ook een batch die op de achtergrond binnenkomt de teller niet terugzet. <code>&lt;lib-table&gt;</code> meldt <code>column-filter-change</code> (<code>detail.active</code>) als de tabel van ongefilterd naar gefilterd gaat of terug; gaat het laatste filter uit, dan schrijft de scroller van de tabel (of anders de controller) de teller opnieuw.</p>
     <div class="docs-callout docs-callout--warn"><span class="cma-tool__strong">Let op bij het diagnosticeren:</span> een blijvende <code>(laden…)</code> is <span class="cma-tool__em">niet</span> per definitie client-side — kijk ook naar de query. Keyset op het unieke id <span class="cma-tool__em">slaat</span> nooit een record over (elk distinct id komt precies één keer langs), maar een <span class="cma-tool__strong">één-op-veel JOIN</span> in de <code>listQuery</code> laat het resultaat méér fysieke rijen per record bevatten. <code>totalCount</code> was een kale <code>SELECT COUNT(*)</code> over die join (telt de opgeblazen rijen), terwijl de tabel — en de client-dedup — één rij per id toont. Zo blijft de teller hangen op bv. <code>records 1-1800 van 1806</code>: 1800 getoonde records halen de opgeblazen 1806 nooit. Geen dataverlies — puur een verkeerde noemer.</div>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Teller blijft hangen op <code>records 1-N van M (laden…)</code>, een paar rijen onder het totaal (bv. 1-1800 van 1809), op desktop</td><td>Twee losse oorzaken met hetzelfde symptoom. (1) De teller wordt gezet vanuit de DOM in plaats van uit <code>currentCount</code> (de opgetelde appends). Een <code>tr</code>-telling wijkt legitiem af (group-header-rijen bij <code>hasGrouping</code>, een <code>.nodata</code>-rij), waardoor de teller onder het echte totaal blijft en te vroeg bevriest. (2) Een batch-request die blijft hangen (gestalde TCP, trage Access-query op de laatste pagina) zonder timeout: de promise resolvet nooit, <code>isLoading</code> blijft <code>true</code> en de prefetch-lus parkeert op <code>await load()</code>. Een hangende fetch gooit niets, dus geen enkel <code>hasMore</code>-vangnet vuurt. Dat verklaart waarom het af en toe gebeurt.</td><td>Update het platform. <code>currentCount</code> is de enige bron van de teller; <code>verifyDomRowCount()</code> is puur diagnostisch: het telt <code>tr[data-id]</code> en logt een afwijking, maar overschrijft niets. <code>loadMoreRows()</code> heeft een 20s <code>AbortController</code>-timeout: een hangende request wordt een gewone mislukte poging voor de retry-machinerie (4 pogingen, dan <code>hasMore=false</code>), zodat de teller tot rust komt in plaats van eeuwig te laden.</td></tr>
             <tr><td>Teller op mobiel bereikt het totaal nooit — stopt op 1-200 / 1-400 van M en beweegt niet meer</td><td>Twee <code>CmaInfiniteScroll</code>-instances op hetzelfde <code>#listTable</code> (een <code>FormController</code> die bij navigatie niet wordt afgebroken). Ze racen; de verliezer krijgt enkel-duplicaat-batches, raakt de all-duplicate-stop (<code>uniqueRows === 0 → hasMore=false</code>) en stopt vroeg.</td><td>één scroller per tabel-element — de constructor vernietigt een al-geregistreerde <code>table._cmaScroller</code> en registreert zichzelf; <code>destroy()</code> deregistreert. Zo kan er nooit een tweede scroller op dezelfde tabel meelezen.</td></tr>
@@ -5477,7 +5405,7 @@ function render_doc_troubleshooting(): void
 
     <h2>Rapporten</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:300px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-300">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Een rapport heeft geen Excel/CSV/Word-knoppen en toont "Exporteren is uitgeschakeld: dit rapport heeft subrapporten"; <code>?export=excel</code> geeft "Export niet mogelijk"</td><td>Bewust. <code>ExcelExportRS</code> en <code>WordExportRS</code> in <code>reportdetails.php</code> schrijven alleen de hoofdrijen; een export van een rapport met subrapporten zou de subrapportgegevens stil missen.</td><td>Afdrukken, of de subrapporten als eigen rapport exporteren. Wil je ze wél in één bestand, dan moeten beide exporters de subrijen per hoofdrij gaan schrijven.</td></tr>
         </tbody>
@@ -5488,7 +5416,7 @@ function render_doc_troubleshooting(): void
     <p>De bloklijst is de platformlijst <code>/cma/assets/contentblocks/contentblocks.json</code>, aangevuld met de site-lijst <code>/assets/contentblocks/contentblocks.json</code> (site-root): een site-blok met hetzelfde <code>id</code> vervangt het platformblok, een nieuw <code>id</code> komt erbij. Ontbreekt de site-lijst of is hij onbruikbaar, dan blijft het bij de platformlijst. Voor SCORM-links in een gewone teksteditor is er de CKEditor-plugin <code>scorm</code> (<code>cma/ckeditor/plugins/scorm</code>, aan te zetten via <code>extraPlugins</code>); kiest de gebruiker in de picker "Zonder voortgang", dan krijgt de link <code>data-scorm-preview="1"</code>.</p>
     <p class="docs-meta">Het content-block veld (<code>&lt;div class="blockedit"&gt;</code> rond een <code>data-allow-html</code> textarea, aangestuurd door <code>cma/assets/js/blockedit.js</code>) rendert per blok een CKEditor. Hetzelfde veld is tegelijk een CKEditor-instance én de serialisatie-sink — die dubbele eigenaarschap is de bron van de meeste content-verlies-symptomen. Blockedit hookt zelf het submit-event (én programmatic <code>form.submit()</code>) van het formulier rond een <code>.blockedit</code> container en oogst de blokken vlak vóór verzending — host-pagina's hoeven <code>blockedit_collect_htmls()</code> niet meer zelf aan te roepen, maar mogen dat blijven doen (de aanroep is idempotent).</p>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Blok verslepen (drag-drop) maakt het rich-text veld leeg</td><td><code>blockedit_init_dragdrop</code> zocht bij dragstart <code>CKEDITOR.instances["cke_&lt;naam&gt;"]</code> (de id van de <code>.cke</code> container i.p.v. de textarea-id), dus <code>updateElement()</code> gooide een (ingeslikte) fout en de editor-inhoud werd nooit naar de textarea geflusht. De DOM-move blankt vervolgens de iframe-editor en dragend's <code>destroy()</code> (zonder arg → roept updateElement) schreef die lege inhoud terug.</td><td>dragstart stript de <code>cke_</code>-prefix zodat de flush wél draait, en dragend gebruikt <code>destroy(true)</code> (noUpdate) zodat de geblankte editor de zojuist geflushte textarea niet overschrijft. De up/down-knoppen (<code>blockedit_save_ckeditor_states</code>) waren al correct.</td></tr>
             <tr><td>Nieuw blok toevoegen: de CKEditor verschijnt niet</td><td>De editor van een nieuw blok wordt uitgesteld in <code>pendingCKEditors</code> zolang het accordeon nog niet <code>.opened</code> is, en pas aangemaakt via <code>blockedit_process_pending_ckeditors</code> (150ms setTimeout). Die queue maakt zichzelf synchroon leeg en vult 150ms later weer aan, waardoor een net-geopende editor uit de handshake kon vallen.</td><td><code>blockedit_click</code> maakt de editor(s) van het zojuist geopende blok direct aan (idempotent via de <code>'exists'</code>-check in <code>blockedit_createCKEditor</code>), naast de bestaande queue.</td></tr>
@@ -5503,7 +5431,7 @@ function render_doc_troubleshooting(): void
 
     <h2>File-browser wizard</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:340px">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-340">Symptoom</th><th>Oorzaak</th><th>Fix</th></tr></thead>
         <tbody>
             <tr><td>Upload met zelfde extensie als geselecteerd bestand vraagt niet "overschrijven?"</td><td>Feature bestond nog niet.</td><td>Vraagt "Ja, overschrijf bestand" / "Nee, plaats ernaast" wanneer een single-file upload dezelfde extensie heeft.</td></tr>
         </tbody>
@@ -5744,7 +5672,7 @@ function render_doc_llm(): void
 
     <h2>Env-vars</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:200px">Variabele</th><th>Doel</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-200">Variabele</th><th>Doel</th></tr></thead>
         <tbody>
             <tr><td><code>LLM_PROVIDER</code></td><td>Forceer een specifieke provider. Default: auto-detect op basis van <code>LLM_URL</code>.</td></tr>
             <tr><td><code>LLM_URL</code></td><td>OpenAI-compatible endpoint voor de primary LLM. Bijv. <code>http://localhost:11434/api/generate</code> voor Ollama, <code>http://localhost:8080/v1</code> voor llama.cpp.</td></tr>
@@ -5780,7 +5708,7 @@ function render_doc_llm(): void
 
     <h2>llm_analyse.php vs tools_llm.php</h2>
     <table class="listtable">
-        <thead><tr class="listheader"><th style="width:200px">Page</th><th>Doel</th></tr></thead>
+        <thead><tr class="listheader"><th class="docs-kol-200">Page</th><th>Doel</th></tr></thead>
         <tbody>
             <tr><td><a href="tools/llm_analyse.php" target="_top"><code>llm_analyse.php</code></a></td><td>Status-dashboard: config-tabel, endpoint-probe, lokale modellen-lijst, recente <code>[Llm]</code> fouten uit php_errors.log. Standaard CMA-login.</td></tr>
             <tr><td><a href="tools.php?tool=llm" target="_top"><code>tools_llm.php</code></a></td><td>Management-page: probe per engine, inline modellen-lijst per engine, install-steps per OS in collapsible details. De Ollama-kaart heeft de curated <code>ollama pull</code>-lijst inline.</td></tr>

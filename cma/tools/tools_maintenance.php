@@ -144,13 +144,13 @@ echo '<p>Een Access-database vrijgeven voor een backup, compact of herstel (site
    . '<a href="tools_backup.php" target="_top">Database beheer</a>, waar je de databases ook kopieert en terugzet.</p>';
 
 // Turn ON (with message): het formulier links, het voorbeeld rechts ernaast (onder elkaar op een smal scherm).
-echo '<div style="display:flex;flex-wrap:wrap;gap:1.5rem;align-items:flex-start;">';
-echo '<form method="post" style="margin:1rem 0;flex:1 1 24rem;max-width:40rem;">';
+echo '<div class="onderhoud-rij">';
+echo '<form method="post" class="onderhoud-kolom">';
 echo '<input type="hidden" name="action" value="on">';
-echo '<label for="maintmsg" style="display:block;font-weight:600;margin-bottom:.35rem;">Bericht voor bezoekers</label>';
-echo '<textarea id="maintmsg" name="message" rows="3" required style="width:100%;padding:.6rem;border:1px solid #ccc;border-radius:4px;font:inherit;margin-bottom:.75rem;">'
+echo '<label for="maintmsg" class="onderhoud-kop">Bericht voor bezoekers</label>';
+echo '<textarea id="maintmsg" name="message" rows="3" required>'
    . htmlspecialchars($msgValue) . '</textarea>';
-echo '<label style="display:block;margin-bottom:.75rem;"><input type="checkbox" name="retry" value="1"'
+echo '<label class="onderhoud-retry"><input type="checkbox" name="retry" value="1"'
    . ($retryChecked ? ' checked' : '') . '> Toon &lsquo;Blijft u deze melding langer dan 10 minuten zien?&rsquo; '
    . 'boven het contactadres (uit: &lsquo;Vragen?&rsquo;)</label>';
 echo '<button type="submit" class="btn btn-primary"><span class="lnr lnr-warning"></span> '
@@ -158,9 +158,9 @@ echo '<button type="submit" class="btn btn-primary"><span class="lnr lnr-warning
 echo '</form>';
 
 // Voorbeeld: zo ziet een bezoeker het scherm. Het ververst zich terwijl je typt of het vinkje wijzigt; er wordt niets aangezet.
-echo '<div id="maint-preview" style="margin:1rem 0;flex:1 1 24rem;max-width:40rem;">';
-echo '<div style="font-weight:600;margin-bottom:.35rem;">Voorbeeld van het onderhoudsscherm</div>';
-echo '<iframe id="maint-preview-frame" title="Voorbeeld van het onderhoudsscherm" style="width:100%;height:420px;border:1px solid #ccc;border-radius:4px;background:#fff;" '
+echo '<div id="maint-preview" class="onderhoud-kolom">';
+echo '<div class="onderhoud-kop">Voorbeeld van het onderhoudsscherm</div>';
+echo '<iframe id="maint-preview-frame" title="Voorbeeld van het onderhoudsscherm" '
    . 'src="?preview=1&amp;message=' . rawurlencode($msgValue) . '&amp;retry=' . ($retryChecked ? '1' : '0') . '"></iframe>';
 echo '</div>';
 echo '</div>';   // einde van de rij formulier + voorbeeld
@@ -171,7 +171,7 @@ echo '<script>(function(){var t=document.getElementById("maintmsg"),r=document.q
 
 // Turn OFF
 if ($isOn) {
-    echo '<form method="post" style="margin:.5rem 0;">';
+    echo '<form method="post" class="onderhoud-uit">';
     echo '<input type="hidden" name="action" value="off">';
     echo '<button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Onderhoud UITzetten</button>';
     echo '</form>';

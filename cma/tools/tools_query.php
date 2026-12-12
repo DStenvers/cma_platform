@@ -71,7 +71,7 @@ $extras = '';
 // Without this the tool silently degraded to "no tables/fields" when
 // only the data DB was selectable for a non-developer admin.
 if (count($databases) >= 1) {
-    $extras = '<SELECT style="min-width:150px" id="toolbarDatabase" onchange="syncDatabaseAndSubmit(this)">';
+    $extras = '<SELECT id="toolbarDatabase" onchange="syncDatabaseAndSubmit(this)">';
     $dataDbId = CmaRepository::getDefaultDatabaseId();
     $effectiveDefault = $iDatabase !== '' ? $iDatabase : ($dataDbId ?? '');
     foreach ($databases as $opt) {
@@ -87,87 +87,6 @@ $jsDbTypeMap = json_encode($dbTypeMap);
 
 // Build extra head content for custom styles and scripts
 $extraHead = <<<'HEADCONTENT'
-<style>
-/* Query tool specific padding */
-body.query #c.tools {
-    padding-top: 0;
-    padding-bottom: 0;
-}
-body.query .toolbar,
-body.query #toolbar {
-    border-bottom: 0;
-}
-/* Query tool tab layout: de tabs lopen over de volle breedte, de inhoud ervan begint op de plek van de titel in de toolbar. */
-body.query cma-tabs#queryTabs {
-    display: block;
-    margin-left: calc(-1 * var(--tool-inhoud-links, 14px));
-    margin-right: calc(-1 * var(--tool-inhoud-links, 14px));
-}
-.query-area,
-.history-area {
-    padding-left: var(--tool-inhoud-links, 14px);
-    padding-right: var(--tool-inhoud-links, 14px);
-    padding-bottom: 8px;
-}
-textarea#query {
-    width: 100%;
-    height: 200px;
-    font-size: var(--font-size);
-    padding: 8px;
-    font-family: "Consolas", "Monaco", monospace;
-    resize: vertical;
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border: 1px solid var(--border-color);
-}
-select[name="history"] {
-    width: 100%;
-    height: 300px;
-    font-family: "Consolas", "Monaco", monospace;
-    font-size: var(--font-size-xs);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border: 1px solid var(--border-color);
-}
-/* Results area */
-.query-results-area {
-    padding: 10px var(--tool-inhoud-links, 14px);
-}
-.query-results-area table#resultaat {
-    margin-left: -10px;
-    width: calc(100% + 20px);
-}
-.query-results-area:empty {
-    display: none;
-}
-.query-results-area h3 { margin-top: 0; }
-.query-results-area .table-footer {
-    margin-top: 8px;
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-}
-/* Insert button next to dropdowns */
-#toolbar .btn-icon {
-    background: none;
-    border: 1px solid transparent;
-    box-shadow: none;
-    padding: 4px 6px;
-    border-radius: 3px;
-    cursor: pointer;
-    color: var(--text-secondary);
-    vertical-align: middle;
-    margin-left: 2px;
-    transform: rotate(-90deg);
-}
-#toolbar .btn-icon:hover:not(:disabled) {
-    border-color: var(--border-hover);
-    background-color: var(--color-active);
-}
-#toolbar .btn-icon:disabled {
-    opacity: 0.3;
-    cursor: default;
-}
-</style>
 <script>
 // Track selected table and field for template replacements
 var _selectedTable = '';
@@ -719,7 +638,7 @@ function DisplayForm()
 <?php
     ToolbarHelper::end(false);
     if (!empty($tableLoadError)) {
-        echo '<lib-message type="error" style="margin-bottom:8px;">Fout bij laden tabellen: ' . htmlspecialchars(Database::cleanErrorMessage($tableLoadError)) . '</lib-message>';
+        echo '<lib-message type="error" class="query-laadfout">Fout bij laden tabellen: ' . htmlspecialchars(Database::cleanErrorMessage($tableLoadError)) . '</lib-message>';
     }
 ?>
             <TEXTAREA id="query" name="query"><?php echo $CustomSQL != '' ? htmlspecialchars($CustomSQL) : 'SELECT [veld], [veld2] FROM [tabel] WHERE [veld3]=value'; ?></TEXTAREA>
@@ -748,7 +667,7 @@ function DisplayForm()
             </div>
         </div>
     </cma-tabs>
-    <textarea style="display:none" name="_save_history"><?php echo htmlspecialchars($strHistory); ?></textarea>
+    <textarea hidden name="_save_history"><?php echo htmlspecialchars($strHistory); ?></textarea>
     </FORM>
 <?php
 }

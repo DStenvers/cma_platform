@@ -194,7 +194,7 @@ function main(): void
 
     Response::noCache();
     cma_html_header('CMA - Server informatie');
-    echo '<BODY class="contentbody tools tool-serverinfo" style="margin: 0;">';
+    echo '<BODY class="contentbody tools tool-serverinfo">';
     ToolbarHelper::report('Server informatie', false, false, false, false, 'Bekijk server en PHP configuratie');
     echo '<div id="c" class="tools">';
 
@@ -205,7 +205,6 @@ function main(): void
         $tabs[] = 'PHP info';
     }
 
-    echo '<style>cma-tabs [slot^="tab-"] { padding: 24px; }</style>';
     echo '<cma-tabs tabs="' . htmlspecialchars(json_encode($tabs)) . '">';
 
     // =====================================================================
@@ -257,31 +256,31 @@ function main(): void
         $userIniFilename = ini_get('user_ini.filename');
 
         if ($isDev) {
-            echo '<div style="margin-bottom:15px;padding:15px;background:var(--bg-surface-alt);border-radius:6px;">';
+            echo '<div class="si-ini">';
 
             // Main php.ini
             if ($phpIniPath) {
                 $vscodeUrl = 'vscode://file/' . str_replace('\\', '/', $phpIniPath);
-                echo '<div style="display:flex;align-items:center;gap:15px;margin-bottom:10px;">';
-                echo '<div style="flex:1;">';
+                echo '<div class="si-ini-rij">';
+                echo '<div class="si-ini-pad">';
                 echo '<span class="cma-tool__strong">php.ini:</span><br>';
-                echo '<code style="font-size:var(--font-size-sm);">' . htmlspecialchars($phpIniPath) . '</code>';
+                echo '<code class="si-klein">' . htmlspecialchars($phpIniPath) . '</code>';
                 echo '</div>';
-                echo '<a href="' . htmlspecialchars($vscodeUrl) . '" class="btn btn-primary" style="white-space:nowrap;text-decoration:none;">';
+                echo '<a href="' . htmlspecialchars($vscodeUrl) . '" class="btn btn-primary si-knop">';
                 echo '<span class="lnr lnr-pencil"></span> Open in VS Code</a>';
                 echo '</div>';
             } else {
-                echo '<div style="margin-bottom:10px;"><span class="cma-tool__strong">php.ini:</span> <span class="cma-tool__em">Niet gevonden</span></div>';
+                echo '<div class="si-ruimte"><span class="cma-tool__strong">php.ini:</span> <span class="cma-tool__em">Niet gevonden</span></div>';
             }
 
             // Additional scanned ini files
             if ($additionalInis) {
                 $iniFiles = array_filter(array_map('trim', explode(',', $additionalInis)));
-                echo '<div style="margin-bottom:10px;">';
+                echo '<div class="si-ruimte">';
                 echo '<span class="cma-tool__strong">Extra ini bestanden:</span><br>';
                 foreach ($iniFiles as $iniFile) {
                     $vscodeUrl = 'vscode://file/' . str_replace('\\', '/', $iniFile);
-                    echo '<a href="' . htmlspecialchars($vscodeUrl) . '" style="font-size:var(--font-size-xs);color:var(--text-link);display:block;margin:2px 0;">';
+                    echo '<a class="si-ini-extra" href="' . htmlspecialchars($vscodeUrl) . '">';
                     echo htmlspecialchars(basename($iniFile)) . '</a>';
                 }
                 echo '</div>';
@@ -291,7 +290,7 @@ function main(): void
             if ($userIniFilename) {
                 echo '<div>';
                 echo '<span class="cma-tool__strong">User ini bestand:</span> <code>' . htmlspecialchars($userIniFilename) . '</code>';
-                echo ' <span style="color:var(--text-muted);font-size:var(--font-size-sm);">(per-directory override)</span>';
+                echo ' <span class="si-gedempt">(per-directory override)</span>';
                 echo '</div>';
             }
 
@@ -299,9 +298,9 @@ function main(): void
 
             // APCu status warning
             if (!function_exists('apcu_enabled') || !apcu_enabled()) {
-                echo '<lib-message type="warning" style="margin-bottom:15px;">';
+                echo '<lib-message class="si-melding" type="warning">';
                 echo '<span class="cma-tool__strong">APCu is niet actief!</span> Voeg de volgende regels toe aan php.ini voor betere performance:<br>';
-                echo '<code style="display:block;margin-top:10px;padding:10px;background:var(--bg-surface);border-radius:4px;">';
+                echo '<code class="si-code">';
                 echo 'extension=apcu<br>apc.enabled=1<br>apc.shm_size=128M';
                 echo '</code>';
                 echo '</lib-message>';
@@ -366,7 +365,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
             . 'Deze wijziging wordt in .env weggeschreven en geldt voor alle gebruikers van deze site.',
             ENT_QUOTES, 'UTF-8'
         );
-        $envSwitchCell  = '<form method="post" action="" style="display:inline-block;margin-left:12px;">';
+        $envSwitchCell  = '<form class="si-omgeving-form" method="post" action="">';
         $envSwitchCell .= '<input type="hidden" name="action" value="switch_env">';
         $envSwitchCell .= '<input type="hidden" name="target" value="' . $target . '">';
         $envSwitchCell .= '<button type="submit" class="btn btn-secondary btn-sm" '
@@ -379,7 +378,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
 
     if ($envSwitchResult !== null) {
         $type = $envSwitchResult['ok'] ? 'success' : 'error';
-        echo '<lib-message type="' . $type . '" closable style="margin-bottom:15px;">' . $envSwitchResult['msg'] . '</lib-message>';
+        echo '<lib-message class="si-melding" type="' . $type . '" closable>' . $envSwitchResult['msg'] . '</lib-message>';
     }
 
     // Active .env file — set by Bootstrap::prepareDotenv based on either
@@ -448,7 +447,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
     $renderTable = static function (string $icon, string $title, array $rows): void {
         echo '<h2><span class="lnr ' . $icon . '"></span> ' . htmlspecialchars($title) . '</h2>';
         echo '<lib-table><table class="listtable">';
-        echo '<thead><tr class="listheader"><th style="width:260px">Instelling</th><th>Waarde</th></tr></thead><tbody>';
+        echo '<thead><tr class="listheader"><th class="si-instelling">Instelling</th><th>Waarde</th></tr></thead><tbody>';
         foreach ($rows as [$label, $value]) {
             echo '<tr><td>' . htmlspecialchars($label) . '</td><td>' . $value . '</td></tr>';
         }
@@ -510,7 +509,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
         echo '<h2><span class="lnr lnr-envelope"></span> Test e-mail versturen</h2>';
         if ($testMailResult !== null) {
             $type = $testMailResult['ok'] ? 'success' : 'error';
-            echo '<lib-message type="' . $type . '" closable style="margin-bottom:15px;">' . $testMailResult['msg'] . '</lib-message>';
+            echo '<lib-message class="si-melding" type="' . $type . '" closable>' . $testMailResult['msg'] . '</lib-message>';
         }
         if (!class_exists(\App\Library\Email::class)) {
             echo '<lib-message type="warning">';
@@ -542,7 +541,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
             echo '<div class="cma-mailcompose__actions"><button type="submit" class="btn btn-primary"><span class="lnr lnr-paper-plane"></span> Verzenden</button></div>';
             echo '</form>';
             if ($simulation) {
-                echo '<lib-message type="info" compact style="margin-top:10px;">';
+                echo '<lib-message class="si-boven" type="info" compact>';
                 echo 'Local-mode is actief — de verzending wordt gesimuleerd en de body wordt in een preview-venster getoond i.p.v. via SMTP geleverd.';
                 echo '</lib-message>';
             }

@@ -735,21 +735,21 @@ echo '<div id="c" class="tools">';
 
 // Check Cypress installation
 if (!$cypressInstalled) {
-    echo '<lib-message type="error" style="margin-bottom:15px;">';
+    echo '<lib-message class="tr-melding" type="error">';
     echo 'Cypress is niet geïnstalleerd. Voer <code>npm install</code> uit in de CMA directory.';
     echo '</lib-message>';
 }
 
 // Check if tests are available
 if (!$testsAvailable) {
-    echo '<lib-message type="warning" style="margin-bottom:15px;">';
+    echo '<lib-message class="tr-melding" type="warning">';
     echo 'Geen Cypress tests beschikbaar. Maak test bestanden aan in <code>cypress/e2e/</code>.';
     echo '</lib-message>';
 }
 
 // Running indicator (at top for visibility)
-echo '<div id="runningIndicator" style="display:none; margin:20px 0; padding:15px; background:var(--bg-surface); border-radius:4px;">';
-echo '<span class="lnr lnr-sync" style="animation: spin 1s linear infinite; display:inline-block;"></span>';
+echo '<div id="runningIndicator" hidden>';
+echo '<span class="lnr lnr-sync tr-bezig"></span>';
 echo ' <span id="runningText">Tests worden uitgevoerd...</span>';
 echo '</div>';
 
@@ -770,7 +770,7 @@ function displayResults($data, $isPrevious = false): void
         $msgType = $success ? 'success' : 'error';
         $msgText = $success ? 'Alle tests geslaagd' : 'Er zijn tests gefaald';
     }
-    echo '<lib-message type="' . $msgType . '" style="margin-bottom:15px;">' . $msgText . '</lib-message>';
+    echo '<lib-message class="tr-melding" type="' . $msgType . '">' . $msgText . '</lib-message>';
 
     // Stats
     echo '<div class="stats-row">';
@@ -807,14 +807,14 @@ function displayResults($data, $isPrevious = false): void
     $workingDir = $data['workingDir'] ?? '';
     $diagnostics = $data['diagnostics'] ?? [];
 
-    echo '<p style="margin-top:15px;">';
-    echo '<a href="#" onclick="toggleRawOutput(); return false;" style="color:var(--link-color);text-decoration:underline;">';
+    echo '<p class="tr-boven">';
+    echo '<a class="tr-toggle" href="#" onclick="toggleRawOutput(); return false;">';
     echo '<span class="lnr lnr-code"></span> Toon details</a></p>';
-    echo '<div id="rawOutput" style="display:none; max-height:400px; overflow:auto; background:var(--bg-code,#f5f5f5); padding:10px; border-radius:4px; font-size:var(--font-size-xs);">';
+    echo '<div id="rawOutput" hidden>';
 
     if ($command) {
-        echo '<span class="cma-tool__strong">Command:</span> <button type="button" onclick="copyCommand()" class="btn" style="font-size:var(--font-size-2xs); padding:2px 8px;">Kopiëren</button><br>';
-        echo '<code id="cypressCommand" style="display:block; padding:5px; background:#fff; margin:5px 0 10px 0; word-break:break-all; cursor:pointer;" onclick="copyCommand()" title="Klik om te kopiëren">' . htmlspecialchars($command) . '</code>';
+        echo '<span class="cma-tool__strong">Command:</span> <button type="button" onclick="copyCommand()" class="btn tr-kopieer">Kopiëren</button><br>';
+        echo '<code id="cypressCommand" onclick="copyCommand()" title="Klik om te kopiëren">' . htmlspecialchars($command) . '</code>';
         echo '<script>function copyCommand() { cmaCopyToClipboard(' . json_encode($command) . '); libToast("Command gekopieerd!"); }</script>';
     }
     if ($workingDir) {
@@ -824,15 +824,15 @@ function displayResults($data, $isPrevious = false): void
     // Show diagnostics if available
     if (!empty($diagnostics)) {
         echo '<span class="cma-tool__strong">Diagnostics:</span><br>';
-        echo '<table style="font-size:var(--font-size-xs); margin:5px 0 10px 0; border-collapse:collapse;">';
+        echo '<table class="tr-diagnose">';
         foreach ($diagnostics as $key => $value) {
-            echo '<tr><td style="padding:2px 10px 2px 0; color:#666;">' . htmlspecialchars($key) . ':</td>';
-            echo '<td style="padding:2px 0;">' . htmlspecialchars($value) . '</td></tr>';
+            echo '<tr><td class="tr-diag-sleutel">' . htmlspecialchars($key) . ':</td>';
+            echo '<td class="tr-diag-waarde">' . htmlspecialchars($value) . '</td></tr>';
         }
         echo '</table>';
     }
 
-    echo '<span class="cma-tool__strong">Output:</span><pre style="margin:5px 0 0 0; white-space:pre-wrap;">';
+    echo '<span class="cma-tool__strong">Output:</span><pre class="tr-uitvoer">';
     if ($rawOutput) {
         echo htmlspecialchars($rawOutput);
     } else {
@@ -877,8 +877,8 @@ if (!empty($specs)) {
         <div class="category-content">
         <table class="specs-table" id="<?= htmlspecialchars($categoryId) ?>">
             <thead><tr>
-                <th style="width:5%;"><input type="checkbox" class="category-check" data-category="<?= htmlspecialchars($categoryId) ?>" title="Selecteer alle in deze categorie"></th>
-                <th style="width:25%;">Test spec</th><th style="width:50%;">Bestand</th><th style="width:20%;">Laatst gewijzigd</th>
+                <th class="tr-kies"><input type="checkbox" class="category-check" data-category="<?= htmlspecialchars($categoryId) ?>" title="Selecteer alle in deze categorie"></th>
+                <th class="tr-spec">Test spec</th><th class="tr-bestand">Bestand</th><th class="tr-datum">Laatst gewijzigd</th>
             </tr></thead>
             <tbody>
             <?php foreach ($categorySpecs as $spec): ?>
@@ -898,114 +898,6 @@ if (!empty($specs)) {
 
 // Styles
 ?>
-<style>
-.select-all-label {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    color: var(--text-primary);
-}
-.test-count {
-    font-size: var(--font-size-md);
-    font-weight: normal;
-    color: var(--text-muted, #888);
-}
-
-/* Category sections */
-.spec-category {
-    margin-bottom: 15px;
-}
-
-.spec-category .category-content {
-    border: 1px solid var(--border-color, #e0e0e0);
-    border-top: 0;
-    border-bottom: 0;
-    border-radius: 0 0 6px 6px;
-}
-
-.specs-table {
-    width: 100%;
-    border-collapse: collapse;
-    table-layout: fixed;
-}
-.specs-table th, .specs-table td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-color, #ddd);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.specs-table th {
-    background: var(--bg-surface, #fafafa);
-    font-weight: 600;
-    font-size: var(--font-size-sm);
-}
-.specs-table tr:hover td {
-    background: var(--bg-hover);
-}
-.specs-table code {
-    font-size: var(--font-size-xs);
-    background: var(--bg-code, #f0f0f0);
-    padding: 2px 5px;
-    border-radius: 3px;
-}
-
-.stats-row {
-    display: flex;
-    gap: 20px;
-    margin-bottom: 15px;
-}
-.stat {
-    padding: 15px 25px;
-    border-radius: 6px;
-    text-align: center;
-    background: var(--bg-surface, #f5f5f5);
-}
-.stat.passed { background: #d4edda; color: #155724; }
-.stat.failed { background: #f8d7da; color: #721c24; }
-.stat.pending { background: #fff3cd; color: #856404; }
-.stat.duration { background: var(--bg-surface, #e9ecef); }
-.stat-value {
-    display: block;
-    font-size: var(--font-size-3xl);
-    font-weight: 700;
-}
-.stat-label {
-    font-size: var(--font-size-sm);
-    text-transform: uppercase;
-}
-
-.timestamp {
-    color: var(--text-muted, #888);
-    font-size: var(--font-size-sm);
-}
-
-.failures-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-bottom: 15px;
-}
-.failures-table th, .failures-table td {
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-color, #ddd);
-}
-.failures-table th {
-    background: #f8d7da;
-    color: #721c24;
-}
-.failures-table code {
-    font-size: var(--font-size-xs);
-    color: #721c24;
-}
-
-@keyframes spin {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-}
-</style>
 
 <script>
 (function() {
@@ -1068,25 +960,17 @@ if (!empty($specs)) {
         if (!resultsPanel) return;
 
         var html = '<h3>Cypress-testopdracht</h3>';
-        html += '<lib-message type="info" style="margin-bottom:15px;">Kopieer en voer uit in een terminal (Cypress kan niet vanuit IIS draaien)</lib-message>';
+        html += '<lib-message class="tr-melding" type="info">Kopieer en voer uit in een terminal (Cypress kan niet vanuit IIS draaien)</lib-message>';
 
         html += '<p><span class="cma-tool__strong">1. Open een terminal en ga naar:</span></p>';
         html += '<div class="command-box" onclick="copyToClipboard(this)" title="Klik om te kopiëren">';
         html += '<code>cd "' + escapeHtml(workingDir) + '"</code>';
         html += '<span class="copy-hint">📋</span></div>';
 
-        html += '<p style="margin-top:15px;"><span class="cma-tool__strong">2. Voer uit:</span></p>';
+        html += '<p class="tr-boven"><span class="cma-tool__strong">2. Voer uit:</span></p>';
         html += '<div class="command-box" onclick="copyToClipboard(this)" title="Klik om te kopiëren">';
         html += '<code>' + escapeHtml(command) + '</code>';
         html += '<span class="copy-hint">📋</span></div>';
-
-        html += '<style>';
-        html += '.command-box { background:#1e1e1e; color:#4ec9b0; padding:12px 40px 12px 15px; border-radius:4px; font-family:monospace; cursor:pointer; position:relative; margin:5px 0; word-break:break-all; }';
-        html += '.command-box:hover { background:#2d2d2d; }';
-        html += '.command-box code { color:#4ec9b0; }';
-        html += '.copy-hint { position:absolute; right:10px; top:50%; transform:translateY(-50%); opacity:0.5; }';
-        html += '.command-box:hover .copy-hint { opacity:1; }';
-        html += '</style>';
 
         resultsPanel.innerHTML = html;
         resultsPanel.scrollIntoView({ behavior: 'smooth' });
@@ -1148,17 +1032,17 @@ if (!empty($specs)) {
         if (!resultsPanel) return;
 
         var html = '<h3>Fout bij uitvoeren tests</h3>';
-        html += '<lib-message type="error" style="margin-bottom:15px;">Er is een fout opgetreden</lib-message>';
+        html += '<lib-message class="tr-melding" type="error">Er is een fout opgetreden</lib-message>';
 
         if (statusCode) {
             html += '<p><span class="cma-tool__strong">HTTP Status:</span> ' + statusCode + '</p>';
         }
 
-        html += '<div style="background:#1e1e1e;color:#ff6b6b;padding:15px;border-radius:4px;font-family:monospace;white-space:pre-wrap;max-height:400px;overflow:auto;">';
+        html += '<div class="tr-fout">';
         html += escapeHtml(errorText);
         html += '</div>';
 
-        html += '<p style="margin-top:15px;color:var(--text-muted);">Controleer de PHP error logs voor meer details.</p>';
+        html += '<p class="tr-tip">Controleer de PHP error logs voor meer details.</p>';
 
         resultsPanel.innerHTML = html;
         resultsPanel.scrollIntoView({ behavior: 'smooth' });
@@ -1213,7 +1097,7 @@ function fCollapseAll() {
 
 function toggleRawOutput() {
     var el = document.getElementById('rawOutput');
-    el.style.display = el.style.display === 'none' ? 'block' : 'none';
+    el.hidden = !el.hidden;
 }
 
 // Test 10-second timeout to verify long-running PHP works
@@ -1223,7 +1107,7 @@ function runTimeoutTest() {
     var runningText = document.getElementById('runningText');
 
     if (runningIndicator) {
-        runningIndicator.style.display = 'block';
+        runningIndicator.hidden = false;
     }
     if (runningText) {
         runningText.textContent = 'Timeout test: wachten 10 seconden...';
@@ -1242,7 +1126,7 @@ function runTimeoutTest() {
         })
         .then(function(result) {
             if (runningIndicator) {
-                runningIndicator.style.display = 'none';
+                runningIndicator.hidden = true;
             }
 
             var html = '<h3>Resultaat van de timeouttest</h3>';
@@ -1260,12 +1144,12 @@ function runTimeoutTest() {
             } catch (e) {
                 html += '<lib-message type="error">Onverwachte response na ' + result.elapsed + 's</lib-message>';
                 html += '<p>HTTP Status: ' + result.status + '</p>';
-                html += '<pre style="background:#1e1e1e;color:#ff6b6b;padding:10px;max-height:300px;overflow:auto;">';
+                html += '<pre class="tr-foutuitvoer">';
                 html += result.text.substring(0, 2000);
                 html += '</pre>';
             }
 
-            html += '<p style="color:var(--text-muted);font-size:var(--font-size-sm);">Browser wachtte: ' + result.elapsed + 's</p>';
+            html += '<p class="tr-wachttijd">Browser wachtte: ' + result.elapsed + 's</p>';
 
             if (resultsPanel) {
                 resultsPanel.innerHTML = html;
@@ -1276,7 +1160,7 @@ function runTimeoutTest() {
             cmaLog.error('[TestRunner] Timeout test error after', elapsed, 'seconds:', err);
 
             if (runningIndicator) {
-                runningIndicator.style.display = 'none';
+                runningIndicator.hidden = true;
             }
 
             if (resultsPanel) {

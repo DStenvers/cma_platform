@@ -445,10 +445,10 @@ ToolbarHelper::title('Endpoint interactief testen');
 ToolbarHelper::separator();
 ToolbarHelper::button('javascript:testAllEndpoints()', 'lnr-rocket', true, 'Alle testen', 'Test alle endpoints op fouten', 'testAllBtn');
 ToolbarHelper::button('javascript:testVisibleEndpoints()', 'lnr-checkmark-circle', true, 'Zichtbare', 'Test alleen zichtbare endpoints', 'testVisibleBtn');
-echo '<span class="tb-btn" id="stopBtn" title="Stop testen" style="display:none"><a href="javascript:stopTesting()"><span class="lnr lnr-cross"></span><span class="tb-btn-text">Stop</span></a></span>' . PHP_EOL;
+echo '<span class="tb-btn" id="stopBtn" title="Stop testen" hidden><a href="javascript:stopTesting()"><span class="lnr lnr-cross"></span><span class="tb-btn-text">Stop</span></a></span>' . PHP_EOL;
 ToolbarHelper::button('javascript:resetResults()', 'lnr-undo', true, 'Reset', 'Alle resultaten wissen', 'resetBtn');
 ToolbarHelper::startRight();
-echo '<lib-search-input id="filterInput" placeholder="Filter endpoints..." style="width:200px"></lib-search-input> ';
+echo '<lib-search-input id="filterInput" placeholder="Filter endpoints..."></lib-search-input> ';
 echo '<select id="statusFilter" onchange="filterEndpoints()" class="toolbar-select">';
 echo '<option value="">Alle statussen</option><option value="pending">Niet getest</option><option value="success">Geslaagd</option><option value="error">Fout</option>';
 echo '</select> ';
@@ -467,7 +467,7 @@ echo '<div id="c" class="tools">';
 ?>
 
 <div class="endpoint-tester">
-    <div class="test-gauges" id="testGauges" style="display:none;">
+    <div class="test-gauges" id="testGauges" hidden>
         <lib-gauge id="gaugeProgress" value="0" max="<?= $totalEndpoints ?>" size="lg" type="info" format="raw" label="0 / <?= $totalEndpoints ?> endpoints"></lib-gauge>
         <div class="gauge-row">
             <lib-gauge id="gaugeSuccess" value="0" max="<?= $totalEndpoints ?>" size="sm" type="success" format="raw" label="0 geslaagd"></lib-gauge>
@@ -482,11 +482,11 @@ echo '<div id="c" class="tools">';
             <lib-table><table class="listtable">
                 <thead>
                     <tr class="listheader">
-                        <th style="width:25%;">Naam</th>
-                        <th style="width:30%;">URL</th>
-                        <th style="width:80px;">Status</th>
-                        <th style="width:70px;text-align:right;">Tijd</th>
-                        <th style="width:20%;">Details</th>
+                        <th class="et-naam">Naam</th>
+                        <th class="et-url">URL</th>
+                        <th class="et-status">Status</th>
+                        <th class="et-tijd">Tijd</th>
+                        <th class="et-details">Details</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -512,116 +512,6 @@ echo '<div id="c" class="tools">';
     <?php endforeach; ?>
 </div>
 
-<style>
-.endpoint-tester {
-    padding: 0;
-}
-
-.toolbar-select {
-    padding: 3px 8px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    height: 28px;
-}
-
-.toolbar-checkbox {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: var(--font-size-sm);
-    cursor: pointer;
-    white-space: nowrap;
-}
-
-.test-gauges {
-    margin-top: 12px;
-}
-
-.test-gauges lib-gauge {
-    margin-bottom: 6px;
-}
-
-.test-gauges > lib-gauge {
-    width: 33.33%;
-}
-
-.gauge-row {
-    display: flex;
-    gap: 15px;
-    margin-top: 8px;
-}
-
-.gauge-row lib-gauge {
-    flex: 1;
-    min-width: 120px;
-}
-
-.category {
-    margin-bottom: 15px;
-}
-
-.category .category-content {
-    border: 1px solid var(--border-color, #e0e0e0);
-    border-top: 0;
-    border-radius: 0 0 6px 6px;
-}
-
-.category table {
-    margin: 0;
-    table-layout: fixed;
-}
-
-.status-badge {
-    display: inline-block;
-    padding: 3px 10px;
-    border-radius: 12px;
-    font-size: var(--font-size-xs);
-    font-weight: 500;
-}
-
-.status-pending { background: #e9ecef; color: #666; }
-.status-testing { background: #fff3cd; color: #856404; }
-.status-success { background: #d4edda; color: #155724; }
-.status-error { background: #f8d7da; color: #721c24; }
-.status-redirect { background: #cce5ff; color: #004085; }
-
-.response-time {
-    text-align: right;
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-    font-family: monospace;
-}
-
-.response-time.slow {
-    color: #dc3545;
-    font-weight: 600;
-}
-
-.details {
-    font-size: var(--font-size-sm);
-    color: var(--text-muted);
-    max-width: 300px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.details.error {
-    color: #dc3545;
-}
-
-.type-badge {
-    font-size: 9px;
-    padding: 2px 5px;
-    border-radius: 3px;
-    margin-left: 6px;
-    text-transform: uppercase;
-    vertical-align: middle;
-}
-
-.type-api { background: #e7f3ff; color: #0366d6; }
-.type-page { background: #f0fff0; color: #22863a; }
-</style>
 
 <script>
 (function() {
@@ -655,7 +545,7 @@ echo '<div id="c" class="tools">';
             gError.setAttribute('label', stats.error + ' fouten');
         }
 
-        document.getElementById('testGauges').style.display = '';
+        document.getElementById('testGauges').hidden = false;
     }
 
     function updateProgress(current, total) {
@@ -819,8 +709,8 @@ echo '<div id="c" class="tools">';
         testing = true;
         document.getElementById('testAllBtn').disabled = true;
         document.getElementById('testVisibleBtn').disabled = true;
-        document.getElementById('stopBtn').style.display = 'inline-block';
-        document.getElementById('testGauges').style.display = '';
+        document.getElementById('stopBtn').hidden = false;
+        document.getElementById('testGauges').hidden = false;
 
         var rows = document.querySelectorAll('.endpoint-row');
         var total = rows.length;
@@ -844,7 +734,7 @@ echo '<div id="c" class="tools">';
         testing = false;
         document.getElementById('testAllBtn').disabled = false;
         document.getElementById('testVisibleBtn').disabled = false;
-        document.getElementById('stopBtn').style.display = 'none';
+        document.getElementById('stopBtn').hidden = true;
     };
 
     window.testVisibleEndpoints = async function() {
@@ -853,13 +743,13 @@ echo '<div id="c" class="tools">';
         testing = true;
         document.getElementById('testAllBtn').disabled = true;
         document.getElementById('testVisibleBtn').disabled = true;
-        document.getElementById('stopBtn').style.display = 'inline-block';
-        document.getElementById('testGauges').style.display = '';
+        document.getElementById('stopBtn').hidden = false;
+        document.getElementById('testGauges').hidden = false;
 
         var rows = document.querySelectorAll('.endpoint-row');
         var visibleRows = [];
         for (var i = 0; i < rows.length; i++) {
-            if (rows[i].style.display !== 'none') {
+            if (!rows[i].hidden) {
                 visibleRows.push(rows[i]);
             }
         }
@@ -880,7 +770,7 @@ echo '<div id="c" class="tools">';
         testing = false;
         document.getElementById('testAllBtn').disabled = false;
         document.getElementById('testVisibleBtn').disabled = false;
-        document.getElementById('stopBtn').style.display = 'none';
+        document.getElementById('stopBtn').hidden = true;
     };
 
     window.stopTesting = function() {
@@ -900,7 +790,7 @@ echo '<div id="c" class="tools">';
 
         stats = { success: 0, error: 0, pending: rows.length };
         updateStats();
-        document.getElementById('testGauges').style.display = 'none';
+        document.getElementById('testGauges').hidden = true;
     };
 
     // Hook up lib-search-input events
@@ -925,7 +815,7 @@ echo '<div id="c" class="tools">';
 
             // Check category filter first
             if (categoryFilter && catName !== categoryFilter) {
-                cat.style.display = 'none';
+                cat.hidden = true;
                 return;
             }
 
@@ -948,12 +838,12 @@ echo '<div id="c" class="tools">';
                     show = false;
                 }
 
-                row.style.display = show ? '' : 'none';
+                row.hidden = !show;
                 if (show) visibleCount++;
             });
 
             // Hide category if no visible rows
-            cat.style.display = visibleCount > 0 ? '' : 'none';
+            cat.hidden = visibleCount === 0;
         });
     };
 })();

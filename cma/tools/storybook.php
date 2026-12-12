@@ -22,7 +22,7 @@ cma_html_header('Storybook');
 ?>
 <script src="/cma/ckeditor/ckeditor.js" defer></script>
 </HEAD>
-<BODY class="contentbody cma-form tools storybook">
+<BODY class="contentbody cma-form tools storybook tool-storybook">
 
 <?php
 ToolbarHelper::start(true);
@@ -35,8 +35,8 @@ ToolbarHelper::end();
 // Absoluut pad: deze pagina staat in /cma/tools/, dus '../library/…' zou naar /cma/library/ wijzen (404).
 cma_script('/library/webcomponents/lib-log.js');
 ?>
-<div style="position: fixed; top: 6px; right: 32px; z-index: 1000;">
-    <button class="btn btn-secondary" id="darkModeToggle" onclick="document.documentElement.classList.toggle('dark-mode'); this.querySelector('.lnr').className = document.documentElement.classList.contains('dark-mode') ? 'lnr lnr-sun' : 'lnr lnr-moon'; localStorage.setItem('storybook-darkmode', document.documentElement.classList.contains('dark-mode') ? '1' : '0');" style="height: 18px; line-height: 18px; padding: 0 8px; font-size: var(--font-size-xs);">
+<div class="sb-positifixed-top6-right32-z1000">
+    <button class="btn btn-secondary" id="darkModeToggle" onclick="document.documentElement.classList.toggle('dark-mode'); this.querySelector('.lnr').className = document.documentElement.classList.contains('dark-mode') ? 'lnr lnr-sun' : 'lnr lnr-moon'; localStorage.setItem('storybook-darkmode', document.documentElement.classList.contains('dark-mode') ? '1' : '0');">
         <span class="lnr lnr-moon"></span> Dark mode
     </button>
 </div>
@@ -50,408 +50,6 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
 }
 </script>
 
-<style>
-
-/* cma-tabs in licht-modus brengt geen eigen opmaak mee: zonder deze regels
-   staat de strook er kaal bij. Precies wat het voorbeeld moet laten zien —
-   de pagina maakt hem op, met gewone selectors tot in de geselecteerde tab. */
-.storybook__lichte-tabs { display: block; }
-.storybook__lichte-tabs .tabs-list { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; border-bottom: 2px solid var(--color-primary); }
-.storybook__lichte-tabs .tabs-list li { background: var(--bg-surface-alt); cursor: pointer; border-radius: 6px 6px 0 0; }
-.storybook__lichte-tabs .tabs-list li a { display: block; padding: 6px 14px; color: var(--text-primary); text-decoration: none; }
-.storybook__lichte-tabs .tabs-list li.selected { background: var(--color-primary); }
-.storybook__lichte-tabs .tabs-list li.selected .tab-title { color: #fff; font-weight: 600; }
-.storybook__lichte-tabs .tabs-select { display: none; }
-.storybook__lichte-tabs [slot^="tab-"] { padding: 12px 2px; }
-
-.nav-sidebar {
-    position: fixed;
-    width: 180px;
-    height: calc(100% - 29px);
-    background: var(--bg-surface);
-    border-right: 1px solid var(--border-color);
-    padding: 10px 5px;
-    overflow-y: auto;
-    top: 29px;
-}
-
-.component-section {
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    margin-bottom: 30px;
-    overflow: hidden;
-    scroll-margin-top: 40px;
-}
-
-.component-header {
-    background: var(--bg-surface-alt);
-    padding: 15px 20px;
-    border-bottom: 1px solid var(--border-color);
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-}
-
-.component-header h2 {
-    margin: 0;
-    font-size: var(--font-size-lg);
-    color: var(--text-primary);
-}
-
-.component-header .dark-toggle {
-    margin-left: auto;
-    cursor: pointer;
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 3px;
-    border: 1px solid var(--border-color);
-    background: transparent;
-    transition: background 0.15s;
-}
-
-.component-header .dark-toggle:hover {
-    background: var(--bg-hover, rgba(0,0,0,0.05));
-}
-
-.component-section.section-dark .component-body {
-    background-color: var(--bg-dark, #1a1a2e) !important;
-    color: var(--text-dark-primary, #e0e0e0);
-}
-
-.component-section.section-dark .component-body,
-.component-section.section-dark .component-content,
-.component-section.section-dark .component-options {
-    --bg-surface: #2a2a3e;
-    --bg-surface-alt: #222236;
-    --text-primary: #e0e0e0;
-    --text-secondary: #aaa;
-    --text-muted: #888;
-    --border-color: #444;
-    --border-dark: #555;
-    --bg-hover: rgba(255,255,255,0.08);
-    --input-border: #555;
-    --color-primary: #5b9bd5;
-    --popup-caption-bg: #2a2a3e;
-}
-
-.component-header .tag {
-    font-size: var(--font-size-xs);
-    padding: 2px 8px;
-    border-radius: 3px;
-    background: var(--color-primary);
-    color: #fff;
-}
-
-.component-header .tag.lib {
-    background: var(--color-success);
-}
-
-.component-header .tag.cma {
-    background: var(--color-accent);
-}
-
-.component-body {
-    padding: 20px;
-    background-color: #fefefe;
-}
-
-html.dark-mode .component-body {
-    background-color: var(--bg-surface);
-}
-
-/* Two-column layout when options panel is present */
-.component-body:has(.component-options) {
-    display: flex;
-    gap: 20px;
-    align-items: stretch;
-}
-
-.component-content {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    overflow-y: auto;
-}
-
-/* Make content children not shrink */
-.component-content > * {
-    flex-shrink: 0;
-}
-
-.component-options {
-    flex: 0 0 280px;
-    background: var(--bg-surface-alt);
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    padding: 15px;
-    font-size: var(--font-size-sm);
-    overflow-y: auto;
-}
-
-.component-options h4 {
-    margin: 0 0 8px 0;
-    font-size: var(--font-size-xs);
-    text-transform: uppercase;
-    color: var(--text-muted);
-    border-bottom: 1px solid var(--border-color);
-    padding-bottom: 4px;
-}
-
-.component-options h4:not(:first-child) {
-    margin-top: 15px;
-}
-
-.component-options dl {
-    margin: 0 0 10px 0;
-}
-
-.component-options dt {
-    font-family: 'Monaco', 'Consolas', monospace;
-    font-weight: 600;
-    color: var(--color-primary);
-    margin-bottom: 2px;
-}
-
-.component-options dd {
-    margin: 0 0 8px 0;
-    color: var(--text-secondary);
-    line-height: 1.4;
-}
-
-.component-options code {
-    background: var(--bg-surface);
-    padding: 1px 4px;
-    border-radius: 3px;
-    font-size: var(--font-size-xs);
-}
-
-.component-example {
-    background: var(--bg-alternate);
-    border: 1px dashed var(--border-color);
-    border-radius: 4px;
-    padding: 20px;
-    margin-bottom: 15px;
-}
-
-.component-description {
-    color: var(--text-muted);
-    font-size: var(--font-size-sm);
-    margin: 0;
-    margin-left: auto;
-    max-width: 50%;
-    text-align: right;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.demo-row {
-    display: flex;
-    gap: 15px;
-    flex-wrap: wrap;
-    align-items: center;
-    margin-bottom: 15px;
-}
-
-.demo-label {
-    font-weight: 500;
-    min-width: 100px;
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-}
-
-.code-block {
-    background: #1e1e1e;
-    color: #d4d4d4;
-    padding: 12px 16px;
-    border-radius: 4px;
-    font-family: 'Monaco', 'Consolas', monospace;
-    font-size: var(--font-size-sm);
-    overflow-x: auto;
-    margin-top: 10px;
-}
-
-/* Collapsible code-blocks: JS hieronder pakt elke .code-block en
-   wrappert 'm in een <details class="code-toggle"> zodat de
-   eindgebruiker eerst het resultaat ziet en pas op "Toon code"
-   klikt voor de implementatie. */
-.code-toggle {
-    margin-top: 10px;
-}
-.code-toggle > summary {
-    cursor: pointer;
-    display: inline-block;
-    padding: 4px 10px;
-    background: var(--bg-surface-alt, #f4f4f4);
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 4px;
-    font-size: var(--font-size-sm);
-    color: var(--text-secondary, #555);
-    user-select: none;
-}
-.code-toggle[open] > summary {
-    background: var(--bg-surface, #fff);
-    border-bottom-left-radius: 0;
-    border-bottom-right-radius: 0;
-    margin-bottom: -1px;
-}
-.code-toggle > summary::-webkit-details-marker { display: none; }
-.code-toggle > summary::before {
-    content: '▸ ';
-    font-size: 0.8em;
-    color: var(--text-muted, #999);
-}
-.code-toggle[open] > summary::before { content: '▾ '; }
-.code-toggle > .code-block { margin-top: 0; }
-
-/* Playground - editable code with live preview */
-.playground {
-    margin-top: 0;
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    /* Note: no overflow:hidden to allow dropdowns to escape container */
-    display: flex;
-    flex-direction: column;
-    flex: 1;
-    min-height: 200px;
-}
-
-.playground-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: var(--bg-surface-alt);
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--border-color);
-    border-radius: 6px 6px 0 0;
-}
-
-.playground-header > span {
-    font-size: var(--font-size-xs);
-    text-transform: uppercase;
-    color: var(--text-muted);
-    font-weight: 600;
-}
-
-.playground-actions {
-    display: flex;
-    gap: 6px;
-}
-
-.playground-code {
-    background: #1e1e1e;
-    padding: 0;
-    margin: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-}
-
-.playground-code textarea {
-    width: 100%;
-    min-height: 80px;
-    flex: 1;
-    background: #1e1e1e;
-    color: #d4d4d4;
-    border: none;
-    padding: 12px 16px;
-    font-family: 'Monaco', 'Consolas', monospace;
-    font-size: var(--font-size-sm);
-    line-height: 1.5;
-    resize: vertical;
-    outline: none;
-    box-sizing: border-box;
-}
-
-.playground-code textarea:focus {
-    background: #252526 !important;
-}
-
-.playground-preview {
-    padding: 20px;
-    background: var(--bg-alternate);
-    border-top: 1px solid var(--border-color);
-    min-height: 60px;
-    overflow: visible;
-    border-radius: 0 0 6px 6px;
-}
-
-.playground-preview:empty::before {
-    content: 'Preview wordt hier getoond...';
-    color: var(--text-muted);
-    font-style: italic;
-    font-size: var(--font-size-sm);
-}
-
-.playground-error {
-    background: var(--color-error-bg, #fef2f2);
-    color: var(--color-error, #dc2626);
-    padding: 10px 15px;
-    font-size: var(--font-size-sm);
-    border-top: 1px solid var(--color-error, #dc2626);
-}
-
-.main-content {
-    margin-left: 200px;
-}
-
-/* Color palette section */
-.color-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-}
-
-.color-swatch {
-    height: 60px;
-    border-radius: 6px;
-    display: flex;
-    align-items: flex-end;
-    padding: 8px;
-    font-size: var(--font-size-xs);
-    font-family: monospace;
-    color: #fff;
-    text-shadow: 0 1px 2px rgba(0,0,0,0.5);
-}
-
-.color-description {
-    color: var(--text-secondary);
-    font-size: var(--font-size-sm);
-    margin-bottom: 10px;
-}
-
-.color-grid-text {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-}
-
-.color-swatch-text {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 12px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    font-family: monospace;
-    font-size: var(--font-size-sm);
-}
-
-.color-swatch-text .hex-val {
-    color: var(--text-muted);
-    font-size: var(--font-size-2xs);
-}
-
-.hex-dark { display: none; }
-html.dark-mode .hex-light { display: none; }
-html.dark-mode .hex-dark { display: inline; }
-</style>
 
 <!-- Navigatie zijbalk -->
 <nav class="nav-sidebar">
@@ -2763,7 +2361,7 @@ html.dark-mode .hex-dark { display: inline; }
                     </div>
                 </div>
                 <!-- Code example -->
-                <div class="code-block" style="white-space: pre;">// Enkele tip tonen
+                <div class="code-block sb-pre">// Enkele tip tonen
 LibTip.show({
     id: 'my-tip-id',
     target: '.my-element',
@@ -2830,7 +2428,7 @@ LibTip.reset();</div>
                     <dd>Wanneer tip/tour wordt gesloten</dd>
                 </dl>
                 <h4>Kenmerken</h4>
-                <ul style="padding-left: 16px; margin: 8px 0; font-size: var(--font-size-sm); color: var(--text-secondary);">
+                <ul class="sb-pl16-m8-0-fsfssm-kleursecondary">
                     <li>Element highlighting met pulserende rand</li>
                     <li>Automatische viewport aanpassing</li>
                     <li>Skip list opslag per gebruiker (database)</li>
@@ -2993,7 +2591,7 @@ window.sbFvDatums = function (form) {
                     <dd>Met <code>data-validate="true"</code> op de knop: eerst <code>form_valid</code>, en geen dubbele verzending (front-end, <code>general.js</code>)</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Het vlak komt pas bij versturen, niet tijdens het eerste invullen</li>
                     <li>Een veld kan meer meldingen hebben: elke melding een eigen regel</li>
                     <li>Na het verlaten van een hersteld veld wordt zijn regel doorgestreept; het vlak verandert niet van hoogte, zodat de klik op het volgende veld of de knop niet mist. Bij opnieuw versturen wordt de lijst opnieuw opgebouwd</li>
@@ -3078,7 +2676,7 @@ window.sbFvDatums = function (form) {
                     <dd>Resolved wanneer de gebruiker op OK klikt of Escape drukt</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Dialoog is <span class="storybook__strong">closable</span> &mdash; sluitbaar via Escape, backdrop-klik of knop</li>
                     <li>HTML in message wordt automatisch gedetecteerd, tenzij <code>html</code> expliciet is opgegeven</li>
                     <li>Bij <code>details</code> wordt de dialoog groter (size: medium i.p.v. small)</li>
@@ -3147,7 +2745,7 @@ window.sbFvDatums = function (form) {
                     <dd>true bij bevestigen, false bij annuleren</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Dialoog is <span class="storybook__strong">niet closable</span> &mdash; Escape en backdrop-klik zijn uitgeschakeld</li>
                     <li>Gebruiker <span class="storybook__em">moet</span> een keuze maken via een van de twee knoppen</li>
                     <li>Enter-toets bevestigt de actie</li>
@@ -3231,7 +2829,7 @@ window.sbFvDatums = function (form) {
                     <dd>De ingevoerde waarde, of null bij annuleren</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Dialoog is <span class="storybook__strong">closable</span> &mdash; Escape, sluitknop en backdrop-klik sluiten de dialoog (retourneert null)</li>
                     <li>Enter-toets in het invoerveld bevestigt (behalve bij multiline)</li>
                     <li>Bij <code>required:true</code> wordt het veld rood gemarkeerd met foutmelding bij leeg bevestigen</li>
@@ -3357,7 +2955,7 @@ if (!window.sbDcVoorbeeld) {
                     <dd>'info' | 'warning' | 'danger' (default: 'warning')</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Een formulier valideert eerst; de vraag komt alleen als het verstuurd zou worden. Na "ja" gaat het opnieuw door de <code>onsubmit</code> en wordt het verstuurd met dezelfde knop</li>
                     <li>Een <code>onsubmit</code> die het versturen zelf tegenhoudt (bewaren via fetch) krijgt geen vraag: roep daar zelf <code>libConfirm</code> aan</li>
                     <li><code>form.submit()</code> uit JavaScript gaat buiten de vraag om (de browser geeft dan geen submit-event)</li>
@@ -3404,7 +3002,7 @@ if (!window.sbDcVoorbeeld) {
     <button class="btn btn-secondary" onclick="libAlert('Debug-mode: ' + libLog.refreshFromCookie())">refreshFromCookie()</button>
 </div></textarea>
                 </div>
-                <div class="code-block" style="white-space: pre;">// Direct gebruik
+                <div class="code-block sb-pre">// Direct gebruik
 libLog.info('Gebruiker ingelogd', { userId: 123 });
 libLog.warning('Trage query', { ms: 500 });
 libLog.error('Opslaan mislukt', { error: err.message });
@@ -3477,7 +3075,7 @@ window.LIBLOG_CONFIG = {
                     <dd>Niveaus &le; deze worden naar de server gestuurd (default: <code>"error"</code> — buiten debug-mode dus alleen errors)</dd>
                 </dl>
                 <h4>Gedrag</h4>
-                <ul style="font-size:var(--font-size-sm); color: var(--text-secondary); margin:0; padding-left:18px;">
+                <ul class="sb-fsfssm-kleursecondary-m0-pl18">
                     <li>Errors gaan <span class="storybook__em">altijd</span> naar de server, ongeacht debug-mode — productie-incidenten verliezen we niet</li>
                     <li>Warnings/info/debug alleen naar server wanneer <code>cma_debug_mode</code> cookie op <code>J</code> staat</li>
                     <li>Bij <code>beforeunload</code> wordt de buffer via <code>navigator.sendBeacon</code> geflusht zodat pageviews niet verloren gaan</li>
@@ -3500,18 +3098,18 @@ window.LIBLOG_CONFIG = {
         </div>
         <div class="component-body">
             <div class="component-content">
-                <h4 style="margin: 0 0 10px;">Demo</h4>
-                <div id="blockeditor-demo" style="border: 1px solid var(--border-color); border-radius: 6px; padding: 15px; background: var(--bg-surface);">
+                <h4 class="sb-m0-0-10">Demo</h4>
+                <div id="blockeditor-demo">
                     <div class="blockedit" data-field="demo-blockeditor">
-                        <textarea name="demo-blockeditor" style="display:none;"><!--BLOCK{"type":"Beeldblok","variables":{"beeldblock_url":"/images/html/-300_cube_series_2019500px.jpg","beeldblock_titel":"Cube Series","beeldblock_tekst":"<p>Een serie kubussen uit 2019.</p>"},"visible":true}--><div class="row"><div class="imgBlock col-xs-12 col-lg-8"><div class="imgBlock__img" role="img" style="background-image:url(/images/html/-300_cube_series_2019500px.jpg)"></div><div class="imgBlock__container"><h3 class="sectionSubTitle__title">Cube Series</h3><div class="text imgBlock__description"><p>Een serie kubussen uit 2019.</p></div></div></div></div><!--BLOCK{"type":"Anker","variables":{"anker_naam":"ankertje"},"visible":true}--><div class="row"><a name="ankertje"></a></div></textarea>
+                        <textarea hidden name="demo-blockeditor"><!--BLOCK{"type":"Beeldblok","variables":{"beeldblock_url":"/images/html/-300_cube_series_2019500px.jpg","beeldblock_titel":"Cube Series","beeldblock_tekst":"<p>Een serie kubussen uit 2019.</p>"},"visible":true}--><div class="row"><div class="imgBlock col-xs-12 col-lg-8"><div class="imgBlock__img" role="img" style="background-image:url(/images/html/-300_cube_series_2019500px.jpg)"></div><div class="imgBlock__container"><h3 class="sectionSubTitle__title">Cube Series</h3><div class="text imgBlock__description"><p>Een serie kubussen uit 2019.</p></div></div></div></div><!--BLOCK{"type":"Anker","variables":{"anker_naam":"ankertje"},"visible":true}--><div class="row"><a name="ankertje"></a></div></textarea>
                     </div>
                 </div>
 
-                <h4 style="margin: 15px 0 10px;">Resultaat (ruwe HTML)</h4>
-                <div style="display: flex; gap: 8px; margin-bottom: 8px;">
-                    <button class="btn btn-secondary" id="blockeditor-show-result" style="font-size: var(--font-size-xs);">Toon resultaat</button>
+                <h4 class="sb-m15-0-10">Resultaat (ruwe HTML)</h4>
+                <div class="sb-flex-gap8-mb8">
+                    <button class="btn btn-secondary" id="blockeditor-show-result">Toon resultaat</button>
                 </div>
-                <pre id="blockeditor-result" style="border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; background: var(--bg-surface-alt); font-size: var(--font-size-xs); max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-all; display: none;"></pre>
+                <pre id="blockeditor-result" hidden></pre>
 
                 <script>
                 (function() {
@@ -3549,7 +3147,7 @@ window.LIBLOG_CONFIG = {
                         var resultEl = document.getElementById('blockeditor-result');
                         if (textarea.length && resultEl) {
                             resultEl.textContent = CMA.utils.formatHtml(textarea.val());
-                            resultEl.style.display = 'block';
+                            resultEl.hidden = false;
                         }
                     });
                 })();
@@ -3568,7 +3166,7 @@ window.LIBLOG_CONFIG = {
                     <dt>Blokken</dt>
                     <dd>HTML met <code>&lt;!--BLOCK{json}--&gt;</code> comment markers tussen blokken</dd>
                     <dt>contentblocks.json</dt>
-                    <dd>Bloktemplates worden geladen uit <code>assets/contentblocks/contentblocks.json</code> (met fallback naar <code>/cma_contentblocks.json</code>, de site-root-locatie van oudere CMA-versies). Deze templates zijn te beheren via het formulier <a href="/cma/form.php?form=contentblocks" target="_blank" style="color: var(--color-primary);">Contentblocks</a> in CMA.</dd>
+                    <dd>Bloktemplates worden geladen uit <code>assets/contentblocks/contentblocks.json</code> (met fallback naar <code>/cma_contentblocks.json</code>, de site-root-locatie van oudere CMA-versies). Deze templates zijn te beheren via het formulier <a class="sb-kleurprimary" href="/cma/form.php?form=contentblocks" target="_blank">Contentblocks</a> in CMA.</dd>
                 </dl>
                 <h4>Bloktemplate velden</h4>
                 <dl>
@@ -3796,7 +3394,7 @@ window.LIBLOG_CONFIG = {
         <div class="component-body">
             <div class="component-content">
                 <h4>Standalone modus</h4>
-                <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 8px;">De groupbox toggelt automatisch het volgende element. Gebruik <code>count</code> voor een badge en <code>storage-key</code> voor persistente staat.</p>
+                <p class="sb-fsfssm-kleurmuted-mb8">De groupbox toggelt automatisch het volgende element. Gebruik <code>count</code> voor een badge en <code>storage-key</code> voor persistente staat.</p>
                 <div class="playground">
                     <textarea><cma-groupbox caption="Sectiename" count="5" storage-key="sb_demo1"></cma-groupbox>
 <div style="padding: 12px; border: 1px solid var(--border-color); border-top: 0; border-radius: 0 0 6px 6px;">
@@ -3811,8 +3409,8 @@ window.LIBLOG_CONFIG = {
 </div>
 </div></textarea>
                 </div>
-                <h4 style="margin-top: 20px;">Formulier modus</h4>
-                <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 8px;">Met <code>group-id</code> en <code>form-id</code> worden rijen met <code>id="_g{groupId}_{index}"</code> automatisch getoond/verborgen.</p>
+                <h4 class="sb-mt20">Formulier modus</h4>
+                <p class="sb-fsfssm-kleurmuted-mb8">Met <code>group-id</code> en <code>form-id</code> worden rijen met <code>id="_g{groupId}_{index}"</code> automatisch getoond/verborgen.</p>
                 <div class="playground">
                     <textarea><table class="frm" style="width: 100%; border-collapse: collapse;">
     <tbody>
@@ -3870,7 +3468,7 @@ window.LIBLOG_CONFIG = {
                     <dd>Vuurt bij statusverandering. <code>detail: { open: boolean }</code></dd>
                 </dl>
                 <h4>Modi</h4>
-                <p style="font-size: var(--font-size-xs); color: var(--text-muted);">
+                <p class="sb-fsfsxs-kleurmuted">
                     <span class="storybook__strong">Standalone:</span> Zonder group-id. Toggelt het volgende sibling element.<br>
                     <span class="storybook__strong">Formulier:</span> Met group-id/form-id. Toggelt rijen met <code>id="_g{groupId}_{index}"</code>.
                 </p>
@@ -3900,14 +3498,14 @@ window.LIBLOG_CONFIG = {
     <textarea name="demo-htmledit-full"><p>Voorbeeld tekst in <span class="storybook__strong">full</span> modus.</p></textarea>
 </cma-htmledit>
 
-<div class="demo-row" style="margin-top: 20px;">
+<div class="demo-row sb-mt20">
     <span class="demo-label">Simple modus:</span>
 </div>
 <cma-htmledit name="demo-htmledit-simple" height="150" mode="simple">
     <textarea name="demo-htmledit-simple"><p>Voorbeeld tekst in <span class="storybook__em">simple</span> modus.</p></textarea>
 </cma-htmledit>
 
-<div class="demo-row" style="margin-top: 20px;">
+<div class="demo-row sb-mt20">
     <span class="demo-label">Minimal modus:</span>
 </div>
 <cma-htmledit name="demo-htmledit-minimal" height="100" mode="minimal">
@@ -4771,7 +4369,7 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
         <div class="component-body">
             <div class="component-content">
                 <h4>Status badges</h4>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px;">
+                <div class="sb-flex-gap8-wrap-mb16">
                     <span class="badge badge-success">Actief</span>
                     <span class="badge badge-error">Fout</span>
                     <span class="badge badge-warning">Waarschuwing</span>
@@ -4780,7 +4378,7 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
                 </div>
 
                 <h4>lib-label varianten</h4>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
+                <div class="sb-flex-gap8-wrap-ac-mb16">
                     <lib-label type="information">Informatie</lib-label>
                     <lib-label type="success">Succes</lib-label>
                     <lib-label type="warning">Waarschuwing</lib-label>
@@ -4788,23 +4386,23 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
                 </div>
 
                 <h4>lib-label formaten</h4>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
+                <div class="sb-flex-gap8-wrap-ac-mb16">
                     <lib-label type="information" size="small">Klein</lib-label>
                     <lib-label type="information" size="normal">Normaal</lib-label>
                     <lib-label type="information" size="large">Groot</lib-label>
                 </div>
 
                 <h4>lib-label met icoon</h4>
-                <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;">
+                <div class="sb-flex-gap8-wrap-ac-mb16">
                     <lib-label type="success"><span class="lnr lnr-checkmark-circle"></span> Goedgekeurd</lib-label>
                     <lib-label type="error"><span class="lnr lnr-cross-circle"></span> Afgekeurd</lib-label>
                     <lib-label type="warning"><span class="lnr lnr-warning"></span> Let op</lib-label>
                 </div>
 
                 <h4>Notificatie badge (.have_data)</h4>
-                <div style="display: flex; gap: 20px; align-items: center;">
-                    <span style="position:relative;">Menu-item <span class="have_data" style="position:static; float:none;">3</span></span>
-                    <span style="position:relative;">Taken <span class="have_data loading" style="position:static; float:none;">...</span> (loading)</span>
+                <div class="sb-flex-gap20-ac">
+                    <span class="sb-rel">Menu-item <span class="have_data sb-positistatic-floatnone">3</span></span>
+                    <span class="sb-rel">Taken <span class="have_data loading sb-positistatic-floatnone">...</span> (loading)</span>
                 </div>
             </div>
             <div class="component-options">
@@ -4858,75 +4456,75 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
             <cma-tabs tabs='["Standaard elementen", "Webcomponenten"]'>
                 <!-- Tab 0: Standaard HTML elementen -->
                 <div slot="tab-0">
-                    <table class="form-controls-table" style="width: 100%; border-collapse: collapse; background: var(--bg-surface, #fff);">
+                    <table class="form-controls-table sb-w100pct-collapse-bgsurface">
                         <thead>
-                            <tr style="background: var(--bg-header);">
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color); width: 150px;">Veldtype</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Verplicht (leeg)</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Normaal</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Readonly</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Disabled</th>
+                            <tr class="sb-bgheader">
+                                <th class="sb-p10-links-rand-w150">Veldtype</th>
+                                <th class="sb-p10-links-rand">Verplicht (leeg)</th>
+                                <th class="sb-p10-links-rand">Normaal</th>
+                                <th class="sb-p10-links-rand">Readonly</th>
+                                <th class="sb-p10-links-rand">Disabled</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Tekstveld</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" data-required="true" required placeholder="Verplicht..." style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" placeholder="Tekst invoeren..." style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" value="Readonly waarde" readonly style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" value="Disabled waarde" disabled style="width: 150px;"></td>
+                                <td class="sb-p10-rand-fw500">Tekstveld</td>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" data-required="true" required placeholder="Verplicht..."></td>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" placeholder="Tekst invoeren..."></td>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" value="Readonly waarde" readonly></td>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" value="Disabled waarde" disabled></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">E-mail</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="email" class="form-control" data-required="true" required placeholder="Verplicht..." style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="email" class="form-control" placeholder="naam@domein.nl" style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="email" class="form-control" value="jan@voorbeeld.nl" readonly style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="email" class="form-control" value="jan@voorbeeld.nl" disabled style="width: 150px;"></td>
+                                <td class="sb-p10-rand-fw500">E-mail</td>
+                                <td class="sb-p10-rand"><input type="email" class="form-control sb-w150" data-required="true" required placeholder="Verplicht..."></td>
+                                <td class="sb-p10-rand"><input type="email" class="form-control sb-w150" placeholder="naam@domein.nl"></td>
+                                <td class="sb-p10-rand"><input type="email" class="form-control sb-w150" value="jan@voorbeeld.nl" readonly></td>
+                                <td class="sb-p10-rand"><input type="email" class="form-control sb-w150" value="jan@voorbeeld.nl" disabled></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Keuzelijst</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <select class="form-control" data-required="true" required style="width: 150px;">
+                                <td class="sb-p10-rand-fw500">Keuzelijst</td>
+                                <td class="sb-p10-rand">
+                                    <select class="form-control sb-w150" data-required="true" required>
                                         <option value="">-- Kies --</option>
                                         <option value="1">Optie 1</option>
                                         <option value="2">Optie 2</option>
                                     </select>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <select class="form-control" style="width: 150px;">
+                                <td class="sb-p10-rand">
+                                    <select class="form-control sb-w150">
                                         <option>Optie 1</option>
                                         <option>Optie 2</option>
                                         <option>Optie 3</option>
                                     </select>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" value="Optie 2" readonly style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <select class="form-control" style="width: 150px;" disabled>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" value="Optie 2" readonly></td>
+                                <td class="sb-p10-rand">
+                                    <select class="form-control sb-w150" disabled>
                                         <option>Optie 2</option>
                                     </select>
                                 </td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Selectievakje</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand-fw500">Selectievakje</td>
+                                <td class="sb-p10-rand">
                                     <div class="checkboxcontrolgroup" data-required="true">
                                         <label><input type="checkbox"> Niet aangevinkt</label>
                                         <label><input type="checkbox"> Aangevinkt</label>
                                     </div>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <div class="checkboxcontrolgroup">
                                         <label><input type="checkbox"> Niet aangevinkt</label>
                                         <label><input type="checkbox" checked> Aangevinkt</label>
                                     </div>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <div class="checkboxcontrolgroup">
                                         <label><input type="checkbox" onclick="return false;"> Niet aangevinkt</label>
                                         <label><input type="checkbox" checked onclick="return false;"> Aangevinkt</label>
                                     </div>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <div class="checkboxcontrolgroup">
                                         <label><input type="checkbox" disabled> Niet aangevinkt</label>
                                         <label><input type="checkbox" checked disabled> Aangevinkt</label>
@@ -4934,39 +4532,39 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
                                 </td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Keuzerondje</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <div class="radiocontrolgroup" data-required="true" style="padding: 8px;">
+                                <td class="sb-p10-rand-fw500">Keuzerondje</td>
+                                <td class="sb-p10-rand">
+                                    <div class="radiocontrolgroup sb-p8" data-required="true">
                                         <label><input type="radio" name="demo-radio-req"> Keuze 1</label>
                                         <label><input type="radio" name="demo-radio-req"> Keuze 2</label>
                                     </div>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <label><input type="radio" name="demo-radio-normal"> Keuze 1</label><br>
                                     <label><input type="radio" name="demo-radio-normal" checked> Keuze 2</label>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <label><input type="radio" name="demo-radio-readonly" onclick="return false;"> Keuze 1</label><br>
                                     <label><input type="radio" name="demo-radio-readonly" checked onclick="return false;"> Keuze 2</label>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
+                                <td class="sb-p10-rand">
                                     <label><input type="radio" name="demo-radio-disabled" disabled> Keuze 1</label><br>
                                     <label><input type="radio" name="demo-radio-disabled" checked disabled> Keuze 2</label>
                                 </td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Tekstvak</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><textarea class="form-control" data-required="true" required rows="2" style="width: 150px;" placeholder="Verplicht..."></textarea></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><textarea class="form-control" rows="2" style="width: 150px;" placeholder="Meerdere regels..."></textarea></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><textarea class="form-control" rows="2" style="width: 150px;" readonly>Readonly tekst over meerdere regels</textarea></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><textarea class="form-control" rows="2" style="width: 150px;" disabled>Disabled tekst</textarea></td>
+                                <td class="sb-p10-rand-fw500">Tekstvak</td>
+                                <td class="sb-p10-rand"><textarea class="form-control sb-w150" data-required="true" required rows="2" placeholder="Verplicht..."></textarea></td>
+                                <td class="sb-p10-rand"><textarea class="form-control sb-w150" rows="2" placeholder="Meerdere regels..."></textarea></td>
+                                <td class="sb-p10-rand"><textarea class="form-control sb-w150" rows="2" readonly>Readonly tekst over meerdere regels</textarea></td>
+                                <td class="sb-p10-rand"><textarea class="form-control sb-w150" rows="2" disabled>Disabled tekst</textarea></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">Bestand</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="file" class="form-control" data-required="true" required style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="file" class="form-control" style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="text" class="form-control" value="document.pdf" readonly style="width: 150px;"></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><input type="file" class="form-control" style="width: 150px;" disabled></td>
+                                <td class="sb-p10-rand-fw500">Bestand</td>
+                                <td class="sb-p10-rand"><input type="file" class="form-control sb-w150" data-required="true" required></td>
+                                <td class="sb-p10-rand"><input type="file" class="form-control sb-w150"></td>
+                                <td class="sb-p10-rand"><input type="text" class="form-control sb-w150" value="document.pdf" readonly></td>
+                                <td class="sb-p10-rand"><input type="file" class="form-control sb-w150" disabled></td>
                             </tr>
                         </tbody>
                     </table>
@@ -4974,58 +4572,58 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
 
                 <!-- Tab 1: Webcomponenten -->
                 <div slot="tab-1">
-                    <table class="form-controls-table" style="width: 100%; border-collapse: collapse; background: var(--bg-surface, #fff);">
+                    <table class="form-controls-table sb-w100pct-collapse-bgsurface">
                         <thead>
-                            <tr style="background: var(--bg-header);">
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color); width: 150px;">Veldtype</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Verplicht (leeg)</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Normaal</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Readonly</th>
-                                <th style="padding: 10px; text-align: left; border: 1px solid var(--border-color);">Disabled</th>
+                            <tr class="sb-bgheader">
+                                <th class="sb-p10-links-rand-w150">Veldtype</th>
+                                <th class="sb-p10-links-rand">Verplicht (leeg)</th>
+                                <th class="sb-p10-links-rand">Normaal</th>
+                                <th class="sb-p10-links-rand">Readonly</th>
+                                <th class="sb-p10-links-rand">Disabled</th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">lib-combo</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-combo name="combo-req" placeholder="Verplicht..." data-required="true" required style="width: 150px;"></lib-combo></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-combo name="combo-normal" placeholder="Selecteer..." value="2" style="width: 150px;"></lib-combo></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-combo name="combo-readonly" value="1" readonly style="width: 150px;"></lib-combo></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-combo name="combo-disabled" placeholder="Niet beschikbaar" disabled style="width: 150px;"></lib-combo></td>
+                                <td class="sb-p10-rand-fw500">lib-combo</td>
+                                <td class="sb-p10-rand"><lib-combo class="sb-w150" name="combo-req" placeholder="Verplicht..." data-required="true" required></lib-combo></td>
+                                <td class="sb-p10-rand"><lib-combo class="sb-w150" name="combo-normal" placeholder="Selecteer..." value="2"></lib-combo></td>
+                                <td class="sb-p10-rand"><lib-combo class="sb-w150" name="combo-readonly" value="1" readonly></lib-combo></td>
+                                <td class="sb-p10-rand"><lib-combo class="sb-w150" name="combo-disabled" placeholder="Niet beschikbaar" disabled></lib-combo></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">lib-switch</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-switch name="switch-req" data-required="true"></lib-switch></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-switch name="switch-normal" checked></lib-switch></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-switch name="switch-readonly" readonly checked></lib-switch></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-switch name="switch-disabled" disabled></lib-switch></td>
+                                <td class="sb-p10-rand-fw500">lib-switch</td>
+                                <td class="sb-p10-rand"><lib-switch name="switch-req" data-required="true"></lib-switch></td>
+                                <td class="sb-p10-rand"><lib-switch name="switch-normal" checked></lib-switch></td>
+                                <td class="sb-p10-rand"><lib-switch name="switch-readonly" readonly checked></lib-switch></td>
+                                <td class="sb-p10-rand"><lib-switch name="switch-disabled" disabled></lib-switch></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">lib-datepicker</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-datepicker data-required="true" required></lib-datepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-datepicker value="2024-01-15"></lib-datepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-datepicker value="2024-01-15" readonly></lib-datepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-datepicker value="2024-01-15" disabled></lib-datepicker></td>
+                                <td class="sb-p10-rand-fw500">lib-datepicker</td>
+                                <td class="sb-p10-rand"><lib-datepicker data-required="true" required></lib-datepicker></td>
+                                <td class="sb-p10-rand"><lib-datepicker value="2024-01-15"></lib-datepicker></td>
+                                <td class="sb-p10-rand"><lib-datepicker value="2024-01-15" readonly></lib-datepicker></td>
+                                <td class="sb-p10-rand"><lib-datepicker value="2024-01-15" disabled></lib-datepicker></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">lib-timepicker</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-timepicker data-required="true" required></lib-timepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-timepicker value="14:30"></lib-timepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-timepicker value="14:30" readonly></lib-timepicker></td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);"><lib-timepicker value="14:30" disabled></lib-timepicker></td>
+                                <td class="sb-p10-rand-fw500">lib-timepicker</td>
+                                <td class="sb-p10-rand"><lib-timepicker data-required="true" required></lib-timepicker></td>
+                                <td class="sb-p10-rand"><lib-timepicker value="14:30"></lib-timepicker></td>
+                                <td class="sb-p10-rand"><lib-timepicker value="14:30" readonly></lib-timepicker></td>
+                                <td class="sb-p10-rand"><lib-timepicker value="14:30" disabled></lib-timepicker></td>
                             </tr>
                             <tr>
-                                <td style="padding: 10px; border: 1px solid var(--border-color); font-weight: 500;">cma-htmledit</td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <textarea id="ckeditor-req-empty" data-required="true" required style="width: 150px; height: 80px;"></textarea>
+                                <td class="sb-p10-rand-fw500">cma-htmledit</td>
+                                <td class="sb-p10-rand">
+                                    <textarea id="ckeditor-req-empty" data-required="true" required></textarea>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <textarea id="ckeditor-normal" style="width: 150px; height: 80px;">Dit is tekst in de editor.</textarea>
+                                <td class="sb-p10-rand">
+                                    <textarea id="ckeditor-normal">Dit is tekst in de editor.</textarea>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <textarea id="ckeditor-readonly" style="width: 150px; height: 80px;">Readonly tekst</textarea>
+                                <td class="sb-p10-rand">
+                                    <textarea id="ckeditor-readonly">Readonly tekst</textarea>
                                 </td>
-                                <td style="padding: 10px; border: 1px solid var(--border-color);">
-                                    <textarea id="ckeditor-disabled" style="width: 150px; height: 80px;">Disabled tekst</textarea>
+                                <td class="sb-p10-rand">
+                                    <textarea id="ckeditor-disabled">Disabled tekst</textarea>
                                 </td>
                             </tr>
                         </tbody>
@@ -5051,7 +4649,7 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
                             disabledEditor.on('instanceReady', function() {
                                 var container = document.getElementById('cke_ckeditor-disabled');
                                 if (container) {
-                                    container.style.opacity = '0.6';
+                                    container.classList.add('sb-uitgeschakeld');
                                 }
                             });
                         }
@@ -5089,85 +4687,85 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
         </div>
         <div class="component-body">
             <!-- Primaire kleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Primaire kleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Primaire kleuren</h3>
             <p class="color-description">Hoofdkleuren voor links, knoppen en interactieve elementen.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--color-primary);">--color-primary</div>
-                    <div class="color-swatch" style="background: var(--color-primary-hover);">--color-primary-hover</div>
-                    <div class="color-swatch" style="background: var(--color-primary-dark);">--color-primary-dark</div>
-                    <div class="color-swatch" style="background: var(--color-primary-light); color: var(--text-primary);">--color-primary-light</div>
-                    <div class="color-swatch" style="background: var(--color-accent);">--color-accent</div>
-                    <div class="color-swatch" style="background: var(--color-accent-hover);">--color-accent-hover</div>
-                    <div class="color-swatch" style="background: var(--color-danger);">--color-danger</div>
-                    <div class="color-swatch" style="background: var(--color-danger-hover);">--color-danger-hover</div>
+                    <div class="color-swatch sb-bgprimary">--color-primary</div>
+                    <div class="color-swatch sb-bgprimary-hover">--color-primary-hover</div>
+                    <div class="color-swatch sb-bgprimary-dark">--color-primary-dark</div>
+                    <div class="color-swatch sb-bgprimary-light-kleurprimary">--color-primary-light</div>
+                    <div class="color-swatch sb-bgaccent">--color-accent</div>
+                    <div class="color-swatch sb-bgaccent-hover">--color-accent-hover</div>
+                    <div class="color-swatch sb-bgdanger">--color-danger</div>
+                    <div class="color-swatch sb-bgdanger-hover">--color-danger-hover</div>
                 </div>
             </div>
 
             <!-- Statuskleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Statuskleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Statuskleuren</h3>
             <p class="color-description">Semantische kleuren voor succes, fout, waarschuwing en info. Elk heeft bg, text en border varianten.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--color-success);">--color-success</div>
-                    <div class="color-swatch" style="background: var(--color-success-bg); color: var(--color-success-text); border: 1px solid var(--color-success-border);">--color-success-bg</div>
-                    <div class="color-swatch" style="background: var(--color-error);">--color-error</div>
-                    <div class="color-swatch" style="background: var(--color-error-bg); color: var(--color-error-text); border: 1px solid var(--color-error-border);">--color-error-bg</div>
-                    <div class="color-swatch" style="background: var(--color-warning); color: #333;">--color-warning</div>
-                    <div class="color-swatch" style="background: var(--color-warning-bg); color: var(--color-warning-text); border: 1px solid var(--color-warning-border);">--color-warning-bg</div>
-                    <div class="color-swatch" style="background: var(--color-info);">--color-info</div>
-                    <div class="color-swatch" style="background: var(--color-info-bg); color: var(--color-info-text); border: 1px solid var(--color-info-border);">--color-info-bg</div>
+                    <div class="color-swatch sb-bgsuccess">--color-success</div>
+                    <div class="color-swatch sb-bgsuccess-bg-kleursucces-bd39c">--color-success-bg</div>
+                    <div class="color-swatch sb-bgerror">--color-error</div>
+                    <div class="color-swatch sb-bgerror-bg-kleurerror-te-306f1">--color-error-bg</div>
+                    <div class="color-swatch sb-bgwarning-kleur333">--color-warning</div>
+                    <div class="color-swatch sb-bgwarning-bg-kleurwarnin-9e000">--color-warning-bg</div>
+                    <div class="color-swatch sb-bginfo">--color-info</div>
+                    <div class="color-swatch sb-bginfo-bg-kleurinfo-text-5ed5c">--color-info-bg</div>
                 </div>
             </div>
 
             <!-- Label/badge kleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Label/badge kleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Label/badge kleuren</h3>
             <p class="color-description">Verloopkleuren voor statuslabels in lib-components.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--label-info-bg); color: var(--label-info-text);">--label-info-bg</div>
-                    <div class="color-swatch" style="background: var(--label-warning-bg); color: var(--label-warning-text);">--label-warning-bg</div>
-                    <div class="color-swatch" style="background: var(--label-error-bg); color: var(--label-error-text);">--label-error-bg</div>
-                    <div class="color-swatch" style="background: var(--label-success-bg); color: var(--label-success-text);">--label-success-bg</div>
+                    <div class="color-swatch sb-bglabel-info-bg-kleurlab-a212b">--label-info-bg</div>
+                    <div class="color-swatch sb-bglabel-warning-bg-kleur-27a73">--label-warning-bg</div>
+                    <div class="color-swatch sb-bglabel-error-bg-kleurla-8c1b5">--label-error-bg</div>
+                    <div class="color-swatch sb-bglabel-success-bg-kleur-45543">--label-success-bg</div>
                 </div>
             </div>
 
             <!-- Achtergrondkleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Achtergrondkleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Achtergrondkleuren</h3>
             <p class="color-description">Achtergrondkleuren voor verschillende UI-lagen: body, oppervlakken, kaarten, invoervelden.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--bg-body); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-body</div>
-                    <div class="color-swatch" style="background: var(--bg-content); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-content</div>
-                    <div class="color-swatch" style="background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-surface</div>
-                    <div class="color-swatch" style="background: var(--bg-surface-alt); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-surface-alt</div>
-                    <div class="color-swatch" style="background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-card</div>
-                    <div class="color-swatch" style="background: var(--bg-hover); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-hover</div>
-                    <div class="color-swatch" style="background: var(--bg-input); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-input</div>
-                    <div class="color-swatch" style="background: var(--bg-disabled); color: var(--text-disabled); border: 1px solid var(--border-color);">--bg-disabled</div>
-                    <div class="color-swatch" style="background: var(--bg-dropdown); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-dropdown</div>
+                    <div class="color-swatch sb-bgbody-kleurprimary-rand">--bg-body</div>
+                    <div class="color-swatch sb-bgcontent-kleurprimary-rand">--bg-content</div>
+                    <div class="color-swatch sb-bgsurface-kleurprimary-rand">--bg-surface</div>
+                    <div class="color-swatch sb-bgsurface-alt-kleurprimary-rand">--bg-surface-alt</div>
+                    <div class="color-swatch sb-bgcard-kleurprimary-rand">--bg-card</div>
+                    <div class="color-swatch sb-bghover-kleurprimary-rand">--bg-hover</div>
+                    <div class="color-swatch sb-bginput-kleurprimary-rand">--bg-input</div>
+                    <div class="color-swatch sb-bgdisabled-kleurdisabled-rand">--bg-disabled</div>
+                    <div class="color-swatch sb-bgdropdown-kleurprimary-rand">--bg-dropdown</div>
                 </div>
             </div>
 
             <!-- Knopachtergronden -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Knopachtergronden</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Knopachtergronden</h3>
             <p class="color-description">Achtergrondkleuren voor de vier knoptypes. Elke knop heeft 3 states: standaard, hover en active.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--bg-button-primary); color: #fff;">--bg-button-primary</div>
-                    <div class="color-swatch" style="background: var(--bg-button-primary-hover); color: #fff;">--bg-button-primary-hover</div>
-                    <div class="color-swatch" style="background: var(--bg-button-primary-active); color: #fff;">--bg-button-primary-active</div>
-                    <div class="color-swatch" style="background: var(--bg-button-secondary); color: #fff;">--bg-button-secondary</div>
-                    <div class="color-swatch" style="background: var(--bg-button-secondary-hover); color: #fff;">--bg-button-secondary-hover</div>
-                    <div class="color-swatch" style="background: var(--bg-button-secondary-active); color: #fff;">--bg-button-secondary-active</div>
-                    <div class="color-swatch" style="background: var(--bg-button-cancel); color: var(--text-primary);">--bg-button-cancel</div>
-                    <div class="color-swatch" style="background: var(--bg-button-cancel-hover); color: var(--text-primary);">--bg-button-cancel-hover</div>
-                    <div class="color-swatch" style="background: var(--bg-button-cancel-active); color: var(--text-primary);">--bg-button-cancel-active</div>
-                    <div class="color-swatch" style="background: var(--bg-button-success); color: #fff;">--bg-button-success</div>
-                    <div class="color-swatch" style="background: var(--bg-button-success-hover); color: #fff;">--bg-button-success-hover</div>
-                    <div class="color-swatch" style="background: var(--bg-button-success-active); color: #fff;">--bg-button-success-active</div>
+                    <div class="color-swatch sb-bgbutton-primary-kleurfff">--bg-button-primary</div>
+                    <div class="color-swatch sb-bgbutton-primary-hover-kleurfff">--bg-button-primary-hover</div>
+                    <div class="color-swatch sb-bgbutton-primary-active-kleurfff">--bg-button-primary-active</div>
+                    <div class="color-swatch sb-bgbutton-secondary-kleurfff">--bg-button-secondary</div>
+                    <div class="color-swatch sb-bgbutton-secondary-hover-kleurfff">--bg-button-secondary-hover</div>
+                    <div class="color-swatch sb-bgbutton-secondary-activ-129f8">--bg-button-secondary-active</div>
+                    <div class="color-swatch sb-bgbutton-cancel-kleurprimary">--bg-button-cancel</div>
+                    <div class="color-swatch sb-bgbutton-cancel-hover-kl-e7e52">--bg-button-cancel-hover</div>
+                    <div class="color-swatch sb-bgbutton-cancel-active-k-09ea1">--bg-button-cancel-active</div>
+                    <div class="color-swatch sb-bgbutton-success-kleurfff">--bg-button-success</div>
+                    <div class="color-swatch sb-bgbutton-success-hover-kleurfff">--bg-button-success-hover</div>
+                    <div class="color-swatch sb-bgbutton-success-active-kleurfff">--bg-button-success-active</div>
                 </div>
-                <div style="display: flex; gap: 15px; margin-top: 15px;">
+                <div class="sb-flex-gap15-mt15">
                     <button class="btn btn-primary">Primair</button>
                     <button class="btn btn-secondary">Secundair</button>
                     <button class="btn btn-cancel">Annuleren</button>
@@ -5176,86 +4774,86 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
             </div>
 
             <!-- Tekstkleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Tekstkleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Tekstkleuren</h3>
             <p class="color-description">Tekstkleuren voor primaire, secundaire en gedempte content. Inclusief linkkleuren.</p>
             <div class="component-example">
                 <div class="color-grid color-grid-text">
-                    <div class="color-swatch-text"><span style="color: var(--text-primary);">--text-primary</span><span class="hex-val"><span class="hex-light">#333</span><span class="hex-dark">#dedede</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--text-secondary);">--text-secondary</span><span class="hex-val"><span class="hex-light">#666</span><span class="hex-dark">#aaa</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--text-muted);">--text-muted</span><span class="hex-val"><span class="hex-light">#999</span><span class="hex-dark">#888</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--text-disabled);">--text-disabled</span><span class="hex-val"><span class="hex-light">#ccc</span><span class="hex-dark">#555</span></span></div>
-                    <div class="color-swatch-text"><span style="background: var(--color-primary); padding: 2px 6px; color: var(--text-inverse);">--text-inverse</span><span class="hex-val"><span class="hex-light">#fff</span><span class="hex-dark">#1a1a1a</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--text-link);">--text-link</span><span class="hex-val"><span class="hex-light">#204496</span><span class="hex-dark">#5a8dee</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--text-link-hover);">--text-link-hover</span><span class="hex-val"><span class="hex-light">#077ab2</span><span class="hex-dark">#ff7a1a</span></span></div>
-                    <div class="color-swatch-text"><span style="color: var(--heading-color);">--heading-color</span><span class="hex-val"><span class="hex-light">#669</span><span class="hex-dark">#88b</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurprimary-5d65">--text-primary</span><span class="hex-val"><span class="hex-light">#333</span><span class="hex-dark">#dedede</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleursecondary">--text-secondary</span><span class="hex-val"><span class="hex-light">#666</span><span class="hex-dark">#aaa</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurmuted">--text-muted</span><span class="hex-val"><span class="hex-light">#999</span><span class="hex-dark">#888</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurdisabled">--text-disabled</span><span class="hex-val"><span class="hex-light">#ccc</span><span class="hex-dark">#555</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-bgprimary-p2-6-kleurinverse">--text-inverse</span><span class="hex-val"><span class="hex-light">#fff</span><span class="hex-dark">#1a1a1a</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurlink">--text-link</span><span class="hex-val"><span class="hex-light">#204496</span><span class="hex-dark">#5a8dee</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurlink-hover">--text-link-hover</span><span class="hex-val"><span class="hex-light">#077ab2</span><span class="hex-dark">#ff7a1a</span></span></div>
+                    <div class="color-swatch-text"><span class="sb-kleurheading-color">--heading-color</span><span class="hex-val"><span class="hex-light">#669</span><span class="hex-dark">#88b</span></span></div>
                 </div>
             </div>
 
             <!-- Tabelkleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Tabelkleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Tabelkleuren</h3>
             <p class="color-description">Kleuren voor tabelkoppen, afwisselende rijen, hover en actieve toestanden.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--table-header-bg); color: var(--text-primary); border: 1px solid var(--border-color);">--table-header-bg</div>
-                    <div class="color-swatch" style="background: var(--table-row-odd); color: var(--text-primary); border: 1px solid var(--border-color);">--table-row-odd</div>
-                    <div class="color-swatch" style="background: var(--table-row-even); color: var(--text-primary); border: 1px solid var(--border-color);">--table-row-even</div>
-                    <div class="color-swatch" style="background: var(--table-row-hover); color: var(--text-primary); border: 1px solid var(--border-color);">--table-row-hover</div>
-                    <div class="color-swatch" style="background: var(--table-row-active); color: var(--text-primary); border: 1px solid var(--border-color);">--table-row-active</div>
-                    <div class="color-swatch" style="background: var(--table-border); height: 40px;">--table-border</div>
+                    <div class="color-swatch sb-bgtable-header-bg-kleurp-2e0de">--table-header-bg</div>
+                    <div class="color-swatch sb-bgtable-row-odd-kleurprimary-rand">--table-row-odd</div>
+                    <div class="color-swatch sb-bgtable-row-even-kleurpr-34002">--table-row-even</div>
+                    <div class="color-swatch sb-bgtable-row-hover-kleurp-13cfe">--table-row-hover</div>
+                    <div class="color-swatch sb-bgtable-row-active-kleur-8e2fb">--table-row-active</div>
+                    <div class="color-swatch sb-bgtable-border-h40">--table-border</div>
                 </div>
             </div>
 
             <!-- Boom/menu kleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Boom/menu kleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Boom/menu kleuren</h3>
             <p class="color-description">Kleuren voor boomnavigatie items en menu's.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--tree-hover-bg); color: var(--text-primary); border: 1px solid var(--border-color);">--tree-hover-bg</div>
-                    <div class="color-swatch" style="background: var(--tree-active-bg); color: var(--tree-active-text);">--tree-active-bg</div>
-                    <div class="color-swatch" style="background: var(--tree-active-bg); color: var(--tree-active-text); border: 2px solid var(--tree-active-bordercolor);">--tree-active-bordercolor</div>
-                    <div class="color-swatch" style="background: var(--tab-bar-bg); color: var(--text-primary); border: 1px solid var(--border-color);">--tab-bar-bg</div>
+                    <div class="color-swatch sb-bgtree-hover-bg-kleurprimary-rand">--tree-hover-bg</div>
+                    <div class="color-swatch sb-bgtree-active-bg-kleurtr-a14e2">--tree-active-bg</div>
+                    <div class="color-swatch sb-bgtree-active-bg-kleurtr-6f5cf">--tree-active-bordercolor</div>
+                    <div class="color-swatch sb-bgtab-bar-bg-kleurprimary-rand">--tab-bar-bg</div>
                 </div>
             </div>
 
             <!-- Popup/dialoog kleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Popup/dialoog kleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Popup/dialoog kleuren</h3>
             <p class="color-description">Kleuren voor dialoogvensters, zijpanelen en overlays.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--popup-bg); color: var(--popup-text); border: 1px solid var(--popup-border);">--popup-bg</div>
-                    <div class="color-swatch" style="background: var(--popup-caption-bg); color: var(--popup-caption-text); border: 1px solid var(--popup-border);">--popup-caption-bg</div>
-                    <div class="color-swatch" style="background: var(--popup-close-hover);">--popup-close-hover</div>
+                    <div class="color-swatch sb-bgpopup-bg-kleurpopup-te-68502">--popup-bg</div>
+                    <div class="color-swatch sb-bgpopup-caption-bg-kleur-42b6c">--popup-caption-bg</div>
+                    <div class="color-swatch sb-bgpopup-close-hover">--popup-close-hover</div>
                 </div>
             </div>
 
             <!-- Werkbalkkleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Werkbalkkleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Werkbalkkleuren</h3>
             <p class="color-description">Kleuren voor werkbalken en actiebalken.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--toolbar-bg); color: var(--text-primary); border: 1px solid var(--toolbar-border);">--toolbar-bg</div>
-                    <div class="color-swatch" style="background: var(--toolbar-border); color: var(--text-inverse);">--toolbar-border</div>
+                    <div class="color-swatch sb-bgtoolbar-bg-kleurprimar-4a646">--toolbar-bg</div>
+                    <div class="color-swatch sb-bgtoolbar-border-kleurinverse">--toolbar-border</div>
                 </div>
             </div>
 
             <!-- Groepskopkleuren -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Groepskopkleuren</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Groepskopkleuren</h3>
             <p class="color-description">Verloopkleuren voor groepskoppen.</p>
             <div class="component-example">
                 <div class="color-grid">
-                    <div class="color-swatch" style="background: var(--bg-header); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-header</div>
-                    <div class="color-swatch" style="background: var(--bg-header-end); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-header-end</div>
-                    <div class="color-swatch" style="background: var(--bg-header-hover); color: var(--text-primary); border: 1px solid var(--border-color);">--bg-header-hover</div>
+                    <div class="color-swatch sb-bgheader-kleurprimary-rand">--bg-header</div>
+                    <div class="color-swatch sb-bgheader-end-kleurprimary-rand">--bg-header-end</div>
+                    <div class="color-swatch sb-bgheader-hover-kleurprimary-rand">--bg-header-hover</div>
                 </div>
             </div>
 
             <!-- Schaduwen -->
-            <h3 style="margin: 20px 0 10px 0; color: var(--heading-color);">Schaduwen</h3>
+            <h3 class="sb-m20-0-10-0-kleurheading-color">Schaduwen</h3>
             <p class="color-description">Box shadow presets voor verschillende elevatieniveaus.</p>
             <div class="component-example">
-                <div style="display: flex; gap: 20px; flex-wrap: wrap;">
-                    <div style="width: 100px; height: 60px; background: var(--bg-surface); box-shadow: var(--shadow-md); display: flex; align-items: center; justify-content: center; font-size: var(--font-size-xs);">--shadow-md</div>
-                    <div style="width: 100px; height: 60px; background: var(--bg-surface); box-shadow: var(--shadow-lg); display: flex; align-items: center; justify-content: center; font-size: var(--font-size-xs);">--shadow-lg</div>
+                <div class="sb-flex-gap20-wrap">
+                    <div class="sb-w100-h60-db2af">--shadow-md</div>
+                    <div class="sb-w100-h60-64aaa">--shadow-lg</div>
                 </div>
             </div>
 
@@ -5369,9 +4967,9 @@ box-shadow: var(--shadow-md);</div>
             <div class="component-content">
                 <!-- Description skipped for cleaner layout -->
 
-                <div class="icon-search-container" style="margin-bottom: 20px;">
-                    <lib-search-input id="iconSearch" placeholder="Zoek icoon..." style="max-width: 400px;"></lib-search-input>
-                    <div id="iconSearchResults" style="display: none; margin-top: 15px;">
+                <div class="icon-search-container sb-mb20">
+                    <lib-search-input id="iconSearch" placeholder="Zoek icoon..."></lib-search-input>
+                    <div id="iconSearchResults" hidden>
                         <h3>Zoekresultaten (<span id="searchResultCount">0</span>)</h3>
                         <div class="icons-grid" id="iconsGridSearch"></div>
                     </div>
@@ -5380,15 +4978,15 @@ box-shadow: var(--shadow-md);</div>
                 <div id="iconDefaultView">
                 <div class="component-demo">
                     <h3>Iconen in gebruik (<span id="usedIconCount">0</span>)</h3>
-                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 10px;">Deze iconen zijn gedefinieerd in style.css en kunnen direct gebruikt worden.</p>
+                    <p class="sb-fsfssm-kleurmuted-mb10">Deze iconen zijn gedefinieerd in style.css en kunnen direct gebruikt worden.</p>
                     <div class="icons-grid" id="iconsGridUsed">
                         <!-- Gegenereerd door JavaScript -->
                     </div>
                 </div>
 
-                <details class="icons-collapsible" style="margin-top: 30px;">
+                <details class="icons-collapsible sb-mt30">
                     <summary>Alle overige iconen (<span id="remainingIconCount">0</span>)</summary>
-                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 10px 0;">Deze iconen zijn beschikbaar in het lettertype maar moeten eerst aan style.css worden toegevoegd voordat ze werken.</p>
+                    <p class="sb-fsfssm-kleurmuted-m10-0">Deze iconen zijn beschikbaar in het lettertype maar moeten eerst aan style.css worden toegevoegd voordat ze werken.</p>
                     <div class="icons-grid" id="iconsGridAll">
                         <!-- Gegenereerd door JavaScript -->
                     </div>
@@ -5424,7 +5022,7 @@ box-shadow: var(--shadow-md);</div>
         <div class="component-body">
             <div class="component-content">
                 <h4>Voorbeeld</h4>
-                <lib-table><table class="listtable" style="width: 100%;">
+                <lib-table><table class="listtable sb-w100pct">
                     <thead>
                         <tr>
                             <th>Naam</th>
@@ -5441,13 +5039,13 @@ box-shadow: var(--shadow-md);</div>
                     </tbody>
                 </table></lib-table>
 
-                <h4 style="margin-top: 20px;">Rij states</h4>
-                <table style="width: 100%; border-collapse: collapse; font-size: var(--font-size-sm);">
-                    <tr><td style="padding: 4px 8px;"><code>.listrow</code></td><td style="padding: 4px;">Klikbare rij (cursor: pointer)</td></tr>
-                    <tr><td style="padding: 4px 8px;"><code>.listrow:hover</code></td><td style="padding: 4px;">Blauwe outline, afgeronde hoeken</td></tr>
-                    <tr><td style="padding: 4px 8px;"><code>.listrow.active</code></td><td style="padding: 4px;">Geselecteerde rij (donker, inverse tekst)</td></tr>
-                    <tr><td style="padding: 4px 8px;"><code>.odd</code> / <code>.even</code></td><td style="padding: 4px;">Zebra-striping (#f6f6f6 / #fdfdfd)</td></tr>
-                    <tr><td style="padding: 4px 8px;"><code>.editing-row</code></td><td style="padding: 4px;">Gele achtergrond bij inline bewerken</td></tr>
+                <h4 class="sb-mt20">Rij states</h4>
+                <table class="sb-w100pct-collapse-fsfssm">
+                    <tr><td class="sb-p4-8"><code>.listrow</code></td><td class="sb-p4">Klikbare rij (cursor: pointer)</td></tr>
+                    <tr><td class="sb-p4-8"><code>.listrow:hover</code></td><td class="sb-p4">Blauwe outline, afgeronde hoeken</td></tr>
+                    <tr><td class="sb-p4-8"><code>.listrow.active</code></td><td class="sb-p4">Geselecteerde rij (donker, inverse tekst)</td></tr>
+                    <tr><td class="sb-p4-8"><code>.odd</code> / <code>.even</code></td><td class="sb-p4">Zebra-striping (#f6f6f6 / #fdfdfd)</td></tr>
+                    <tr><td class="sb-p4-8"><code>.editing-row</code></td><td class="sb-p4">Gele achtergrond bij inline bewerken</td></tr>
                 </table>
             </div>
             <div class="component-options">
@@ -5518,7 +5116,7 @@ box-shadow: var(--shadow-md);</div>
             <div class="component-content">
                 <div class="component-example">
                     <h3>Posities</h3>
-                    <div style="display: flex; gap: 30px; flex-wrap: wrap; padding: 40px 20px;">
+                    <div class="sb-flex-gap30-wrap-p40-20">
                         <button class="btn" data-tooltip="Tooltip onderaan (standaard)">Bottom</button>
                         <button class="btn" data-tooltip="Tooltip bovenaan" data-tooltip-pos="top">Top</button>
                         <button class="btn" data-tooltip="Tooltip rechts" data-tooltip-pos="right">Right</button>
@@ -5528,43 +5126,43 @@ box-shadow: var(--shadow-md);</div>
 
                 <div class="component-example">
                     <h3>Onder een element met een hogere z-index</h3>
-                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 15px;">De knop staat in een blok met z-index 1; het gele blok eronder heeft z-index 5. Een CSS-tooltip zou erachter vallen.</p>
-                    <div style="position: relative; z-index: 1; padding: 10px 20px;">
+                    <p class="sb-fsfssm-kleurmuted-mb15">De knop staat in een blok met z-index 1; het gele blok eronder heeft z-index 5. Een CSS-tooltip zou erachter vallen.</p>
+                    <div class="sb-rel-z1-p10-20">
                         <button class="btn" data-tooltip="Deze tooltip staat boven het blok eronder, ook al heeft dat een hogere z-index">Hover mij</button>
                     </div>
-                    <div style="position: relative; z-index: 5; background: var(--color-warning-bg, #fff3cd); padding: 12px 20px;">Blok met z-index 5</div>
-                    <div style="padding: 10px 20px;"><span data-tooltip="Eerste regel&#10;Tweede regel" style="border-bottom: 1px dotted; cursor: help;">Tooltip met twee regels</span></div>
+                    <div class="sb-rel-z5-bgwarning-bg-p12-20">Blok met z-index 5</div>
+                    <div class="sb-p10-20"><span class="sb-border1-dotted-cursorhelp" data-tooltip="Eerste regel&#10;Tweede regel">Tooltip met twee regels</span></div>
                 </div>
 
                 <div class="component-example">
                     <h3>Op verschillende elementen</h3>
-                    <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center; padding: 30px 20px;">
-                        <span class="lnr lnr-cog" data-tooltip="Instellingen" style="font-size: var(--font-size-2xl); cursor: pointer;"></span>
+                    <div class="sb-flex-gap20-wrap-ac-p30-20">
+                        <span class="lnr lnr-cog sb-fsfs2xl-cursorpointer" data-tooltip="Instellingen"></span>
                         <a href="#" data-tooltip="Link met tooltip" onclick="return false;">Link</a>
-                        <span data-tooltip="Tekst met tooltip" style="border-bottom: 1px dotted; cursor: help;">Hover mij</span>
+                        <span class="sb-border1-dotted-cursorhelp" data-tooltip="Tekst met tooltip">Hover mij</span>
                     </div>
                 </div>
 
                 <div class="component-example">
                     <h3>Op invoervelden (JS-enhanced)</h3>
-                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 15px;">Input, select en textarea elementen krijgen automatisch een JavaScript tooltip (CSS pseudo-elementen werken niet op replaced elements).</p>
-                    <div style="display: flex; gap: 20px; flex-wrap: wrap; align-items: center; padding: 20px;">
-                        <input type="text" data-tooltip="Dit is een tekstveld" placeholder="Tekstveld met tooltip" class="form-control" style="width: 200px;">
-                        <select data-tooltip="Selecteer een optie" class="form-control" style="width: 150px;">
+                    <p class="sb-fsfssm-kleurmuted-mb15">Input, select en textarea elementen krijgen automatisch een JavaScript tooltip (CSS pseudo-elementen werken niet op replaced elements).</p>
+                    <div class="sb-flex-gap20-wrap-ac-p20">
+                        <input type="text" data-tooltip="Dit is een tekstveld" placeholder="Tekstveld met tooltip" class="form-control sb-w200">
+                        <select data-tooltip="Selecteer een optie" class="form-control sb-w150">
                             <option>Optie 1</option>
                             <option>Optie 2</option>
                         </select>
-                        <input type="text" data-tooltip="Tooltip rechts" data-tooltip-pos="right" placeholder="Positie: right" class="form-control" style="width: 150px;">
+                        <input type="text" data-tooltip="Tooltip rechts" data-tooltip-pos="right" placeholder="Positie: right" class="form-control sb-w150">
                     </div>
                 </div>
 
                 <div class="component-example">
                     <h3>In container met overflow:hidden (JS-enhanced)</h3>
-                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 15px;">Tooltips in containers met overflow:hidden worden automatisch via JavaScript met position:fixed getoond, zodat ze niet worden afgeknipt.</p>
-                    <div style="overflow: hidden; border: 2px dashed var(--border-color); padding: 20px; border-radius: 4px;">
-                        <span style="font-size: var(--font-size-xs); color: var(--text-muted); display: block; margin-bottom: 10px;">Container met overflow:hidden</span>
+                    <p class="sb-fsfssm-kleurmuted-mb15">Tooltips in containers met overflow:hidden worden automatisch via JavaScript met position:fixed getoond, zodat ze niet worden afgeknipt.</p>
+                    <div class="sb-overflowhidden-rand2-das-04fd1">
+                        <span class="sb-fsfsxs-kleurmuted-blok-mb10">Container met overflow:hidden</span>
                         <button class="btn" data-tooltip="Deze tooltip wordt niet afgeknipt!">Hover mij</button>
-                        <button class="btn" data-tooltip="Tooltip bovenaan" data-tooltip-pos="top" style="margin-left: 10px;">Top positie</button>
+                        <button class="btn sb-ml10" data-tooltip="Tooltip bovenaan" data-tooltip-pos="top">Top positie</button>
                     </div>
                 </div>
 
@@ -5605,35 +5203,35 @@ box-shadow: var(--shadow-md);</div>
         <div class="component-body">
             <div class="component-content">
                 <h4>Lettertype schaal</h4>
-                <table style="width: 100%; border-collapse: collapse; font-size: var(--font-size-sm);">
+                <table class="sb-w100pct-collapse-fsfssm">
                     <thead>
-                        <tr style="border-bottom: 1px solid var(--border-color);">
-                            <th style="text-align: left; padding: 6px;">Variabele</th>
-                            <th style="text-align: left; padding: 6px;">Waarde</th>
-                            <th style="text-align: left; padding: 6px;">Voorbeeld</th>
+                        <tr class="sb-border1-solid-border-color">
+                            <th class="sb-links-p6">Variabele</th>
+                            <th class="sb-links-p6">Waarde</th>
+                            <th class="sb-links-p6">Voorbeeld</th>
                         </tr>
                     </thead>
                     <tbody>
-                        <tr><td style="padding: 6px;"><code>--font-size-2xs</code></td><td style="padding: 6px;">10px</td><td style="padding: 6px; font-size: var(--font-size-2xs);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-xs</code></td><td style="padding: 6px;">11px</td><td style="padding: 6px; font-size: var(--font-size-xs);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-sm</code></td><td style="padding: 6px;">12px</td><td style="padding: 6px; font-size: var(--font-size-sm);">De snelle bruine vos</td></tr>
-                        <tr style="background: var(--bg-surface-alt);"><td style="padding: 6px;"><code>--font-size</code></td><td style="padding: 6px;">13px</td><td style="padding: 6px; font-size: var(--font-size);"><span class="storybook__strong">De snelle bruine vos</span> (basis)</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-md</code></td><td style="padding: 6px;">14px</td><td style="padding: 6px; font-size: var(--font-size-md);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-lg</code></td><td style="padding: 6px;">16px</td><td style="padding: 6px; font-size: var(--font-size-lg);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-xl</code></td><td style="padding: 6px;">18px</td><td style="padding: 6px; font-size: var(--font-size-xl);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-2xl</code></td><td style="padding: 6px;">20px</td><td style="padding: 6px; font-size: var(--font-size-2xl);">De snelle bruine vos</td></tr>
-                        <tr><td style="padding: 6px;"><code>--font-size-3xl</code></td><td style="padding: 6px;">24px</td><td style="padding: 6px; font-size: var(--font-size-3xl);">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-2xs</code></td><td class="sb-p6">10px</td><td class="sb-p6-fsfs2xs">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-xs</code></td><td class="sb-p6">11px</td><td class="sb-p6-fsfsxs">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-sm</code></td><td class="sb-p6">12px</td><td class="sb-p6-fsfssm">De snelle bruine vos</td></tr>
+                        <tr class="sb-bgsurface-alt"><td class="sb-p6"><code>--font-size</code></td><td class="sb-p6">13px</td><td class="sb-p6-fsfont-size"><span class="storybook__strong">De snelle bruine vos</span> (basis)</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-md</code></td><td class="sb-p6">14px</td><td class="sb-p6-fsfsmd">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-lg</code></td><td class="sb-p6">16px</td><td class="sb-p6-fsfslg">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-xl</code></td><td class="sb-p6">18px</td><td class="sb-p6-fsfsxl">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-2xl</code></td><td class="sb-p6">20px</td><td class="sb-p6-fsfs2xl">De snelle bruine vos</td></tr>
+                        <tr><td class="sb-p6"><code>--font-size-3xl</code></td><td class="sb-p6">24px</td><td class="sb-p6-fsfs3xl">De snelle bruine vos</td></tr>
                     </tbody>
                 </table>
 
-                <h4 style="margin-top: 20px;">Koppen en tekst</h4>
-                <div style="margin-bottom: 16px;">
-                    <h1 style="margin: 0 0 8px 0;">Kop 1</h1>
-                    <h2 style="margin: 0 0 8px 0;">Kop 2</h2>
-                    <h3 style="margin: 0 0 8px 0;">Kop 3</h3>
-                    <p style="margin: 0 0 8px 0;">Bodytekst - Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
-                    <p class="text-muted" style="margin: 0 0 8px 0;">Gedempte tekst voor secundaire informatie.</p>
-                    <p style="margin: 0;"><a href="#">Linktekst</a> &middot; <span class="storybook__strong">Vetgedrukt</span> &middot; <span class="storybook__em">Cursief</span> &middot; <code>code</code></p>
+                <h4 class="sb-mt20">Koppen en tekst</h4>
+                <div class="sb-mb16">
+                    <h1 class="sb-m0-0-8-0">Kop 1</h1>
+                    <h2 class="sb-m0-0-8-0">Kop 2</h2>
+                    <h3 class="sb-m0-0-8-0">Kop 3</h3>
+                    <p class="sb-m0-0-8-0">Bodytekst - Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>
+                    <p class="text-muted sb-m0-0-8-0">Gedempte tekst voor secundaire informatie.</p>
+                    <p class="sb-m0"><a href="#">Linktekst</a> &middot; <span class="storybook__strong">Vetgedrukt</span> &middot; <span class="storybook__em">Cursief</span> &middot; <code>code</code></p>
                 </div>
             </div>
             <div class="component-options">
@@ -5713,24 +5311,24 @@ if (file_exists($fullWebP)) {
 }
 $origSize = filesize($demoPath);
 ?>
-                <h3 style="margin: 0 0 8px; font-size: var(--font-size-md);">1. Eenvoudig</h3>
-                <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0 0 8px;">Alleen pad en alt-tekst. Genereert automatisch srcset met alle beschikbare varianten.</p>
+                <h3 class="sb-m0-0-8-fsfsmd">1. Eenvoudig</h3>
+                <p class="sb-fsfssm-kleurmuted-m0-0-8">Alleen pad en alt-tekst. Genereert automatisch srcset met alle beschikbare varianten.</p>
                 <div class="component-example">
                     <?= ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - eenvoudig', '100vw', '', ['style' => 'max-width:100%; height:auto;']) ?>
                 </div>
                 <div class="code-block" data-code-label="PHP">&lt;?php echo ResponsiveImage::imgTag('/images/photo.jpg', 'Beschrijving'); ?&gt;</div>
-                <div class="code-block" data-code-label="HTML" style="white-space: pre-wrap; word-break: break-all; margin-top: 4px;"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - eenvoudig', '100vw', '', ['style' => 'max-width:100%; height:auto;'])) ?></div>
+                <div class="code-block sb-prewrap-breek-mt4" data-code-label="HTML"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - eenvoudig', '100vw', '', ['style' => 'max-width:100%; height:auto;'])) ?></div>
 
-                <h3 style="margin: 15px 0 8px; font-size: var(--font-size-md);">2. Met sizes hint</h3>
-                <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0 0 8px;">Helpt de browser de juiste variant te kiezen op basis van viewport en layout.</p>
+                <h3 class="sb-m15-0-8-fsfsmd">2. Met sizes hint</h3>
+                <p class="sb-fsfssm-kleurmuted-m0-0-8">Helpt de browser de juiste variant te kiezen op basis van viewport en layout.</p>
                 <div class="component-example">
                     <?= ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - met sizes', '(max-width: 600px) 100vw, 50vw', '', ['style' => 'max-width:50%; height:auto;']) ?>
                 </div>
                 <div class="code-block" data-code-label="PHP">&lt;?php echo ResponsiveImage::imgTag('/images/photo.jpg', 'Beschrijving', '(max-width: 600px) 100vw, 50vw'); ?&gt;</div>
-                <div class="code-block" data-code-label="HTML" style="white-space: pre-wrap; word-break: break-all; margin-top: 4px;"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - met sizes', '(max-width: 600px) 100vw, 50vw', '', ['style' => 'max-width:50%; height:auto;'])) ?></div>
+                <div class="code-block sb-prewrap-breek-mt4" data-code-label="HTML"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - met sizes', '(max-width: 600px) 100vw, 50vw', '', ['style' => 'max-width:50%; height:auto;'])) ?></div>
 
-                <h3 style="margin: 15px 0 8px; font-size: var(--font-size-md);">3. Met CSS class en extra attributen</h3>
-                <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin: 0 0 8px;">Voeg CSS class, width/height, fetchpriority en andere attributen toe.</p>
+                <h3 class="sb-m15-0-8-fsfsmd">3. Met CSS class en extra attributen</h3>
+                <p class="sb-fsfssm-kleurmuted-m0-0-8">Voeg CSS class, width/height, fetchpriority en andere attributen toe.</p>
                 <div class="component-example">
                     <?= ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - hero', '100vw', 'hero-image', [
                         'width' => 400,
@@ -5746,7 +5344,7 @@ $origSize = filesize($demoPath);
     'fetchpriority' =&gt; 'high',
     'loading' =&gt; 'eager',
 ]); ?&gt;</div>
-                <div class="code-block" data-code-label="HTML" style="white-space: pre-wrap; word-break: break-all; margin-top: 4px;"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - hero', '100vw', 'hero-image', ['width' => 400, 'height' => 562, 'fetchpriority' => 'high', 'loading' => 'eager', 'style' => 'max-width:400px; height:auto;'])) ?></div>
+                <div class="code-block sb-prewrap-breek-mt4" data-code-label="HTML"><?= htmlspecialchars(ResponsiveImage::imgTag($demoImage, 'Demo afbeelding - hero', '100vw', 'hero-image', ['width' => 400, 'height' => 562, 'fetchpriority' => 'high', 'loading' => 'eager', 'style' => 'max-width:400px; height:auto;'])) ?></div>
 
             </div>
             <div class="component-options">
@@ -5820,9 +5418,9 @@ $origSize = filesize($demoPath);
         </div>
         <div class="component-body">
             <div class="component-content">
-                <div style="margin-bottom: 12px;">
-                    <label style="font-weight: 600; font-size: var(--font-size-sm); margin-right: 10px;">Preset:</label>
-                    <select id="fb-variation" onchange="window.fbApplyPreset(this.value)" style="padding: 4px 8px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                <div class="sb-mb12">
+                    <label class="sb-fw600-fsfssm-mr10">Preset:</label>
+                    <select id="fb-variation" onchange="window.fbApplyPreset(this.value)">
                         <option value="default">Standaard (alle bestanden)</option>
                         <option value="images">Alleen afbeeldingen</option>
                         <option value="images-layout">Afbeeldingen + layout opties</option>
@@ -5831,51 +5429,51 @@ $origSize = filesize($demoPath);
                         <option value="filter-pdf">Filter: alleen PDF</option>
                         <option value="no-layout">Afbeeldingen zonder layout opties</option>
                     </select>
-                    <button class="btn btn-primary" onclick="window.fbOpenDialog()" style="margin-left: 10px; font-size: var(--font-size-sm);">
+                    <button class="btn btn-primary sb-ml10-fsfssm" onclick="window.fbOpenDialog()">
                         <span class="lnr lnr-folder"></span> Open bestandsbrowser
                     </button>
                 </div>
-                <div style="margin-top: 8px; display: grid; grid-template-columns: 120px 1fr; gap: 6px 10px; align-items: center; font-size: var(--font-size-sm); max-width: 500px;">
-                    <label style="font-weight: 600;">basepath</label>
-                    <input type="text" id="fb-param-basepath" value="/uploads/storybook-demo/" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                <div class="sb-mt8-grid-32a40">
+                    <label class="sb-fw600">basepath</label>
+                    <input type="text" id="fb-param-basepath" value="/uploads/storybook-demo/">
 
-                    <label style="font-weight: 600;">fieldname</label>
-                    <input type="text" id="fb-param-fieldname" value="demo" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                    <label class="sb-fw600">fieldname</label>
+                    <input type="text" id="fb-param-fieldname" value="demo">
 
-                    <label style="font-weight: 600;">image</label>
+                    <label class="sb-fw600">image</label>
                     <label><input type="checkbox" id="fb-param-image"> Alleen afbeeldingen</label>
 
-                    <label style="font-weight: 600;">layout</label>
+                    <label class="sb-fw600">layout</label>
                     <label><input type="checkbox" id="fb-param-layout" checked> Weergave opties tonen</label>
 
-                    <label style="font-weight: 600;">filespec</label>
-                    <input type="text" id="fb-param-filespec" value="*.*" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                    <label class="sb-fw600">filespec</label>
+                    <input type="text" id="fb-param-filespec" value="*.*">
 
-                    <label style="font-weight: 600;">file</label>
-                    <input type="text" id="fb-param-file" value="" placeholder="Voorgeselecteerd bestand" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                    <label class="sb-fw600">file</label>
+                    <input type="text" id="fb-param-file" value="" placeholder="Voorgeselecteerd bestand">
 
-                    <label style="font-weight: 600;">resizetype</label>
-                    <select id="fb-param-resizetype" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm);">
+                    <label class="sb-fw600">resizetype</label>
+                    <select id="fb-param-resizetype">
                         <option value="0">0 - Geen beperking</option>
                         <option value="1">1 - Maximaal</option>
                         <option value="2">2 - Vast formaat</option>
                     </select>
 
-                    <label style="font-weight: 600;">resizewidth</label>
-                    <input type="number" id="fb-param-resizewidth" value="0" min="0" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm); width: 80px;">
+                    <label class="sb-fw600">resizewidth</label>
+                    <input type="number" id="fb-param-resizewidth" value="0" min="0">
 
-                    <label style="font-weight: 600;">resizeheight</label>
-                    <input type="number" id="fb-param-resizeheight" value="0" min="0" style="padding: 3px 6px; border: 1px solid var(--border-color); border-radius: 3px; font-size: var(--font-size-sm); width: 80px;">
+                    <label class="sb-fw600">resizeheight</label>
+                    <input type="number" id="fb-param-resizeheight" value="0" min="0">
                 </div>
-                <div style="margin-top: 8px; font-size: var(--font-size-xs); color: var(--text-muted);" id="fb-url-display"></div>
+                <div id="fb-url-display"></div>
 
-                <div id="fb-result" style="display: none; margin-top: 12px; padding: 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-surface-alt); font-size: var(--font-size-sm);">
-                    <h4 style="margin: 0 0 8px;">Selectieresultaat</h4>
-                    <dl id="fb-result-data" style="margin: 0;"></dl>
+                <div id="fb-result" hidden>
+                    <h4 class="sb-m0-0-8">Selectieresultaat</h4>
+                    <dl id="fb-result-data"></dl>
                 </div>
 
                 <lib-dialog id="fbDialog" heading="Bestandsbrowser" size="fullscreen" modal maximizable>
-                    <iframe id="fb-iframe" style="width: 100%; height: 100%; border: none; display: block;"></iframe>
+                    <iframe id="fb-iframe"></iframe>
                 </lib-dialog>
             </div>
             <div class="component-options">
@@ -5950,7 +5548,7 @@ $origSize = filesize($demoPath);
         </div>
         <div class="component-body">
             <div class="component-content">
-                <div class="demo-row" style="flex-direction: column; align-items: stretch; gap: 16px;">
+                <div class="demo-row sb-kolom-alignistretch-gap16">
                     <div>
                         <span class="demo-label">Stap 1 actief (labels-only):</span>
                         <lib-arrowsteps current="1" labels="Winkelwagen|Verzendkosten|Afrekenen|Betaling"></lib-arrowsteps>
@@ -6021,182 +5619,24 @@ if (file_exists($lineariconsPath)) {
     }
 }
 ?>
-<!-- Override @font-face to use the FULL Linearicons font in storybook (all 1002 icons) -->
-<style>
-@font-face {
-    font-family: 'Linearicons';
-    src: url('../../library/fonts/Linearicons/Font/Linearicons.woff2') format('woff2'),
-         url('../../library/fonts/Linearicons/Font/Linearicons.woff') format('woff'),
-         url('../../library/fonts/Linearicons/Font/Linearicons.ttf') format('truetype');
-    font-weight: normal;
-    font-style: normal;
-    font-display: swap;
-}
-</style>
-<!-- Include ALL icon definitions from linearicons.css so they display in storybook -->
-<style>
-<?php foreach ($allIcons as $name => $code): ?>
-.lnr-<?= $name ?>::before { content: "\<?= $code ?>"; }
-<?php endforeach; ?>
-</style>
 <script>
 window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
+// Alle iconen van linearicons.css tonen (de bundel kent alleen de iconen die de CMA gebruikt): één regel per icoon,
+// in een stylesheet uit JS omdat de lijst uit het lettertypebestand komt. Het volledige lettertype staat in tools.css.
+(function () {
+    var regels = Object.keys(window.ALL_LINEARICONS).map(function (naam) {
+        return '.lnr-' + naam + '::before { content: "\\' + window.ALL_LINEARICONS[naam] + '"; }';
+    }).join('\n');
+    var blad = new CSSStyleSheet();
+    blad.replaceSync(regels);
+    document.adoptedStyleSheets = document.adoptedStyleSheets.concat([blad]);
+})();
 </script>
 
 
 </div>
 </div>
 
-<style>
-.icons-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-    gap: 10px;
-    margin-top: 15px;
-}
-
-.icon-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding: 15px 10px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    background: var(--bg-input);
-}
-
-.icon-item:hover {
-    border-color: var(--primary);
-    background: var(--bg-hover);
-}
-
-.icon-item .lnr {
-    font-size: var(--font-size-3xl);
-    margin-bottom: 8px;
-    color: var(--text-primary);
-}
-
-.icon-item .icon-name {
-    font-size: var(--font-size-xs);
-    color: var(--text-muted);
-    text-align: center;
-    word-break: break-all;
-}
-
-.icon-item .icon-code {
-    font-size: var(--font-size-2xs);
-    color: var(--text-muted);
-    font-family: monospace;
-    opacity: 0.7;
-}
-
-.icon-item:hover .icon-code {
-    color: var(--primary);
-    opacity: 1;
-}
-
-.icon-item.copied {
-    border-color: var(--success);
-    background: rgba(40, 167, 69, 0.1);
-}
-
-.icon-item.copied .icon-name,
-.icon-item.copied .icon-code {
-    color: var(--success);
-}
-
-/* Unused icons (from linearicons.css but not yet in style.css) */
-.icon-item-unused {
-    opacity: 0.7;
-    border-style: dashed;
-    position: relative;
-}
-.icon-item-unused:hover {
-    opacity: 1;
-}
-
-/* Add icon button */
-.btn-add-icon {
-    position: absolute;
-    top: 4px;
-    right: 4px;
-    width: 20px;
-    height: 20px;
-    border: 1px solid var(--border-color);
-    border-radius: 50%;
-    background: var(--bg-surface);
-    color: var(--text-muted);
-    font-size: var(--font-size-md);
-    line-height: 18px;
-    text-align: center;
-    cursor: pointer;
-    padding: 0;
-    opacity: 0;
-    transition: opacity 0.15s ease;
-}
-.icon-item-unused:hover .btn-add-icon {
-    opacity: 1;
-}
-.btn-add-icon:hover {
-    background: var(--color-success);
-    color: #fff;
-    border-color: var(--color-success);
-}
-.btn-add-icon-done {
-    opacity: 1;
-    background: var(--color-success);
-    color: #fff;
-    border-color: var(--color-success);
-    cursor: default;
-}
-
-/* Badge for icons in use (shown in search results) */
-.icon-item .icon-badge {
-    font-size: 9px;
-    background: var(--success);
-    color: white;
-    padding: 2px 6px;
-    border-radius: 3px;
-    margin-top: 4px;
-}
-
-/* Collapsible icons section */
-.icons-collapsible {
-    border: 1px solid var(--border-color);
-    border-radius: 6px;
-    background: var(--bg-surface-alt);
-}
-.icons-collapsible summary {
-    padding: 12px 16px;
-    cursor: pointer;
-    font-weight: 600;
-    color: var(--text-primary);
-    list-style: none;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.icons-collapsible summary::-webkit-details-marker {
-    display: none;
-}
-.icons-collapsible summary::before {
-    content: "\e93c"; /* chevron-right */
-    font-family: 'Linearicons';
-    font-size: var(--font-size-sm);
-    transition: transform 0.2s ease;
-}
-.icons-collapsible[open] summary::before {
-    transform: rotate(90deg);
-}
-.icons-collapsible summary:hover {
-    background: var(--bg-hover);
-}
-.icons-collapsible > *:not(summary) {
-    padding: 0 16px 16px 16px;
-}
-</style>
 
 <script>
 (function() {
@@ -6245,7 +5685,7 @@ window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
                 </div>
             `;
         }
-        gridUsed.innerHTML = usedHtml || '<div style="padding: 20px; color: var(--text-muted);">Geen iconen in gebruik</div>';
+        gridUsed.innerHTML = usedHtml || '<div class="sb-p20-kleurmuted">Geen iconen in gebruik</div>';
         if (usedCountDisplay) usedCountDisplay.textContent = usedIcons.length;
 
         // Render remaining icons (with add button)
@@ -6260,7 +5700,7 @@ window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
                 </div>
             `;
         }
-        gridAll.innerHTML = remainingHtml || '<div style="padding: 20px; color: var(--text-muted);">Geen overige iconen</div>';
+        gridAll.innerHTML = remainingHtml || '<div class="sb-p20-kleurmuted">Geen overige iconen</div>';
         if (remainingCountDisplay) remainingCountDisplay.textContent = remainingIcons.length;
 
         // Add click handlers for copy functionality
@@ -6335,8 +5775,8 @@ window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
 
                 if (!query) {
                     // Show default view, hide search results
-                    searchResults.style.display = 'none';
-                    defaultView.style.display = 'block';
+                    searchResults.hidden = true;
+                    defaultView.hidden = false;
                     return;
                 }
 
@@ -6372,12 +5812,12 @@ window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
                     `;
                 }
 
-                searchGrid.innerHTML = html || '<div style="padding: 20px; color: var(--text-muted);">Geen iconen gevonden</div>';
+                searchGrid.innerHTML = html || '<div class="sb-p20-kleurmuted">Geen iconen gevonden</div>';
                 searchCount.textContent = matches.length;
 
                 // Show search results, hide default view
-                searchResults.style.display = 'block';
-                defaultView.style.display = 'none';
+                searchResults.hidden = false;
+                defaultView.hidden = true;
             }
 
             // Listen for input events on lib-search-input
@@ -6412,7 +5852,7 @@ window.ALL_LINEARICONS = <?= json_encode($allIcons) ?>;
                 const item = btn.closest('.icon-item');
                 if (item) {
                     item.classList.remove('icon-item-unused');
-                    item.style.borderColor = 'var(--success)';
+                    item.classList.add('icon-item-toegevoegd');
                 }
                 if (window.libToaster) {
                     libToaster.toast('Icoon \'' + name + '\' toegevoegd. Voer python3 tools/build-icon-font.py uit om het lettertype bij te werken.', 'success');
@@ -6686,16 +6126,16 @@ function showLoader(id) {
         var resultData = document.getElementById('fb-result-data');
         if (!resultDiv || !resultData) return;
 
-        var html = '<dt style="font-weight:600;">Geselecteerd bestand</dt>' +
-            '<dd style="margin:0 0 4px 0;"><code>' + e.data.value + '</code></dd>';
+        var html = '<dt class="sb-fw600">Geselecteerd bestand</dt>' +
+            '<dd class="sb-m0-0-4-0"><code>' + e.data.value + '</code></dd>';
         if (e.data.layout && Object.keys(e.data.layout).length > 0) {
-            html += '<dt style="font-weight:600; margin-top:8px;">Layout opties</dt>' +
-                '<dd style="margin:0 0 4px 0;"><pre style="margin:0;font-size:var(--font-size-xs);background:var(--bg-surface);padding:6px;border-radius:4px;">' +
+            html += '<dt class="sb-fw600-mt8">Layout opties</dt>' +
+                '<dd class="sb-m0-0-4-0"><pre class="sb-m0-fsfsxs-bgsurface-p6-rond4">' +
                 JSON.stringify(e.data.layout, null, 2) + '</pre></dd>';
         }
         resultData.innerHTML = html;
 
-        resultDiv.style.display = 'block';
+        resultDiv.hidden = false;
 
         if (dialog && typeof dialog.close === 'function') {
             dialog.close();

@@ -377,7 +377,7 @@ if ($action !== '') {
 
 // HTML page
 cma_html_header('WebP conversie');
-echo '<body class="contentbody tools tool-webp-convert" style="margin: 0;">';
+echo '<body class="contentbody tools tool-webp-convert">';
 ToolbarHelper::report('WebP conversie', false, false, false, false, 'Converteer afbeeldingen naar WebP met responsieve varianten', '', 'helpDialog');
 ?>
 <?php
@@ -421,12 +421,12 @@ $scanRoot($siteRoot, '', 0, $imageDirs);
 $imageDirs = array_values(array_unique($imageDirs));
 sort($imageDirs);
 ?>
-<div id="c" class="tools" style="padding: 24px;">
+<div id="c" class="tools">
 
-<div style="margin-bottom: 20px; padding: 12px 16px; background: var(--bg-surface, #f5f5f5); border: 1px solid var(--border-color, #ddd); border-left: 3px solid var(--color-primary, #4a90d9); border-radius: 4px; font-size: 0.9em; line-height: 1.5;">
-    <div style="font-weight: bold; margin-bottom: 6px;">Responsieve beeldformaten</div>
-    <p style="margin: 0 0 8px;">Per afbeelding worden de volgende WebP-varianten in de <code>.responsive/</code>-submap gegenereerd (bron: <code>ResponsiveImage::sizes()</code>, kwaliteit <span class="cma-tool__strong"><?= ResponsiveImage::defaultQuality() ?></span>):</p>
-    <ul style="margin: 0; padding-left: 18px;">
+<div class="webp-formaten">
+    <div class="webp-formaten__kop">Responsieve beeldformaten</div>
+    <p>Per afbeelding worden de volgende WebP-varianten in de <code>.responsive/</code>-submap gegenereerd (bron: <code>ResponsiveImage::sizes()</code>, kwaliteit <span class="cma-tool__strong"><?= ResponsiveImage::defaultQuality() ?></span>):</p>
+    <ul>
         <?php foreach (ResponsiveImage::sizes() as $w): ?>
             <li><span class="cma-tool__strong"><?= (int) $w ?> px</span> breed — <code>photo-<?= (int) $w ?>w.webp</code></li>
         <?php endforeach; ?>
@@ -434,78 +434,78 @@ sort($imageDirs);
     </ul>
 </div>
 
-<div style="margin-bottom: 20px;">
-    <label for="directory" style="font-weight: bold; display: block; margin-bottom: 4px;">Map om te scannen:</label>
-    <div style="display: flex; gap: 0; align-items: stretch;">
+<div class="webp-map">
+    <label for="directory">Map om te scannen:</label>
+    <div class="webp-map__rij">
         <?php if (!empty($imageDirs)): ?>
-            <select id="directory" class="form-control" style="max-width: 400px; height: 32px; box-sizing: border-box; border-radius: 3px 0 0 3px;">
+            <select id="directory" class="form-control">
                 <?php $defaultDir = in_array('/images/', $imageDirs, true) ? '/images/' : $imageDirs[0]; ?>
                 <?php foreach ($imageDirs as $dir): ?>
                     <option value="<?php echo htmlspecialchars($dir); ?>"<?php echo $dir === $defaultDir ? ' selected' : ''; ?>><?php echo htmlspecialchars($dir); ?></option>
                 <?php endforeach; ?>
             </select>
         <?php else: ?>
-            <input type="text" id="directory" value="/images/" class="form-control" style="max-width: 400px; height: 32px; box-sizing: border-box; border-radius: 3px 0 0 3px;" placeholder="/images/">
+            <input type="text" id="directory" value="/images/" class="form-control" placeholder="/images/">
         <?php endif; ?>
-        <button class="btn btn-primary" onclick="scanDirectory()" style="height: 32px; box-sizing: border-box; border-radius: 0 3px 3px 0;">
+        <button class="btn btn-primary webp-map__scan" onclick="scanDirectory()">
             <span class="lnr lnr-magnifier"></span> Scannen
         </button>
     </div>
 </div>
 
-<div id="webp-status" style="margin-bottom: 16px;"></div>
+<div id="webp-status"></div>
 
-<div id="action-buttons" style="display: none; margin-bottom: 16px; gap: 8px;">
+<div id="action-buttons" hidden>
     <button class="btn btn-primary" onclick="convertAll()" id="btn-convert">
         <span class="lnr lnr-picture"></span> Alles converteren
     </button>
-    <label style="margin-left: 16px;">
-        Kwaliteit: <input type="number" id="quality" value="85" min="1" max="100" style="width: 60px;" class="form-control">
+    <label class="webp-optie">
+        Kwaliteit: <input type="number" id="quality" value="85" min="1" max="100" class="form-control">
     </label>
-    <label style="margin-left: 16px; cursor: pointer;">
+    <label class="webp-optie webp-optie--vink">
         <input type="checkbox" id="regenerate"> Opnieuw aanmaken
     </label>
 </div>
 
-<div id="progress" style="display: none; margin-bottom: 16px;">
-    <div id="progress-text" style="margin-bottom: 4px; font-size: 0.85em; color: var(--text-muted);"></div>
-    <div style="background: var(--gauge-track-bg, #eee); border-radius: 3px; overflow: hidden; height: 6px;">
-        <div id="progress-bar" style="background: var(--color-primary, #4a90d9); height: 100%; width: 0%; transition: width 0.3s; border-radius: 3px;"></div>
+<div id="progress" hidden>
+    <div id="progress-text"></div>
+    <div class="webp-voortgang">
+        <div id="progress-bar"></div>
     </div>
 </div>
 
 <div id="results-table"></div>
 
 <lib-dialog id="helpDialog" heading="WebP conversie — Help" size="large">
-    <div style="font-size: 0.95em; line-height: 1.6;">
-        <h3 style="margin-top: 0;">Wat doet deze tool?</h3>
+    <div class="webp-uitleg">
+        <h3>Wat doet deze tool?</h3>
         <p>Scant afbeeldingsmappen en genereert <span class="cma-tool__strong">responsieve WebP-varianten</span> in een <code>.responsive/</code> submap.
         WebP is een modern beeldformaat dat kleinere bestanden oplevert bij gelijke kwaliteit.</p>
 
         <h3>Gedeelde configuratie</h3>
-        <table class="table" style="width: 100%; margin-bottom: 16px;">
+        <table class="table webp-instellingen">
             <thead>
                 <tr>
-                    <th style="text-align: left; padding: 6px 8px;">Instelling</th>
-                    <th style="text-align: left; padding: 6px 8px;">Waarde</th>
-                    <th style="text-align: left; padding: 6px 8px;">Bron</th>
+                    <th>Instelling</th>
+                    <th>Waarde</th>
+                    <th>Bron</th>
                 </tr>
             </thead>
             <tbody>
                 <tr>
-                    <td style="padding: 6px 8px;">Kwaliteit</td>
-                    <td style="padding: 6px 8px;"><span class="cma-tool__strong"><?= ResponsiveImage::defaultQuality() ?></span></td>
-                    <td style="padding: 6px 8px;"><code>ResponsiveImage::defaultQuality()</code></td>
+                    <td>Kwaliteit</td>
+                    <td><span class="cma-tool__strong"><?= ResponsiveImage::defaultQuality() ?></span></td>
+                    <td><code>ResponsiveImage::defaultQuality()</code></td>
                 </tr>
                 <tr>
-                    <td style="padding: 6px 8px;">Responsive breedtes</td>
-                    <td style="padding: 6px 8px;"><span class="cma-tool__strong"><?= implode(', ', ResponsiveImage::sizes()) ?></span> px</td>
-                    <td style="padding: 6px 8px;"><code>ResponsiveImage::sizes()</code></td>
+                    <td>Responsive breedtes</td>
+                    <td><span class="cma-tool__strong"><?= implode(', ', ResponsiveImage::sizes()) ?></span> px</td>
+                    <td><code>ResponsiveImage::sizes()</code></td>
                 </tr>
                 <tr>
-                    <td style="padding: 6px 8px;">Submap</td>
-                    <td style="padding: 6px 8px;"><span class="cma-tool__strong"><?= ResponsiveImage::RESPONSIVE_DIR ?></span></td>
-                    <td style="padding: 6px 8px;"><code>ResponsiveImage::RESPONSIVE_DIR</code></td>
+                    <td>Submap</td>
+                    <td><span class="cma-tool__strong"><?= ResponsiveImage::RESPONSIVE_DIR ?></span></td>
+                    <td><code>ResponsiveImage::RESPONSIVE_DIR</code></td>
                 </tr>
             </tbody>
         </table>
@@ -518,7 +518,7 @@ sort($imageDirs);
         }
         $structLines .= str_pad('/images/.responsive/photo.webp', 41) . '&larr; volledige grootte WebP';
         ?>
-        <pre style="background: var(--bg-surface, #f5f5f5); padding: 12px; border-radius: 4px; font-size: 0.85em; overflow-x: auto;"><?= $structLines ?></pre>
+        <pre class="webp-code"><?= $structLines ?></pre>
 
         <h3>Vergelijken</h3>
         <p>Klik op een bestandsnaam of variant-thumbnail om het beeld te openen in een preview.
@@ -526,7 +526,7 @@ sort($imageDirs);
         waarmee je het origineel en de WebP-versie naast elkaar kunt vergelijken met een versleepbare scheidslijn.</p>
 
         <h3>Wanneer worden varianten automatisch aangemaakt?</h3>
-        <ul style="margin: 0; padding-left: 20px;">
+        <ul class="webp-lijst">
             <li><span class="cma-tool__strong">Formulier upload</span> — bij het uploaden van afbeeldingen via CMA formulieren</li>
             <li><span class="cma-tool__strong">Beeld bijsnijden</span> — na het bijsnijden in de image crop wizard</li>
             <li><span class="cma-tool__strong">Bestandsbeheer</span> — bij bewerken (draaien/bijsnijden/formaat wijzigen) in de bestandsbrowser</li>
@@ -535,7 +535,7 @@ sort($imageDirs);
 
         <h3>Implementatie in de front-end</h3>
         <p>Gebruik <code>ResponsiveImage::imgTag()</code> om automatisch een <code>&lt;img&gt;</code> met <code>srcset</code> te genereren:</p>
-        <pre style="background: var(--bg-surface, #f5f5f5); padding: 12px; border-radius: 4px; font-size: 0.85em; overflow-x: auto;">// Simpel — genereert srcset met alle beschikbare varianten:
+        <pre class="webp-code">// Simpel — genereert srcset met alle beschikbare varianten:
 echo ResponsiveImage::imgTag('/images/photo.jpg', 'Beschrijving');
 
 // Met sizing hints (voor layout):
@@ -546,15 +546,15 @@ echo ResponsiveImage::imgTag('/images/photo.jpg', 'Alt', '100vw', 'hero-image', 
     'width' => 1200, 'height' => 800, 'fetchpriority' => 'high',
 ]);</pre>
 
-        <p style="margin-top: 12px;">In <span class="cma-tool__strong">JavaScript</span> (dynamische content):</p>
-        <pre style="background: var(--bg-surface, #f5f5f5); padding: 12px; border-radius: 4px; font-size: 0.85em; overflow-x: auto;">const dir = '/images';
+        <p class="webp-alinea">In <span class="cma-tool__strong">JavaScript</span> (dynamische content):</p>
+        <pre class="webp-code">const dir = '/images';
 const name = 'photo';  // zonder extensie
 const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
     .map(w => `${dir}/.responsive/${name}-${w}w.webp ${w}w`)
     .join(', ');</pre>
 
-        <p style="margin-top: 12px;">Als <span class="cma-tool__strong">CSS achtergrond</span>:</p>
-        <pre style="background: var(--bg-surface, #f5f5f5); padding: 12px; border-radius: 4px; font-size: 0.85em; overflow-x: auto;">.hero { background-image: url('/images/.responsive/photo.webp'); }</pre>
+        <p class="webp-alinea">Als <span class="cma-tool__strong">CSS achtergrond</span>:</p>
+        <pre class="webp-code">.hero { background-image: url('/images/.responsive/photo.webp'); }</pre>
     </div>
     <div slot="footer">
         <button class="btn" onclick="document.getElementById('helpDialog').close()">Sluiten</button>
@@ -643,10 +643,8 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
      */
     function renderErrorDetails(list) {
         if (!list || list.length === 0) return '';
-        var html = '<div style="margin-top: 8px; max-height: 200px; overflow-y: auto; ' +
-            'background: var(--bg-surface, #f9f9f9); border: 1px solid var(--border-color, #ddd); ' +
-            'border-radius: 4px; padding: 8px; font-size: 0.85em;">';
-        html += '<span class="cma-tool__strong" style="color: var(--color-danger, #c00);">Fouten:</span><ul style="margin: 4px 0 0 16px; padding: 0;">';
+        var html = '<div class="webp-fouten">';
+        html += '<span class="cma-tool__strong webp-rood">Fouten:</span><ul>';
         for (var ei = 0; ei < list.length; ei++) {
             html += '<li><span class="cma-tool__strong">' + list[ei].file + '</span>: ' + list[ei].error + '</li>';
         }
@@ -670,7 +668,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
 
         showStatus('<lib-message type="info">Scannen...</lib-message>');
         document.getElementById('results-table').innerHTML = '';
-        document.getElementById('action-buttons').style.display = 'none';
+        document.getElementById('action-buttons').hidden = true;
 
         fetch('tools_webp_convert.php?action=scan&directory=' + encodeURIComponent(dir))
             .then(readJson)
@@ -686,62 +684,63 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                 var webpNote = '';
 
                 if (data.webpSupported) {
-                    webpNote = '<span style="color: green;">WebP ondersteund</span>' +
+                    webpNote = '<span class="webp-ja">WebP ondersteund</span>' +
                         ' (GD ' + (gd.gdVersion || '?') + ')';
                 } else {
-                    webpNote = '<span style="color: red;">WebP NIET ondersteund</span>';
+                    webpNote = '<span class="webp-nee">WebP NIET ondersteund</span>';
                 }
 
-                var dot = function(ok) { return '<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:' + (ok ? '#27ae60' : '#e74c3c') + ';margin-right:6px;vertical-align:middle;"></span>'; };
+                var dot = function(ok) { return '<span class="webp-stip webp-stip--' + (ok ? 'ok' : 'mis') + '"></span>'; };
 
-                var statCard = function(label, value, color) {
-                    return '<div style="background:var(--bg-surface,#f5f5f5);border:1px solid var(--border-color,#ddd);border-radius:4px;padding:8px 16px;min-width:100px;text-align:center;">' +
-                        '<div style="font-size:1.5em;font-weight:bold;color:' + (color || 'var(--text-color,#333)') + ';line-height:1.2;">' + value + '</div>' +
-                        '<div style="font-size:0.8em;color:var(--text-muted,#888);margin-top:2px;">' + label + '</div>' +
+                // soort: de kleur van het getal (totaal, groen, oranje)
+                var statCard = function(label, value, soort) {
+                    return '<div class="webp-kaart">' +
+                        '<div class="webp-kaart__getal webp-kaart__getal--' + soort + '">' + value + '</div>' +
+                        '<div class="webp-kaart__label">' + label + '</div>' +
                     '</div>';
                 };
 
                 var statusHtml =
-                    '<div style="display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:12px;flex-wrap:wrap;">' +
-                    '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
-                        statCard('Totaal', data.total, 'var(--color-primary,#4a90d9)') +
-                        statCard('Met varianten', data.withVariants, '#27ae60') +
-                        statCard('Zonder varianten', data.withoutVariants, data.withoutVariants > 0 ? '#f39c12' : '#27ae60') +
+                    '<div class="webp-overzicht">' +
+                    '<div class="webp-kaarten">' +
+                        statCard('Totaal', data.total, 'totaal') +
+                        statCard('Met varianten', data.withVariants, 'groen') +
+                        statCard('Zonder varianten', data.withoutVariants, data.withoutVariants > 0 ? 'oranje' : 'groen') +
                     '</div>' +
-                    '<div style="display:flex;gap:4px 12px;flex-wrap:wrap;font-size:0.85em;background:var(--bg-surface,#f5f5f5);border:1px solid var(--border-color,#ddd);border-radius:4px;padding:6px 12px;align-self:center;">' +
+                    '<div class="webp-kenmerken">' +
                         '<span>' + dot(data.webpSupported) + 'WebP</span>' +
                         '<span>' + dot(gd.exifSupport) + 'EXIF</span>' +
                         '<span>' + dot(gd.cwebpAvailable) + 'cwebp</span>' +
                     '</div>' +
                     '</div>' +
-                    (!gd.exifSupport ? '<div style="margin-bottom:8px;"><lib-message type="warning">EXIF extensie niet geladen &mdash; JPEG ori&euml;ntatie wordt niet gecorrigeerd bij conversie. Activeer in ' + platformInfo.iniInstruction + ': verwijder de <code>;</code> voor <code>extension=exif</code> (moet na <code>mbstring</code> staan) en herstart ' + platformInfo.restartLabel + ': ' + platformInfo.restartCmd + '</lib-message></div>' : '') +
-                    (!gd.cwebpAvailable ? '<div style="margin-bottom:8px;"><lib-message type="warning">cwebp niet gevonden &mdash; conversie gebruikt GD (kleuren kunnen afwijken door ontbrekende ICC-profielondersteuning). Installeer cwebp voor nauwkeurige kleuren: ' + (platformInfo.isWindows ? 'download <code>libwebp</code> van <a href="https://developers.google.com/speed/webp/docs/precompiled" target="_blank">Google WebP</a> en plaats <code>cwebp.exe</code> in de PHP-map' : '<code>sudo apt install webp</code>') + '</lib-message></div>' : '');
+                    (!gd.exifSupport ? '<div class="webp-waarschuwing"><lib-message type="warning">EXIF extensie niet geladen &mdash; JPEG ori&euml;ntatie wordt niet gecorrigeerd bij conversie. Activeer in ' + platformInfo.iniInstruction + ': verwijder de <code>;</code> voor <code>extension=exif</code> (moet na <code>mbstring</code> staan) en herstart ' + platformInfo.restartLabel + ': ' + platformInfo.restartCmd + '</lib-message></div>' : '') +
+                    (!gd.cwebpAvailable ? '<div class="webp-waarschuwing"><lib-message type="warning">cwebp niet gevonden &mdash; conversie gebruikt GD (kleuren kunnen afwijken door ontbrekende ICC-profielondersteuning). Installeer cwebp voor nauwkeurige kleuren: ' + (platformInfo.isWindows ? 'download <code>libwebp</code> van <a href="https://developers.google.com/speed/webp/docs/precompiled" target="_blank">Google WebP</a> en plaats <code>cwebp.exe</code> in de PHP-map' : '<code>sudo apt install webp</code>') + '</lib-message></div>' : '');
 
                 // Show detailed diagnostics when WebP is not supported
                 if (!data.webpSupported && gd) {
-                    statusHtml += '<div style="background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 4px; padding: 16px; margin-bottom: 12px;">';
-                    statusHtml += '<span class="cma-tool__strong" style="color: var(--color-danger, #c00);">WebP is niet beschikbaar</span>';
-                    statusHtml += '<table style="margin-top: 8px; font-size: 0.9em;">';
-                    statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">PHP versie:</td><td><span class="cma-tool__strong">' + (gd.phpVersion || '?') + '</span></td></tr>';
-                    statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">PHP SAPI:</td><td><span class="cma-tool__strong">' + (gd.phpSapi || '?') + '</span></td></tr>';
-                    statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">OS:</td><td><span class="cma-tool__strong">' + (gd.os || '?') + '</span></td></tr>';
-                    statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">GD extensie geladen:</td><td><span class="cma-tool__strong" style="color:' + (gd.gdLoaded ? 'green' : 'red') + ';">' + (gd.gdLoaded ? 'Ja' : 'Nee') + '</span></td></tr>';
+                    statusHtml += '<div class="webp-diagnose">';
+                    statusHtml += '<span class="cma-tool__strong webp-rood">WebP is niet beschikbaar</span>';
+                    statusHtml += '<table>';
+                    statusHtml += '<tr><td class="webp-diagnose__sleutel">PHP versie:</td><td><span class="cma-tool__strong">' + (gd.phpVersion || '?') + '</span></td></tr>';
+                    statusHtml += '<tr><td class="webp-diagnose__sleutel">PHP SAPI:</td><td><span class="cma-tool__strong">' + (gd.phpSapi || '?') + '</span></td></tr>';
+                    statusHtml += '<tr><td class="webp-diagnose__sleutel">OS:</td><td><span class="cma-tool__strong">' + (gd.os || '?') + '</span></td></tr>';
+                    statusHtml += '<tr><td class="webp-diagnose__sleutel">GD extensie geladen:</td><td><span class="cma-tool__strong ' + (gd.gdLoaded ? 'webp-ja' : 'webp-nee') + '">' + (gd.gdLoaded ? 'Ja' : 'Nee') + '</span></td></tr>';
                     if (gd.gdLoaded) {
-                        statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">GD versie:</td><td><span class="cma-tool__strong">' + (gd.gdVersion || '?') + '</span></td></tr>';
-                        statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">JPEG:</td><td>' + (gd.jpegSupport ? '<span style="color:green;">Ja</span>' : '<span style="color:red;">Nee</span>') + '</td></tr>';
-                        statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">PNG:</td><td>' + (gd.pngSupport ? '<span style="color:green;">Ja</span>' : '<span style="color:red;">Nee</span>') + '</td></tr>';
-                        statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">WebP:</td><td>' + (gd.webpSupport ? '<span style="color:green;">Ja</span>' : '<span style="color:red;">Nee</span>') + '</td></tr>';
+                        statusHtml += '<tr><td class="webp-diagnose__sleutel">GD versie:</td><td><span class="cma-tool__strong">' + (gd.gdVersion || '?') + '</span></td></tr>';
+                        statusHtml += '<tr><td class="webp-diagnose__sleutel">JPEG:</td><td>' + (gd.jpegSupport ? '<span class="webp-ja">Ja</span>' : '<span class="webp-nee">Nee</span>') + '</td></tr>';
+                        statusHtml += '<tr><td class="webp-diagnose__sleutel">PNG:</td><td>' + (gd.pngSupport ? '<span class="webp-ja">Ja</span>' : '<span class="webp-nee">Nee</span>') + '</td></tr>';
+                        statusHtml += '<tr><td class="webp-diagnose__sleutel">WebP:</td><td>' + (gd.webpSupport ? '<span class="webp-ja">Ja</span>' : '<span class="webp-nee">Nee</span>') + '</td></tr>';
                     }
                     if (gd.iniPath) {
-                        statusHtml += '<tr><td style="padding: 2px 12px 2px 0;">php.ini:</td><td><code style="font-size: 0.85em;">' + gd.iniPath + '</code></td></tr>';
+                        statusHtml += '<tr><td class="webp-diagnose__sleutel">php.ini:</td><td><code>' + gd.iniPath + '</code></td></tr>';
                     }
                     statusHtml += '</table>';
 
                     // Show fix instructions based on diagnosis
-                    statusHtml += '<div style="margin-top: 12px; padding: 10px; background: var(--bg-body); border-radius: 4px;">';
+                    statusHtml += '<div class="webp-oplossing">';
                     statusHtml += '<span class="cma-tool__strong">Oplossing:</span><br>';
                     if (!gd.gdLoaded) {
-                        statusHtml += '<ol style="margin: 6px 0 0 20px; padding: 0;">';
+                        statusHtml += '<ol class="webp-stappen">';
                         if (platformInfo.isWindows) {
                             statusHtml += '<li>Open ' + platformInfo.iniInstruction + '</li>';
                             statusHtml += '<li>Zoek de regel <code>;extension=gd</code></li>';
@@ -753,7 +752,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                         statusHtml += '<li>Herstart ' + platformInfo.restartLabel + ': ' + platformInfo.restartCmd + '</li>';
                         statusHtml += '</ol>';
                     } else if (!gd.webpSupport) {
-                        statusHtml += '<ol style="margin: 6px 0 0 20px; padding: 0;">';
+                        statusHtml += '<ol class="webp-stappen">';
                         if (platformInfo.isWindows) {
                             statusHtml += '<li>PHP ' + (gd.phpVersion || '') + ' op Windows heeft WebP ingebouwd in de GD extensie</li>';
                             statusHtml += '<li>Controleer of <code>libwebp.dll</code> aanwezig is in de PHP directory</li>';
@@ -774,7 +773,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                 showStatus(statusHtml);
 
                 if (data.total > 0 && data.webpSupported) {
-                    document.getElementById('action-buttons').style.display = 'flex';
+                    document.getElementById('action-buttons').hidden = false;
                 }
 
                 renderTable(data.files);
@@ -791,14 +790,11 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
         var fileName = fileData.relativePath || fileData.name;
         var fullVariant = null;
 
-        var isDark = document.documentElement.classList.contains('dark-mode');
-        var originalBg = isDark ? '#2a2a2a' : 'rgb(220,218,218)';
-
         // Original tab
         tabs.push('Origineel (' + fileData.ext.toUpperCase() + ')');
         panels.push(
-            '<div style="text-align:center;padding:16px;height:100%;display:flex;align-items:center;justify-content:center;background:' + originalBg + ';">' +
-            '<img src="' + fileData.url + '" alt="Origineel" style="max-width:95%;max-height:95%;object-fit:contain;">' +
+            '<div class="webp-voorbeeld__paneel webp-voorbeeld__origineel">' +
+            '<img src="' + fileData.url + '" alt="Origineel">' +
             '</div>'
         );
 
@@ -811,8 +807,8 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                 tabLabel += ' (' + formatSize(v.size) + ')';
                 tabs.push(tabLabel);
                 panels.push(
-                    '<div style="text-align:center;padding:16px;height:100%;display:flex;align-items:center;justify-content:center;">' +
-                    '<img src="' + v.url + '" alt="' + tabLabel + '" style="max-width:95%;max-height:95%;object-fit:contain;">' +
+                    '<div class="webp-voorbeeld__paneel">' +
+                    '<img src="' + v.url + '" alt="' + tabLabel + '">' +
                     '</div>'
                 );
             }
@@ -822,25 +818,25 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
         var compareId = 'img-compare-' + Date.now();
         if (fullVariant) {
             tabs.push('Vergelijk');
-            var bgCss = 'background-image:url(' + fullVariant.url + ');background-size:contain;background-position:center;background-repeat:no-repeat;background-origin:content-box;padding:2.5%;box-sizing:border-box;';
-            var fgCss = 'background-image:url(' + fileData.url + ');background-size:contain;background-position:center;background-repeat:no-repeat;background-origin:content-box;padding:2.5%;box-sizing:border-box;';
+            // Alleen de afbeelding zelf staat op het element (pas in de browser bekend); clip-path en left
+            // van de schuif verandert initCompareSplitter() tijdens het slepen.
             panels.push(
-                '<div id="' + compareId + '" style="position:relative;height:100%;overflow:hidden;cursor:col-resize;user-select:none;">' +
+                '<div id="' + compareId + '" class="webp-voorbeeld__vergelijk">' +
                     // WebP (background, full container, visible on the right)
-                    '<div class="compare-bg" style="position:absolute;top:0;left:0;width:100%;height:100%;' + bgCss + '"></div>' +
+                    '<div class="compare-bg" style="background-image:url(' + fullVariant.url + ')"></div>' +
                     // Original (foreground, clipped from right, visible on the left)
-                    '<div class="compare-fg" style="position:absolute;top:0;left:0;width:100%;height:100%;background-color:' + originalBg + ';clip-path:inset(0 50% 0 0);' + fgCss + '"></div>' +
+                    '<div class="compare-fg webp-voorbeeld__origineel" style="background-image:url(' + fileData.url + ')"></div>' +
                     // Splitter line
-                    '<div class="compare-splitter" style="position:absolute;top:0;left:50%;width:3px;height:100%;background:white;box-shadow:0 0 4px rgba(0,0,0,0.5);z-index:2;transform:translateX(-50%);">' +
-                        '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:32px;height:32px;background:white;border-radius:50%;box-shadow:0 0 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;">' +
-                            '<span style="font-size:var(--font-size-3xl);color:#666;margin-top:-3px;">&#8596;</span>' +
+                    '<div class="compare-splitter">' +
+                        '<div class="compare-splitter__greep">' +
+                            '<span>&#8596;</span>' +
                         '</div>' +
                     '</div>' +
                     // Labels
-                    '<div style="position:absolute;top:12px;left:12px;background:rgba(0,0,0,0.6);color:white;padding:4px 10px;border-radius:4px;font-size:0.8em;z-index:3;">' +
+                    '<div class="webp-voorbeeld__label webp-voorbeeld__label--links">' +
                         'Origineel (' + fileData.ext.toUpperCase() + ') &mdash; ' + formatSize(fileData.size) +
                     '</div>' +
-                    '<div style="position:absolute;top:12px;right:12px;background:rgba(0,0,0,0.6);color:white;padding:4px 10px;border-radius:4px;font-size:0.8em;z-index:3;">' +
+                    '<div class="webp-voorbeeld__label webp-voorbeeld__label--rechts">' +
                         'WebP &mdash; ' + formatSize(fullVariant.size) +
                     '</div>' +
                 '</div>'
@@ -848,19 +844,18 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
         }
 
         // Build HTML with cma-tabs and fixed footer
-        var footerHeight = '36px';
-        var html = '<div style="position:relative;height:100%;overflow:hidden;">';
-        html += '<cma-tabs tabs=\'' + JSON.stringify(tabs) + '\' selected="0" style="height:calc(100% - ' + footerHeight + ');">';
+        var html = '<div class="webp-voorbeeld">';
+        html += '<cma-tabs tabs=\'' + JSON.stringify(tabs) + '\' selected="0">';
         for (var p = 0; p < panels.length; p++) {
-            html += '<div slot="tab-' + p + '" style="height:100%;overflow:auto;">' + panels[p] + '</div>';
+            html += '<div slot="tab-' + p + '">' + panels[p] + '</div>';
         }
         html += '</cma-tabs>';
-        html += '<div style="position:absolute;bottom:0;left:0;right:0;height:' + footerHeight + ';padding:8px 16px;background:var(--tab-bar-bg,#dee1e6);border-top:1px solid var(--border-color,#ddd);font-size:0.85em;color:var(--text-muted,#666);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;box-sizing:border-box;">';
+        html += '<div class="webp-voorbeeld__voet">';
         var dims = (fileData.width && fileData.height) ? fileData.width + ' &times; ' + fileData.height : '';
         var webpLarger = fileData.webpSize && fileData.webpSize > fileData.size;
         html += '<span>' + fileName + (dims ? ' &mdash; ' + dims : '') + ' &mdash; ' + formatSize(fileData.size) + '</span>';
-        html += '<span style="width:200px;">' + renderWebpGauge(fileData.size, fileData.webpSize, 200) + '</span>';
-        html += '<span style="text-align:right;">' + (fileData.webpSize ? 'WebP: ' + formatSize(fileData.webpSize) + (webpLarger ? ' <span style="color:var(--color-danger,#c00);">&#9888; origineel kleiner</span>' : '') : '') + '</span>';
+        html += '<span class="webp-voorbeeld__meter">' + renderWebpGauge(fileData.size, fileData.webpSize, 200) + '</span>';
+        html += '<span class="webp-voorbeeld__webp">' + (fileData.webpSize ? 'WebP: ' + formatSize(fileData.webpSize) + (webpLarger ? ' <span class="webp-voorbeeld__groter">&#9888; origineel kleiner</span>' : '') : '') + '</span>';
         html += '</div>';
         html += '</div>';
 
@@ -955,18 +950,18 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
 
     function renderVariantCell(f, rowIndex, width, isFull) {
         var v = findVariant(f, width, isFull);
-        if (!v) return '<span style="color:var(--text-muted);">-</span>';
+        if (!v) return '<span class="webp-gedempt">-</span>';
         var isLarger = v.size > f.size;
         var pct = f.size > 0 ? Math.round(v.size / f.size * 100) : 0;
-        var html = '<div class="variant-thumb" data-row="' + rowIndex + '" style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:calc(0.85em - 3px);">';
-        html += '<img src="' + v.url + '" alt="" style="max-height:24px;max-width:40px;object-fit:contain;border-radius:2px;border:1px solid var(--border-color);">';
+        var html = '<div class="variant-thumb" data-row="' + rowIndex + '">';
+        html += '<img src="' + v.url + '" alt="">';
         // WebP smaller than original (pct < 100): show just the bar, percentage
         // on hover. WebP larger (pct > 100, bad): show the percentage outright.
         html += '<lib-gauge value="' + v.size + '" max="' + f.size + '" format="size" min-width="70"' +
                 (isLarger ? '' : ' show-pct="false"') +
                 ' title="' + pct + '% van origineel"></lib-gauge>';
         if (isLarger) {
-            html += '<span title="WebP is groter dan origineel" style="color:var(--color-danger,#c00);">&#9888; ' + pct + '%</span>';
+            html += '<span title="WebP is groter dan origineel" class="webp-rood">&#9888; ' + pct + '%</span>';
         }
         html += '</div>';
         return html;
@@ -988,7 +983,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
 
         // Show spinner in first variant cell
         var variantCells = row.querySelectorAll('.cell-variant');
-        variantCells.forEach(function(c) { c.innerHTML = '<span style="color: var(--text-muted);">...</span>'; });
+        variantCells.forEach(function(c) { c.innerHTML = '<span class="webp-gedempt">...</span>'; });
 
         var url = 'tools_webp_convert.php?action=convertOne' +
             '&directory=' + encodeURIComponent(dir) +
@@ -1000,7 +995,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
             .then(readJson)
             .then(function(data) {
                 if (!data.success) {
-                    variantCells.forEach(function(c) { c.innerHTML = '<span style="color:red;" title="' + (data.error || '') + '">Fout</span>'; });
+                    variantCells.forEach(function(c) { c.innerHTML = '<span class="webp-nee" title="' + (data.error || '') + '">Fout</span>'; });
                     return;
                 }
 
@@ -1020,7 +1015,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                 attachThumbHandlers(row);
             })
             .catch(function(err) {
-                variantCells.forEach(function(c) { c.innerHTML = '<span style="color:red;" title="' + err.message + '">Fout</span>'; });
+                variantCells.forEach(function(c) { c.innerHTML = '<span class="webp-nee" title="' + err.message + '">Fout</span>'; });
             });
     }
 
@@ -1066,29 +1061,29 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
             return;
         }
 
-        var html = '<table class="table" style="width: 100%; border-collapse: collapse;">';
+        var html = '<table class="table webp-bestanden">';
         html += '<thead><tr>';
-        html += '<th style="text-align: left; padding: 8px; border-bottom: 2px solid var(--border-color);">Bestand</th>';
-        html += '<th style="text-align: right; padding: 8px; border-bottom: 2px solid var(--border-color);">Afmetingen</th>';
-        html += '<th style="text-align: right; padding: 8px; border-bottom: 2px solid var(--border-color);">Origineel</th>';
-        html += '<th style="text-align: left; padding: 8px; border-bottom: 2px solid var(--border-color);">WebP volledig</th>';
+        html += '<th>Bestand</th>';
+        html += '<th class="webp-rechts">Afmetingen</th>';
+        html += '<th class="webp-rechts">Origineel</th>';
+        html += '<th>WebP volledig</th>';
         for (var si = 0; si < VARIANT_SIZES.length; si++) {
-            html += '<th style="text-align: left; padding: 8px; border-bottom: 2px solid var(--border-color);">Responsive ' + VARIANT_SIZES[si] + '</th>';
+            html += '<th>Responsive ' + VARIANT_SIZES[si] + '</th>';
         }
-        html += '<th style="text-align: center; padding: 8px; border-bottom: 2px solid var(--border-color); width: 40px;"></th>';
+        html += '<th class="webp-actie"></th>';
         html += '</tr></thead><tbody>';
 
         for (var i = 0; i < files.length; i++) {
             var f = files[i];
             var dims = (f.width && f.height) ? f.width + ' &times; ' + f.height : '-';
 
-            html += '<tr data-row="' + i + '" style="border-bottom: 1px solid var(--border-color);">';
-            html += '<td style="padding: 6px 8px;"><a href="#" class="file-preview" data-row="' + i + '" style="color: var(--color-primary, #4a90d9); text-decoration: none;">' + (f.relativePath || f.name) + '</a></td>';
-            html += '<td style="padding: 6px 8px; text-align: right;">' + dims + '</td>';
-            html += '<td style="padding: 6px 8px; text-align: right;">' + formatSize(f.size) + '</td>';
-            html += '<td class="cell-variant" style="padding: 6px 8px;">' + renderVariantCell(f, i, 0, true) + '</td>';
+            html += '<tr data-row="' + i + '">';
+            html += '<td><a href="#" class="file-preview" data-row="' + i + '">' + (f.relativePath || f.name) + '</a></td>';
+            html += '<td class="webp-rechts">' + dims + '</td>';
+            html += '<td class="webp-rechts">' + formatSize(f.size) + '</td>';
+            html += '<td class="cell-variant">' + renderVariantCell(f, i, 0, true) + '</td>';
             for (var si = 0; si < VARIANT_SIZES.length; si++) {
-                html += '<td class="cell-variant" style="padding: 6px 8px;">' + renderVariantCell(f, i, VARIANT_SIZES[si], false) + '</td>';
+                html += '<td class="cell-variant">' + renderVariantCell(f, i, VARIANT_SIZES[si], false) + '</td>';
             }
             html += '<td class="cell-action"><button class="btn btn-convert-one" data-row="' + i + '" title="Converteer"><span class="lnr lnr-sync"></span></button></td>';
             html += '</tr>';
@@ -1105,9 +1100,9 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
                 totalOriginal += filesWithWebp[s].size;
                 totalWebp += filesWithWebp[s].webpSize;
             }
-            html += '<div style="display:flex;align-items:center;gap:16px;margin-top:12px;padding:10px 16px;background:var(--bg-surface,#f5f5f5);border:1px solid var(--border-color,#ddd);border-radius:4px;font-size:0.9em;">';
+            html += '<div class="webp-totaal">';
             html += '<span><span class="cma-tool__strong">' + filesWithWebp.length + '</span> bestanden met varianten</span>';
-            html += '<span style="color:var(--text-muted,#888);">&mdash;</span>';
+            html += '<span class="webp-gedempt">&mdash;</span>';
             html += '<span>Totaal: ' + formatSize(totalOriginal) + ' &rarr; ' + formatSize(totalWebp) + '</span>';
             html += '<lib-gauge value="' + totalWebp + '" max="' + totalOriginal + '" format="size" label="Gemiddeld" min-width="180"></lib-gauge>';
             html += '</div>';
@@ -1139,7 +1134,7 @@ const srcset = [<?= implode(', ', ResponsiveImage::sizes()) ?>]
         btnConvert.disabled = true;
 
         var progressDiv = document.getElementById('progress');
-        progressDiv.style.display = 'block';
+        progressDiv.hidden = false;
         var progressBar = document.getElementById('progress-bar');
         var progressText = document.getElementById('progress-text');
         progressBar.style.width = '0%';

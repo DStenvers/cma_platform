@@ -1041,20 +1041,20 @@ echo '<div id="c" class="tools">';
 
 // ==================== RESULT FIRST ====================
 if ($anyFailed) {
-    echo '<lib-message type="warning" style="margin-bottom:15px;">Sommige caches konden niet worden geleegd</lib-message>';
+    echo '<lib-message class="cache-melding" type="warning">Sommige caches konden niet worden geleegd</lib-message>';
 } elseif ($anyWarn) {
-    echo '<lib-message type="warning" style="margin-bottom:15px;">Caches geleegd, maar ' . htmlspecialchars(implode(', ', $warnCaches)) . ' kon niet in dit proces worden gewist — er is een app-pool recycle gestart die niet vanaf hier te verifiëren is. Herlaad deze pagina en controleer of "Gecachte scripts" onder OPcache daalt.</lib-message>';
+    echo '<lib-message class="cache-melding" type="warning">Caches geleegd, maar ' . htmlspecialchars(implode(', ', $warnCaches)) . ' kon niet in dit proces worden gewist — er is een app-pool recycle gestart die niet vanaf hier te verifiëren is. Herlaad deze pagina en controleer of "Gecachte scripts" onder OPcache daalt.</lib-message>';
 } else {
-    echo '<lib-message type="success" style="margin-bottom:15px;">Alle beschikbare caches zijn geleegd</lib-message>';
+    echo '<lib-message class="cache-melding" type="success">Alle beschikbare caches zijn geleegd</lib-message>';
 }
 
 // OPcache warning - critical for performance
 if (!$caches['OPcache']['available']) {
-    echo '<lib-message type="warning" style="margin-bottom:15px;" closable="false">';
+    echo '<lib-message class="cache-melding" type="warning" closable="false">';
     echo '<span class="cma-tool__strong">OPcache is niet geïnstalleerd of uitgeschakeld!</span> Dit heeft een grote impact op performance.<br><br>';
     echo 'PHP scripts worden bij elk request opnieuw gecompileerd. Dit kan pagina\'s 5-10x trager maken.<br><br>';
     echo '<span class="cma-tool__strong">Oplossing:</span> Voeg toe aan php.ini:<br>';
-    echo '<code style="display:block;margin:10px 0;padding:10px;background:var(--bg-surface);border-radius:4px;">';
+    echo '<code class="cache-opdracht">';
     echo 'zend_extension=opcache<br>';
     echo 'opcache.enable=1<br>';
     echo 'opcache.enable_cli=1<br>';
@@ -1070,11 +1070,11 @@ if (!$caches['OPcache']['available']) {
 
 // APCu warning - critical for performance
 if (!$caches['APCu']['available']) {
-    echo '<lib-message type="warning" style="margin-bottom:15px;" closable="false">';
+    echo '<lib-message class="cache-melding" type="warning" closable="false">';
     echo '<span class="cma-tool__strong">APCu is niet geïnstalleerd!</span> Dit heeft een grote impact op performance.<br><br>';
     echo 'De cache valt nu terug op trage file-based caching. Formulieren laden langzamer en API calls duren langer.<br><br>';
     echo '<span class="cma-tool__strong">Oplossing:</span> Voeg toe aan php.ini:<br>';
-    echo '<code style="display:block;margin:10px 0;padding:10px;background:var(--bg-surface);border-radius:4px;">';
+    echo '<code class="cache-opdracht">';
     echo 'extension=apcu<br>';
     echo 'apc.enabled=1<br>';
     echo 'apc.shm_size=128M';
@@ -1163,7 +1163,7 @@ if ($caches['OPcache']['available'] && function_exists('opcache_get_configuratio
 
     echo '<h3>OPcache configuratie</h3>';
     if ($caches['OPcache']['warn'] ?? false) {
-        echo '<lib-message type="warning" style="margin-bottom:10px;" closable="false">opcache_reset() gaf <span class="cma-tool__strong">false</span> terug. Onderstaande instellingen bepalen waarom; let vooral op restrict_api en file_cache.</lib-message>';
+        echo '<lib-message class="cache-melding-krap" type="warning" closable="false">opcache_reset() gaf <span class="cma-tool__strong">false</span> terug. Onderstaande instellingen bepalen waarom; let vooral op restrict_api en file_cache.</lib-message>';
     }
     echo '<table class="tools-table opcache-config">';
     echo '<tbody>';
@@ -1287,7 +1287,7 @@ echo '</tbody>';
 echo '</table>';
 
 // Explain why the memory-cache counts never read zero on a re-run.
-echo '<lib-message type="info" style="margin-top:12px;" closable="false">';
+echo '<lib-message class="cache-info" type="info" closable="false">';
 echo '<span class="cma-tool__strong">Waarom deze aantallen nooit 0 worden.</span> ';
 echo 'Het zijn standen vlak vóór het legen; het framework vult de caches bij elk request meteen weer (auto-prepend van <code>_bootstrap.php</code>). ';
 echo '<span class="cma-tool__strong">APCu</span> leegt direct (<span class="cma-tool__em">Direct na legen</span> = 0); <span class="cma-tool__strong">OPcache</span> flusht uitgesteld — pas bij het volgende request — dus de scripttelling blijft nu staan, óók bij een geslaagde reset (kijk naar <span class="cma-tool__em">Reset uitgevoerd = ja</span>). ';
@@ -1300,22 +1300,21 @@ echo '</lib-message>';
 if (!$_terserAvailable) {
     $nodeFound = !empty($_nodePath);
     $moduleFound = $_terserModuleExists;
-    echo '<lib-message type="warning" style="margin-top:15px;" closable="false">';
+    echo '<lib-message class="cache-boven" type="warning" closable="false">';
     echo '<span class="cma-tool__strong">JS Minificatie niet beschikbaar</span><br><br>';
     echo 'Terser comprimeert JavaScript bestanden voor sneller laden. ';
     echo 'De volgende vereisten worden gecontroleerd:<br><br>';
 
     // Step-by-step checklist
-    echo '<table style="font-size:var(--font-size-sm);border-collapse:collapse;width:100%">';
+    echo '<table class="cache-stappen">';
 
     // Step 1: Node.js
     $nodeIcon = $nodeFound ? '✓' : '✗';
-    $nodeColor = $nodeFound ? 'green' : 'red';
-    echo '<tr><td style="padding:4px 8px;font-size:var(--font-size-lg);color:' . $nodeColor . ';width:24px">' . $nodeIcon . '</td>';
-    echo '<td style="padding:4px 8px"><span class="cma-tool__strong">Stap 1:</span> Node.js geïnstalleerd</td>';
-    echo '<td style="padding:4px 8px;color:var(--text-secondary)">';
+    echo '<tr><td class="cache-stapicoon cache-stapicoon--eerste ' . ($nodeFound ? 'cache-ok' : 'cache-mis') . '">' . $nodeIcon . '</td>';
+    echo '<td class="cache-stap"><span class="cma-tool__strong">Stap 1:</span> Node.js geïnstalleerd</td>';
+    echo '<td class="cache-stap-uitleg">';
     if ($nodeFound) {
-        echo '<code style="background:var(--bg-code,#f0f0f0);padding:1px 4px;border-radius:3px">' . htmlspecialchars($_nodePath) . '</code>';
+        echo '<code class="cache-pad">' . htmlspecialchars($_nodePath) . '</code>';
     } else {
         echo 'Installeer Node.js van <a href="https://nodejs.org" target="_blank">nodejs.org</a> naar <code>C:\\Program Files\\nodejs\\</code>';
     }
@@ -1323,31 +1322,30 @@ if (!$_terserAvailable) {
 
     // Step 2: terser module
     $modIcon = $moduleFound ? '✓' : '✗';
-    $modColor = $moduleFound ? 'green' : 'red';
-    echo '<tr><td style="padding:4px 8px;font-size:var(--font-size-lg);color:' . $modColor . '">' . $modIcon . '</td>';
-    echo '<td style="padding:4px 8px"><span class="cma-tool__strong">Stap 2:</span> terser geïnstalleerd</td>';
-    echo '<td style="padding:4px 8px;color:var(--text-secondary)">';
+    echo '<tr><td class="cache-stapicoon ' . ($moduleFound ? 'cache-ok' : 'cache-mis') . '">' . $modIcon . '</td>';
+    echo '<td class="cache-stap"><span class="cma-tool__strong">Stap 2:</span> terser geïnstalleerd</td>';
+    echo '<td class="cache-stap-uitleg">';
     if ($moduleFound) {
         echo 'Module gevonden';
     } else {
         $installCmd = 'cd /d ' . $_cmaRoot . ' && npm install terser --save-dev';
         echo 'Voer uit in een terminal:<br>';
-        echo '<code id="terserInstallCmd" style="display:inline-block;margin:4px 0;padding:4px 8px;background:var(--bg-code,#f0f0f0);border-radius:3px;user-select:all;word-break:break-all">'
+        echo '<code class="cache-cmd cache-cmd-breek" id="terserInstallCmd">'
             . htmlspecialchars($installCmd) . '</code> ';
         echo '<button onclick="cmaCopyToClipboard(document.getElementById(\'terserInstallCmd\').textContent).then(function(){var b=document.getElementById(\'terserCopyBtn\');b.textContent=\'Gekopieerd!\';setTimeout(function(){b.textContent=\'Kopieer\'},1500)})" '
-            . 'id="terserCopyBtn" class="btn" style="font-size:var(--font-size-xs);padding:2px 8px;vertical-align:middle">Kopieer</button>';
+            . 'id="terserCopyBtn" class="btn cache-kopieer">Kopieer</button>';
     }
     echo '</td></tr>';
 
     // Step 3: IIS restart
-    echo '<tr><td style="padding:4px 8px;font-size:var(--font-size-lg);color:var(--text-secondary)">3</td>';
-    echo '<td style="padding:4px 8px"><span class="cma-tool__strong">Stap 3:</span> IIS herstarten</td>';
-    echo '<td style="padding:4px 8px;color:var(--text-secondary)">';
+    echo '<tr><td class="cache-stapnr">3</td>';
+    echo '<td class="cache-stap"><span class="cma-tool__strong">Stap 3:</span> IIS herstarten</td>';
+    echo '<td class="cache-stap-uitleg">';
     $iisCmd = 'iisreset';
-    echo '<code id="iisResetCmd" style="display:inline-block;padding:4px 8px;background:var(--bg-code,#f0f0f0);border-radius:3px;user-select:all">'
+    echo '<code class="cache-cmd" id="iisResetCmd">'
         . htmlspecialchars($iisCmd) . '</code> ';
     echo '<button onclick="cmaCopyToClipboard(document.getElementById(\'iisResetCmd\').textContent).then(function(){var b=document.getElementById(\'iisCopyBtn\');b.textContent=\'Gekopieerd!\';setTimeout(function(){b.textContent=\'Kopieer\'},1500)})" '
-        . 'id="iisCopyBtn" class="btn" style="font-size:var(--font-size-xs);padding:2px 8px;vertical-align:middle">Kopieer</button>';
+        . 'id="iisCopyBtn" class="btn cache-kopieer">Kopieer</button>';
     echo '</td></tr>';
 
     echo '</table>';
@@ -1357,23 +1355,23 @@ if (!$_terserAvailable) {
 // ==================== SHOW DETAILS LINK ====================
 $hasDetails = count($allClearedFiles) > 0 || array_filter($caches, fn($c) => !empty($c['extra']));
 if ($hasDetails) {
-    echo '<p style="margin-top:15px;">';
-    echo '<a href="#" id="toggleDetails" onclick="toggleDetails(); return false;" style="color:var(--link-color,#077ab2);text-decoration:underline;">';
-    echo '<span class="lnr lnr-list" style="margin-right:5px;"></span>Toon details</a>';
+    echo '<p class="cache-boven">';
+    echo '<a class="cache-toggle" href="#" id="toggleDetails" onclick="toggleDetails(); return false;">';
+    echo '<span class="lnr lnr-list cache-icoon"></span>Toon details</a>';
     if (count($allClearedFiles) > 0) {
-        echo ' <span style="color:var(--text-muted,#888);">(' . cache_aantal(count($allClearedFiles), 'bestand', 'bestanden') . ', ' . formatSize($totalSize) . ' totaal)</span>';
+        echo ' <span class="cache-gedempt">(' . cache_aantal(count($allClearedFiles), 'bestand', 'bestanden') . ', ' . formatSize($totalSize) . ' totaal)</span>';
     }
     echo '</p>';
 
-    echo '<div id="detailsPanel" style="display:none; margin-top:15px;">';
+    echo '<div id="detailsPanel" class="cache-details" hidden>';
 
     // Browser cache note
-    echo '<lib-message type="info" id="browser-cache-note" style="margin-bottom:15px;"><span class="cma-tool__strong">Browser cache:</span> Ververs handmatig met <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></lib-message>';
+    echo '<lib-message class="cache-melding" type="info" id="browser-cache-note"><span class="cma-tool__strong">Browser cache:</span> Ververs handmatig met <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd></lib-message>';
 
     // Memory/Runtime cache details
     $hasExtraInfo = array_filter($caches, fn($c) => !empty($c['extra']));
     if ($hasExtraInfo) {
-        echo '<h4 style="margin:20px 0 10px 0; color:var(--text-color);">Cache statistieken</h4>';
+        echo '<h4 class="cache-kop">Cache statistieken</h4>';
         echo '<table class="details-table">';
         echo '<thead><tr><th>Cache</th><th>Eigenschap</th><th>Waarde</th></tr></thead>';
         echo '<tbody>';
@@ -1384,7 +1382,7 @@ if ($hasDetails) {
                     echo '<tr>';
                     if ($first) {
                         $rowspan = count($info['extra']);
-                        echo '<td rowspan="' . $rowspan . '" style="font-weight:bold;vertical-align:top;">' . htmlspecialchars($name) . '</td>';
+                        echo '<td class="cache-groep" rowspan="' . $rowspan . '">' . htmlspecialchars($name) . '</td>';
                         $first = false;
                     }
                     echo '<td>' . htmlspecialchars($key) . '</td>';
@@ -1399,9 +1397,9 @@ if ($hasDetails) {
 
     // File details
     if (count($allClearedFiles) > 0) {
-        echo '<h4 style="margin:20px 0 10px 0; color:var(--text-color);">Verwijderde bestanden</h4>';
+        echo '<h4 class="cache-kop">Verwijderde bestanden</h4>';
         echo '<table class="details-table">';
-        echo '<thead><tr><th>Categorie</th><th>Bestand</th><th>Type</th><th style="text-align:right;">Grootte</th></tr></thead>';
+        echo '<thead><tr><th>Categorie</th><th>Bestand</th><th>Type</th><th class="cache-rechts">Grootte</th></tr></thead>';
         echo '<tbody>';
 
         // Group by category
@@ -1433,19 +1431,19 @@ if ($hasDetails) {
                 echo '<tr>';
                 if ($first) {
                     $rowspan = count($files);
-                    echo '<td rowspan="' . $rowspan . '" style="font-weight:bold;vertical-align:top;">' . htmlspecialchars($catName) . '</td>';
+                    echo '<td class="cache-groep" rowspan="' . $rowspan . '">' . htmlspecialchars($catName) . '</td>';
                     $first = false;
                 }
-                echo '<td><code style="font-size:var(--font-size-xs);">' . htmlspecialchars($file['path']) . '</code></td>';
+                echo '<td><code class="cache-bestand">' . htmlspecialchars($file['path']) . '</code></td>';
                 echo '<td>' . htmlspecialchars($file['type']) . '</td>';
-                echo '<td style="text-align:right;white-space:nowrap;">' . formatSize($file['size'] ?? 0) . '</td>';
+                echo '<td class="cache-grootte">' . formatSize($file['size'] ?? 0) . '</td>';
                 echo '</tr>';
             }
         }
         echo '</tbody>';
         echo '</table>';
     } else {
-        echo '<p style="color:var(--text-muted,#888);font-style:italic;">Geen bestanden verwijderd.</p>';
+        echo '<p class="cache-leeg">Geen bestanden verwijderd.</p>';
     }
 
     echo '</div>';
@@ -1455,13 +1453,8 @@ if ($hasDetails) {
 function toggleDetails() {
     var panel = document.getElementById("detailsPanel");
     var link = document.getElementById("toggleDetails");
-    if (panel.style.display === "none") {
-        panel.style.display = "block";
-        link.innerHTML = \'<span class="lnr lnr-list" style="margin-right:5px;"></span>Verberg details\';
-    } else {
-        panel.style.display = "none";
-        link.innerHTML = \'<span class="lnr lnr-list" style="margin-right:5px;"></span>Toon details\';
-    }
+    panel.hidden = !panel.hidden;
+    link.innerHTML = \'<span class="lnr lnr-list cache-icoon"></span>\' + (panel.hidden ? \'Toon details\' : \'Verberg details\');
 }
 </script>';
 }
@@ -1477,8 +1470,8 @@ if (!empty($_opcacheRecycleFallback)) {
 // ==================== FAILURE HINTS ====================
 if ($anyFailed) {
     echo '<lib-message type="warning" closable>';
-    echo '<p style="margin:0 0 10px 0;"><span class="cma-tool__strong">Handmatig legen:</span></p>';
-    echo '<ul style="margin:0;padding-left:20px;font-size:var(--font-size-sm);">';
+    echo '<p class="cache-handmatig-kop"><span class="cma-tool__strong">Handmatig legen:</span></p>';
+    echo '<ul class="cache-handmatig">';
 
     // Default hints per cache type (Dutch) - may contain safe HTML (links)
     $defaultHints = [
@@ -1513,37 +1506,6 @@ if ($anyFailed) {
     }
     echo '</ul></lib-message>';
 }
-
-// ==================== STYLES FOR DETAILS TABLE ====================
-echo '<style>
-.details-table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: var(--font-size-sm);
-    margin-bottom: 15px;
-}
-.details-table th {
-    background: var(--bg-header, #f5f5f5);
-    padding: 8px 10px;
-    text-align: left;
-    border-bottom: 2px solid var(--border-color, #ddd);
-    font-weight: 600;
-}
-.details-table td {
-    padding: 6px 10px;
-    border-bottom: 1px solid var(--border-color, #eee);
-    vertical-align: top;
-}
-.details-table tr:hover td {
-    background: var(--bg-hover);
-}
-.details-table code {
-    background: var(--bg-code, #f0f0f0);
-    padding: 2px 4px;
-    border-radius: 3px;
-    word-break: break-all;
-}
-</style>';
 
 // Auto-clear browser form cache on page load (Service Worker cache)
 echo '<script>

@@ -707,7 +707,7 @@ function llm_render_setup(array $engine, string $os, bool $iis): void
     }
     echo '</ol>';
     if ($iis) {
-        echo '<lib-message type="info" compact style="margin-top:10px">';
+        echo '<lib-message class="llm-ruimte" type="info" compact>';
         echo '<span class="cma-tool__strong">IIS-context:</span> de LLM-engine draait náást IIS als losse service op een lokale poort. ';
         echo 'Sta uitgaand HTTP-verkeer richting 127.0.0.1 toe (Windows Firewall blokkeert localhost normaliter niet). ';
         echo 'Open géén externe poort — de PHP-proxy in de app praat met de engine op localhost.';
@@ -905,10 +905,10 @@ if ($action === 'scan') {
         // which model the fallback would route to — same info the cook
         // gets at runtime if Ollama drops off.
         if (!empty($r['extras']['key_masked'])) {
-            echo '<div class="url" style="margin-top:2px">API-key: ' . htmlspecialchars((string)$r['extras']['key_masked']) . '</div>';
+            echo '<div class="url llm-ruimte-klein">API-key: ' . htmlspecialchars((string)$r['extras']['key_masked']) . '</div>';
         }
         if (!empty($r['extras']['fallback_model'])) {
-            echo '<div class="url" style="margin-top:2px">Terugvalmodel: <span class="cma-tool__strong">' . htmlspecialchars((string)$r['extras']['fallback_model']) . '</span></div>';
+            echo '<div class="url llm-ruimte-klein">Terugvalmodel: <span class="cma-tool__strong">' . htmlspecialchars((string)$r['extras']['fallback_model']) . '</span></div>';
         }
 
         // Ollama card: surface the curated model list inline so the cook
@@ -921,10 +921,10 @@ if ($action === 'scan') {
         if ($ok) {
             $models = $r['models'];
             if ($models === null) {
-                echo '<lib-message type="warning" compact style="margin-top:8px">Antwoord ontvangen, maar geen modellen-lijst herkend.</lib-message>';
+                echo '<lib-message class="llm-ruimte-krap" type="warning" compact>Antwoord ontvangen, maar geen modellen-lijst herkend.</lib-message>';
             } else {
                 if (count($models) === 0) {
-                    echo '<lib-message type="info" compact style="margin-top:8px">De server draait, maar er zijn nog geen modellen geladen.</lib-message>';
+                    echo '<lib-message class="llm-ruimte-krap" type="info" compact>De server draait, maar er zijn nog geen modellen geladen.</lib-message>';
                 } else {
                     // Hide Detail / Schijf columns when no row carries
                     // either value. llama.cpp's /v1/models endpoint
@@ -960,7 +960,7 @@ if ($action === 'scan') {
                         echo '</tr>';
                     }
                     echo '</tbody></table></div>';
-                    echo '<div style="margin-top:8px;font-size:12px;color:var(--text-muted,#6c757d)">' . count($models) . ' model' . (count($models) === 1 ? '' : 'len') . ' geladen</div>';
+                    echo '<div class="llm-aantal">' . count($models) . ' model' . (count($models) === 1 ? '' : 'len') . ' geladen</div>';
                 }
                 // De testchat: praat met precies deze engine (en het gekozen model), niet met de engine uit .env.
                 $modelIds = array_values(array_filter(array_map(static fn($m) => (string) $m['id'], $models), static fn($id) => $id !== ''));
@@ -970,8 +970,8 @@ if ($action === 'scan') {
                 }
                 // Even on success, keep install steps available — useful when
                 // operator wants to add a second model or rewrap as a service.
-                echo '<details class="setup-toggle" style="margin-top:10px">';
-                echo '<summary style="cursor:pointer;color:var(--text-muted,#6c757d);font-size:13px;">Toon installatie-stappen</summary>';
+                echo '<details class="setup-toggle llm-ruimte">';
+                echo '<summary class="llm-stappen-kop">Toon installatie-stappen</summary>';
                 llm_render_setup($eng, $os, $server['iis']);
                 echo '</details>';
             }
@@ -983,15 +983,15 @@ if ($action === 'scan') {
             // noise.
             if ($isInUse) {
                 $err = $r['probe']['error'] ?: 'geen verbinding';
-                echo '<div class="err" style="margin-top:8px">Controlefout: ' . htmlspecialchars($err) . '</div>';
+                echo '<div class="err llm-ruimte-krap">Controlefout: ' . htmlspecialchars($err) . '</div>';
             }
             // Installatie-tips altijd in een collapsible. Default
             // ingeklapt zodat de probe-status van de engine voorop
             // staat; de cook klapt 'm open wanneer hij echt aan de
             // installatie gaat. Zelfde patroon als de succes-tak een
             // paar regels hierboven.
-            echo '<details class="setup-toggle" style="margin-top:10px">';
-            echo '<summary style="cursor:pointer;color:var(--text-muted,#6c757d);font-size:13px;">Toon installatie-stappen</summary>';
+            echo '<details class="setup-toggle llm-ruimte">';
+            echo '<summary class="llm-stappen-kop">Toon installatie-stappen</summary>';
             llm_render_setup($eng, $os, $server['iis']);
             echo '</details>';
         }
@@ -1021,92 +1021,11 @@ if ($action === 'chat') {
 
 Response::noCache();
 cma_html_header('CMA - LLM management');
-echo '<body class="contentbody tools tool-llm" style="margin:0;">';
+echo '<body class="contentbody tools tool-llm">';
 $rescanBtn  = '<span class="tb-btn"><a href="javascript:void(0)" id="llm-rescan-btn" title="Opnieuw scannen"><span class="lnr lnr-sync"></span><span class="tb-btn-text">Opnieuw scannen</span></a></span>';
 ToolbarHelper::report('LLM management', false, false, false, false, 'Detecteer lokale LLM-engines en geïnstalleerde modellen', $rescanBtn);
 
-echo '<style>
-.tool-llm .llm-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(420px,1fr)); gap:16px; }
-.tool-llm .llm-card { border:1px solid var(--border-color,#dee2e6); border-radius:8px; padding:16px; background:var(--surface,#fff); }
-.tool-llm .llm-card h3 { margin:0 0 8px 0; display:flex; align-items:center; gap:8px; }
-.tool-llm .llm-card .url { font-family:Menlo,Consolas,monospace; font-size:12px; color:var(--text-muted,#6c757d); word-break:break-all; }
-.tool-llm .badge-ok { background:#1b8a3a; color:#fff; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
-.tool-llm .badge-down { background:#888; color:#fff; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
-.tool-llm .badge-absent { background:transparent; color:var(--text-muted,#6c757d); border:1px solid var(--border-color,#dee2e6); padding:2px 8px; border-radius:10px; font-size:11px; font-weight:500; }
-.tool-llm .badge-in-use { background:#1a5dbf; color:#fff; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
-.tool-llm .llm-card--in-use { box-shadow: 0 0 0 2px #1a5dbf; }
-.tool-llm .model-row--in-use td { background:rgba(26,93,191,0.08); font-weight:600; }
-.tool-llm .models { margin-top:10px; }
-.tool-llm .models table { width:100%; border-collapse:collapse; font-size:13px; }
-.tool-llm .models th, .tool-llm .models td { text-align:left; padding:4px 8px; border-bottom:1px solid var(--border-color,#eee); }
-.tool-llm .models th { font-weight:600; color:var(--text-muted,#6c757d); }
-.tool-llm .models .size { white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
-.tool-llm .install-tip { margin-top:10px; padding:12px 14px; background:var(--bg-surface-alt,#f6f8fa); border:1px solid var(--border-color,#dee2e6); border-radius:6px; font-size:13px; }
-.tool-llm .install-tip > strong:first-child { display:block; font-size:13px; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted,#6c757d); margin-bottom:8px; }
-.tool-llm .install-tip code { display:block; padding:6px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:4px; margin-top:6px; word-break:break-all; white-space:pre-wrap; font-family:Menlo,Consolas,monospace; font-size:12px; }
-.tool-llm .install-tip a { color:var(--color-info,#077ab2); }
-.tool-llm .setup-steps { margin:0; padding-left:1.4rem; counter-reset:setup-step; }
-.tool-llm .setup-steps > li { margin:0 0 12px; padding-left:4px; }
-.tool-llm .setup-steps > li:last-child { margin-bottom:0; }
-.tool-llm .setup-step__title { font-weight:600; margin-bottom:2px; color:var(--text-primary,#1a1a1a); }
-.tool-llm .setup-step__body { color:var(--text-muted,#5a5042); }
-.tool-llm .setup-step__body a { color:var(--color-info,#077ab2); }
-.tool-llm .setup-docs { margin-top:10px; }
-.tool-llm .setup-toggle > summary { padding:4px 0; color:var(--text-muted,#6c757d); font-size:13px; }
-.tool-llm .setup-toggle > summary:hover { color:var(--text-strong,#1a1a1a); }
-.tool-llm .summary .pill { display:inline-block; padding:3px 10px; border-radius:12px; background:var(--surface-alt,#f6f8fa); font-size:12px; margin-right:8px; }
-.tool-llm .summary .pill strong { font-weight:600; }
-.tool-llm .err { color:#c0392b; font-size:13px; }
-.tool-llm .scan-state { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:48px 16px; color:var(--text-muted,#6c757d); }
-.tool-llm .ollama-recommends { margin-top:10px; padding:12px 14px; background:var(--bg-surface-alt,#f6f8fa); border:1px solid var(--border-color,#dee2e6); border-radius:6px; font-size:13px; }
-.tool-llm .ollama-recommends > strong:first-child { display:block; font-size:13px; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted,#6c757d); margin-bottom:8px; }
-.tool-llm .ollama-recommends__list { list-style:none; margin:0; padding:0; }
-.tool-llm .ollama-recommends__item { margin:0 0 8px; padding:8px 10px; background:var(--bg-surface,#fff); border:1px solid var(--border-color,#dee2e6); border-radius:4px; }
-.tool-llm .ollama-recommends__item:last-child { margin-bottom:0; }
-.tool-llm .ollama-recommends__title { display:flex; align-items:center; gap:6px; color:var(--text-primary,#1a1a1a); }
-.tool-llm .ollama-recommends__note { color:var(--text-muted,#6c757d); font-size:12px; margin:2px 0 6px; }
-.tool-llm .ollama-recommends code { display:block; padding:6px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:4px; word-break:break-all; font-family:Menlo,Consolas,monospace; font-size:12px; }
-</style>';
 
-echo <<<'CSS'
-<style>
-/* Testchat per engine: gespreksballonnen met een staartje, een tikindicator en een ronde verstuurknop. */
-.tool-llm .llm-chat { margin-top:14px; border:1px solid var(--border-color,#dee2e6); border-radius:12px; background:var(--bg-surface-alt,#f6f8fa); overflow:hidden; }
-.tool-llm .llm-chat__head { display:flex; align-items:center; gap:10px; padding:8px 12px; background:var(--bg-surface,#fff); border-bottom:1px solid var(--border-color,#dee2e6); }
-.tool-llm .llm-chat__title { font-weight:600; display:flex; align-items:center; gap:6px; margin-right:auto; }
-.tool-llm .llm-chat__model { max-width:60%; height:28px; border:1px solid var(--border-color,#dee2e6); border-radius:14px; padding:0 10px; background:var(--bg-surface,#fff); color:inherit; font-size:12px; }
-.tool-llm .llm-chat__model-fixed { font-size:12px; color:var(--text-muted,#6c757d); background:var(--bg-surface-alt,#f6f8fa); border:1px solid var(--border-color,#dee2e6); border-radius:14px; padding:3px 10px; }
-.tool-llm .llm-chat__clear { border:0; background:transparent; color:var(--text-muted,#6c757d); cursor:pointer; padding:4px 6px; border-radius:6px; }
-.tool-llm .llm-chat__clear:hover { color:#c0392b; background:rgba(192,57,43,.08); }
-.tool-llm .llm-chat__log { display:flex; flex-direction:column; gap:10px; padding:14px 12px; min-height:140px; max-height:380px; overflow-y:auto; scroll-behavior:smooth; }
-.tool-llm .llm-chat__empty { margin:auto; color:var(--text-muted,#6c757d); font-size:13px; text-align:center; }
-.tool-llm .llm-msg { display:flex; flex-direction:column; max-width:84%; }
-.tool-llm .llm-msg--user { align-self:flex-end; align-items:flex-end; }
-.tool-llm .llm-msg--bot { align-self:flex-start; align-items:flex-start; }
-.tool-llm .llm-bubble { position:relative; padding:9px 13px; border-radius:16px; line-height:1.45; font-size:13px; white-space:pre-wrap; overflow-wrap:anywhere; box-shadow:0 1px 2px rgba(0,0,0,.08); }
-.tool-llm .llm-msg--user .llm-bubble { background:#1a5dbf; color:#fff; border-bottom-right-radius:4px; }
-.tool-llm .llm-msg--user .llm-bubble::after { content:""; position:absolute; right:-6px; bottom:0; border-left:8px solid #1a5dbf; border-top:8px solid transparent; }
-.tool-llm .llm-msg--bot .llm-bubble { background:var(--bg-surface,#fff); color:var(--text-primary,#1a1a1a); border:1px solid var(--border-color,#dee2e6); border-bottom-left-radius:4px; }
-.tool-llm .llm-msg--bot .llm-bubble::after { content:""; position:absolute; left:-6px; bottom:0; border-right:8px solid var(--bg-surface,#fff); border-top:8px solid transparent; }
-.tool-llm .llm-msg--err .llm-bubble { background:#fdecea; color:#a32a1f; border-color:#f3b9b2; }
-.tool-llm .llm-msg--err .llm-bubble::after { border-right-color:#fdecea; }
-.tool-llm .llm-bubble pre { margin:6px 0 0; padding:8px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:8px; overflow-x:auto; white-space:pre; font-family:Menlo,Consolas,monospace; font-size:12px; }
-.tool-llm .llm-meta { margin:3px 6px 0; font-size:11px; color:var(--text-muted,#6c757d); }
-.tool-llm .llm-typing { display:inline-flex; gap:4px; align-items:center; height:14px; }
-.tool-llm .llm-typing span { width:7px; height:7px; border-radius:50%; background:var(--text-muted,#9aa3ad); animation:llm-dot 1.2s infinite ease-in-out; }
-.tool-llm .llm-typing span:nth-child(2) { animation-delay:.15s; }
-.tool-llm .llm-typing span:nth-child(3) { animation-delay:.3s; }
-@keyframes llm-dot { 0%,60%,100% { transform:translateY(0); opacity:.4; } 30% { transform:translateY(-4px); opacity:1; } }
-.tool-llm .llm-chat__system { padding:0 12px 8px; font-size:12px; color:var(--text-muted,#6c757d); }
-.tool-llm .llm-chat__system summary { cursor:pointer; padding:4px 0; }
-.tool-llm .llm-chat__system textarea { width:100%; box-sizing:border-box; border:1px solid var(--border-color,#dee2e6); border-radius:8px; padding:6px 8px; font:inherit; font-size:12px; resize:vertical; background:var(--bg-surface,#fff); color:inherit; }
-.tool-llm .llm-chat__form { display:flex; align-items:flex-end; gap:8px; padding:10px 12px; background:var(--bg-surface,#fff); border-top:1px solid var(--border-color,#dee2e6); }
-.tool-llm .llm-chat__input { flex:1; resize:none; max-height:140px; border:1px solid var(--border-color,#dee2e6); border-radius:18px; padding:8px 14px; font:inherit; font-size:13px; line-height:1.4; background:var(--bg-surface-alt,#f6f8fa); color:inherit; outline:none; }
-.tool-llm .llm-chat__input:focus { border-color:#1a5dbf; box-shadow:0 0 0 2px rgba(26,93,191,.15); }
-.tool-llm .llm-chat__send { flex:0 0 36px; height:36px; border:0; border-radius:50%; background:#1a5dbf; color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; }
-.tool-llm .llm-chat__send:disabled { background:#9aa3ad; cursor:wait; }
-</style>
-CSS;
 
 echo '<div id="c" class="tools">';
 

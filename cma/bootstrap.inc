@@ -237,7 +237,8 @@ define("CMA_CSS_FILES", implode(',', [
     '../library/webcomponents/lib-table.css',
     'assets/css/form.css',
     'assets/css/inline-edit.css',
-    'assets/css/main.css'
+    'assets/css/main.css',
+    'assets/css/tools.css'
 ]));
 
 $bMinified = false;
@@ -568,7 +569,9 @@ function cma_css_bundle(): array {
         '../library/webcomponents/lib-table.css',
         'assets/css/form.css',
         'assets/css/inline-edit.css',
-        'assets/css/main.css'
+        'assets/css/main.css',
+        // Opmaak per toolpagina (cma/tools/*.php), gescoped op body.tool-<naam>: in de bundel, dus geen <style> in de pagina.
+        'assets/css/tools.css'
     ];
 
     // Als laatste, en alleen als de site hem heeft: het eigen overschrijfblad. Zo kleurt

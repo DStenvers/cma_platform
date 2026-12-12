@@ -234,58 +234,6 @@ if (!empty($updatedForms)) {
     echo '</div>';
 }
 
-// Add styles
-echo '<style>
-    .sync-mismatch { background-color: #fff3cd !important; }
-    .sync-cell-mismatch { color: #856404; font-weight: bold; }
-    .action-description { font-size: var(--font-size-sm); line-height: 1.6; }
-    .mismatch-detail { display: block; margin: 2px 0; }
-    .mismatch-detail .old-value { color: #dc3545; text-decoration: line-through; }
-    .mismatch-detail .new-value { color: #28a745; font-weight: bold; }
-    .sync-ok { background-color: #d4edda; }
-    .sync-missing { background-color: #f8d7da; }
-    .sync-orphan { background-color: #f5c6cb; }
-    .sync-downloads { margin: 18px 0; padding: 14px 16px; border: 1px solid var(--border-color, #ddd); border-radius: 6px; background: var(--bg-surface, #fafafa); }
-    .sync-downloads h3 { margin: 0 0 6px; font-size: var(--font-size-md); }
-    .sync-download-hint { color: var(--text-muted, #666); font-size: var(--font-size-sm); margin: 8px 0 0; }
-    .form-section { margin-bottom: 20px; border: 1px solid #ddd; border-radius: 5px; }
-    .form-section-header {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        padding: 15px;
-        cursor: pointer;
-        user-select: none;
-        background: #f8f9fa;
-        border-radius: 5px 5px 0 0;
-    }
-    .form-section.collapsed .form-section-header { border-radius: 5px; }
-    .form-section-header:hover { background: #f0f0f0; }
-    .form-section h3 { margin: 0; font-size: var(--font-size-md); flex: 1; }
-    .form-section-chevron {
-        font-size: var(--font-size-lg);
-        transition: transform 0.2s ease;
-        color: #666;
-    }
-    .form-section.collapsed .form-section-chevron { transform: rotate(-90deg); }
-    .form-section-content { padding: 15px; border-top: 1px solid #ddd; }
-    .form-section.collapsed .form-section-content { display: none; }
-    .form-section.has-issues { border-color: #ffc107; }
-    .form-section.has-issues .form-section-header { background: #fff8e6; }
-    .form-section.has-errors { border-color: #dc3545; }
-    .form-section.has-errors .form-section-header { background: #fff5f5; }
-    .summary-box { padding: 10px; background: #f5f5f5; border: 1px solid #ccc; margin-top: 10px; font-size: var(--font-size-sm); border-radius: 4px; }
-    .sync-table { width: 100%; font-size: var(--font-size-xs); border-collapse: collapse; }
-    .sync-table th, .sync-table td { padding: 4px 6px; border: 1px solid #ddd; }
-    .sync-table th { background: #f5f5f5; text-align: left; }
-    .select-all { font-size: var(--font-size-xs); cursor: pointer; color: #007bff; }
-    .action-radios { display: flex; gap: 8px; align-items: center; }
-    .action-radios label { display: flex; align-items: center; gap: 3px; cursor: pointer; font-size: var(--font-size-2xs); white-space: nowrap; }
-    .action-radios input[type="radio"] { margin: 0; cursor: pointer; }
-    .action-add { color: #28a745; }
-    .action-dropdb { color: #dc3545; }
-</style>';
-
 // Get all forms — hoofdformulieren EN deelformulieren.
 //
 // listForms() slaat elke naam met een underscore over, want dat is hoe een deelformulier
@@ -487,14 +435,14 @@ foreach ($formsWithTables as $formName => $formInfo) {
     // Quick summary for header
     $issues = [];
     if (count($inDbNotInForm) > 0) $issues[] = count($inDbNotInForm) . ' ontbrekend';
-    if (count($inFormNotInDb) > 0) $issues[] = '<span style="color:red;">' . count($inFormNotInDb) . ' orphan</span>';
+    if (count($inFormNotInDb) > 0) $issues[] = '<span class="sync-rood">' . count($inFormNotInDb) . ' orphan</span>';
     if (count($lengthMismatches) > 0) $issues[] = count($lengthMismatches) . ' lengte';
     if (count($defaultMismatches) > 0) $issues[] = count($defaultMismatches) . ' default';
     $issuesSummary = implode(' | ', $issues);
 
     echo '<div class="form-section-header" onclick="toggleSection(\'section_' . $formIndex . '\')">';
-    echo '<h3>' . htmlspecialchars($formInfo['title']) . ' <small style="color:#666; font-weight:normal;">(' . htmlspecialchars($tableName) . ' @ ' . htmlspecialchars($databaseName) . ')</small>';
-    echo ' <span style="margin-left:15px; font-size:var(--font-size-sm); font-weight:normal;">' . $issuesSummary . '</span></h3>';
+    echo '<h3>' . htmlspecialchars($formInfo['title']) . ' <small class="sync-bron">(' . htmlspecialchars($tableName) . ' @ ' . htmlspecialchars($databaseName) . ')</small>';
+    echo ' <span class="sync-problemen">' . $issuesSummary . '</span></h3>';
     echo '<span class="form-section-chevron lnr lnr-chevron-down"></span>';
     echo '</div>';
 
@@ -503,7 +451,7 @@ foreach ($formsWithTables as $formName => $formInfo) {
     // Table
     echo '<table class="sync-table">';
     echo '<thead><tr>';
-    echo '<th style="width:30px;"><input type="checkbox" onclick="toggleAll(this, \'' . $safeFormName . '\')" title="Selecteer alles"></th>';
+    echo '<th class="sync-kies"><input type="checkbox" onclick="toggleAll(this, \'' . $safeFormName . '\')" title="Selecteer alles"></th>';
     echo '<th>Actie</th>';
     echo '<th>Veldnaam</th>';
     echo '<th>Type in de database</th>';
@@ -556,9 +504,9 @@ foreach ($formsWithTables as $formName => $formInfo) {
         echo '<td>' . htmlspecialchars($data['db']['name']) . '</td>';
         echo '<td>' . htmlspecialchars($data['db']['type']) . '</td>';
         echo '<td>' . ($dbLen ?: '-') . '</td>';
-        echo '<td style="' . ($hasLenMismatch ? 'color:#856404;font-weight:bold;' : '') . '">' . ($formLen ?: '-') . '</td>';
+        echo '<td' . ($hasLenMismatch ? ' class="sync-cell-mismatch"' : '') . '>' . ($formLen ?: '-') . '</td>';
         echo '<td>' . htmlspecialchars($dbDefault ?? '-') . '</td>';
-        echo '<td style="' . ($hasDefMismatch ? 'color:#856404;font-weight:bold;' : '') . '">' . htmlspecialchars($formDefault ?? '-') . '</td>';
+        echo '<td' . ($hasDefMismatch ? ' class="sync-cell-mismatch"' : '') . '>' . htmlspecialchars($formDefault ?? '-') . '</td>';
         echo '</tr>';
         $fieldIndex++;
     }
@@ -630,20 +578,19 @@ foreach ($formsWithTables as $formName => $formInfo) {
 }
 
 // Submit button
-echo '<div style="margin-top:20px; padding:15px; background:#f8f9fa; border:1px solid #ddd; border-radius:4px;">';
+echo '<div class="sync-acties">';
 echo '<button type="submit" class="btn btn-primary" id="btnSync" disabled>Geselecteerde velden synchroniseren</button>';
-echo ' <span id="selectedCount" style="margin-left:10px; color:#666;">0 velden geselecteerd</span>';
+echo ' <span id="selectedCount">0 velden geselecteerd</span>';
 echo '</div>';
 
 // Global summary
-echo '<div class="summary-box" style="margin-top:20px; font-size:var(--font-size-md);">';
+echo '<div class="summary-box">';
 echo '<span class="cma-tool__strong">Totaal overzicht:</span><br>';
-echo 'Formulieren OK: <span style="color:green;">' . $formsOk . '</span> | ';
-echo 'Met problemen: <span style="color:orange;">' . $formsWithIssues . '</span> | ';
-echo 'Overgeslagen: <span style="color:gray;">' . $formsSkipped . '</span><br>';
+echo 'Formulieren OK: <span class="sync-groen">' . $formsOk . '</span> | ';
+echo 'Met problemen: <span class="sync-oranje">' . $formsWithIssues . '</span> | ';
+echo 'Overgeslagen: <span class="sync-grijs">' . $formsSkipped . '</span><br>';
 echo 'Ontbrekende velden: ' . $totalMissingFields . ' | ';
-$orphanColor = $totalOrphanedFields > 0 ? 'color:red;' : '';
-echo 'Orphaned: <span style="' . $orphanColor . '">' . $totalOrphanedFields . '</span> | ';
+echo 'Orphaned: <span' . ($totalOrphanedFields > 0 ? ' class="sync-rood"' : '') . '>' . $totalOrphanedFields . '</span> | ';
 echo 'Lengte: ' . $totalLengthMismatches . ' | ';
 echo 'Default: ' . $totalDefaultMismatches;
 echo '</div>';
