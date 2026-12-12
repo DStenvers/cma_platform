@@ -1209,7 +1209,7 @@ class LibDataTable extends HTMLElement {
     // =========================================================================
 
     #getStyles() {
-        return `
+        return /* css */ `
             :host {
                 display: block;
                 height: 100%;

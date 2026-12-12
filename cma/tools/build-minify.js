@@ -57,8 +57,11 @@ function need(pkg, what) {
     }
 }
 
-const terser = need('terser', 'needed to minify JavaScript');
+need('terser', 'needed to minify JavaScript');
 const lightningcss = need('lightningcss', 'needed to minify CSS');
+// JS goes through minify-js.js: first the CSS inside it (the <style> blocks of the web components and literals marked
+// /* css */) with lightningcss, then terser with the same options as before. The cache-clear tool uses the same file.
+const { minifyJs } = require('./minify-js.js');
 
 const stats = { built: 0, skipped: 0, errors: 0, original: 0, minified: 0 };
 
@@ -128,7 +131,7 @@ async function buildJs() {
             const code = fs.readFileSync(src, 'utf8');
             let out;
             try {
-                out = await terser.minify(code, { compress: true, mangle: true });
+                out = await minifyJs(code);
             } catch (e) {
                 // The previous .min stays put — a broken build must not leave
                 // the site serving a truncated bundle.
@@ -144,6 +147,9 @@ async function buildJs() {
             stats.minified += written;
             stats.built++;
             report(name, Buffer.byteLength(code), written);
+            for (const s of out.css.skipped) {
+                console.log('    CSS left as is in ' + name + ': ' + s.reason);
+            }
         }
         console.log('');
     }

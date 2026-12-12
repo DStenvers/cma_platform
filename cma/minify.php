@@ -315,6 +315,12 @@ foreach ($files as $file) {
         'resolved' => $resolvedPath
     ];
     $mtime = filemtime($resolvedPath);
+    // The bundle is built from the pre-built .min when it is current, so a freshly built .min (the cache-clear tool or
+    // build:minify, source unchanged) must also make a new bundle: count its mtime too, or the old bundle stays for a day.
+    $minVariant = preg_replace('/\.(js|css)$/i', '.min.$1', $resolvedPath);
+    if ($minVariant !== $resolvedPath && !preg_match('/\.min\.(js|css)$/i', $resolvedPath) && is_file($minVariant)) {
+        $mtime = max($mtime, (int) filemtime($minVariant));
+    }
     if ($mtime > $latestMtime) {
         $latestMtime = $mtime;
     }

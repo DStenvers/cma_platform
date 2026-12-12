@@ -248,7 +248,7 @@
      * @returns {string} Base CSS for linearicons
      */
     function getIconBase() {
-        return `
+        return /* css */ `
 .lnr {
     font-family: 'Linearicons';
     font-style: normal;

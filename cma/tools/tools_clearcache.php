@@ -814,6 +814,15 @@ if (!empty($_nodePath) && $_terserModuleExists) {
 }
 
 $_terserAvailable = !empty($_terserCmd);
+// Met node en de terser uit cma/node_modules gaat elk bestand via cma/tools/minify-js.js: die minificeert eerst de CSS
+// in de JS (de style-blokken van de webcomponenten en literals met /* css */ ervoor) met lightningcss en daarna de JS
+// met dezelfde terser (compress + mangle). Zonder lightningcss doet hij alleen terser. Alleen een terser van PATH (Linux
+// zonder npm install) gaat nog rechtstreeks. Zelfde bewerking als npm run build:minify (build-minify.js).
+$_jsWrapper = $_cmaRoot . '/tools/minify-js.js';
+$_jsViaWrapper = $_terserAvailable && $_nodePath !== '' && $_terserModuleExists && is_file($_jsWrapper);
+if ($_jsViaWrapper) {
+    $_terserDebug['wrapper'] = $_jsWrapper . (is_dir($_cmaRoot . '/node_modules/lightningcss') ? ' (met CSS)' : ' (zonder CSS: lightningcss ontbreekt)');
+}
 $_jsMinifyCount = 0;
 $_jsMinifySaved = 0;
 $_jsMinifyResult = true;
@@ -855,10 +864,20 @@ if ($_terserAvailable) {
             $origSize = filesize($jsFile);
             $escapedJs = escapeshellarg($jsFile);
             $escapedMin = escapeshellarg($minFile);
-            $output = shell_exec("{$_terserCmd} {$escapedJs} --compress --mangle -o {$escapedMin} 2>&1");
+            if ($_jsViaWrapper) {
+                // De wrapper schrijft alleen bij succes; de exitcode zegt of het gelukt is (een oude .min blijft dan staan
+                // en telt niet als geslaagd).
+                $uitvoer = [];
+                exec(escapeshellarg($_nodePath) . ' ' . escapeshellarg($_jsWrapper) . " {$escapedJs} {$escapedMin} 2>&1", $uitvoer, $code);
+                $output = implode("\n", $uitvoer);
+                $gelukt = $code === 0;
+            } else {
+                $output = shell_exec("{$_terserCmd} {$escapedJs} --compress --mangle -o {$escapedMin} 2>&1");
+                $gelukt = true;
+            }
 
             clearstatcache(true, $minFile);
-            if (file_exists($minFile) && filesize($minFile) > 0) {
+            if ($gelukt && file_exists($minFile) && filesize($minFile) > 0) {
                 $minSize = filesize($minFile);
                 $saved = $origSize - $minSize;
                 $_jsMinifyCount++;

@@ -97,8 +97,9 @@ class MinifiedAssetsTest extends TestCase
         $this->assertTrue(is_file($script), 'cma/tools/build-minify.js is weg');
         $js = (string) file_get_contents($script);
 
-        // Beide minifiers staan in een try/catch, niet kaal.
-        foreach (['terser.minify', 'lightningcss.transform'] as $call) {
+        // Beide minifiers staan in een try/catch, niet kaal. De JS gaat via minifyJs() uit minify-js.js (eerst de CSS
+        // in de componenten, dan terser).
+        foreach (['minifyJs(', 'lightningcss.transform'] as $call) {
             $this->assertTrue(
                 (bool) preg_match('/try\s*\{[^}]*' . preg_quote($call, '/') . '/s', $js),
                 "$call wordt buiten een try/catch aangeroepen; dan neemt één mislukt "

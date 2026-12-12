@@ -30,7 +30,7 @@
     /**
      * Base CSS with reset and CSS custom properties
      */
-    const baseCSS = `
+    const baseCSS = /* css */ `
         /* Reset */
         *, *::before, *::after {
             box-sizing: border-box;
@@ -83,7 +83,7 @@
     /**
      * Button styles (reusable across components)
      */
-    const buttonCSS = `
+    const buttonCSS = /* css */ `
         /* Base button reset */
         button, .btn {
             display: inline-flex;
@@ -212,7 +212,7 @@
     /**
      * Form input styles
      */
-    const inputCSS = `
+    const inputCSS = /* css */ `
         input, textarea, select {
             padding: var(--spacing-sm) var(--spacing-md);
             border: 1px solid var(--input-border);
@@ -249,7 +249,7 @@
     /**
      * Common animation keyframes
      */
-    const animationCSS = `
+    const animationCSS = /* css */ `
         @keyframes fadeIn {
             from { opacity: 0; }
             to { opacity: 1; }
@@ -289,7 +289,7 @@
     /**
      * Dropdown/popup styles
      */
-    const dropdownCSS = `
+    const dropdownCSS = /* css */ `
         .dropdown {
             position: absolute;
             background: var(--bg-surface);
@@ -333,7 +333,7 @@
     /**
      * Badge styles
      */
-    const badgeCSS = `
+    const badgeCSS = /* css */ `
         .badge {
             display: inline-flex;
             align-items: center;
@@ -357,7 +357,7 @@
     /**
      * Scrollbar styles
      */
-    const scrollbarCSS = `
+    const scrollbarCSS = /* css */ `
         ::-webkit-scrollbar {
             width: 8px;
             height: 8px;

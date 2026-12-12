@@ -793,7 +793,7 @@ class CmaTabs extends HTMLElement {
     }
 
     _getBaseStyles() {
-        return `
+        return /* css */ `
             :host {
                 display: flex;
                 flex-direction: column;
@@ -886,7 +886,7 @@ class CmaTabs extends HTMLElement {
     }
 
     _getDefaultTabStyles() {
-        return `
+        return /* css */ `
             .tabs-container {
                 position: relative;
                 flex-shrink: 0;
@@ -1159,7 +1159,7 @@ class CmaTabs extends HTMLElement {
     }
 
     _getWizardStyles() {
-        return `
+        return /* css */ `
             .wizard-container {
                 background: var(--bg-surface, #f8f9fa);
                 border-bottom: 1px solid var(--border-color, #dee2e6);
