@@ -63,7 +63,9 @@ const LIB_DATEPICKER_CSS = /* css */ `
                     width: calc(11.5ch + 10px);   /* 6px + 4px padding */
                     height: 22px;
                     line-height: 22px;
-                    font-size: var(--font-size-sm);
+                    /* Kleiner dan het gewone veld, relatief: de breedte staat in ch en volgt de letter. Met een vaste
+                       --font-size-sm was small op een site zonder die variabele (of met een grotere letter) even groot. */
+                    font-size: 0.85em;
                     padding-left: 6px;
                 }
 

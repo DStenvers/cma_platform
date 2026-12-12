@@ -132,6 +132,8 @@ for (const { naam, klasse, constante } of SOORTEN) {
         const klein = new RegExp(':host\\(\\[small\\]\\) \\' + klasse + ' \\{[^}]*width: calc\\(' + ch.replace('.', '\\.') + 'ch \\+ 10px\\)');
         assert.waar(invoer.test(bron), 'invoerveld calc(' + ch + 'ch + 12px)');
         assert.waar(klein.test(bron), 'small calc(' + ch + 'ch + 10px)');
+        // small: kleinere letter relatief aan het veld, dus ook smaller (met --font-size-sm was small op de site even groot)
+        assert.waar(new RegExp(':host\\(\\[small\\]\\) \\' + klasse + ' \\{[^}]*font-size: 0\\.85em').test(bron), 'small font-size 0.85em');
     });
 
     test('de build verkleint de CSS (minifyJs)', async () => {

@@ -549,7 +549,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>small</dt>
                     <dd>Kleine variant voor filters (default: <code>false</code>)</dd>
                     <dt>Breedte</dt>
-                    <dd>Het invoerveld is <code>11.5ch</code> breed (plus de binnenruimte): de hele placeholder <code>dd-mm-yyyy</code> en een volledige datum passen, ook als de site een ander lettertype of een grotere letter op het element zet. Bij 13px Trebuchet MS 93px, bij 16px 104px.</dd>
+                    <dd>Het invoerveld is <code>11.5ch</code> breed (plus de binnenruimte): de hele placeholder <code>dd-mm-yyyy</code> en een volledige datum passen, ook als de site een ander lettertype of een grotere letter op het element zet. Bij 13px Trebuchet MS 93px, bij 16px 104px. <code>small</code> heeft een letter van 0,85 keer die van het veld en is daardoor ook smaller (13px: 79px, 16px: 91px).</dd>
                     <dt>disabled</dt>
                     <dd>Schakel component uit (default: <code>false</code>)</dd>
                     <dt>readonly</dt>
@@ -2410,7 +2410,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>small</dt>
                     <dd>Compacte variant (default: <code>false</code>)</dd>
                     <dt>Breedte</dt>
-                    <dd>Het invoerveld is <code>6.75ch</code> breed (plus de binnenruimte): de hele placeholder <code>uu:mm</code> en een volledige tijd passen, ook bij een ander lettertype of een grotere letter. Bij 13px Trebuchet MS 59px, bij 16px 66px.</dd>
+                    <dd>Het invoerveld is <code>6.75ch</code> breed (plus de binnenruimte): de hele placeholder <code>uu:mm</code> en een volledige tijd passen, ook bij een ander lettertype of een grotere letter. Bij 13px Trebuchet MS 59px, bij 16px 66px. <code>small</code> heeft een letter van 0,85 keer die van het veld en is daardoor ook smaller (13px: 51px, 16px: 57px).</dd>
                 </dl>
                 <h4>Verkorte invoer</h4>
                 <dl>
