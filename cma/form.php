@@ -285,6 +285,14 @@ try {
         }
     }
 
+    // Record in a sidepanel or popup: start the record and subform requests before the script bundle, which the browser
+    // still has to read (~40 ms). The controller takes them over when the URL is exactly the same (cmaNeemVooraf in
+    // form-controller.js), otherwise it asks itself; elsewhere (a plain record URL loads the record with the list) nothing starts.
+    if ($directRecordId !== null && $directRecordId !== '' && !$isCopyMode && !$isNewMode) {
+        $aantalTabs = preg_match('/<cma-tabs id="subformTabs".*?<\/cma-tabs>/s', $template, $tabs) ? substr_count($tabs[0], '<tab-item ') : 0;
+        $template = preg_replace('/<script src=/', cma_vooraf_script($formName, (string) $directRecordId, $aantalTabs) . '<script src=', $template, 1);
+    }
+
     // In nomenu mode (sidebar layout), strip HTML wrapper and keep only body content
     // CSS/JS is already loaded in main.php shell
     if (defined('CMA_NOMENU_MODE') && CMA_NOMENU_MODE) {

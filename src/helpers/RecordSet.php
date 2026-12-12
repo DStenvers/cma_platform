@@ -318,11 +318,94 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
     }
 
     /**
-     * Get all remaining rows as array (PDO-friendly method)
+     * Get all remaining rows as array (PDO-friendly method), in the same fetch modes as PDOStatement::fetchAll():
+     * FETCH_ASSOC (default), FETCH_NUM, FETCH_BOTH, FETCH_OBJ, FETCH_COLUMN (with column index, default 0) and
+     * FETCH_KEY_PAIR. Any other mode throws: a RecordSet never returns something else than was asked for.
      *
-     * @return array All rows
+     * @param int $fetchMode PDO::FETCH_* (default FETCH_ASSOC)
+     * @param mixed ...$args FETCH_COLUMN: the column index
+     * @return array All rows in the requested form
+     * @throws \InvalidArgumentException Unsupported fetch mode
      */
-    public function fetchAll() {
+    public function fetchAll($fetchMode = PDO::FETCH_ASSOC, ...$args) {
+        $fetchMode = self::controleerFetchMode($fetchMode, true);
+        $rows = $this->alleRijen();
+        if ($fetchMode === PDO::FETCH_KEY_PAIR) {
+            $paren = [];
+            foreach ($rows as $row) {
+                $waarden = array_values($row);
+                if (count($waarden) !== 2) {
+                    throw new \InvalidArgumentException('RecordSet::fetchAll(PDO::FETCH_KEY_PAIR) vraagt precies twee kolommen, deze query geeft er ' . count($waarden));
+                }
+                $paren[$waarden[0]] = $waarden[1];
+            }
+            return $paren;
+        }
+        $kolom = (int) ($args[0] ?? 0);
+        return array_map(fn ($row) => $this->vormRij($row, $fetchMode, $kolom), $rows);
+    }
+
+    /**
+     * The fetch mode as PDO constant; an unsupported one throws instead of silently returning associative rows.
+     *
+     * @param mixed $fetchMode PDO::FETCH_*
+     * @param bool $alle fetchAll (FETCH_KEY_PAIR allowed)
+     * @return int
+     */
+    private static function controleerFetchMode($fetchMode, bool $alle): int {
+        $fetchMode = (int) $fetchMode;
+        if ($fetchMode === 0) { // PDO::FETCH_DEFAULT: the connection default, FETCH_ASSOC (Database::createPDOConnection)
+            return PDO::FETCH_ASSOC;
+        }
+        $toegestaan = [PDO::FETCH_ASSOC, PDO::FETCH_NUM, PDO::FETCH_BOTH, PDO::FETCH_OBJ, PDO::FETCH_COLUMN];
+        if ($alle) {
+            $toegestaan[] = PDO::FETCH_KEY_PAIR;
+        }
+        if (!in_array($fetchMode, $toegestaan, true)) {
+            throw new \InvalidArgumentException('RecordSet ondersteunt fetch mode ' . $fetchMode . ' niet; wel FETCH_ASSOC, FETCH_NUM, FETCH_BOTH, FETCH_OBJ, FETCH_COLUMN' . ($alle ? ' en FETCH_KEY_PAIR' : ''));
+        }
+        return $fetchMode;
+    }
+
+    /**
+     * One row (associative, as RecordSet keeps it) in the requested fetch mode.
+     *
+     * @param array $row
+     * @param int $fetchMode checked by controleerFetchMode()
+     * @param int $kolom FETCH_COLUMN: column index
+     * @return mixed
+     */
+    private function vormRij(array $row, int $fetchMode, int $kolom = 0) {
+        switch ($fetchMode) {
+            case PDO::FETCH_NUM:
+                return array_values($row);
+            case PDO::FETCH_BOTH:
+                $beide = [];
+                $i = 0;
+                foreach ($row as $naam => $waarde) {
+                    $beide[$naam] = $waarde;
+                    $beide[$i++] = $waarde;
+                }
+                return $beide;
+            case PDO::FETCH_OBJ:
+                return (object) $row;
+            case PDO::FETCH_COLUMN:
+                $waarden = array_values($row);
+                if (!array_key_exists($kolom, $waarden)) {
+                    throw new \InvalidArgumentException('RecordSet: kolom ' . $kolom . ' bestaat niet, de query geeft ' . count($waarden) . ' kolom(men)');
+                }
+                return $waarden[$kolom];
+            default:
+                return $row;
+        }
+    }
+
+    /**
+     * All remaining rows, associative (scrollable: the whole set).
+     *
+     * @return array
+     */
+    private function alleRijen(): array {
         if ($this->scrollable) {
             return $this->all_rows;
         } else {
@@ -381,18 +464,37 @@ class RecordSet implements \ArrayAccess, \IteratorAggregate {
     /**
      * Fetch the next row from the result set (PDO-compatible method)
      *
-     * This method is for PDO compatibility when code uses $rs->fetch(PDO::FETCH_ASSOC)
+     * Returns the current row and then moves on (openRS already stands on row 1), in the fetch mode asked for:
+     * FETCH_ASSOC (default), FETCH_NUM, FETCH_BOTH, FETCH_OBJ or FETCH_COLUMN (column 0). Any other mode throws.
      *
      * @param int $fetchMode The fetch mode (default: PDO::FETCH_ASSOC)
-     * @return array|false Current row or false if EOF
+     * @return mixed Current row or false if EOF
+     * @throws \InvalidArgumentException Unsupported fetch mode
      */
     public function fetch($fetchMode = PDO::FETCH_ASSOC) {
+        $fetchMode = self::controleerFetchMode($fetchMode, false);
         if ($this->eof) {
             return false;
         }
         $row = $this->current_row;
         $this->MoveNext();
-        return $row;
+        return $this->vormRij($row, $fetchMode);
+    }
+
+    /**
+     * One column of the current row, then moves on (as PDOStatement::fetchColumn()).
+     *
+     * @param int $column Column index (default 0)
+     * @return mixed Value or false if EOF
+     * @throws \InvalidArgumentException Column does not exist
+     */
+    public function fetchColumn($column = 0) {
+        if ($this->eof) {
+            return false;
+        }
+        $row = $this->current_row;
+        $this->MoveNext();
+        return $this->vormRij($row, PDO::FETCH_COLUMN, (int) $column);
     }
 
     // ArrayAccess implementation - allows $rs['fieldname'] syntax

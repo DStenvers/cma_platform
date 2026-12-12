@@ -695,4 +695,56 @@ class RecordSetTest extends TestCase
         $this->assertTrue($snapshot instanceof CaseArray);
         $this->assertEquals('Alice', $snapshot['NAAM'], 'case-insensitive key access');
     }
+    // ---- Fetch modes (as PDOStatement) ---------------------------------
+
+    public function testFetchAllColumnGeeftEenKolom(): void
+    {
+        foreach ([false, true] as $scroll) {
+            $rs = $scroll ? $this->scrollableRs($this->sampleRows()) : $this->forwardRs($this->sampleRows());
+            $this->assertEquals([1, 2, 3], $rs->fetchAll(PDO::FETCH_COLUMN), 'kolom 0' . ($scroll ? ' (scrollbaar)' : ''));
+        }
+        $this->assertEquals(['Alice', 'Bob', 'Charlie'], $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_COLUMN, 1), 'kolomindex');
+    }
+
+    public function testFetchAllNumBothAssocObjKeyPair(): void
+    {
+        $this->assertEquals([[1, 'Alice'], [2, 'Bob'], [3, 'Charlie']], $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_NUM));
+        $this->assertEquals(['ID' => 1, 0 => 1, 'naam' => 'Alice', 1 => 'Alice'], $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_BOTH)[0]);
+        $this->assertEquals($this->sampleRows(), $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_ASSOC));
+        $this->assertEquals($this->sampleRows(), $this->forwardRs($this->sampleRows())->fetchAll(), 'standaard associatief');
+        $this->assertEquals('Bob', $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_OBJ)[1]->naam);
+        $this->assertEquals([1 => 'Alice', 2 => 'Bob', 3 => 'Charlie'], $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_KEY_PAIR));
+    }
+
+    public function testOnbekendeFetchModeGeeftEenFout(): void
+    {
+        foreach ([fn () => $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN),
+                  fn () => $this->forwardRs($this->sampleRows())->fetch(PDO::FETCH_KEY_PAIR),
+                  fn () => $this->forwardRs($this->sampleRows())->fetchAll(PDO::FETCH_COLUMN, 5),
+                  fn () => $this->forwardRs([['a' => 1, 'b' => 2, 'c' => 3]])->fetchAll(PDO::FETCH_KEY_PAIR)] as $i => $aanroep) {
+            $fout = null;
+            try {
+                $aanroep();
+            } catch (\InvalidArgumentException $e) {
+                $fout = $e;
+            }
+            $this->assertTrue($fout !== null, 'geval ' . $i . ' geeft een fout in plaats van stil iets anders');
+        }
+    }
+
+    public function testFetchEnFetchColumnVolgenDeMode(): void
+    {
+        $rs = $this->forwardRs($this->sampleRows());
+        $this->assertEquals([1, 'Alice'], $rs->fetch(PDO::FETCH_NUM));
+        $this->assertEquals('Bob', $rs->fetch(PDO::FETCH_OBJ)->naam);
+        $this->assertEquals(3, $rs->fetch(PDO::FETCH_COLUMN));
+        $this->assertFalse($rs->fetch(PDO::FETCH_NUM), 'na de laatste rij false');
+
+        $rs = $this->forwardRs($this->sampleRows());
+        $this->assertEquals(1, $rs->fetchColumn(), 'huidige rij, kolom 0');
+        $this->assertEquals('Bob', $rs->fetchColumn(1), 'schuift op, kolom 1');
+        $this->assertEquals(3, $rs->fetchColumn());
+        $this->assertFalse($rs->fetchColumn());
+        $this->assertEquals(['ID' => 1, 'naam' => 'Alice'], $this->forwardRs($this->sampleRows())->fetch(), 'standaard associatief');
+    }
 }

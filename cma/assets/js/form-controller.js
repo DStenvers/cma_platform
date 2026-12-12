@@ -909,6 +909,21 @@ function cmaFormLayoutVan(element) {
 }
 
 /**
+ * Een verzoek dat form.php al vóór de scriptbundel startte (window.cmaVooraf, alleen in een zijpaneel of popup): het record en de
+ * deelformulieren beginnen zo ~40 ms eerder, terwijl de browser de bundel nog inleest. Eenmalig per URL; geen vooraf gestart
+ * verzoek voor deze URL: null, en dan vraagt de aanroeper het zelf op.
+ * @param {string} url - precies de URL die de aanroeper zou opvragen
+ * @returns {Promise<Response>|null}
+ */
+function cmaNeemVooraf(url) {
+    const vooraf = window.cmaVooraf;
+    if (!vooraf || !vooraf[url]) return null;
+    const antwoord = vooraf[url];
+    delete vooraf[url];
+    return antwoord;
+}
+
+/**
  * Get current record ID from DOM data attribute
  * @param {Element} element - The .form-layout or an element inside it
  * @returns {string|null} Record ID or null
@@ -5524,11 +5539,18 @@ class CmaFormController {
                 throw e;
             }
             if (scroller.hasMore && !scroller.destroyed && scroller.currentCount < maxRows) {
-                // Background prefetch is gentle: a 200ms gap between batches so it
-                // doesn't hammer the server / block the UI (scroll-induced loads
-                // stay immediate — they go through onScroll -> load(), not here).
+                // Background prefetch is gentle: the next batch waits until the browser
+                // is idle (clicks and scrolling first; at most 200 ms), not a fixed gap.
+                // A batch costs the server ~15 ms (persistent connection); the gap is
+                // for the UI. Scroll-induced loads stay immediate (onScroll -> load()).
                 // Back off longer before a retry so a transient failure recovers.
-                setTimeout(prefetchBatch, scroller._loadRetries ? 500 : 200);
+                if (scroller._loadRetries) {
+                    setTimeout(prefetchBatch, 500);
+                } else if (typeof window.requestIdleCallback === 'function') {
+                    window.requestIdleCallback(() => prefetchBatch(), { timeout: 200 });
+                } else {
+                    setTimeout(prefetchBatch, 20);
+                }
             } else {
                 // Done (all data in, or the cap reached) — re-enable the scroll
                 // handler, rebuild the column filters once for everything that
@@ -6570,64 +6592,67 @@ class CmaFormController {
      * Uses client-side cache to reduce server requests
      */
     async loadSearchCombos() {
-        const lazyCombos = document.querySelectorAll('.search-combo-lazy:not(.loaded)');
+        const lazyCombos = [...document.querySelectorAll('.search-combo-lazy:not(.loaded)')].filter(combo => combo.dataset.field);
         if (lazyCombos.length === 0) return;
 
         const cacheFormId = this.getCacheFormId();
         const recordId = cmaGetRecordId(this.formLayout);
 
+        // Options per field: from the cache, the rest in one request (action=combos) instead of one per combo
+        const optiesPerVeld = {};
+        const ophalen = [];
         for (const combo of lazyCombos) {
             const fieldName = combo.dataset.field;
-            if (!fieldName) continue;
-
+            const cachedOptions = cmaComboCache.get(cacheFormId, fieldName, recordId);
+            if (cachedOptions) {
+                optiesPerVeld[fieldName] = cachedOptions;
+            } else if (!ophalen.includes(fieldName)) {
+                ophalen.push(fieldName);
+            }
+        }
+        if (ophalen.length) {
             try {
-                let options = null;
-
-                // Check cache first (include recordId for record-dependent combos)
-                const cachedOptions = cmaComboCache.get(cacheFormId, fieldName, recordId);
-                if (cachedOptions) {
-                    options = cachedOptions;
-                } else {
-                    // Fetch from server
-                    const response = await fetch(`/cma/form_api.php?action=combo&${this.getFormParam()}&field=${encodeURIComponent(fieldName)}`);
-                    if (!response.ok) {
-                        throw new Error(`[loadSearchCombos] HTTP ${response.status} ${response.statusText} for ${fieldName}`);
-                    }
-                    const result = await response.json();
-
-                    if (result.success && result.options && !result.requires_search && !result.requires_context) {
-                        options = result.options;
-                        cmaComboCache.set(cacheFormId, fieldName, options, recordId);
-                    } else if (result.success && result.options) {
-                        options = result.options; // special answer: use, don't cache
-                    }
+                const response = await fetch(`/cma/form_api.php?action=combos&${this.getFormParam()}&fields=${encodeURIComponent(ophalen.join(','))}`);
+                if (!response.ok) {
+                    throw new Error(`[loadSearchCombos] HTTP ${response.status} ${response.statusText} for ${ophalen.join(',')}`);
                 }
-
-                if (options) {
-                    const currentValue = combo.value;
-
-                    // For lib-combo: build options array including the "-- Alle --" empty option
-                    const allOptions = [{ value: '', label: '-- Alle --' }];
-                    options.forEach(opt => {
-                        allOptions.push({ value: String(opt.id), label: opt.text, group: opt.group || null });
-                    });
-                    combo.setOptions(allOptions);
-
-                    // Restore selected value if any
-                    if (currentValue) {
-                        combo.value = currentValue;
-                    }
-
-                    // Only mark loaded once options are actually applied. A
-                    // transient empty/failed first attempt (e.g. at init) then
-                    // gets retried the next time the search panel opens
-                    // (toggleSearchPanel re-runs loadSearchCombos) — this is what
-                    // makes the table-view search combo fill the same as the tree.
-                    combo.classList.add('loaded');
+                const data = await response.json();
+                for (const fieldName of ophalen) {
+                    const result = data && data.combos ? data.combos[fieldName] : null;
+                    if (!result || !result.success || !result.options) continue;
+                    optiesPerVeld[fieldName] = result.options;
+                    if (!result.requires_search && !result.requires_context) {
+                        cmaComboCache.set(cacheFormId, fieldName, result.options, recordId);
+                    } // special answer: use, don't cache
                 }
             } catch (e) {
-                cmaLog.error('Failed to load search combo options:', fieldName, e);
+                cmaLog.error('Failed to load search combo options:', ophalen.join(','), e);
             }
+        }
+
+        for (const combo of lazyCombos) {
+            const options = optiesPerVeld[combo.dataset.field];
+            if (!options) continue;
+            const currentValue = combo.value;
+
+            // For lib-combo: build options array including the "-- Alle --" empty option
+            const allOptions = [{ value: '', label: '-- Alle --' }];
+            options.forEach(opt => {
+                allOptions.push({ value: String(opt.id), label: opt.text, group: opt.group || null });
+            });
+            combo.setOptions(allOptions);
+
+            // Restore selected value if any
+            if (currentValue) {
+                combo.value = currentValue;
+            }
+
+            // Only mark loaded once options are actually applied. A
+            // transient empty/failed first attempt (e.g. at init) then
+            // gets retried the next time the search panel opens
+            // (toggleSearchPanel re-runs loadSearchCombos) — this is what
+            // makes the table-view search combo fill the same as the tree.
+            combo.classList.add('loaded');
         }
     }
 
@@ -8118,7 +8143,7 @@ class CmaFormController {
                         // cmaLog.log('loadRecord: fetching URL:', url);
                     }
 
-                    const response = await fetch(url);
+                    const response = await ((attempt === 1 && !cacheBuster && cmaNeemVooraf(url)) || fetch(url));
                     cmaPerf.mark('loadRecord_fetchEnd');
                     cmaPerf.measure('loadRecord.network', 'loadRecord_fetchStart', 'loadRecord_fetchEnd');
 
@@ -11094,7 +11119,7 @@ class CmaFormController {
         const indices = [];
         for (let i = 1; i < aantal; i++) indices.push(i);
         const url = `/cma/form_api.php?action=subforms&${this.getFormParam()}&ParentID=${recordId}&indices=${indices.join(',')}`;
-        const antwoord = fetch(url).then(async (response) => {
+        const antwoord = (cmaNeemVooraf(url) || fetch(url)).then(async (response) => {
             if (!response.ok) {
                 throw new Error(`[loadSubformsBatch] HTTP ${response.status} ${response.statusText}`);
             }

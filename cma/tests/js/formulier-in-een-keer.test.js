@@ -77,6 +77,7 @@ function bouw(aantalTabs, bodyKlassen) {
         var cmaLog = { log() {}, warn() {}, error() {} };
         function cmaGetRecordId(el) { return el.getAttribute('data-record-id') || ''; }
         function cmaSetRecordId() {}
+        function cmaNeemVooraf() { return null; }
         var form_init_container = null;
         window.__fetches = [];
         window.__antwoord = (url) => {

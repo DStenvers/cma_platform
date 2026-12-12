@@ -345,6 +345,28 @@ function cma_script(string $src, bool $return = false): string {
  * @param string $extraCss Optional additional CSS files to include (comma-separated)
  * @return string The CSS link tag (for embedding in strings) or echoed if $return is false
  */
+/**
+ * Inline script that starts the record and subform requests of a detail page before the script bundle (form.php), only in a
+ * sidepanel or popup (in a plain record URL the list loads the record). Same URLs as form-controller.js builds them
+ * (loadRecord, _subformsVooraf: subforms 1..n-1, tab 0 comes with the record); cmaNeemVooraf() takes them over.
+ *
+ * @param string $formName JSON form name
+ * @param string $recordId record id as in the URL
+ * @param int $aantalTabs number of subform tabs on the page
+ */
+function cma_vooraf_script(string $formName, string $recordId, int $aantalTabs): string {
+    $json = static fn ($v) => json_encode($v, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    return '<script>(function(w){'
+        . 'try{var paneel=w.opener||(w.self!==w.top&&!(w.frameElement&&w.frameElement.id===\'frmContent\'));}catch(e){paneel=true;}'
+        . 'if(!paneel||!w.fetch)return;'
+        . 'var f=' . $json($formName) . ',r=' . $json($recordId) . ',n=' . $aantalTabs . ';'
+        . 'var id=isNaN(r)?r:parseInt(r,10),q=\'form=\'+encodeURIComponent(f),v=w.cmaVooraf={};'
+        . 'function haal(u){v[u]=fetch(u);v[u].catch(function(){});}'
+        . 'haal(\'/cma/form_api.php?action=record&\'+q+\'&id=\'+id);'
+        . 'if(n>1){var i=[];for(var k=1;k<n;k++)i.push(k);haal(\'/cma/form_api.php?action=subforms&\'+q+\'&ParentID=\'+id+\'&indices=\'+i.join(\',\'));}'
+        . '})(window);</script>' . PHP_EOL;
+}
+
 function cma_css($extraCss = '', $return = false): string {
     // In nomenu mode (AJAX loading), skip CSS output - main.php already provides it
     if (defined('CMA_NOMENU_MODE') && CMA_NOMENU_MODE) {
