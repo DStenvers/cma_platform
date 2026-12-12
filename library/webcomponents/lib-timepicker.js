@@ -23,185 +23,10 @@
 // Guard against double registration
 if (!customElements.get('lib-timepicker')) {
 
-class LibTimepicker extends HTMLElement {
-    // Form-associated: the component IS the form field, so its value is included
-    // in FormData(form) automatically — consumers never read it out by hand.
-    static formAssociated = true;
-
-    /** Het formulier waar het veld bij hoort (zoals bij een <input>); de validatie (formval_nl.js) zoekt daarmee de naam en het vlak. */
-    get form() { return (this._internals && this._internals.form) || this.closest('form'); }
-
-    static get observedAttributes() {
-        return ['value', 'min', 'max', 'disabled', 'readonly', 'step', 'required'];
-    }
-
-    constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        if (typeof this.attachInternals === 'function') {
-            try { this._internals = this.attachInternals(); } catch (_) { this._internals = null; }
-        }
-        this._value = '';
-    }
-
-    connectedCallback() {
-        this.render();
-        this.setupEventListeners();
-        this._updateHiddenInput();
-    }
-
-    disconnectedCallback() {
-        // Clean up if needed
-    }
-
-    attributeChangedCallback(name, oldValue, newValue) {
-        if (oldValue === newValue) return;
-
-        const input = this.shadowRoot?.querySelector('input[type="time"]');
-        if (!input) return;
-
-        switch (name) {
-            case 'value':
-                this._value = this._normalizeTime(newValue) || '';
-                input.value = this._value;
-                this._updateHiddenInput();
-                this._updateDisplayInput();
-                break;
-            case 'min':
-                input.min = newValue || '';
-                break;
-            case 'max':
-                input.max = newValue || '';
-                break;
-            case 'step':
-                // Convert step attribute (in minutes for backwards compat) to seconds for native input
-                const stepMinutes = parseInt(newValue, 10) || 1;
-                input.step = stepMinutes * 60;
-                break;
-            case 'disabled':
-                input.disabled = this.hasAttribute('disabled');
-                break;
-            case 'readonly':
-                input.readOnly = this.hasAttribute('readonly');
-                break;
-            case 'required':
-                input.required = this.hasAttribute('required');
-                break;
-        }
-    }
-
-    get value() {
-        return this._value;
-    }
-
-    set value(val) {
-        this._meldingHersteld();
-        this._value = this._normalizeTime(val) || '';
-        this.setAttribute('value', this._value);
-        const input = this.shadowRoot?.querySelector('input[type="time"]');
-        if (input) {
-            input.value = this._value;
-        }
-        this._updateHiddenInput();
-        this._updateDisplayInput();
-    }
-
-    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
-    _meldingHersteld() {
-        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
-    }
-
-    get name() {
-        return this.getAttribute('name') || '';
-    }
-
-    set name(val) {
-        if (val) {
-            this.setAttribute('name', val);
-        } else {
-            this.removeAttribute('name');
-        }
-    }
-
-    get type() {
-        return 'time';
-    }
-
-    /**
-     * Normalize time value - extract HH:mm from various formats
-     */
-    _normalizeTime(value) {
-        if (!value) return '';
-
-        // ISO format with 1899 date: "1899-12-30 09:30:00"
-        let match = value.match(/^1899-\d{2}-\d{2}\s+(\d{2}):(\d{2})/);
-        if (match) return `${match[1]}:${match[2]}`;
-
-        // European format with 1899 date: "30-12-1899 09:30:00"
-        match = value.match(/^\d{2}-\d{2}-1899\s+(\d{2}):(\d{2})/);
-        if (match) return `${match[1]}:${match[2]}`;
-
-        // Shorthand as the old formval_nl.js accepted it: "9" -> 09:00, "9:" -> 09:00,
-        // "9.3"/"9 3" -> 09:30, "9:1" -> 09:15, "9:4" -> 09:45, "930"/"1730" -> 09:30/17:30
-        value = String(value).trim().replace(/[.\s]/, ':');
-        if (/^\d{1,2}$/.test(value)) value += ':00';
-        else if (/^\d{1,2}:$/.test(value)) value += '00';
-        else if (/^\d{3,4}$/.test(value)) value = value.slice(0, -2) + ':' + value.slice(-2);
-        match = value.match(/^(\d{1,2}):(\d)$/);
-        if (match) {
-            const quarter = { '1': '15', '3': '30', '4': '45' }[match[2]] || (match[2] + '0');
-            value = `${match[1]}:${quarter}`;
-        }
-
-        // Already time only: "09:30" or "09:30:00"
-        match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
-        if (match) {
-            if (parseInt(match[1], 10) > 23 || parseInt(match[2], 10) > 59) return '';
-            const hours = match[1].padStart(2, '0');
-            const minutes = match[2];
-            return `${hours}:${minutes}`;
-        }
-
-        return '';
-    }
-
-    _updateHiddenInput() {
-        const hidden = this.shadowRoot?.querySelector('input[type="hidden"]');
-        if (hidden) {
-            hidden.value = this._value || '';
-        }
-        // Mirror to the form (form-associated): every value change funnels
-        // through here, so the form submission always has the current time.
-        if (this._internals && typeof this._internals.setFormValue === 'function') {
-            // Empty string (not null) so clearing the time submits an empty value
-            // → server writes NULL, rather than omitting the field.
-            this._internals.setFormValue(this._value || '');
-        }
-    }
-
-    _updateDisplayInput() {
-        const display = this.shadowRoot?.querySelector('.timepicker-input');
-        if (display) {
-            display.value = this._value || '';
-        }
-    }
-
-    render() {
-        const name = this.getAttribute('name') || '';
-        const disabled = this.hasAttribute('disabled');
-        const readonly = this.hasAttribute('readonly');
-        const required = this.hasAttribute('required');
-        const min = this.getAttribute('min') || '';
-        const max = this.getAttribute('max') || '';
-        const stepAttr = this.getAttribute('step');
-        const stepMinutes = stepAttr ? parseInt(stepAttr, 10) : 1;
-        const stepSeconds = stepMinutes * 60;
-
-        // Initialize value from attribute
-        this._value = this._normalizeTime(this.getAttribute('value')) || '';
-
-        this.shadowRoot.innerHTML = `
-            <style>
+// De eigen CSS van de timepicker: één gedeeld CSSStyleSheet voor alle exemplaren op de pagina (adoptedStyleSheets), in
+// plaats van een <style> per exemplaar; zonder constructable stylesheets toch een <style>. Binnen de guard, zodat een
+// tweede keer laden geen SyntaxError geeft. De css-markering laat de bouw (build-minify) de CSS mee verkleinen.
+const LIB_TIMEPICKER_CSS = /* css */ `
                 @font-face {
                     font-family: 'Linearicons';
                     src: url('../library/fonts/Linearicons/Font/Linearicons.woff2') format('woff2'),
@@ -410,7 +235,213 @@ class LibTimepicker extends HTMLElement {
                 input[type="hidden"] {
                     display: none;
                 }
-            </style>
+`;
+
+class LibTimepicker extends HTMLElement {
+    /** Het gedeelde stylesheet; null als de browser geen constructable stylesheets kent. */
+    static _sheet() {
+        if (LibTimepicker._blad !== undefined) return LibTimepicker._blad;
+        LibTimepicker._blad = null;
+        if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in Document.prototype)) return null;
+        try {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(LIB_TIMEPICKER_CSS);
+            LibTimepicker._blad = sheet;
+        } catch (e) { /* blijft null: dan een <style> */ }
+        return LibTimepicker._blad;
+    }
+
+    /**
+     * Het eigen blad vooraan in adoptedStyleSheets, zonder dubbele bladen. Een <style> in de shadow root komt in de
+     * cascade vóór de adopted sheets; vooraan staan houdt dus dezelfde volgorde als de vroegere <style> (de gedeelde
+     * stijlen van LibSharedStyles winnen bij gelijke specificiteit, zoals altijd). Ook na verplaatsen geen dubbele bladen.
+     */
+    _eigenBladVoorop(sheet) {
+        const rest = this.shadowRoot.adoptedStyleSheets.filter((s, i, a) => s !== sheet && a.indexOf(s) === i);
+        this.shadowRoot.adoptedStyleSheets = [sheet, ...rest];
+    }
+
+    // Form-associated: the component IS the form field, so its value is included
+    // in FormData(form) automatically — consumers never read it out by hand.
+    static formAssociated = true;
+
+    /** Het formulier waar het veld bij hoort (zoals bij een <input>); de validatie (formval_nl.js) zoekt daarmee de naam en het vlak. */
+    get form() { return (this._internals && this._internals.form) || this.closest('form'); }
+
+    static get observedAttributes() {
+        return ['value', 'min', 'max', 'disabled', 'readonly', 'step', 'required'];
+    }
+
+    constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        if (typeof this.attachInternals === 'function') {
+            try { this._internals = this.attachInternals(); } catch (_) { this._internals = null; }
+        }
+        this._value = '';
+    }
+
+    connectedCallback() {
+        this.render();
+        this.setupEventListeners();
+        this._updateHiddenInput();
+    }
+
+    disconnectedCallback() {
+        // Clean up if needed
+    }
+
+    attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue === newValue) return;
+
+        const input = this.shadowRoot?.querySelector('input[type="time"]');
+        if (!input) return;
+
+        switch (name) {
+            case 'value':
+                this._value = this._normalizeTime(newValue) || '';
+                input.value = this._value;
+                this._updateHiddenInput();
+                this._updateDisplayInput();
+                break;
+            case 'min':
+                input.min = newValue || '';
+                break;
+            case 'max':
+                input.max = newValue || '';
+                break;
+            case 'step':
+                // Convert step attribute (in minutes for backwards compat) to seconds for native input
+                const stepMinutes = parseInt(newValue, 10) || 1;
+                input.step = stepMinutes * 60;
+                break;
+            case 'disabled':
+                input.disabled = this.hasAttribute('disabled');
+                break;
+            case 'readonly':
+                input.readOnly = this.hasAttribute('readonly');
+                break;
+            case 'required':
+                input.required = this.hasAttribute('required');
+                break;
+        }
+    }
+
+    get value() {
+        return this._value;
+    }
+
+    set value(val) {
+        this._meldingHersteld();
+        this._value = this._normalizeTime(val) || '';
+        this.setAttribute('value', this._value);
+        const input = this.shadowRoot?.querySelector('input[type="time"]');
+        if (input) {
+            input.value = this._value;
+        }
+        this._updateHiddenInput();
+        this._updateDisplayInput();
+    }
+
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    _meldingHersteld() {
+        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
+    }
+
+    get name() {
+        return this.getAttribute('name') || '';
+    }
+
+    set name(val) {
+        if (val) {
+            this.setAttribute('name', val);
+        } else {
+            this.removeAttribute('name');
+        }
+    }
+
+    get type() {
+        return 'time';
+    }
+
+    /**
+     * Normalize time value - extract HH:mm from various formats
+     */
+    _normalizeTime(value) {
+        if (!value) return '';
+
+        // ISO format with 1899 date: "1899-12-30 09:30:00"
+        let match = value.match(/^1899-\d{2}-\d{2}\s+(\d{2}):(\d{2})/);
+        if (match) return `${match[1]}:${match[2]}`;
+
+        // European format with 1899 date: "30-12-1899 09:30:00"
+        match = value.match(/^\d{2}-\d{2}-1899\s+(\d{2}):(\d{2})/);
+        if (match) return `${match[1]}:${match[2]}`;
+
+        // Shorthand as the old formval_nl.js accepted it: "9" -> 09:00, "9:" -> 09:00,
+        // "9.3"/"9 3" -> 09:30, "9:1" -> 09:15, "9:4" -> 09:45, "930"/"1730" -> 09:30/17:30
+        value = String(value).trim().replace(/[.\s]/, ':');
+        if (/^\d{1,2}$/.test(value)) value += ':00';
+        else if (/^\d{1,2}:$/.test(value)) value += '00';
+        else if (/^\d{3,4}$/.test(value)) value = value.slice(0, -2) + ':' + value.slice(-2);
+        match = value.match(/^(\d{1,2}):(\d)$/);
+        if (match) {
+            const quarter = { '1': '15', '3': '30', '4': '45' }[match[2]] || (match[2] + '0');
+            value = `${match[1]}:${quarter}`;
+        }
+
+        // Already time only: "09:30" or "09:30:00"
+        match = value.match(/^(\d{1,2}):(\d{2})(?::\d{2})?$/);
+        if (match) {
+            if (parseInt(match[1], 10) > 23 || parseInt(match[2], 10) > 59) return '';
+            const hours = match[1].padStart(2, '0');
+            const minutes = match[2];
+            return `${hours}:${minutes}`;
+        }
+
+        return '';
+    }
+
+    _updateHiddenInput() {
+        const hidden = this.shadowRoot?.querySelector('input[type="hidden"]');
+        if (hidden) {
+            hidden.value = this._value || '';
+        }
+        // Mirror to the form (form-associated): every value change funnels
+        // through here, so the form submission always has the current time.
+        if (this._internals && typeof this._internals.setFormValue === 'function') {
+            // Empty string (not null) so clearing the time submits an empty value
+            // → server writes NULL, rather than omitting the field.
+            this._internals.setFormValue(this._value || '');
+        }
+    }
+
+    _updateDisplayInput() {
+        const display = this.shadowRoot?.querySelector('.timepicker-input');
+        if (display) {
+            display.value = this._value || '';
+        }
+    }
+
+    render() {
+        const name = this.getAttribute('name') || '';
+        const disabled = this.hasAttribute('disabled');
+        const readonly = this.hasAttribute('readonly');
+        const required = this.hasAttribute('required');
+        const min = this.getAttribute('min') || '';
+        const max = this.getAttribute('max') || '';
+        const stepAttr = this.getAttribute('step');
+        const stepMinutes = stepAttr ? parseInt(stepAttr, 10) : 1;
+        const stepSeconds = stepMinutes * 60;
+
+        // Initialize value from attribute
+        this._value = this._normalizeTime(this.getAttribute('value')) || '';
+
+        const sheet = LibTimepicker._sheet();
+        if (sheet) this._eigenBladVoorop(sheet);
+
+        this.shadowRoot.innerHTML = `
+            ${sheet ? '' : `<style>${LIB_TIMEPICKER_CSS}</style>`}
 
             <div class="timepicker-wrapper">
                 <input type="text" class="timepicker-input"

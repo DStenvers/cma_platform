@@ -576,6 +576,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>change</dt>
                     <dd>Bij wijziging van datum. Detail: <code>{value}</code></dd>
                 </dl>
+                <h4>Opmaak</h4>
+                <dl>
+                    <dt>Eén stylesheet voor alle datumvelden</dt>
+                    <dd>De CSS staat één keer op de pagina (<code>adoptedStyleSheets</code>, gedeeld door alle datumvelden), niet als <code>&lt;style&gt;</code> in elk veld. Een scherm met veel datum- en tijdvelden bouwt daardoor sneller op; zonder constructable stylesheets krijgt elk veld een eigen <code>&lt;style&gt;</code>.</dd>
+                </dl>
             </div>
         </div>
     </section>
@@ -2400,6 +2405,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <dl>
                     <dt>change</dt>
                     <dd>Wordt getriggerd bij wijziging van tijd</dd>
+                </dl>
+                <h4>Opmaak</h4>
+                <dl>
+                    <dt>Eén stylesheet voor alle tijdvelden</dt>
+                    <dd>De CSS staat één keer op de pagina (<code>adoptedStyleSheets</code>, gedeeld door alle tijdvelden), niet als <code>&lt;style&gt;</code> in elk veld. Een scherm met veel datum- en tijdvelden bouwt daardoor sneller op; zonder constructable stylesheets krijgt elk veld een eigen <code>&lt;style&gt;</code>.</dd>
                 </dl>
             </div>
         </div>

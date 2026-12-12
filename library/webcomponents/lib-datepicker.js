@@ -25,189 +25,10 @@
 // Guard against double registration
 if (!customElements.get('lib-datepicker')) {
 
-class LibDatepicker extends HTMLElement {
-    // Form-associated: the component IS the form field. Its value lands in
-    // FormData(form) automatically (canonical YYYY-MM-DD), so no consumer has to
-    // know how to read it out — picking a date is enough for it to be saved.
-    static formAssociated = true;
-
-    static get observedAttributes() {
-        return ['value', 'min', 'max', 'disabled', 'readonly', 'format', 'locale', 'required', 'submit-format'];
-    }
-
-    constructor() {
-        super();
-        this.attachShadow({ mode: 'open' });
-        // attachInternals may be absent on very old engines; degrade gracefully.
-        if (typeof this.attachInternals === 'function') {
-            try { this._internals = this.attachInternals(); } catch (_) { this._internals = null; }
-        }
-        this._value = '';
-        this._isOpen = false;
-        this._currentMonth = new Date();
-        this._locale = 'nl';
-        this._format = 'dd-mm-yyyy';
-    }
-
-    connectedCallback() {
-        this.render();
-        this.setupEventListeners();
-
-        // Apply shared styles (adoptedStyleSheets or inline fallback)
-        this._applySharedStyles();
-
-        // Publish the initial value to the form (e.g. value set via attribute).
-        this._syncFormValue();
-    }
-
-    // Mirror the current value into the form. Called from every place _value
-    // changes so the form submission always reflects what the user sees.
-    _syncFormValue() {
-        if (this._internals && typeof this._internals.setFormValue === 'function') {
-            // Always a string (never null) so clearing a date submits an empty
-            // value → the server writes NULL, instead of the field being omitted
-            // and the old date silently kept.
-            this._internals.setFormValue(this._submitValue());
-        }
-    }
-
-    // Wat het formulier verstuurt: zonder submit-format de waarde zelf (jjjj-mm-dd); met submit-format="dd-mm-yyyy" (of
-    // "mm-dd-yyyy", "yyyy-mm-dd") in dat formaat, voor een server die het zo verwacht. .value verandert niet. Een waarde die
-    // de server als dd-mm-jjjj in het value-attribuut zette, gaat ook in het gevraagde formaat mee.
-    _submitValue() {
-        const v = this._value || '';
-        let j, m, d, t;
-        if ((t = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v))) { [j, m, d] = [t[1], t[2], t[3]]; }
-        else if ((t = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(v))) { [d, m, j] = [t[1], t[2], t[3]]; }
-        else return v;
-        m = m.padStart(2, '0'); d = d.padStart(2, '0');
-        switch (this.getAttribute('submit-format')) {
-            case 'dd-mm-yyyy': return `${d}-${m}-${j}`;
-            case 'mm-dd-yyyy': return `${m}-${d}-${j}`;
-            case 'yyyy-mm-dd': return `${j}-${m}-${d}`;
-            default: return v;
-        }
-    }
-
-    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
-    _meldingHersteld() {
-        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
-    }
-
-    _applySharedStyles() {
-        if (typeof LibSharedStyles !== 'undefined') {
-            if (LibSharedStyles.isSupported()) {
-                LibSharedStyles.adopt(this.shadowRoot, 'base', 'input', 'button');
-            } else {
-                // Fallback: inject as inline style
-                const css = LibSharedStyles.getInlineCSS('base', 'input', 'button');
-                const style = document.createElement('style');
-                style.textContent = css;
-                this.shadowRoot.insertBefore(style, this.shadowRoot.firstChild);
-            }
-        }
-    }
-
-    disconnectedCallback() {
-        this.removeEventListeners();
-    }
-
-    attributeChangedCallback(name, oldValue, newValue) {
-        if (oldValue === newValue) return;
-
-        switch (name) {
-            case 'value':
-                this._value = newValue || '';
-                this.updateDisplay();
-                this._syncFormValue();
-                break;
-            case 'submit-format': {
-                this._syncFormValue();
-                const hidden = this.shadowRoot.querySelector('input[type="hidden"]');
-                if (hidden) hidden.value = this._submitValue();
-                break;
-            }
-            case 'format':
-                this._format = newValue || 'dd-mm-yyyy';
-                this.updateDisplay();
-                break;
-            case 'locale':
-                this._locale = newValue || 'nl';
-                if (this._isOpen) this.renderCalendar();
-                break;
-            case 'disabled':
-            case 'readonly':
-                this.updateInputState();
-                break;
-        }
-    }
-
-    get value() {
-        return this._value;
-    }
-
-    set value(val) {
-        this._meldingHersteld();
-        this._value = val || '';
-        this.setAttribute('value', this._value);
-        this.updateDisplay();
-        this._syncFormValue();
-    }
-
-    // Het formulier waar de kiezer in staat, zoals bij een gewoon veld (formval_nl.js zoekt het vlak via fld.form).
-    get form() {
-        return (this._internals && this._internals.form) || this.closest('form');
-    }
-
-    // Expose name property for form field lookup (web components don't have this by default)
-    get name() {
-        return this.getAttribute('name') || '';
-    }
-
-    set name(val) {
-        if (val) {
-            this.setAttribute('name', val);
-        } else {
-            this.removeAttribute('name');
-        }
-    }
-
-    // Expose type property for form field type detection
-    get type() {
-        return 'date';
-    }
-
-    get localeStrings() {
-        const locales = {
-            nl: {
-                months: ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni',
-                         'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'],
-                monthsShort: ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'],
-                days: ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'],
-                today: 'Vandaag',
-                clear: 'Wissen'
-            },
-            en: {
-                months: ['January', 'February', 'March', 'April', 'May', 'June',
-                         'July', 'August', 'September', 'October', 'November', 'December'],
-                monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-                days: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
-                today: 'Today',
-                clear: 'Clear'
-            }
-        };
-        return locales[this._locale] || locales.nl;
-    }
-
-    render() {
-        const name = this.getAttribute('name') || '';
-        const placeholder = this.getAttribute('placeholder') || 'dd-mm-yyyy';
-        const disabled = this.hasAttribute('disabled');
-        const readonly = this.hasAttribute('readonly');
-        const required = this.hasAttribute('required');
-
-        this.shadowRoot.innerHTML = `
-            <style>
+// De eigen CSS van de datepicker: één gedeeld CSSStyleSheet voor alle exemplaren op de pagina (adoptedStyleSheets), in
+// plaats van een <style> per exemplaar; zonder constructable stylesheets toch een <style>. Binnen de guard, zodat een
+// tweede keer laden geen SyntaxError geeft. De css-markering laat de bouw (build-minify) de CSS mee verkleinen.
+const LIB_DATEPICKER_CSS = /* css */ `
                 @font-face {
                     font-family: 'Linearicons';
                     src: url('../library/fonts/Linearicons/Font/Linearicons.woff2') format('woff2'),
@@ -618,7 +439,220 @@ class LibDatepicker extends HTMLElement {
                 input[type="hidden"] {
                     display: none;
                 }
-            </style>
+`;
+
+class LibDatepicker extends HTMLElement {
+    /** Het gedeelde stylesheet; null als de browser geen constructable stylesheets kent. */
+    static _sheet() {
+        if (LibDatepicker._blad !== undefined) return LibDatepicker._blad;
+        LibDatepicker._blad = null;
+        if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in Document.prototype)) return null;
+        try {
+            const sheet = new CSSStyleSheet();
+            sheet.replaceSync(LIB_DATEPICKER_CSS);
+            LibDatepicker._blad = sheet;
+        } catch (e) { /* blijft null: dan een <style> */ }
+        return LibDatepicker._blad;
+    }
+
+    /**
+     * Het eigen blad vooraan in adoptedStyleSheets, zonder dubbele bladen. Een <style> in de shadow root komt in de
+     * cascade vóór de adopted sheets; vooraan staan houdt dus dezelfde volgorde als de vroegere <style> (de gedeelde
+     * stijlen van LibSharedStyles winnen bij gelijke specificiteit, zoals altijd). Ook na verplaatsen geen dubbele bladen.
+     */
+    _eigenBladVoorop(sheet) {
+        const rest = this.shadowRoot.adoptedStyleSheets.filter((s, i, a) => s !== sheet && a.indexOf(s) === i);
+        this.shadowRoot.adoptedStyleSheets = [sheet, ...rest];
+    }
+
+    // Form-associated: the component IS the form field. Its value lands in
+    // FormData(form) automatically (canonical YYYY-MM-DD), so no consumer has to
+    // know how to read it out — picking a date is enough for it to be saved.
+    static formAssociated = true;
+
+    static get observedAttributes() {
+        return ['value', 'min', 'max', 'disabled', 'readonly', 'format', 'locale', 'required', 'submit-format'];
+    }
+
+    constructor() {
+        super();
+        this.attachShadow({ mode: 'open' });
+        // attachInternals may be absent on very old engines; degrade gracefully.
+        if (typeof this.attachInternals === 'function') {
+            try { this._internals = this.attachInternals(); } catch (_) { this._internals = null; }
+        }
+        this._value = '';
+        this._isOpen = false;
+        this._currentMonth = new Date();
+        this._locale = 'nl';
+        this._format = 'dd-mm-yyyy';
+    }
+
+    connectedCallback() {
+        this.render();
+        this.setupEventListeners();
+
+        // Apply shared styles (adoptedStyleSheets or inline fallback)
+        this._applySharedStyles();
+        // adopt() zet de gedeelde bladen vooraan; het eigen blad weer vóór die bladen, zoals de vroegere <style>.
+        const sheet = LibDatepicker._sheet();
+        if (sheet) this._eigenBladVoorop(sheet);
+
+        // Publish the initial value to the form (e.g. value set via attribute).
+        this._syncFormValue();
+    }
+
+    // Mirror the current value into the form. Called from every place _value
+    // changes so the form submission always reflects what the user sees.
+    _syncFormValue() {
+        if (this._internals && typeof this._internals.setFormValue === 'function') {
+            // Always a string (never null) so clearing a date submits an empty
+            // value → the server writes NULL, instead of the field being omitted
+            // and the old date silently kept.
+            this._internals.setFormValue(this._submitValue());
+        }
+    }
+
+    // Wat het formulier verstuurt: zonder submit-format de waarde zelf (jjjj-mm-dd); met submit-format="dd-mm-yyyy" (of
+    // "mm-dd-yyyy", "yyyy-mm-dd") in dat formaat, voor een server die het zo verwacht. .value verandert niet. Een waarde die
+    // de server als dd-mm-jjjj in het value-attribuut zette, gaat ook in het gevraagde formaat mee.
+    _submitValue() {
+        const v = this._value || '';
+        let j, m, d, t;
+        if ((t = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v))) { [j, m, d] = [t[1], t[2], t[3]]; }
+        else if ((t = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(v))) { [d, m, j] = [t[1], t[2], t[3]]; }
+        else return v;
+        m = m.padStart(2, '0'); d = d.padStart(2, '0');
+        switch (this.getAttribute('submit-format')) {
+            case 'dd-mm-yyyy': return `${d}-${m}-${j}`;
+            case 'mm-dd-yyyy': return `${m}-${d}-${j}`;
+            case 'yyyy-mm-dd': return `${j}-${m}-${d}`;
+            default: return v;
+        }
+    }
+
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    _meldingHersteld() {
+        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
+    }
+
+    _applySharedStyles() {
+        if (typeof LibSharedStyles !== 'undefined') {
+            if (LibSharedStyles.isSupported()) {
+                LibSharedStyles.adopt(this.shadowRoot, 'base', 'input', 'button');
+            } else {
+                // Fallback: inject as inline style
+                const css = LibSharedStyles.getInlineCSS('base', 'input', 'button');
+                const style = document.createElement('style');
+                style.textContent = css;
+                this.shadowRoot.insertBefore(style, this.shadowRoot.firstChild);
+            }
+        }
+    }
+
+    disconnectedCallback() {
+        this.removeEventListeners();
+    }
+
+    attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue === newValue) return;
+
+        switch (name) {
+            case 'value':
+                this._value = newValue || '';
+                this.updateDisplay();
+                this._syncFormValue();
+                break;
+            case 'submit-format': {
+                this._syncFormValue();
+                const hidden = this.shadowRoot.querySelector('input[type="hidden"]');
+                if (hidden) hidden.value = this._submitValue();
+                break;
+            }
+            case 'format':
+                this._format = newValue || 'dd-mm-yyyy';
+                this.updateDisplay();
+                break;
+            case 'locale':
+                this._locale = newValue || 'nl';
+                if (this._isOpen) this.renderCalendar();
+                break;
+            case 'disabled':
+            case 'readonly':
+                this.updateInputState();
+                break;
+        }
+    }
+
+    get value() {
+        return this._value;
+    }
+
+    set value(val) {
+        this._meldingHersteld();
+        this._value = val || '';
+        this.setAttribute('value', this._value);
+        this.updateDisplay();
+        this._syncFormValue();
+    }
+
+    // Het formulier waar de kiezer in staat, zoals bij een gewoon veld (formval_nl.js zoekt het vlak via fld.form).
+    get form() {
+        return (this._internals && this._internals.form) || this.closest('form');
+    }
+
+    // Expose name property for form field lookup (web components don't have this by default)
+    get name() {
+        return this.getAttribute('name') || '';
+    }
+
+    set name(val) {
+        if (val) {
+            this.setAttribute('name', val);
+        } else {
+            this.removeAttribute('name');
+        }
+    }
+
+    // Expose type property for form field type detection
+    get type() {
+        return 'date';
+    }
+
+    get localeStrings() {
+        const locales = {
+            nl: {
+                months: ['Januari', 'Februari', 'Maart', 'April', 'Mei', 'Juni',
+                         'Juli', 'Augustus', 'September', 'Oktober', 'November', 'December'],
+                monthsShort: ['Jan', 'Feb', 'Mrt', 'Apr', 'Mei', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dec'],
+                days: ['Zo', 'Ma', 'Di', 'Wo', 'Do', 'Vr', 'Za'],
+                today: 'Vandaag',
+                clear: 'Wissen'
+            },
+            en: {
+                months: ['January', 'February', 'March', 'April', 'May', 'June',
+                         'July', 'August', 'September', 'October', 'November', 'December'],
+                monthsShort: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+                days: ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'],
+                today: 'Today',
+                clear: 'Clear'
+            }
+        };
+        return locales[this._locale] || locales.nl;
+    }
+
+    render() {
+        const name = this.getAttribute('name') || '';
+        const placeholder = this.getAttribute('placeholder') || 'dd-mm-yyyy';
+        const disabled = this.hasAttribute('disabled');
+        const readonly = this.hasAttribute('readonly');
+        const required = this.hasAttribute('required');
+
+        const sheet = LibDatepicker._sheet();
+        if (sheet) this._eigenBladVoorop(sheet);
+
+        this.shadowRoot.innerHTML = `
+            ${sheet ? '' : `<style>${LIB_DATEPICKER_CSS}</style>`}
 
             <div class="datepicker-wrapper">
                 <input type="text"
