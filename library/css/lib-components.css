@@ -1508,3 +1508,186 @@ lib-scale:not(:defined) > option {
 .lib-tooltip.visible {
     opacity: 1;
 }
+
+/* ============================================================
+   lib-splitter — hoofdvlak en zijbalk met een sleepbare greep
+   De zijbalk krijgt zijn breedte uit --lib-splitter-size (procent van de hele splitter, gezet door de component).
+   Een klik op de greep of de knop toont of verbergt de hele zijbalk; verborgen blijft een strook met de naam.
+   Kleuren: --color-primary (de site kan die per element zetten, zoals bij lib-tip). Knop en naam zijn sticky:
+   --lib-splitter-sticky-top is de afstand tot de bovenkant (de hoogte van een vaste kopbalk).
+   ============================================================ */
+lib-splitter {
+    display: flex;
+    align-items: stretch;
+    min-width: 0;
+}
+lib-splitter[side="left"] {
+    flex-direction: row-reverse;
+}
+lib-splitter > .lib-splitter__main {
+    flex: 1 1 0;
+    min-width: 0;
+}
+lib-splitter > .lib-splitter__side {
+    flex: 0 0 var(--lib-splitter-size, 40%);
+    width: auto;
+    min-width: 0;
+}
+lib-splitter > .lib-splitter__side[hidden] {
+    display: none !important;
+}
+.lib-splitter__handle {
+    position: relative;
+    flex: 0 0 16px;
+    margin: 0 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding-top: 4px;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+    outline: none;
+}
+/* De lijn van de greep, over de hele hoogte. */
+.lib-splitter__handle::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--border-color, #dddddd);
+    transition: background-color 0.15s ease;
+}
+.lib-splitter__handle:hover::before,
+.lib-splitter__handle:focus-visible::before,
+lib-splitter.lib-splitter--dragging .lib-splitter__handle::before {
+    background: var(--color-primary, #204496);
+}
+.lib-splitter__toggle {
+    position: sticky;
+    top: var(--lib-splitter-sticky-top, 8px);
+    z-index: 1;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--border-dark, #cccccc);
+    border-radius: 50%;
+    background: var(--bg-content, #ffffff);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.lib-splitter__handle:hover .lib-splitter__toggle,
+.lib-splitter__handle:focus-visible .lib-splitter__toggle {
+    border-color: var(--color-primary, #204496);
+}
+/* Pijltje: wijst de kant op waar de zijbalk heen gaat (open: naar de rand; dicht: terug). */
+.lib-splitter__chevron {
+    width: 7px;
+    height: 7px;
+    border-top: 2px solid var(--color-primary, #204496);
+    border-right: 2px solid var(--color-primary, #204496);
+    transform: translateX(-1px) rotate(45deg);
+}
+lib-splitter[collapsed] .lib-splitter__chevron,
+lib-splitter[side="left"]:not([collapsed]) .lib-splitter__chevron {
+    transform: translateX(1px) rotate(-135deg);
+}
+lib-splitter[side="left"][collapsed] .lib-splitter__chevron {
+    transform: translateX(-1px) rotate(45deg);
+}
+.lib-splitter__label {
+    display: none;
+}
+/* Verborgen zijbalk: de greep wordt een strook met de naam, de hele strook is aanklikbaar. */
+lib-splitter[collapsed] > .lib-splitter__handle {
+    flex-basis: 30px;
+    margin-right: 0;
+    padding: 6px 0;
+    cursor: pointer;
+    border-radius: 6px;
+    background: var(--bg-surface-alt, #f2f2f2);
+}
+lib-splitter[side="left"][collapsed] > .lib-splitter__handle {
+    margin: 0 6px 0 0;
+}
+lib-splitter[collapsed] > .lib-splitter__handle::before {
+    display: none;
+}
+lib-splitter[collapsed] .lib-splitter__label {
+    display: block;
+    position: sticky;
+    top: calc(var(--lib-splitter-sticky-top, 8px) + 34px);
+    writing-mode: vertical-rl;
+    font-weight: 600;
+    color: var(--color-primary, #204496);
+    white-space: nowrap;
+}
+lib-splitter[collapsed] > .lib-splitter__handle:hover {
+    background: var(--border-light, #eeeeee);
+}
+lib-splitter.lib-splitter--dragging,
+lib-splitter.lib-splitter--dragging * {
+    cursor: col-resize !important;
+    user-select: none;
+}
+/* Smal (stack-below): onder elkaar; de greep is een balk met de knop en de naam, alleen klikken. */
+lib-splitter.lib-splitter--stacked,
+lib-splitter.lib-splitter--stacked[side="left"] {
+    flex-direction: column;
+}
+lib-splitter.lib-splitter--stacked[side="left"] > .lib-splitter__side {
+    order: -2;
+}
+lib-splitter.lib-splitter--stacked[side="left"] > .lib-splitter__handle {
+    order: -1;
+}
+lib-splitter.lib-splitter--stacked > .lib-splitter__side {
+    flex: none;
+    width: 100%;
+}
+lib-splitter.lib-splitter--stacked > .lib-splitter__handle,
+lib-splitter.lib-splitter--stacked[collapsed] > .lib-splitter__handle {
+    flex: none;
+    flex-direction: row;
+    justify-content: center;
+    margin: 8px 0;
+    padding: 4px 0;
+    cursor: pointer;
+    background: none;
+}
+lib-splitter.lib-splitter--stacked > .lib-splitter__handle::before {
+    display: block;
+    top: 50%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 2px;
+    margin: -1px 0 0;
+}
+lib-splitter.lib-splitter--stacked .lib-splitter__label {
+    display: block;
+    position: relative;
+    writing-mode: horizontal-tb;
+    padding: 0 6px;
+    background: var(--bg-content, #ffffff);
+    font-weight: 600;
+    color: var(--color-primary, #204496);
+}
+lib-splitter.lib-splitter--stacked .lib-splitter__toggle {
+    position: relative;
+    top: 0;
+}
+lib-splitter.lib-splitter--stacked .lib-splitter__chevron {
+    transform: translateY(-1px) rotate(135deg);
+}
+lib-splitter.lib-splitter--stacked[collapsed] .lib-splitter__chevron {
+    transform: translateY(1px) rotate(-45deg);
+}

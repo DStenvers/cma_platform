@@ -2019,6 +2019,10 @@ body.backup #c.tools {
 .cma-wc__strong,
 .cma-wizard__strong,
 .storybook__strong { font-weight: 600; }
+/* Storybook: de voorbeelden van lib-splitter (een vaste hoogte, zodat de greep zichtbaar is). */
+.storybook-splitter { height: 180px; margin: 4px 0 16px; }
+.storybook-splitter--smal { max-width: 560px; height: auto; }
+.storybook-splitter__vlak { padding: 12px; border: 1px solid var(--border-color, #dddddd); border-radius: 6px; background: var(--bg-surface, #f9f9f9); }
 .cma-page__em,
 .cma-tool__em,
 .cma-migration__em,

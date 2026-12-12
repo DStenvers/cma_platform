@@ -672,6 +672,7 @@ function cma_js_bundle(): array {
         '../library/webcomponents/lib-fileuploader.js',
         '../library/webcomponents/lib-uploader.js',
         '../library/webcomponents/lib-pagination.js',
+        '../library/webcomponents/lib-splitter.js',
         // CMA Web Components - ALL must be included
         'webcomponents/shared-icons.js',  // Must be first - provides icon definitions for other components
         'webcomponents/cma-blockeditor.js',

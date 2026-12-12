@@ -75,6 +75,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-pagination', href: '#lib-pagination', icon: 'lnr-chevron-right-circle' },
                 { label: 'lib-search-input', href: '#lib-search-input', icon: 'lnr-magnifier' },
                 { label: 'lib-sheet', href: '#lib-sheet', icon: 'lnr-arrow-up' },
+                { label: 'lib-splitter', href: '#lib-splitter', icon: 'lnr-frame-expand' },
                 { label: 'lib-statusbars', href: '#lib-statusbars', icon: 'lnr-chart-bars' },
                 { label: 'lib-switch', href: '#lib-switch', icon: 'lnr-sync' },
                 { label: 'lib-radio-group', href: '#lib-radio-group', icon: 'lnr-list' },
@@ -1766,6 +1767,96 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Bij open: focus gaat naar het eerste focusbare element (of de sluitknop). Bij close: focus keert terug naar het element dat vóór openen actief was</dd>
                     <dt>Scroll-lock</dt>
                     <dd>Body-scroll wordt vastgezet zolang de sheet open is</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="lib-splitter">
+        <div class="component-header">
+            <h2>lib-splitter</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Hoofdvlak met een zijbalk: sleep de greep voor de breedte, klik voor alles of niets</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><p><span class="storybook__strong">Zijbalk rechts, 40% (standaard)</span></p>
+<lib-splitter label="Kerngetallen" size="40" class="storybook-splitter">
+    <div class="storybook-splitter__vlak">Hoofdvlak, bijvoorbeeld een kalender. Sleep de greep om de zijbalk breder of smaller te maken; klik op de greep of het pijltje om de hele zijbalk te tonen of te verbergen.</div>
+    <div class="storybook-splitter__vlak" data-splitter-side>Zijbalk met kerngetallen.</div>
+</lib-splitter>
+
+<p><span class="storybook__strong">Zijbalk links, verborgen</span></p>
+<lib-splitter label="Filters" side="left" size="30" collapsed class="storybook-splitter">
+    <div class="storybook-splitter__vlak">Hoofdvlak. De strook links opent de zijbalk.</div>
+    <div class="storybook-splitter__vlak" data-splitter-side>Filters.</div>
+</lib-splitter>
+
+<p><span class="storybook__strong">Onder elkaar onder 600 px (stack-below)</span></p>
+<lib-splitter label="Details" stack-below="600" class="storybook-splitter storybook-splitter--smal">
+    <div class="storybook-splitter__vlak">Hoofdvlak.</div>
+    <div class="storybook-splitter__vlak" data-splitter-side>Details: onder het hoofdvlak, met een balk om ze te tonen of te verbergen.</div>
+</lib-splitter>
+
+<div class="demo-row" style="gap: 6px; flex-wrap: wrap;">
+    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('lib-splitter').toggle()">toggle()</button>
+    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('lib-splitter').size = 25">size = 25</button>
+</div></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Opbouw</h4>
+                <dl>
+                    <dt>Kinderen</dt>
+                    <dd>Twee elementen: het hoofdvlak en de zijbalk (<code>data-splitter-side</code>; zonder dat attribuut is het tweede kind de zijbalk). De component zet de greep ertussen.</dd>
+                </dl>
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>label</dt>
+                    <dd>Naam van de zijbalk: op de strook als hij verborgen is en in de tooltips ("Kerngetallen verbergen" / "tonen"). Standaard "Zijbalk"</dd>
+                    <dt>side</dt>
+                    <dd><code>right</code> (standaard) of <code>left</code></dd>
+                    <dt>size</dt>
+                    <dd>Breedte van de zijbalk in procenten van de hele splitter (standaard 40)</dd>
+                    <dt>min / max</dt>
+                    <dd>Grenzen bij het slepen in procenten (standaard 15 en 75); ver onder min slepen verbergt de zijbalk</dd>
+                    <dt>collapsed</dt>
+                    <dd>Zijbalk verborgen (boolean attribuut)</dd>
+                    <dt>storage-key</dt>
+                    <dd>Onthoudt breedte en open/dicht per gebruiker in <code>localStorage</code> onder deze naam</dd>
+                    <dt>stack-below</dt>
+                    <dd>Onder deze breedte (px) van de splitter staan de vlakken onder elkaar; de greep is dan een balk om te klikken</dd>
+                </dl>
+                <h4>Toetsenbord (greep)</h4>
+                <dl>
+                    <dt>Pijl links/rechts</dt>
+                    <dd>Breedte 2% groter of kleiner</dd>
+                    <dt>Home / End</dt>
+                    <dd>Naar min / max</dd>
+                    <dt>Enter / spatie</dt>
+                    <dd>Zijbalk tonen of verbergen</dd>
+                </dl>
+                <h4>Methodes en properties</h4>
+                <dl>
+                    <dt>toggle()</dt>
+                    <dd>Hele zijbalk tonen of verbergen</dd>
+                    <dt>size</dt>
+                    <dd>Breedte in procenten</dd>
+                    <dt>collapsed</dt>
+                    <dd>Boolean: verborgen</dd>
+                </dl>
+                <h4>Events</h4>
+                <dl>
+                    <dt>lib-splitter-change</dt>
+                    <dd>Na slepen, klikken of een toets. Detail: <code>{size, collapsed}</code>. Laat hiermee een kalender of grafiek die zijn breedte zelf berekent opnieuw tekenen.</dd>
+                </dl>
+                <h4>Kleuren</h4>
+                <dl>
+                    <dt>--color-primary</dt>
+                    <dd>Pijltje, naam en de lijn bij hover; een site zet hem op het element (<code>lib-splitter {--color-primary: …}</code>)</dd>
+                    <dt>--lib-splitter-sticky-top</dt>
+                    <dd>Knop en naam blijven bij het scrollen in beeld; zet dit op de hoogte van een vaste kopbalk (standaard 8px)</dd>
                 </dl>
             </div>
         </div>
