@@ -532,57 +532,90 @@ if (typeof window.cmaPerf === 'undefined') {
 }
 
 // cmaComboCache - Combo options cache
+//
+// Keeps the options of combos in localStorage (all tabs, survives a reload), so the next record or form does not fetch
+// them again. A kept list only counts while the server's keuzelijst-stempel is the same: form.php puts it on .form-layout
+// (data-keuzelijst-stempel) on every request, and it changes after every save or delete through the CMA (any user) and
+// after "Cache legen" (see Cma\KeuzelijstStempel). Changes outside the CMA show up after CACHE_TTL.
+// Options that depend on the record (the server says per_record) are kept per record; all others per form and field.
 if (typeof window.cmaComboCache === 'undefined') {
     var cmaComboCache = (function() {
     var CACHE_PREFIX = 'cma_combo_';
-    var CACHE_TTL = 5 * 60 * 1000; // 5 minutes in milliseconds
+    var CACHE_TTL = 15 * 60 * 1000; // 15 minutes in milliseconds
     var CACHE_VERSION_KEY = 'cma_combo_version';
-    var CACHE_VERSION = '5'; // Increment to invalidate all caches
+    var CACHE_VERSION = '6'; // Increment to invalidate all caches
+
+    var opslag = null;
+    /**
+     * localStorage, or sessionStorage when localStorage is not available (private mode, blocked)
+     */
+    function store() {
+        if (opslag !== null) return opslag || null;
+        opslag = false;
+        [function() { return window.localStorage; }, function() { return window.sessionStorage; }].some(function(geef) {
+            try {
+                var s = geef();
+                var test = '__cma_test__';
+                s.setItem(test, test);
+                s.removeItem(test);
+                opslag = s;
+                return true;
+            } catch (e) {
+                return false;
+            }
+        });
+        return opslag || null;
+    }
+
+    function isAvailable() {
+        return store() !== null;
+    }
 
     /**
-     * Check if sessionStorage is available
+     * The server's stamp for this page (empty when the page has none)
      */
-    function isAvailable() {
+    function stempel() {
         try {
-            var test = '__cma_test__';
-            sessionStorage.setItem(test, test);
-            sessionStorage.removeItem(test);
-            return true;
+            var el = document.querySelector('.form-layout[data-keuzelijst-stempel]');
+            return el ? (el.getAttribute('data-keuzelijst-stempel') || '') : '';
         } catch (e) {
-            return false;
+            return '';
         }
+    }
+
+    function eigenSleutels(prefix) {
+        var s = store();
+        var sleutels = [];
+        if (!s) return sleutels;
+        for (var i = 0; i < s.length; i++) {
+            var key = s.key(i);
+            if (key && key.indexOf(prefix) === 0) {
+                sleutels.push(key);
+            }
+        }
+        return sleutels;
     }
 
     /**
      * Clear all combo caches (internal function)
      */
     function clearCache() {
-        if (!isAvailable()) return;
-
-        var keysToRemove = [];
-        for (var i = 0; i < sessionStorage.length; i++) {
-            var key = sessionStorage.key(i);
-            if (key && key.indexOf(CACHE_PREFIX) === 0) {
-                keysToRemove.push(key);
-            }
-        }
-
-        keysToRemove.forEach(function(key) {
-            sessionStorage.removeItem(key);
+        var s = store();
+        if (!s) return;
+        eigenSleutels(CACHE_PREFIX).forEach(function(key) {
+            s.removeItem(key);
         });
-
-        // cmaLog.log('[ComboCache] Cleared all caches (' + keysToRemove.length + ' entries)');
     }
 
     /**
      * Check and clear cache if version changed
      */
     function checkVersion() {
-        if (!isAvailable()) return;
-        var storedVersion = sessionStorage.getItem(CACHE_VERSION_KEY);
-        if (storedVersion !== CACHE_VERSION) {
+        var s = store();
+        if (!s) return;
+        if (s.getItem(CACHE_VERSION_KEY) !== CACHE_VERSION) {
             clearCache();
-            sessionStorage.setItem(CACHE_VERSION_KEY, CACHE_VERSION);
+            s.setItem(CACHE_VERSION_KEY, CACHE_VERSION);
         }
     }
 
@@ -594,7 +627,7 @@ if (typeof window.cmaComboCache === 'undefined') {
          * Build cache key
          * @param {string} formId - Form ID
          * @param {string} field - Field name
-         * @param {string|null} recordId - Optional record ID for record-dependent combos
+         * @param {string|null} recordId - Record ID, only for options that depend on the record (per_record)
          */
         buildKey: function(formId, field, recordId) {
             var key = CACHE_PREFIX + formId + '_' + field;
@@ -605,27 +638,23 @@ if (typeof window.cmaComboCache === 'undefined') {
         },
 
         /**
-         * Get cached combo data
-         * @param {string} formId - Form ID
-         * @param {string} field - Field name
-         * @param {string|null} recordId - Optional record ID for record-dependent combos
-         * @returns {Array|null} - Cached options or null if not found/expired
+         * Get cached combo data (exact key)
+         * @returns {Array|null} - Cached options or null if not found, expired or from another stamp
          */
         get: function(formId, field, recordId) {
-            if (!isAvailable()) return null;
+            var s = store();
+            if (!s) return null;
 
             var key = this.buildKey(formId, field, recordId);
             try {
-                var cached = sessionStorage.getItem(key);
+                var cached = s.getItem(key);
                 if (!cached) return null;
 
                 var data = JSON.parse(cached);
-                if (Date.now() > data.expires) {
-                    sessionStorage.removeItem(key);
+                if (Date.now() > data.expires || (data.stempel || '') !== stempel()) {
+                    s.removeItem(key);
                     return null;
                 }
-
-                // cmaLog.log('[ComboCache] HIT:', field, recordId ? '(record:' + recordId + ')' : '');
                 return data.options;
             } catch (e) {
                 return null;
@@ -633,10 +662,21 @@ if (typeof window.cmaComboCache === 'undefined') {
         },
 
         /**
+         * Options of a field: the ones for every record, else the ones for this record (per_record)
+         */
+        zoek: function(formId, field, recordId) {
+            var options = this.get(formId, field, null);
+            if (options === null && recordId) {
+                options = this.get(formId, field, recordId);
+            }
+            return options;
+        },
+
+        /**
          * Get cached data for multiple fields
          * @param {string} formId - Form ID
          * @param {Array} fields - Array of field names
-         * @param {string|null} recordId - Optional record ID for record-dependent combos
+         * @param {string|null} recordId - Current record (for options that depend on it)
          * @returns {Object} - { cached: {fieldName: options}, uncached: [fieldName] }
          */
         getMultiple: function(formId, fields, recordId) {
@@ -644,18 +684,13 @@ if (typeof window.cmaComboCache === 'undefined') {
 
             for (var i = 0; i < fields.length; i++) {
                 var field = fields[i];
-                var options = this.get(formId, field, recordId);
+                var options = this.zoek(formId, field, recordId);
                 if (options !== null) {
                     result.cached[field] = options;
                 } else {
                     result.uncached.push(field);
                 }
             }
-
-            if (Object.keys(result.cached).length > 0) {
-                // cmaLog.log('[ComboCache] Batch hit:', Object.keys(result.cached).length, 'cached,', result.uncached.length, 'uncached');
-            }
-
             return result;
         },
 
@@ -664,28 +699,58 @@ if (typeof window.cmaComboCache === 'undefined') {
          * @param {string} formId - Form ID
          * @param {string} field - Field name
          * @param {Array} options - Options array
-         * @param {string|null} recordId - Optional record ID for record-dependent combos
+         * @param {string|null} recordId - Only for options that depend on the record (per_record)
          */
         set: function(formId, field, options, recordId) {
-            if (!isAvailable()) return;
+            var s = store();
+            if (!s) return;
             // Never cache an empty list. The API answers with options:[] when a
             // combo still needs a search term (requires_search) or a record
             // context (requires_context), and form combos and search-panel combos
-            // share this key: one cached [] blanked every combo for that field for
-            // the next five minutes. An empty list is cheap to fetch again anyway.
+            // share this key: one cached [] blanked every combo for that field.
+            // An empty list is cheap to fetch again anyway.
             if (!Array.isArray(options) || options.length === 0) return;
 
             var key = this.buildKey(formId, field, recordId);
+            var data = JSON.stringify({ options: options, expires: Date.now() + CACHE_TTL, stempel: stempel() });
             try {
-                var data = {
-                    options: options,
-                    expires: Date.now() + CACHE_TTL
-                };
-                sessionStorage.setItem(key, JSON.stringify(data));
-                // cmaLog.log('[ComboCache] SET:', field, '(' + options.length + ' options)', recordId ? '(record:' + recordId + ')' : '');
+                s.setItem(key, data);
             } catch (e) {
-                // Storage full - clear old entries
+                // Storage full - clear old entries and try once more
                 this.cleanup();
+                try { s.setItem(key, data); } catch (e2) { /* geen ruimte: dan zonder cache */ }
+            }
+        },
+
+        /**
+         * A combo that works on a search term (large table, requires_search): no options to keep, but the answer
+         * itself is the same for every record, so keep that (same stamp and TTL as the options).
+         * @param {Object} info - { min_search_length }
+         */
+        setZoek: function(formId, field, info) {
+            var s = store();
+            if (!s) return;
+            var data = JSON.stringify({ zoek: { min_search_length: (info && info.min_search_length) || 3 }, expires: Date.now() + CACHE_TTL, stempel: stempel() });
+            try { s.setItem(this.buildKey(formId, field, null) + '__zoek', data); } catch (e) { /* geen ruimte */ }
+        },
+
+        /**
+         * The kept requires_search answer of a field, or null
+         */
+        getZoek: function(formId, field) {
+            var s = store();
+            if (!s) return null;
+            var key = this.buildKey(formId, field, null) + '__zoek';
+            try {
+                var data = JSON.parse(s.getItem(key) || 'null');
+                if (!data) return null;
+                if (Date.now() > data.expires || (data.stempel || '') !== stempel()) {
+                    s.removeItem(key);
+                    return null;
+                }
+                return data.zoek;
+            } catch (e) {
+                return null;
             }
         },
 
@@ -693,12 +758,13 @@ if (typeof window.cmaComboCache === 'undefined') {
          * Store multiple combo data at once
          * @param {string} formId - Form ID
          * @param {Object} combos - { fieldName: options[] }
-         * @param {string|null} recordId - Optional record ID for record-dependent combos
+         * @param {string|null} recordId - Current record
+         * @param {Object} [perRecord] - { fieldName: true } for options that depend on the record
          */
-        setMultiple: function(formId, combos, recordId) {
+        setMultiple: function(formId, combos, recordId, perRecord) {
             for (var field in combos) {
                 if (combos.hasOwnProperty(field)) {
-                    this.set(formId, field, combos[field], recordId);
+                    this.set(formId, field, combos[field], perRecord && perRecord[field] ? recordId : null);
                 }
             }
         },
@@ -708,23 +774,11 @@ if (typeof window.cmaComboCache === 'undefined') {
          * @param {string} formId - Form ID
          */
         invalidateForm: function(formId) {
-            if (!isAvailable()) return;
-
-            var prefix = CACHE_PREFIX + formId + '_';
-            var keysToRemove = [];
-
-            for (var i = 0; i < sessionStorage.length; i++) {
-                var key = sessionStorage.key(i);
-                if (key && key.indexOf(prefix) === 0) {
-                    keysToRemove.push(key);
-                }
-            }
-
-            keysToRemove.forEach(function(key) {
-                sessionStorage.removeItem(key);
+            var s = store();
+            if (!s) return;
+            eigenSleutels(CACHE_PREFIX + formId + '_').forEach(function(key) {
+                s.removeItem(key);
             });
-
-            // cmaLog.log('[ComboCache] Invalidated form:', formId, '(' + keysToRemove.length + ' entries)');
         },
 
         /**
@@ -733,56 +787,38 @@ if (typeof window.cmaComboCache === 'undefined') {
         clear: clearCache,
 
         /**
-         * Remove expired entries to free up space
+         * Remove expired entries and entries from another stamp to free up space
          */
         cleanup: function() {
-            if (!isAvailable()) return;
-
+            var s = store();
+            if (!s) return;
             var now = Date.now();
-            var keysToRemove = [];
-
-            for (var i = 0; i < sessionStorage.length; i++) {
-                var key = sessionStorage.key(i);
-                if (key && key.indexOf(CACHE_PREFIX) === 0) {
-                    try {
-                        var data = JSON.parse(sessionStorage.getItem(key));
-                        if (now > data.expires) {
-                            keysToRemove.push(key);
-                        }
-                    } catch (e) {
-                        keysToRemove.push(key);
+            var nu = stempel();
+            eigenSleutels(CACHE_PREFIX).forEach(function(key) {
+                try {
+                    var data = JSON.parse(s.getItem(key));
+                    if (now > data.expires || (data.stempel || '') !== nu) {
+                        s.removeItem(key);
                     }
+                } catch (e) {
+                    s.removeItem(key);
                 }
-            }
-
-            keysToRemove.forEach(function(key) {
-                sessionStorage.removeItem(key);
             });
-
-            if (keysToRemove.length > 0) {
-                // cmaLog.log('[ComboCache] Cleanup removed', keysToRemove.length, 'expired entries');
-            }
         },
 
         /**
          * Get cache statistics
          */
         stats: function() {
-            if (!isAvailable()) return { entries: 0, size: 0 };
-
-            var entries = 0;
+            var s = store();
+            if (!s) return { entries: 0, size: 0 };
             var size = 0;
-
-            for (var i = 0; i < sessionStorage.length; i++) {
-                var key = sessionStorage.key(i);
-                if (key && key.indexOf(CACHE_PREFIX) === 0) {
-                    entries++;
-                    size += sessionStorage.getItem(key).length;
-                }
-            }
-
+            var sleutels = eigenSleutels(CACHE_PREFIX);
+            sleutels.forEach(function(key) {
+                size += (s.getItem(key) || '').length;
+            });
             return {
-                entries: entries,
+                entries: sleutels.length,
                 size: Math.round(size / 1024) + 'KB'
             };
         }
@@ -1508,6 +1544,7 @@ class CmaFormController {
                             }
                         }
                         // cmaLog.log('[FormController] view+ID mode complete');
+                        this.toonLaadtijd(performance.now());
                     } catch (err) {
                         cmaLog.error('[FormController] view+ID mode error:', err);
                     } finally {
@@ -1566,7 +1603,7 @@ class CmaFormController {
             // Load saved toolbar filter before loading list
             this.loadToolbarFilter();
             // Initialize form (loads list + combos in one request)
-            this.formInit();
+            this.formInit().then(() => this.toonLaadtijd(performance.now()));
         }
 
         // Watch for toolbar overflow and auto-compact when buttons don't fit
@@ -2437,12 +2474,12 @@ class CmaFormController {
     }
 
     /**
-     * Cache combo results to sessionStorage
+     * Cache combo results (cmaComboCache); per record only when the server says per_record
      */
     cacheComboResults(combos) {
         for (const [fieldName, result] of Object.entries(combos)) {
             if (result.success && result.options) {
-                cmaComboCache.set(this.formId, fieldName, result.options, cmaGetRecordId(this.formLayout));
+                cmaComboCache.set(this.formId, fieldName, result.options, result.per_record ? cmaGetRecordId(this.formLayout) : null);
             }
         }
     }
@@ -2454,7 +2491,7 @@ class CmaFormController {
         for (const fieldName of fieldNames) {
             let options = cachedData?.[fieldName];
             if (!options) {
-                options = cmaComboCache.get(this.formId, fieldName, cmaGetRecordId(this.formLayout));
+                options = cmaComboCache.zoek(this.formId, fieldName, cmaGetRecordId(this.formLayout));
             }
             if (options) {
                 this.applyComboOptions(fieldName, options);
@@ -3249,7 +3286,7 @@ class CmaFormController {
 
     /**
      * Load all combo options in a single batch request
-     * Uses client-side sessionStorage cache to reduce server load
+     * Uses the browser cache (cmaComboCache, localStorage with the server stamp) to skip the request
      */
     async loadAllComboOptions(fieldNames, comboElements) {
         // cmaLog.log('loadAllComboOptions: loading', fieldNames.length, 'combos for formId:', this.getCacheFormId());
@@ -3269,9 +3306,21 @@ class CmaFormController {
                 }
             }
 
+            // Search combos (large table) whose answer is kept: set them up without asking the server again
+            cacheResult.uncached = cacheResult.uncached.filter((fieldName) => {
+                const zoek = cmaComboCache.getZoek ? cmaComboCache.getZoek(cacheFormId, fieldName) : null;
+                const selectElement = comboElements[fieldName];
+                if (!zoek || !selectElement) return true;
+                selectElement.dataset.requiresSearch = 'true';
+                selectElement.dataset.minSearchLength = zoek.min_search_length || 3;
+                this.initDynamicCombo(selectElement, fieldName);
+                return false;
+            });
+
             // Only fetch uncached fields from server
             if (cacheResult.uncached.length > 0) {
-                const url = `/cma/form_api.php?action=combos&${this.getFormParam()}&fields=${encodeURIComponent(cacheResult.uncached.join(','))}`;
+                const url = `/cma/form_api.php?action=combos&${this.getFormParam()}&fields=${encodeURIComponent(cacheResult.uncached.join(','))}`
+                    + (recordId ? `&ID=${encodeURIComponent(recordId)}` : '');
                 // cmaLog.log('loadAllComboOptions: fetching', url);
                 const response = await fetch(url);
                 if (!response.ok) {
@@ -3287,6 +3336,7 @@ class CmaFormController {
 
                 if (data.success && data.combos) {
                     const toCache = {};
+                    const perRecord = {};
 
                     // Apply options to each combo
                     for (const fieldName of cacheResult.uncached) {
@@ -3304,6 +3354,7 @@ class CmaFormController {
                                 selectElement.dataset.requiresSearch = 'true';
                                 selectElement.dataset.minSearchLength = comboData.min_search_length || 3;
                                 this.initDynamicCombo(selectElement, fieldName);
+                                cmaComboCache.setZoek(cacheFormId, fieldName, comboData);
                                 // cmaLog.log('loadAllComboOptions: field requires search', fieldName, {
                                 //     tableCount: comboData.table_count,
                                 //     minSearchLength: comboData.min_search_length
@@ -3312,12 +3363,13 @@ class CmaFormController {
                                 this.applyComboOptions(selectElement, comboData.options);
                                 // Prepare for caching
                                 toCache[fieldName] = comboData.options;
+                                if (comboData.per_record) perRecord[fieldName] = true;
                             }
                         }
                     }
 
-                    // Store in cache (include recordId for record-dependent combos)
-                    cmaComboCache.setMultiple(cacheFormId, toCache, recordId);
+                    // Store in cache (per record only for options that depend on the record)
+                    cmaComboCache.setMultiple(cacheFormId, toCache, recordId, perRecord);
                 }
             }
         } catch (error) {
@@ -6580,8 +6632,8 @@ class CmaFormController {
             try {
                 let options = null;
 
-                // Check cache first (include recordId for record-dependent combos)
-                const cachedOptions = cmaComboCache.get(cacheFormId, fieldName, recordId);
+                // Check cache first
+                const cachedOptions = cmaComboCache.zoek(cacheFormId, fieldName, recordId);
                 if (cachedOptions) {
                     options = cachedOptions;
                 } else {
@@ -6594,7 +6646,7 @@ class CmaFormController {
 
                     if (result.success && result.options && !result.requires_search && !result.requires_context) {
                         options = result.options;
-                        cmaComboCache.set(cacheFormId, fieldName, options, recordId);
+                        cmaComboCache.set(cacheFormId, fieldName, options, result.per_record ? recordId : null);
                     } else if (result.success && result.options) {
                         options = result.options; // special answer: use, don't cache
                     }
@@ -8049,6 +8101,9 @@ class CmaFormController {
         // They will be recreated when subforms are rendered
         this.destroySubformEditors();
 
+        // Laadtijd (test en lokaal): het eerste record vanaf het openen van de pagina, een volgend vanaf hier
+        const laadStart = this._laadtijdGetoond ? performance.now() : 0;
+
         // Performance tracking
         const perfId = 'loadRecord_' + Date.now();
         cmaPerf.start(perfId, { recordId: recordId, formId: this.formId, forceRefresh: forceRefresh });
@@ -8165,6 +8220,7 @@ class CmaFormController {
                 // Use shared applyRecordData for core logic
                 data.id = recordId; // Ensure ID is set
                 await this.applyRecordData(data);
+                this.toonLaadtijd(performance.now() - laadStart); // met de deelformulieren erbij
 
                 // If form defines filterIdName, save the record ID as a cross-form filter
                 // e.g. opleidingen has filterIdName="fkOpleiding" → opening opleiding 38
@@ -9518,6 +9574,29 @@ class CmaFormController {
      *
      * @returns {boolean}
      */
+    /**
+     * Laadtijd linksonder, alleen op test en lokaal (body.toont-laadtijd, gezet door form.php): zoals list.asp en
+     * subform.asp het deden, maar gemeten in de browser, want lijst, record en deelformulieren komen hier uit losse
+     * verzoeken. Eerste keer: vanaf het openen van de pagina (performance.now()); daarna per gewisseld record.
+     * Klik erop en hij is weg (tot het volgende record).
+     * @param {number} ms
+     */
+    toonLaadtijd(ms) {
+        const body = document.body;
+        if (!body || !body.classList.contains('toont-laadtijd') || !isFinite(ms)) return;
+        let vak = document.getElementById('cmaLaadtijd');
+        if (!vak) {
+            vak = document.createElement('div');
+            vak.id = 'cmaLaadtijd';
+            vak.className = 'cma-laadtijd';
+            vak.title = 'Laadtijd; klik om te verwijderen';
+            vak.addEventListener('click', () => vak.remove());
+            body.appendChild(vak);
+        }
+        vak.innerHTML = `${Math.round(ms)}<span class="cma-laadtijd__eenheid"> ms</span>`;
+        this._laadtijdGetoond = true;
+    }
+
     isRecordLoading() {
         if (this._loadingRecordPromise) return true;
         const body = document.body;

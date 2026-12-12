@@ -195,6 +195,8 @@ try {
     // Per request (the template is cached): the logged-in user, for userlist
     // defaults ("currentUser") on a new record
     $dataAttrs[] = 'data-current-user-id="' . htmlspecialchars((string)(SecurityHelper::getCurrentUserData()['ID'] ?? ''), ENT_QUOTES) . '"';
+    // Per request: whether the options this browser keeps (cmaComboCache) still hold (see KeuzelijstStempel)
+    $dataAttrs[] = 'data-keuzelijst-stempel="' . htmlspecialchars(\Cma\KeuzelijstStempel::huidige(), ENT_QUOTES) . '"';
     if ($directRecordId !== null) {
         $dataAttrs[] = 'data-record-id="' . htmlspecialchars((string)$directRecordId, ENT_QUOTES) . '"';
     }
@@ -255,6 +257,10 @@ try {
             // Display mode 2 = table, 1/empty = tree (see LIST_MODE in form-controller.js)
             $bodyClasses[] = ((string)$storedMode === '2') ? 'mode-table' : 'mode-tree';
         }
+    }
+    // Test and local: the load time bottom left (FormController.toonLaadtijd), as list.asp and subform.asp showed it
+    if (Application::get('local', false) || Application::get('test', false)) {
+        $bodyClasses[] = 'toont-laadtijd';
     }
     // Popup / sidepanel / "add related record" request: detail only, no list.
     // (The cached template is request-neutral; it used to bake these in from

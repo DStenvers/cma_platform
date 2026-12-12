@@ -153,6 +153,26 @@ body.data-loading lib-timepicker[data-required="true"] {
     --color-error: var(--border-color, #ddd);
 }
 
+/* Laadtijd linksonder, alleen op test en lokaal (body.toont-laadtijd, form.php; FormController.toonLaadtijd()).
+   Klik om te verwijderen. */
+.cma-laadtijd {
+    position: fixed;
+    left: 5px;
+    bottom: 20px;
+    z-index: 99998;
+    padding: 2px 6px;
+    font-size: 11px;
+    line-height: 16px;
+    color: var(--text-color, #333);
+    background: var(--bg-warning, #fffbf0);
+    border: 1px solid var(--color-warning, #e0a800);
+    border-radius: 3px;
+    cursor: pointer;
+}
+.cma-laadtijd__eenheid {
+    color: var(--text-muted, #999);
+}
+
 /* Fallback when CKEditor fails to load (see FormController.recoverStalledEditors):
    the rich editor never built, so the plain textarea is restored for raw-HTML
    editing. Monospace + a warm border signal that this is source-editing mode. */

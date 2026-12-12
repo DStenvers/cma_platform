@@ -362,7 +362,7 @@ final class Settings
             'label' => 'Lijstcache (s)', 'hint' => 'Hoe lang een lijstresultaat hergebruikt wordt, op de server en in de browser. 0 = uit.',
             'doc' => 'ListService (servercache van lijstresultaten) en form_api.php (browsercache van ongefilterde lijsten). 0 = uit.'],
         'lookup_cache_ttl' => ['env' => 'LOOKUP_CACHE_TTL', 'type' => 'int', 'default' => 1800, 'min' => 0, 'max' => 86400, 'group' => 'cache',
-            'label' => 'Kolomdefinitiecache (s)', 'hint' => 'Browsercache van de kolomdefinities van lijsten. Keuzelijsten en checklists komen niet uit de browsercache: een nieuwe optie moet meteen zichtbaar zijn.',
+            'label' => 'Kolomdefinitiecache (s)', 'hint' => 'Browsercache van de kolomdefinities van lijsten. Keuzelijsten en checklists komen niet uit de HTTP-cache van de browser: het formulier bewaart ze zelf, en gooit ze weg zodra iemand via de CMA iets opslaat of verwijdert, zodat een nieuwe optie meteen zichtbaar is.',
             'doc' => 'form_api.php: browsercache van kolomdefinities (action=columns). Keuzelijsten en checklists (combo, combos, checklist) krijgen Cache-Control: private, no-cache.'],
         'api_cache_ttl' => ['env' => 'API_CACHE_TTL', 'type' => 'int', 'default' => 300, 'min' => 0, 'max' => 86400, 'group' => 'cache',
             'label' => 'Overige API-cache (s)', 'hint' => 'Browsercache voor de overige API-antwoorden van het CMA.',
