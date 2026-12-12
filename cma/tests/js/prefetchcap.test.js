@@ -82,6 +82,16 @@ function maakLijst(win, totaal, perBatch) {
 
 function wacht(ms) { return new Promise(r => setTimeout(r, ms)); }
 
+/**
+ * Wacht tot het achtergrond-laden klaar is: _autoPrefetchRows zet scroller.paused meteen aan en pas aan het eind weer uit.
+ * Geen vaste wachttijd: in de volledige run lopen de async tests van alle bestanden tegelijk en kwam 900 ms tekort.
+ */
+async function wachtTotKlaar(scroller, max = 15000) {
+    const tot = Date.now() + max;
+    while (scroller.paused && Date.now() < tot) await wacht(20);
+    if (scroller.paused) throw new Error('achtergrond-laden niet klaar binnen ' + max + ' ms');
+}
+
 suite('Achtergrond-laden: grens en filters');
 
 test('zonder instelling geldt 1000', () => {
@@ -95,7 +105,7 @@ test('een kleine lijst wordt helemaal geladen en de teller verdwijnt', async () 
     const win = maakPagina({ listPrefetchMaxRows: 1000 });
     const l = maakLijst(win, 11, 5);
     l.controller._autoPrefetchRows();
-    await wacht(900);
+    await wachtTotKlaar(l.scroller);
     assert.gelijk(l.rijen(), 11, 'alle rijen staan er');
     assert.onwaar(l.scroller.hasMore, 'niets meer te halen');
     assert.onwaar(l.scroller.paused, 'scrollen weer vrij');
@@ -106,7 +116,7 @@ test('boven de grens stopt het achtergrond-laden en laadt scrollen verder', asyn
     const win = maakPagina({ listPrefetchMaxRows: 10 });
     const l = maakLijst(win, 1000, 5);
     l.controller._autoPrefetchRows();
-    await wacht(900);
+    await wachtTotKlaar(l.scroller);
     assert.gelijk(l.rijen(), 11, 'gestopt bij de eerste batch die de grens haalt');
     assert.waar(l.scroller.hasMore, 'er is nog meer, voor het scrollen');
     assert.onwaar(l.scroller.paused, 'scrollen is weer vrij');
@@ -127,7 +137,7 @@ test('de teller zegt "(laden...)" alleen zolang er echt geladen wordt', async ()
     Object.defineProperty(l.scroller.container, 'scrollHeight', { value: 500 });
     Object.defineProperty(l.scroller.container, 'clientHeight', { value: 100 });
     l.controller._autoPrefetchRows();
-    await wacht(900);
+    await wachtTotKlaar(l.scroller);
     l.scroller.updateRecordCountDisplay();
     assert.gelijk(win.teller, 'records 1-11 van 1000', 'gestopt op de grens: er is meer, maar er wordt niets geladen');
 });
@@ -146,7 +156,7 @@ test('de kolomfilters worden tijdens het achtergrond-laden één keer herbouwd, 
     const win = maakPagina({ listPrefetchMaxRows: 1000 });
     const l = maakLijst(win, 16, 5);
     l.controller._autoPrefetchRows();
-    await wacht(1100);
+    await wachtTotKlaar(l.scroller);
     assert.gelijk(l.rijen(), 16);
     assert.gelijk(win.filterHerbouwd, 1, 'niet per batch (dat waren er 3), maar één keer');
 

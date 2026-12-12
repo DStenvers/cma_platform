@@ -3096,21 +3096,22 @@ window.sbFvDatums = function (form) {
         <div class="component-body">
             <div class="component-content">
                 <div class="playground">
-                    <textarea><p><span class="storybook__strong">Standaard bevestiging (warning)</span></p>
+                    <textarea><p><span class="storybook__strong">De knop zegt wat er gebeurt</span> &mdash; geen Ja/Nee: <code>confirmText</code> is de actie, Annuleren staat links en grijs, de actie rechts</p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libConfirm('Weet u het zeker?').then(ok => libAlert(ok ? 'Bevestigd' : 'Geannuleerd'))">Standaard (Ja/Nee)</button>
+    <button class="btn btn-primary" onclick="libConfirm('Deze export starten?', {title:'Exporteren', confirmText:'Exporteren', cancelText:'Annuleren'}).then(ok => libToast.info(ok ? 'Geëxporteerd' : 'Geannuleerd'))">Met actieknop</button>
+    <button class="btn btn-secondary" onclick="libConfirm('Zonder confirmText: de terugval.').then(ok => libToast.info(ok ? 'Doorgegaan' : 'Geannuleerd'))">Zonder confirmText (Doorgaan)</button>
 </div>
 
 <p><span class="storybook__strong">Type varianten</span></p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libConfirm('Dit record verwijderen?', {type:'danger', title:'Verwijderen', confirmText:'Verwijderen', cancelText:'Behouden'}).then(ok => libAlert(ok ? 'Verwijderd' : 'Behouden'))">Danger</button>
-    <button class="btn btn-primary" onclick="libConfirm('Wilt u doorgaan?', {type:'info', title:'Doorgaan'}).then(ok => libAlert(ok ? 'Doorgegaan' : 'Gestopt'))">Info</button>
+    <button class="btn btn-primary" onclick="libConfirm('Dit record verwijderen?', {type:'danger', title:'Verwijderen', confirmText:'Verwijderen', cancelText:'Annuleren'}).then(ok => libAlert(ok ? 'Verwijderd' : 'Geannuleerd'))">Danger</button>
+    <button class="btn btn-primary" onclick="libConfirm('De deelnemers een herinnering sturen?', {type:'info', title:'Herinnering', confirmText:'Versturen', cancelText:'Annuleren'}).then(ok => libAlert(ok ? 'Verstuurd' : 'Geannuleerd'))">Info</button>
 </div>
 
 <p><span class="storybook__strong">Aangepaste knopteksten</span></p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libConfirm('Wijzigingen opslaan voordat u verdergaat?', {title:'Onopgeslagen wijzigingen', confirmText:'Opslaan', cancelText:'Niet opslaan'}).then(ok => libAlert(ok ? 'Opgeslagen' : 'Niet opgeslagen'))">Opslaan / Niet opslaan</button>
-    <button class="btn btn-primary" onclick="libConfirm('Alle geselecteerde items archiveren?', {title:'Archiveren', confirmText:'Archiveer alles', cancelText:'Annuleren', type:'info'}).then(ok => libAlert(ok ? 'Gearchiveerd' : 'Geannuleerd'))">Archiveren</button>
+    <button class="btn btn-primary" onclick="libConfirm('De aanvraag indienen? Daarna kun je hem niet meer wijzigen.', {title:'Indienen', confirmText:'Indienen', cancelText:'Annuleren'}).then(ok => libAlert(ok ? 'Ingediend' : 'Geannuleerd'))">Indienen</button>
+    <button class="btn btn-primary" onclick="libConfirm('Alle geselecteerde items archiveren?', {title:'Archiveren', confirmText:'Archiveren', cancelText:'Annuleren', type:'info'}).then(ok => libAlert(ok ? 'Gearchiveerd' : 'Geannuleerd'))">Archiveren</button>
 </div>
 
 <p><span class="storybook__strong">HTML inhoud</span></p>
@@ -3132,9 +3133,9 @@ window.sbFvDatums = function (form) {
                     <dt>options.title</dt>
                     <dd>Titel van de dialoog (default: 'Bevestigen')</dd>
                     <dt>options.confirmText</dt>
-                    <dd>Tekst bevestigknop (default: 'Ja')</dd>
+                    <dd>De actie op de knop: 'Verwijderen', 'Indienen', 'Opslaan' &mdash; geen Ja/OK. Rechts, in de kleur van de hoofdknop. Zonder: 'Doorgaan'</dd>
                     <dt>options.cancelText</dt>
-                    <dd>Tekst annuleerknop (default: 'Nee')</dd>
+                    <dd>De knop die niets doet (default: 'Annuleren'), links en grijs</dd>
                     <dt>options.type</dt>
                     <dd>'info' | 'warning' | 'danger' (default: 'warning')</dd>
                     <dt>options.html</dt>
@@ -3191,7 +3192,7 @@ window.sbFvDatums = function (form) {
 
 <p><span class="storybook__strong">Aangepaste knopteksten en type</span></p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libPrompt('Reden van afwijzing:', {title:'Afwijzen', type:'danger', multiline:true, required:true, confirmText:'Afwijzen', cancelText:'Terug', placeholder:'Geef een reden op...'}).then(v => v !== null ? libAlert('Afgewezen met reden: ' + v, {type:'danger'}) : libAlert('Geannuleerd'))">Danger prompt</button>
+    <button class="btn btn-primary" onclick="libPrompt('Reden van afwijzing:', {title:'Afwijzen', type:'danger', multiline:true, required:true, confirmText:'Afwijzen', cancelText:'Annuleren', placeholder:'Geef een reden op...'}).then(v => v !== null ? libAlert('Afgewezen met reden: ' + v, {type:'danger'}) : libAlert('Geannuleerd'))">Danger prompt</button>
 </div></textarea>
                 </div>
             </div>
@@ -3212,7 +3213,7 @@ window.sbFvDatums = function (form) {
                     <dt>options.placeholder</dt>
                     <dd>Placeholder tekst in het veld (default: '')</dd>
                     <dt>options.confirmText</dt>
-                    <dd>Tekst bevestigknop (default: 'OK')</dd>
+                    <dd>De actie op de knop, bv. 'Opslaan', 'Hernoemen' (default: 'Doorgaan'; geen OK)</dd>
                     <dt>options.cancelText</dt>
                     <dd>Tekst annuleerknop (default: 'Annuleren')</dd>
                     <dt>options.type</dt>
@@ -3254,6 +3255,11 @@ window.sbFvDatums = function (form) {
     <button class="btn btn-primary" onclick="libChoice('Deze afspraak hoort bij een reeks. Wat wil je wijzigen?', {title:'Herhalende afspraak', buttons:[{label:'Annuleren', value:null, cancel:true}, {label:'Alleen deze', value:'deze'}, {label:'Deze en volgende', value:'volgende'}, {label:'Alle', value:'alle', primary:true}]}).then(v => libToast.info('Gekozen: ' + v))">Herhalende afspraak</button>
 </div>
 
+<p><span class="storybook__strong">Twee acties en annuleren</span> &mdash; Annuleren links en grijs, de acties rechts</p>
+<div class="demo-row">
+    <button class="btn btn-primary" onclick="libChoice('In welk formaat wil je de documenten downloaden?', {title:'Downloaden', buttons:[{label:'Annuleren', value:null, cancel:true}, {label:'ZIP archief', value:'zip', primary:true}, {label:'Word bestand', value:'word'}]}).then(v => libToast.info('Gekozen: ' + v))">Downloadformaat</button>
+</div>
+
 <p><span class="storybook__strong">Teksten als knoppen, verplicht kiezen</span> &mdash; <code>closable:false</code>: geen X en geen Escape</p>
 <div class="demo-row">
     <button class="btn btn-primary" onclick="libChoice('In welk formaat exporteren?', {title:'Exporteren', buttons:['Excel', 'CSV', 'PDF'], closable:false}).then(v => libToast.info('Gekozen: ' + v))">Exportformaat</button>
@@ -3274,7 +3280,7 @@ window.sbFvDatums = function (form) {
                 <h4>Parameters</h4>
                 <dl>
                     <dt>options.buttons</dt>
-                    <dd>Van links naar rechts: <code>{label, value, primary, cancel}</code>, of een tekst (dan is de waarde de tekst). <code>primary</code> = hoofdknop (ook Enter), <code>cancel</code> = grijze annuleerknop, anders een secundaire knop</dd>
+                    <dd><code>{label, value, primary, cancel}</code>, of een tekst (dan is de waarde de tekst). <code>cancel</code> = Annuleren: grijs en altijd links. De andere knoppen zijn acties: rechts, in de kleur van de hoofdknop, in de opgegeven volgorde. <code>primary</code> = de knop onder Enter</dd>
                     <dt>options.title</dt>
                     <dd>Titel (default: 'Kiezen')</dd>
                     <dt>options.type</dt>
@@ -3306,11 +3312,11 @@ window.sbFvDatums = function (form) {
                 <div class="playground">
                     <textarea><p><span class="storybook__strong">Link</span></p>
 <div class="demo-row">
-    <a href="#data-confirm" data-confirm="Deze afspraak verwijderen?" data-confirm-type="danger" data-confirm-ok="Verwijderen" data-confirm-cancel="Behouden" onclick="libToast.success('De link wordt gevolgd')">Afspraak verwijderen</a>
+    <a href="#data-confirm" data-confirm="Deze afspraak verwijderen?" data-confirm-type="danger" data-confirm-ok="Verwijderen" data-confirm-cancel="Annuleren" onclick="libToast.success('De link wordt gevolgd')">Afspraak verwijderen</a>
 </div>
 
 <p><span class="storybook__strong">Formulier</span> &mdash; eerst de validatie (laat Naam leeg), daarna de vraag</p>
-<form class="sb-dc-form" onsubmit="return form_valid(this)" data-confirm="De aanvraag versturen?" data-confirm-ok="Versturen" data-confirm-cancel="Terug">
+<form class="sb-dc-form" onsubmit="return form_valid(this)" data-confirm="De aanvraag versturen?" data-confirm-ok="Versturen" data-confirm-cancel="Annuleren">
     <div class="demo-row">
         <label class="demo-label" for="sbDcNaam">Naam</label>
         <input id="sbDcNaam" name="naam" required>
@@ -3322,7 +3328,7 @@ window.sbFvDatums = function (form) {
 <form class="sb-dc-form">
     <div class="demo-row">
         <button class="btn btn-primary" name="actie" value="opslaan">Opslaan</button>
-        <button class="btn btn-cancel" name="actie" value="verwijderen" data-confirm="Dit record verwijderen?" data-confirm-type="danger">Verwijderen</button>
+        <button class="btn btn-cancel" name="actie" value="verwijderen" data-confirm="Dit record verwijderen?" data-confirm-ok="Verwijderen" data-confirm-type="danger">Verwijderen</button>
     </div>
 </form>
 <script>
@@ -3344,7 +3350,7 @@ if (!window.sbDcVoorbeeld) {
                     <dt>data-confirm</dt>
                     <dd>De vraag. Op <code>&lt;a&gt;</code>, <code>&lt;button&gt;</code>, <code>&lt;input type="submit|button"&gt;</code> of <code>&lt;form&gt;</code></dd>
                     <dt>data-confirm-ok / data-confirm-cancel</dt>
-                    <dd>Knopteksten (default: 'Ja' / 'Nee')</dd>
+                    <dd>Knopteksten: de actie ('Verwijderen', 'Indienen') en de knop die niets doet (default: 'Doorgaan' / 'Annuleren'). Geef <code>data-confirm-ok</code> altijd mee</dd>
                     <dt>data-confirm-title</dt>
                     <dd>Titel (default: 'Bevestigen')</dd>
                     <dt>data-confirm-type</dt>

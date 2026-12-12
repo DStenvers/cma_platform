@@ -17,7 +17,7 @@
  *   await LibDialog.alert('Operation completed', { title: 'Success', type: 'success' });
  *
  *   // Confirm - two buttons, returns Promise<boolean>
- *   const confirmed = await LibDialog.confirm('Are you sure?', { type: 'warning' });
+ *   const confirmed = await LibDialog.confirm('Dit record verwijderen?', { type: 'danger', confirmText: 'Verwijderen' });
  *
  *   // Prompt - input field, returns Promise<string|null>
  *   const name = await LibDialog.prompt('What is your name?', { title: 'Name', defaultValue: 'John' });
@@ -1295,16 +1295,18 @@ class LibDialog extends HTMLElement {
      * @param {string} message - The message to display
      * @param {Object} options - Configuration options
      * @param {string} options.title - Dialog title (default: 'Bevestigen')
-     * @param {string} options.confirmText - Confirm button text (default: 'Ja')
-     * @param {string} options.cancelText - Cancel button text (default: 'Nee')
+     * @param {string} options.confirmText - de actie op de knop, bv. 'Verwijderen' (default: 'Doorgaan'; geen Ja/OK)
+     * @param {string} options.cancelText - de knop die niets doet (default: 'Annuleren'), links en grijs
      * @param {string} options.type - 'info' | 'warning' | 'danger' (default: 'warning')
      * @param {boolean} options.html - If true, message is treated as HTML (default: false)
      * @returns {Promise<boolean>}
      */
     static confirm(message, options = {}) {
         const title = options.title || 'Bevestigen';
-        const confirmText = options.confirmText || 'Ja';
-        const cancelText = options.cancelText || 'Nee';
+        // Geen Ja/Nee: de knop zegt wat er gebeurt. Geef confirmText altijd mee ('Verwijderen', 'Indienen'); 'Doorgaan'
+        // is alleen de terugval. De knop die niets doet heet Annuleren.
+        const confirmText = options.confirmText || 'Doorgaan';
+        const cancelText = options.cancelText || 'Annuleren';
         const type = options.type || 'warning';
         // Auto-detect HTML if not explicitly specified
         const allowHtml = options.html !== undefined ? options.html : LibDialog._containsHtml(message);
@@ -1348,7 +1350,8 @@ class LibDialog extends HTMLElement {
      * @param {string} message - De vraag
      * @param {Object} options
      * @param {Array<Object|string>} options.buttons - in de volgorde van links naar rechts: { label, value, primary, cancel }.
-     *        primary = de hoofdknop (ook Enter), cancel = grijze annuleerknop, anders een secundaire knop. Een tekst is
+     *        primary = de knop onder Enter, cancel = de grijze annuleerknop (altijd links); de andere knoppen zijn
+     *        actieknoppen (rechts, in de kleur van .btn-primary, in de opgegeven volgorde). Een tekst is
      *        { label: tekst, value: tekst }. Zonder value is de waarde het label.
      * @param {string} [options.title='Kiezen'] - Titel
      * @param {string} [options.type='info'] - info | warning | danger | success (icoon en kleur)
@@ -1374,7 +1377,7 @@ class LibDialog extends HTMLElement {
         dialog.setAttribute('no-maximize', '');
         dialog.setAttribute('heading', title);
         dialog.setAttribute('type', type === 'error' ? 'danger' : type);
-        dialog.setAttribute('size', options.size || (knoppen.length > 3 ? 'medium' : 'small'));
+        dialog.setAttribute('size', options.size || (knoppen.length > 2 ? 'medium' : 'small'));
         LibDialog._applyOptionBox(dialog, options);
         if (options.closable === false) dialog.setAttribute('closable', 'false');
 
@@ -1386,7 +1389,8 @@ class LibDialog extends HTMLElement {
         knoppen.forEach(k => {
             const knop = doc.createElement('button');
             knop.type = 'button';
-            knop.className = k.cancel ? 'btn-cancel' : (k.primary ? 'btn-primary' : 'btn-secondary');
+            // Annuleren grijs (links), elke actie in de kleur van de hoofdknop (rechts); primary bepaalt alleen Enter.
+            knop.className = k.cancel ? 'btn-cancel' : 'btn-primary';
             knop.textContent = k.label;
             knop.addEventListener('click', () => { gekozen = k.value; dialog.close(true); });
             voet.appendChild(knop);
@@ -1411,7 +1415,7 @@ class LibDialog extends HTMLElement {
      * @param {string} [options.title='Invoer'] - Dialog title
      * @param {string} [options.defaultValue=''] - Default input value
      * @param {string} [options.placeholder=''] - Input placeholder text
-     * @param {string} [options.confirmText='OK'] - Confirm button text
+     * @param {string} [options.confirmText='Doorgaan'] - de actie op de knop, bv. 'Opslaan' (geen OK)
      * @param {string} [options.cancelText='Annuleren'] - Cancel button text
      * @param {string} [options.type='info'] - Dialog type (info, warning, danger, success)
      * @param {string} [options.inputType='text'] - Input type (text, number, email, etc.)
@@ -1423,7 +1427,7 @@ class LibDialog extends HTMLElement {
         const title = options.title || 'Invoer';
         const defaultValue = options.defaultValue || '';
         const placeholder = options.placeholder || '';
-        const confirmText = options.confirmText || 'OK';
+        const confirmText = options.confirmText || 'Doorgaan';
         const cancelText = options.cancelText || 'Annuleren';
         const type = options.type || 'info';
         const inputType = options.inputType || 'text';
@@ -1621,7 +1625,7 @@ function libAlert(message, options) {
  * @param {string} [options.title='Invoer'] - Dialog title
  * @param {string} [options.defaultValue=''] - Default input value
  * @param {string} [options.placeholder=''] - Input placeholder text
- * @param {string} [options.confirmText='OK'] - Confirm button text
+ * @param {string} [options.confirmText='Doorgaan'] - de actie op de knop, bv. 'Opslaan' (geen OK)
  * @param {string} [options.cancelText='Annuleren'] - Cancel button text
  * @param {string} [options.type='info'] - Dialog type (info, warning, danger, success)
  * @param {string} [options.inputType='text'] - Input type (text, number, email, etc.)

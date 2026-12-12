@@ -39,7 +39,8 @@ function naOpbouw(doc) {
 
 function sorteerLabels(doc, n) {
     const th = doc.querySelectorAll('thead th')[n];
-    return [...th.querySelectorAll('.dropdown-filter-sort span')].map((s) => s.className.split(' ')[0] + '=' + s.textContent);
+    // Alleen de sorteerknoppen: het oog (kolom verbergen, sinds v1.59.30) staat in hetzelfde menu met dezelfde rijklasse.
+    return [...th.querySelectorAll('.dropdown-filter-sort:not(.lib-table-col-eye-item) span')].map((s) => s.className.split(' ')[0] + '=' + s.textContent);
 }
 
 suite('lib-table: namen van de sorteerknoppen');
@@ -64,4 +65,11 @@ test('getal en bedrag: Laag - Hoog (oplopend) en Hoog - Laag (aflopend)', async 
 test('tijd blijft A - Z / Z - A (niet gevraagd)', async () => {
     const doc = await naOpbouw(maakTabel());
     assert.gelijk(JSON.stringify(sorteerLabels(doc, 4)), JSON.stringify(['a---z=A - Z', 'z---a=Z - A']), 'tijdkolom');
+});
+
+test('het oog (kolom verbergen) staat na de sorteerknoppen, en is er niet één van', async () => {
+    const doc = await naOpbouw(maakTabel());
+    const rijen = [...doc.querySelectorAll('thead th')[0].querySelectorAll('.dropdown-filter-content > .dropdown-filter-sort')];
+    assert.gelijk(rijen.length, 3, 'twee sorteerknoppen en het oog');
+    assert.waar(rijen[2].classList.contains('lib-table-col-eye-item'), 'het oog als laatste');
 });

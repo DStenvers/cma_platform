@@ -248,7 +248,7 @@ if ($action === 'rebuild') {
         echo '• Bovenstaande controle een fout gaf';
         echo '</lib-message>';
         echo '<p style="margin-top:15px;">';
-        echo '<a href="?action=rebuild&confirm=ja" class="btn btn-primary" onclick="event.preventDefault(); var href=this.href; libConfirm(\'Weet je zeker dat je door wilt gaan?\').then(function(ok){if(ok){window.location.href=href}})"><span class="lnr lnr-warning"></span> Ja, voer noodherstel uit</a> ';
+        echo '<a href="?action=rebuild&confirm=ja" class="btn btn-primary" onclick="event.preventDefault(); var href=this.href; libConfirm(\'Het noodherstel uitvoeren?\', {title: \'Noodherstel\', confirmText: \'Noodherstel uitvoeren\', cancelText: \'Annuleren\', type: \'danger\'}).then(function(ok){if(ok){window.location.href=href}})"><span class="lnr lnr-warning"></span> Noodherstel uitvoeren</a> ';
         echo '<a href="?" class="btn btn-secondary">Annuleren</a>';
         echo '</p>';
         echo '</div></body></html>';

@@ -470,7 +470,7 @@ function executeQuery() {
         if (typeof libConfirm === "function") {
             libConfirm(check.message, {
                 title: "Gevaarlijke query",
-                confirmText: "Ja, uitvoeren",
+                confirmText: "Uitvoeren",
                 cancelText: "Annuleren",
                 type: "warning"
             }).then(function(ok) {

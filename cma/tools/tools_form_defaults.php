@@ -227,7 +227,7 @@ cma_html_header('Startwaarden terughalen');
             <p><span class="cma-tool__strong">Modus:</span> tonen — er wordt niets geschreven.</p>
             <p>
                 <a href="?mode=doorvoeren" class="btn btn-primary"
-                   onclick="event.preventDefault(); var href=this.href; libConfirm('De startwaarden in <?= count(array_filter($verslag, fn($v) => $v['gezet'] !== [])) ?> formulierdefinitie(s) wegschrijven?').then(function(ok){if(ok){window.location.href=href}})">Doorvoeren</a>
+                   onclick="event.preventDefault(); var href=this.href; libConfirm('De startwaarden in <?= count(array_filter($verslag, fn($v) => $v['gezet'] !== [])) ?> formulierdefinitie(s) wegschrijven?', {title: 'Startwaarden doorvoeren', confirmText: 'Doorvoeren', cancelText: 'Annuleren'}).then(function(ok){if(ok){window.location.href=href}})">Doorvoeren</a>
             </p>
         <?php else: ?>
             <p><span class="cma-tool__strong">Modus:</span> doorvoeren.</p>

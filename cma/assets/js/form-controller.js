@@ -8047,8 +8047,8 @@ class CmaFormController {
             const changeSummary = this.formatChangeSummary();
             const confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.' + changeSummary, {
                 title: 'Niet-opgeslagen wijzigingen',
-                confirmText: 'Verlaat scherm',
-                cancelText: 'Blijf op scherm',
+                confirmText: 'Scherm verlaten',
+                cancelText: 'Annuleren',
                 type: 'warning',
                 html: true
             });
@@ -9013,8 +9013,8 @@ class CmaFormController {
             const changeSummary = this.formatChangeSummary();
             const confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.' + changeSummary, {
                 title: 'Niet-opgeslagen wijzigingen',
-                confirmText: 'Verlaat scherm',
-                cancelText: 'Blijf op scherm',
+                confirmText: 'Scherm verlaten',
+                cancelText: 'Annuleren',
                 type: 'warning',
                 html: true
             });
@@ -9767,10 +9767,10 @@ class CmaFormController {
         // Only ask for confirmation if form has actual changes
         if (this.hasUnsavedChanges()) {
             const changeSummary = this.formatChangeSummary();
-            const confirmed = await libConfirm('Weet je zeker dat je de wijzigingen wilt annuleren?' + changeSummary, {
-                title: 'Wijzigingen annuleren?',
-                confirmText: 'Annuleren',
-                cancelText: 'Terug',
+            const confirmed = await libConfirm('De wijzigingen ongedaan maken?' + changeSummary, {
+                title: 'Wijzigingen ongedaan maken',
+                confirmText: 'Ongedaan maken',
+                cancelText: 'Annuleren',
                 type: 'warning',
                 html: true
             });
@@ -10609,8 +10609,8 @@ class CmaFormController {
 
         const confirmed = await libConfirm('Wil je dit record verwijderen?', {
             title: 'Verwijderen',
-            confirmText: 'Ja verwijder',
-            cancelText: 'Nee laat staan',
+            confirmText: 'Verwijderen',
+            cancelText: 'Annuleren',
             type: 'danger'
         });
 
@@ -12737,8 +12737,8 @@ class CmaFormController {
             const changeSummary = this.formatChangeSummary();
             const confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.' + changeSummary, {
                 title: 'Niet-opgeslagen wijzigingen',
-                confirmText: 'Verlaat scherm',
-                cancelText: 'Blijf op scherm',
+                confirmText: 'Scherm verlaten',
+                cancelText: 'Annuleren',
                 type: 'warning',
                 html: true
             });
@@ -13377,8 +13377,8 @@ window.cmaCheckUnsavedChanges = () => {
             : '';
         libConfirm('Er zijn niet-opgeslagen wijzigingen.' + changeSummary, {
             title: 'Niet-opgeslagen wijzigingen',
-            confirmText: 'Verlaat pagina',
-            cancelText: 'Blijven',
+            confirmText: 'Pagina verlaten',
+            cancelText: 'Annuleren',
             type: 'warning',
             html: true
         }).then(function(leave) {

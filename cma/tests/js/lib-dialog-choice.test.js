@@ -32,7 +32,8 @@ test('een knop per antwoord, in volgorde, met de juiste klasse', () => {
     w.libChoice('Wat wil je wijzigen?', VRAAG);
     const k = knoppen(w);
     assert.gelijk(k.map((b) => b.textContent).join('|'), 'Annuleren|Alleen deze|Deze en volgende|Alle');
-    assert.gelijk(k.map((b) => b.className).join('|'), 'btn-cancel|btn-secondary|btn-secondary|btn-primary');
+    // Annuleren grijs, elke actie in de kleur van de hoofdknop (niet alleen de primary).
+    assert.gelijk(k.map((b) => b.className).join('|'), 'btn-cancel|btn-primary|btn-primary|btn-primary');
     assert.gelijk(w.document.querySelector('lib-dialog').getAttribute('heading'), 'Herhalende afspraak');
 });
 
@@ -94,4 +95,55 @@ test('library.js heeft een stub voor libChoice die lib-dialog laadt', () => {
     w.libChoice('x', { buttons: ['a', 'b', 'c'] });
     const src = Array.from(w.document.querySelectorAll('head script[src]')).map((s) => new URL(s.src).pathname);
     assert.gelijk(JSON.stringify(src), JSON.stringify(['/library/webcomponents/lib-dialog.js']));
+});
+
+suite('lib-dialog: knoppen in de voet — de knop zegt wat er gebeurt, Annuleren links en grijs');
+
+test('libConfirm zonder knopteksten: Annuleren en Doorgaan, geen Ja/Nee', () => {
+    const w = pagina();
+    w.libConfirm('Doorgaan met de export?');
+    const k = knoppen(w);
+    assert.gelijk(k.map((b) => b.className + '=' + b.textContent).join('|'), 'btn-cancel=Annuleren|btn-primary=Doorgaan');
+});
+
+test('libConfirm met confirmText: de actie op de knop', () => {
+    const w = pagina();
+    w.libConfirm('Dit record verwijderen?', { confirmText: 'Verwijderen', type: 'danger' });
+    assert.gelijk(knoppen(w).map((b) => b.textContent).join('|'), 'Annuleren|Verwijderen');
+});
+
+test('libPrompt zonder knopteksten: Annuleren en Doorgaan, geen OK', () => {
+    const w = pagina();
+    w.libPrompt('Naam:');
+    assert.gelijk(knoppen(w).map((b) => b.className + '=' + b.textContent).join('|'), 'btn-cancel=Annuleren|btn-primary=Doorgaan');
+});
+
+test('library.css: de voet is een flexrij naar rechts, .btn-cancel vooraan en links', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'library', 'library.css'), 'utf8');
+    const voet = /lib-dialog > \[slot="footer"\] \{([^}]*)\}/.exec(css);
+    assert.waar(!!voet, 'regel voor lib-dialog > [slot="footer"]');
+    assert.waar(/display:\s*flex/.test(voet[1]) && /justify-content:\s*flex-end/.test(voet[1]) && /flex:\s*1/.test(voet[1]), voet[1]);
+    const annuleer = /lib-dialog > \[slot="footer"\] > \.btn-cancel[^{]*\{([^}]*)\}/.exec(css);
+    assert.waar(!!annuleer && /order:\s*-1/.test(annuleer[1]) && /margin-right:\s*auto/.test(annuleer[1]), 'Annuleren vooraan en links');
+});
+
+test('geen Ja/Nee meer in de vragen van het platform (confirmText/cancelText)', () => {
+    const PLATFORM = path.join(__dirname, '..', '..', '..');
+    const mappen = ['cma', 'cma/assets/js', 'cma/tools', 'cma/wizards', 'cma/webcomponents', 'library', 'library/webcomponents'];
+    const treffers = [];
+    for (const map of mappen) {
+        for (const f of fs.readdirSync(path.join(PLATFORM, map))) {
+            if (!/\.(js|php|inc)$/.test(f) || /\.min\.js$/.test(f)) continue;
+            const src = fs.readFileSync(path.join(PLATFORM, map, f), 'utf8');
+            const m = src.match(/(confirmText|cancelText)\s*:\s*["'](Ja|Nee|OK|Ok)\b[^"']*["']/g);
+            if (m) treffers.push(map + '/' + f + ': ' + m.join(', '));
+        }
+    }
+    assert.gelijk(JSON.stringify(treffers), '[]');
+});
+
+test('instellingen met data-confirm vragen het met libConfirm en de knop Opslaan, niet met window.confirm', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'tools', 'tools_settings.php'), 'utf8');
+    assert.onwaar(/window\.confirm\(/.test(src), 'geen window.confirm');
+    assert.waar(/libConfirm\(el\.getAttribute\('data-confirm'\)[\s\S]{0,200}confirmText: 'Opslaan'/.test(src), 'libConfirm met Opslaan');
 });

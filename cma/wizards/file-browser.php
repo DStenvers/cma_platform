@@ -3052,15 +3052,20 @@ $appBasePath = Application::get('base_path', '/');
                 const uploadExt = (files[0].name.split('.').pop() || '').toLowerCase();
                 const targetExt = (selectedFile.name.split('.').pop() || '').toLowerCase();
                 if (uploadExt && uploadExt === targetExt && files[0].name !== selectedFile.name) {
-                    const overwriteSelected = await libConfirm(
-                        'Overschrijf "' + selectedFile.name + '" met "' + files[0].name + '"?',
+                    // Twee acties, geen annuleren: daarom libChoice (verplicht kiezen, zoals de confirm hiervoor).
+                    const keuze = await libChoice(
+                        '"' + selectedFile.name + '" overschrijven met "' + files[0].name + '", of het nieuwe bestand ernaast plaatsen?',
                         {
-                            title: 'Bestand overschrijven?',
+                            title: 'Bestand overschrijven',
                             type: 'warning',
-                            confirmText: 'Ja, overschrijf bestand',
-                            cancelText: 'Nee, plaats ernaast'
+                            closable: false,
+                            buttons: [
+                                { label: 'Ernaast plaatsen', value: 'ernaast' },
+                                { label: 'Overschrijven', value: 'overschrijven', primary: true }
+                            ]
                         }
                     );
+                    const overwriteSelected = keuze === 'overschrijven';
                     uploadFile(files[0], overwriteSelected, overwriteSelected ? selectedFile.name : null);
                     return;
                 }

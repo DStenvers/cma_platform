@@ -94,9 +94,20 @@ if (bestanden.length === 0) {
 }
 
 console.log('JS-tests');
+// Een testbestand sluit de loper niet zelf af: process.exit() midden in de reeks stopte alles erna, met "geslaagd"
+// voor wat er tot dan toe liep. Tijdens het laden van de bestanden is het daarom een fout van dat bestand.
+const echteExit = process.exit;
 for (const bestand of bestanden) {
-    require(path.join(TEST_DIR, bestand));
+    process.exit = function () {
+        throw new Error(bestand + ' roept process.exit() aan; gebruik suite()/test()/assert van run.js');
+    };
+    try {
+        require(path.join(TEST_DIR, bestand));
+    } catch (e) {
+        noteerFout(huidigeSuite || bestand, bestand + ' (laden)', e);
+    }
 }
+process.exit = echteExit;
 
 Promise.all(lopend).then(samenvatting);
 

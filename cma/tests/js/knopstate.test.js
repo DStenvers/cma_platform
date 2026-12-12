@@ -27,11 +27,13 @@ const { JSDOM } = require('jsdom');
 const CONTROLLER = path.join(__dirname, '..', '..', 'assets', 'js', 'form-controller.js');
 const CMAJS = path.join(__dirname, '..', '..', 'assets', 'js', 'cma.js');
 
-let fails = 0;
+suite('Eén hand kleurt de bewaarknop');
+
+// De waarde wordt op het moment van aanroepen vastgelegd (de knop verandert daarna); de test vergelijkt hem.
+// Geen eigen telling en geen process.exit: dat stopte de hele loper (run.js) na dit bestand.
 function ok(label, got, expected) {
     const g = JSON.stringify(got), e = JSON.stringify(expected);
-    if (g !== e) { fails++; console.error('FAIL', label, 'got', g, 'expected', e); }
-    else console.log('ok', label);
+    test(label, () => assert.gelijk(g, e));
 }
 
 /* --- 1+2: de setDirty van de controller, geknipt uit de echte bron --------- */
@@ -124,5 +126,3 @@ zonder.run(zonder.geschilderd).setDirty();
 ok('zonder controller: schildert zoals vroeger',
     zonder.geschilderd, ['#toolbar_save,#toolbar_saveclose+dirty']);
 
-console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED');
-process.exit(fails ? 1 : 0);

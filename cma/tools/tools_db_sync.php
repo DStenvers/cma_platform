@@ -756,26 +756,17 @@ function confirmSubmit(callback) {
         if (dropDbCount > 0) {
             msg += "• " + dropDbCount + " kolom(men) worden PERMANENT verwijderd uit de database\n";
         }
-        msg += "\nWeet je zeker dat je door wilt gaan?";
+        msg += "\nSynchroniseren?";
 
-        // Use libConfirm if available, otherwise fall back to native confirm
-        if (typeof libConfirm === "function") {
-            libConfirm(msg, {
-                title: "Bevestig synchronisatie",
-                confirmText: "Ja, doorgaan",
-                cancelText: "Annuleren",
-                onConfirm: function() {
-                    callback(true);
-                },
-                onCancel: function() {
-                    callback(false);
-                }
-            });
-        } else {
-            libConfirm(msg).then(function(ok) {
-                callback(ok);
-            });
-        }
+        // libConfirm geeft een Promise (onConfirm/onCancel bestaan niet: daarmee liep de synchronisatie nooit door).
+        libConfirm(msg, {
+            title: "Synchronisatie bevestigen",
+            confirmText: "Synchroniseren",
+            cancelText: "Annuleren",
+            type: dropDbCount > 0 ? "danger" : "warning"
+        }).then(function(ok) {
+            callback(ok);
+        });
         return; // async path
     }
     callback(true);

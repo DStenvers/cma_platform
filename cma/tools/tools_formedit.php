@@ -1309,7 +1309,7 @@ $extraScript = '
         },
 
         deleteField: async function(index) {
-            if (!await libConfirm("Weet je zeker dat je dit veld wilt verwijderen?")) return;
+            if (!await libConfirm("Dit veld verwijderen?", { title: "Veld verwijderen", confirmText: "Verwijderen", cancelText: "Annuleren", type: "danger" })) return;
             this.definition.fields.splice(index, 1);
             this.renderFieldsList(this.definition.fields);
             this.markDirty();
@@ -1499,7 +1499,7 @@ $extraScript = '
         },
 
         deleteSubform: async function(index) {
-            if (!await libConfirm("Weet je zeker dat je dit subformulier wilt verwijderen?")) return;
+            if (!await libConfirm("Dit subformulier verwijderen?", { title: "Subformulier verwijderen", confirmText: "Verwijderen", cancelText: "Annuleren", type: "danger" })) return;
             this.definition.subforms.splice(index, 1);
             this.renderSubformsList(this.definition.subforms);
             this.markDirty();
@@ -1897,7 +1897,7 @@ $extraScript = '
 
         confirmUnsaved: function() {
             if (!this.isDirty) return Promise.resolve(true);
-            return libConfirm("Er zijn niet-opgeslagen wijzigingen. Wil je doorgaan?");
+            return libConfirm("Er zijn niet-opgeslagen wijzigingen. Die gaan verloren.", { title: "Niet-opgeslagen wijzigingen", confirmText: "Wijzigingen weggooien", cancelText: "Annuleren", type: "warning" });
         },
 
         setSwitch: function(id, checked) {

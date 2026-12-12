@@ -969,8 +969,8 @@
                     const changeSummary = this.formatChangeSummary();
                     const confirmed = await libConfirm('Er zijn niet-opgeslagen wijzigingen.' + changeSummary, {
                         title: 'Niet-opgeslagen wijzigingen',
-                        confirmText: 'Negeren',
-                        cancelText: 'Terug',
+                        confirmText: 'Wijzigingen negeren',
+                        cancelText: 'Annuleren',
                         type: 'warning',
                         html: true
                     });
@@ -1032,8 +1032,8 @@
                     const changeSummary = this.formatChangeSummary();
                     const confirmed = await libConfirm('Er zijn niet-opgeslagen wijzigingen.' + changeSummary, {
                         title: 'Niet-opgeslagen wijzigingen',
-                        confirmText: 'Negeren',
-                        cancelText: 'Terug',
+                        confirmText: 'Wijzigingen negeren',
+                        cancelText: 'Annuleren',
                         type: 'warning',
                         html: true
                     });
@@ -2155,8 +2155,8 @@
         async deleteRow(rowId) {
             const confirmed = await libConfirm('Wil je dit record verwijderen?', {
                 title: 'Record verwijderen',
-                confirmText: 'Ja verwijder',
-                cancelText: 'Nee laat staan',
+                confirmText: 'Verwijderen',
+                cancelText: 'Annuleren',
                 type: 'danger'
             });
             if (!confirmed) {

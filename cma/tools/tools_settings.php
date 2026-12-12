@@ -284,20 +284,23 @@ function cmaSettingsErrorMessages(form, errors) {
         return data;
     }
 
-    function confirmed() {
+    // Een gewijzigde instelling met data-confirm vraagt eerst bevestiging (libConfirm, de knop zegt wat er gebeurt).
+    async function confirmed() {
         var els = form.querySelectorAll('[data-confirm]');
         for (var i = 0; i < els.length; i++) {
             var el = els[i];
             var now = el.tagName === 'LIB-SWITCH' ? String(!!el.checked) : el.value;
-            if (now !== initial[el.id] && !window.confirm(el.getAttribute('data-confirm'))) {
-                return false;
-            }
+            if (now === initial[el.id]) continue;
+            var ok = await libConfirm(el.getAttribute('data-confirm'), {
+                title: 'Instelling wijzigen', confirmText: 'Opslaan', cancelText: 'Annuleren', type: 'warning'
+            });
+            if (!ok) return false;
         }
         return true;
     }
 
-    function save() {
-        if (!confirmed()) return;
+    async function save() {
+        if (!(await confirmed())) return;
         button.classList.add('disabled');
         // Absolute: inside the shell the document address is /cma/tools?tool=settings,
         // so a relative URL would resolve to /cma/tools_settings.php and 404.

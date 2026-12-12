@@ -813,9 +813,9 @@
             // niet in een verwijderactie zonder bevestiging te eindigen.
             libConfirm('Wil je dit record verwijderen?', {
                 title: 'Verwijderen',
-                confirmText: 'Ja verwijder',
-                cancelText: 'Nee laat staan',
-                type: 'warning'
+                confirmText: 'Verwijderen',
+                cancelText: 'Annuleren',
+                type: 'danger'
             }).then(function(confirmed) {
                 if (confirmed) {
                     if (actionElt) actionElt.value = 'delete';

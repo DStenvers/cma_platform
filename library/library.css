@@ -203,6 +203,23 @@ button:not([class]) .lnr {
     line-height: 1;
 }
 
+/* De voet van een lib-dialog: Annuleren (.btn-cancel) altijd links en grijs, de actieknoppen rechts in hun volgorde
+   (libConfirm, libChoice, libPrompt en een eigen <div slot="footer">). De knoppen staan in een div met slot="footer";
+   ::slotted() in de shadow root van lib-dialog bereikt alleen die div, niet de knoppen erin, dus de indeling staat hier.
+   Een voet met een eigen inline display/justify-content houdt die. */
+lib-dialog > [slot="footer"] {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+}
+lib-dialog > [slot="footer"] > .btn-cancel,
+lib-dialog > .btn-cancel[slot="footer"] {
+    order: -1;
+    margin-right: auto;
+}
+
 .btn .lnr::before, .btn-primary .lnr::before,
 button:not([class]) .lnr::before {
     color: #fff;

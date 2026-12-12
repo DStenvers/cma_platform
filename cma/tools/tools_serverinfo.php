@@ -370,7 +370,7 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
         $envSwitchCell .= '<input type="hidden" name="action" value="switch_env">';
         $envSwitchCell .= '<input type="hidden" name="target" value="' . $target . '">';
         $envSwitchCell .= '<button type="submit" class="btn btn-secondary btn-sm" '
-                       .  'onclick="return confirm(\'' . $confirmMsg . '\')" '
+                       .  'data-confirm="' . $confirmMsg . '" data-confirm-title="Omgeving wisselen" data-confirm-ok="Wisselen" data-confirm-cancel="Annuleren" '
                        .  'title="Schakel APP_ENVIRONMENT om naar ' . htmlspecialchars($targetName) . '">';
         $envSwitchCell .= '<span class="lnr lnr-sync"></span> Wissel naar ' . htmlspecialchars($target);
         $envSwitchCell .= '</button>';

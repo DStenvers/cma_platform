@@ -1710,8 +1710,8 @@ async function lib_OpenWindowCenteredClose(skipConfirm) {
 	if (!skipConfirm && lib_OpenWindowHasUnsavedChanges()) {
 		var confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.', {
 			title: 'Niet-opgeslagen wijzigingen',
-			confirmText: 'Verlaat scherm',
-			cancelText: 'Blijf op scherm',
+			confirmText: 'Scherm verlaten',
+			cancelText: 'Annuleren',
 			type: 'warning'
 		});
 		if (!confirmed) {
@@ -3222,8 +3222,8 @@ async function lib_CloseSidePanel(skipConfirm) {
 				if (hasChanges) {
 					var confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.', {
 						title: 'Niet-opgeslagen wijzigingen',
-						confirmText: 'Verlaat scherm',
-						cancelText: 'Blijf op scherm',
+						confirmText: 'Scherm verlaten',
+						cancelText: 'Annuleren',
 						type: 'warning'
 					});
 					if (!confirmed) {

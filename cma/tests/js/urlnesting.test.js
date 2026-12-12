@@ -22,11 +22,15 @@ const { JSDOM } = require('jsdom');
 const URL_MANAGER = path.join(__dirname, '..', '..', 'assets', 'js', 'url-manager.js');
 const LIBRARY = path.join(__dirname, '..', '..', '..', 'library', 'library.js');
 
-/** Knip lib_sidepanel_syncUrl uit de echte bron. */
+/** Knip lib_sidepanel_syncUrl uit de echte bron, met de helper lib_sidepanel_stapel die hij gebruikt. */
 function haalSyncUitBron() {
+    return knipFunctie('lib_sidepanel_stapel') + '\n' + knipFunctie('lib_sidepanel_syncUrl');
+}
+
+function knipFunctie(naam) {
     const src = fs.readFileSync(LIBRARY, 'utf8');
-    const start = src.indexOf('function lib_sidepanel_syncUrl(');
-    if (start === -1) throw new Error('lib_sidepanel_syncUrl niet gevonden in library.js');
+    const start = src.indexOf('function ' + naam + '(');
+    if (start === -1) throw new Error(naam + ' niet gevonden in library.js');
     let i = src.indexOf('{', start);
     let diepte = 0;
     for (; i < src.length; i++) {
@@ -36,7 +40,7 @@ function haalSyncUitBron() {
             if (diepte === 0) return src.slice(start, i + 1);
         }
     }
-    throw new Error('Einde van lib_sidepanel_syncUrl niet gevonden');
+    throw new Error('Einde van ' + naam + ' niet gevonden');
 }
 
 /**
@@ -143,7 +147,11 @@ const MAIN_JS = path.join(__dirname, '..', '..', 'assets', 'js', 'main.js');
 test('de momentopname wordt genomen voordat de pagina laadt', () => {
     const src = fs.readFileSync(MAIN_JS, 'utf8');
     const opname = src.indexOf('const geplandeToestand');
-    const laden = src.indexOf('loadPage(page, false)');
+    // De eerste losse aanroep bij het opstarten; window.loadPage(page, false) in de onderhoudsafhandeling (eerder in het
+    // bestand, als terugroep na het wachtscherm) telt niet.
+    const m = /(^|[^.\w])loadPage\(page, false\)/m.exec(src);
+    const laden = m ? m.index + m[1].length : -1;
+    assert.waar(laden !== -1, 'loadPage(page, false) bij het opstarten');
     assert.waar(opname !== -1, 'er wordt een momentopname genomen');
     assert.waar(opname < laden, 'en wel vóór het laden van de pagina');
 });
