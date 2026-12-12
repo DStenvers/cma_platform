@@ -285,8 +285,11 @@ class LibTimepicker extends HTMLElement {
                     padding-right: 4px;
                     border: none;
                     border-radius: 4px 0 0 4px;
-                    font-size: var(--font-size);
-                    font-family: "Trebuchet MS", Verdana, sans-serif;
+                    /* Erven van :host, zoals bij lib-datepicker: een site kan het lettertype
+                       dan op het element lib-timepicker zelf zetten.
+                       :host houdt dezelfde standaard, dus zonder site-regel verandert er niets. */
+                    font-size: inherit;
+                    font-family: inherit;
                     width: 55px;
                     box-sizing: border-box;
                     color: var(--text-primary, #333);
