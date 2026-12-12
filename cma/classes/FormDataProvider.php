@@ -419,7 +419,6 @@ class FormDataProvider
                     $formTitle = $jsonData['title'] ?? $formName;
                     $action = $isNew ? 'add' : 'edit';
                     self::logMonitoring($formName, $formTitle, $result['id'] ?? $recordId, $action, $changelog);
-                    \Cma\KeuzelijstStempel::verhoog(); // bewaarde keuzelijsten in de browsers verlopen (zie KeuzelijstStempel)
                 }
                 return $result;
             }
@@ -668,7 +667,6 @@ class FormDataProvider
             $formTitle = $jsonData['title'] ?? $formName;
             $action = $isNew ? 'add' : 'edit';
             self::logMonitoring($formName, $formTitle, $recordId, $action, $changelog);
-            \Cma\KeuzelijstStempel::verhoog(); // bewaarde keuzelijsten in de browsers verlopen (zie KeuzelijstStempel)
 
             // Declarative post-save cache invalidation (modern successor of the
             // legacy cma_afterpost.asp trigger). See clearFormCachesOnSave().
@@ -1140,11 +1138,7 @@ class FormDataProvider
             // Record-dependent SQL: [ID]/[ProdID]/[recordId] is the current record.
             // For a new record "= [ID]" becomes "IS NULL" and a bare [ID] becomes -1
             // (old edit.inc/details.asp), so the query still runs.
-            // per_record in the answer tells the browser cache (cmaComboCache) to keep these
-            // options per record; all other options are the same for every record of the form.
-            $perRecord = false;
             if (!empty($sql) && preg_match('/\[(id|prodid|recordId)\]/i', $sql)) {
-                $perRecord = true;
                 $ctxRecordId = trim((string)($filterContext['_recordId'] ?? ''));
                 unset($filterContext['_recordId']);
                 if ($ctxRecordId !== '' && strtolower($ctxRecordId) !== 'new') {
@@ -1319,14 +1313,10 @@ class FormDataProvider
                 $rs->MoveNext();
             }
 
-            $result = [
+            return [
                 'success' => true,
                 'options' => $options,
             ];
-            if ($perRecord) {
-                $result['per_record'] = true;
-            }
-            return $result;
 
         } catch (\Exception $e) {
             return self::error($e->getMessage());
@@ -1543,7 +1533,6 @@ class FormDataProvider
                 if ($result['success']) {
                     // Log to CMA Monitoring with complete record data
                     self::logMonitoring($formName, $formTitle, $recordId, 'delete', $deleteChangelog, $recordDescription);
-                    \Cma\KeuzelijstStempel::verhoog(); // bewaarde keuzelijsten in de browsers verlopen (zie KeuzelijstStempel)
                 }
                 return $result;
             }
@@ -1578,7 +1567,6 @@ class FormDataProvider
 
             // Log to CMA Monitoring with complete record data
             self::logMonitoring($formName, $formTitle, $recordId, 'delete', $deleteChangelog, $recordDescription);
-            \Cma\KeuzelijstStempel::verhoog(); // bewaarde keuzelijsten in de browsers verlopen (zie KeuzelijstStempel)
 
             return [
                 'success' => true,

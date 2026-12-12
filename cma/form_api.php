@@ -187,9 +187,8 @@ sendDebugHeader();
 switch ($action) {
     // Combo and checklist options: not in the browser's HTTP cache. A record added in one
     // form (a new option) must show up in the combo of another form right after saving.
-    // The form controller keeps its own cache (cmaComboCache, localStorage), which only counts
-    // while the server stamp on the page is the same (Cma\KeuzelijstStempel: changes on every
-    // save and delete through the CMA); an HTTP cache entry cannot be checked or cleared from
+    // The form controller keeps its own per-tab cache (cmaComboCache, sessionStorage) and
+    // clears it on every save and delete; an HTTP cache entry cannot be cleared from
     // script, so with max-age the old options kept coming back until it expired.
     case 'combo':
     case 'combos':
@@ -1188,7 +1187,7 @@ try {
             $fieldNames = array_filter(array_map('trim', explode(',', $fieldsParam)));
             addDebug('calling getJsonFormComboOptions for ' . count($fieldNames) . ' fields');
 
-            // The record (ID) is for options that depend on it (SQL with [ID]); those come back with per_record.
+            // The record (ID) is for options that depend on it (combo SQL with [ID]).
             $results = [];
             foreach ($fieldNames as $fieldName) {
                 if (!empty($fieldName)) {

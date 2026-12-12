@@ -130,10 +130,16 @@ class DatabaseReleaseTest extends TestCase
         $this->assertTrue(Database::usePersistentConnection($dsn), 'onderhoud uit: weer zoals de instelling');
     }
 
-    public function testAutoBlijftVoorAccessNietPersistent(): void
+    public function testAutoIsVoorAccessNietPersistentVlakNaEenSchrijfactie(): void
     {
         putenv('DB_PERSISTENT=auto');
-        $this->assertFalse(Database::usePersistentConnection(self::ACCESS . 'C:\\x\\data.mdb'));
+        $dsn = self::ACCESS . 'C:\\x\\data.mdb';
+        Database::noteWrite($dsn);
+        $this->assertFalse(Database::usePersistentConnection($dsn));
+        @unlink(Database::writeStampFile($dsn));
+        @rmdir(dirname(Database::writeStampFile($dsn)));
+        @rmdir(dirname(Database::writeStampFile($dsn), 2));
+        $this->assertTrue(Database::usePersistentConnection($dsn));
     }
 
     public function testHetVrijgevenStaatBijDeDatabaseBackupEnNietBijHetOnderhoudsscherm(): void

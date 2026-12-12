@@ -7,7 +7,7 @@ namespace App\Library;
 /**
  * DatabaseRelease — de site stilzetten en de Access-databases vrijgeven (voor een backup, een compact, een kopie of een restore).
  *
- * Een persistente verbinding (DB_PERSISTENT=on) houdt het .mdb-bestand open in elk php-cgi-proces, ook als er geen request loopt. Dan kan het
+ * Een persistente verbinding (DB_PERSISTENT auto, de standaard, of on) houdt het .mdb-bestand open in elk php-cgi-proces, ook als er geen request loopt. Dan kan het
  * bestand niet worden gekopieerd of gecompact. Vrijgeven is drie stappen:
  *   1. de onderhoudsvlag aan: nieuwe requests van bezoekers komen niet meer bij de database;
  *   2. de app-pool recyclen (web.config aanraken, IIS herstart de werkprocessen): de open verbindingen gaan dicht;

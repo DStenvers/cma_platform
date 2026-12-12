@@ -195,8 +195,6 @@ try {
     // Per request (the template is cached): the logged-in user, for userlist
     // defaults ("currentUser") on a new record
     $dataAttrs[] = 'data-current-user-id="' . htmlspecialchars((string)(SecurityHelper::getCurrentUserData()['ID'] ?? ''), ENT_QUOTES) . '"';
-    // Per request: whether the options this browser keeps (cmaComboCache) still hold (see KeuzelijstStempel)
-    $dataAttrs[] = 'data-keuzelijst-stempel="' . htmlspecialchars(\Cma\KeuzelijstStempel::huidige(), ENT_QUOTES) . '"';
     if ($directRecordId !== null) {
         $dataAttrs[] = 'data-record-id="' . htmlspecialchars((string)$directRecordId, ENT_QUOTES) . '"';
     }

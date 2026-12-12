@@ -56,6 +56,7 @@ class DatabaseLockRetryTest extends TestCase
     {
         $this->assertTrue(Database::isLockError(self::LOCK), 'placed in a state');
         $this->assertTrue(Database::isLockError('Could not lock file.'), 'could not lock file');
+        $this->assertTrue(Database::isLockError('SQLSTATE[HY000] SQLDriverConnect: 63 [Microsoft][ODBC Microsoft Access-stuurprogramma]Algemene fout Kan de registersleutel Temporary (volatile) Ace DSN for process 0x869fc Thread 0x7f558 DBC 0x2106 Jet niet openen.'), 'tijdelijke registersleutel van ACE bij gelijktijdig openen');
         $this->assertTrue(Database::isLockError("The Microsoft Access database engine cannot open or write to the file. It is already opened exclusively … Could not use 'x.mdb'; file already in use."), 'file already in use');
         $this->assertTrue(Database::isLockError('Could not update; currently locked.'), 'currently locked');
         $this->assertTrue(Database::isLockError('SQLSTATE[HY000]: General error: 5 database is locked'), 'sqlite: database is locked');
@@ -133,7 +134,7 @@ class DatabaseLockRetryTest extends TestCase
     public function testOpenenEnQueriesLopenViaDeRetry(): void
     {
         $bron = (string) file_get_contents(__DIR__ . '/../../src/helpers/Database.php');
-        $this->assertTrue(str_contains($bron, '$conn = self::withLockRetry(static fn () => new PDO($dsn'), 'createPDOConnection opent via withLockRetry');
+        $this->assertTrue(str_contains($bron, '$conn = self::withLockRetry(static fn () => $isAccess'), 'createPDOConnection opent via withLockRetry');
         $this->assertFalse(
             (bool) preg_match('/\$stmt = \$conn->prepare\(self::forDriver\(\$conn, \$sql\)\);\s*\$stmt->execute\(self::paramsForDriver/',
                 preg_replace('/private static function prepareAndExecute\(.*?^    \}/ms', '', $bron)),

@@ -4,7 +4,7 @@
  * verbinding naar een eigen, leeg hulpbestand in de tijdelijke map (Database::engineHoldFile()).
  *
  * Onder IIS kost het openen van het eerste Access-bestand in een proces ~200 ms (de engine start) en het sluiten
- * van de laatste verbinding ~600 ms (de engine stopt): ~800 ms per request bij db_persistent auto/off. Met de engine
+ * van de laatste verbinding ~600 ms (de engine stopt): ~800 ms per request bij een niet-persistente verbinding (db_persistent off, of auto vlak na een schrijfactie). Met de engine
  * geladen: openen ~75 ms, sluiten enkele ms. De echte database blijft per request vers geopend: in een proef met
  * schrijven in het ene php-cgi-proces en meteen lezen in andere (4 lezers, 15 rondes) las geen enkel verzoek een
  * oude waarde, tegen 39 van 60 met een persistente dataverbinding.
@@ -40,7 +40,7 @@ class DatabaseEngineHoldTest extends TestCase
         @mkdir($this->root, 0775, true);
         DatabaseRelease::useRoot($this->root);
         Database::resetEngineHold();
-        $this->zet('DB_PERSISTENT', 'auto');
+        $this->zet('DB_PERSISTENT', 'off'); // niet persistent: dan houdt de engine-verbinding de engine geladen
         $this->zet('DB_ENGINE_HOLD', null);
     }
 

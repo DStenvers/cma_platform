@@ -25,29 +25,41 @@
 
     // =========================================================================
     // Debug Logging - writes to server-side file for analysis
-    // Only active when CMA_DEBUG is true (set via environment/cookie)
+    // Only with the explicit debug mode (cookie cma_debug_mode=J, see lib-log), not on every test environment:
+    // each beacon is a php-cgi request. Entries are collected and sent as one batch (log.php: entries) when the
+    // page is left or hidden, or once 20 are waiting.
     // =========================================================================
-    function debugLog(source, info, level) {
-        // Only send debug logs when explicitly enabled
-        if (!window.CMA_DEBUG) return;
-
+    const debugWachtrij = [];
+    function debugLogAan() {
+        return /(?:^|;\s*)cma_debug_mode=J(?:;|$)/.test(document.cookie);
+    }
+    function debugLogVerstuur() {
+        if (!debugWachtrij.length) return;
+        const entries = debugWachtrij.splice(0, debugWachtrij.length);
         try {
             // Absolute: on a clean URL like /cma/form/opleidingen a relative
             // 'api/log.php' became /cma/form/api/log.php, which the rewrite
             // hands to the shell — a full 54KB page render per beacon and the
             // entry never reached the log.
-            navigator.sendBeacon('/cma/api/log.php?type=debug', JSON.stringify({
-                source: source,
-                info: info,
-                level: level || 'debug',
-                timestamp: new Date().toISOString(),
-                url: window.location.href
-            }));
+            navigator.sendBeacon('/cma/api/log.php?type=debug', JSON.stringify({ source: 'cma', entries: entries }));
         } catch (e) {
             // Log to console if beacon fails - don't lose debug info completely
-            cmaLog.warn('[debugLog] sendBeacon failed:', e.message, '| source:', source);
+            cmaLog.warn('[debugLog] sendBeacon failed:', e.message, '| entries:', entries.length);
         }
     }
+    function debugLog(source, info, level) {
+        if (!debugLogAan()) return;
+        debugWachtrij.push({
+            source: source,
+            level: level || 'debug',
+            data: { info: info, timestamp: new Date().toISOString(), url: window.location.href }
+        });
+        if (debugWachtrij.length >= 20) debugLogVerstuur();
+    }
+    window.addEventListener('pagehide', debugLogVerstuur);
+    document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'hidden') debugLogVerstuur();
+    });
     // Expose for use in other modules
     window._cmaDebugLog = debugLog;
 

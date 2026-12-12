@@ -13,36 +13,35 @@ const { JSDOM } = require('jsdom');
 
 const MAIN = path.join(__dirname, '..', '..', 'assets', 'js', 'main.js');
 
-function debugLogUitBron() {
+function pagina(url, cookie) {
     const src = fs.readFileSync(MAIN, 'utf8');
-    const start = src.indexOf('    function debugLog(');
-    const eind = src.indexOf('\n    }\n', start) + 7;
-    if (start === -1) throw new Error('debugLog niet gevonden in main.js');
-    return src.slice(start, eind);
+    const start = src.indexOf('    const debugWachtrij = [];');
+    const eind = src.indexOf('    window._cmaDebugLog = debugLog;');
+    if (start === -1 || eind === -1) throw new Error('debuglog-blok niet gevonden in main.js');
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only', url });
+    const win = dom.window;
+    if (cookie) win.document.cookie = cookie;
+    win.cmaLog = { warn() {} };
+    win.bakens = [];
+    win.navigator.sendBeacon = (u) => { win.bakens.push(u); return true; };
+    win.eval('(function(){\n' + src.slice(start, eind) + '\nwindow.debugLog = debugLog;\n})();');
+    return win;
 }
 
 suite('Debug-baken van de shell');
 
 test('vanaf een schone URL komt het baken bij /cma/api/log.php uit', () => {
-    const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only', url: 'https://test-mijn.rino.nl/cma/form/opleidingen/244' });
-    const win = dom.window;
-    win.CMA_DEBUG = true;
-    win.cmaLog = { warn() {} };
-    const bakens = [];
-    win.navigator.sendBeacon = (url) => { bakens.push(url); return true; };
-    win.eval(debugLogUitBron() + '\nwindow.debugLog = debugLog;');
+    const win = pagina('https://test-mijn.rino.nl/cma/form/opleidingen/244', 'cma_debug_mode=J');
     win.debugLog('test', { a: 1 });
-    assert.gelijk(bakens.length, 1, 'één baken verstuurd');
-    assert.gelijk(new win.URL(bakens[0], win.location.href).pathname, '/cma/api/log.php');
+    win.dispatchEvent(new win.Event('pagehide'));
+    assert.gelijk(win.bakens.length, 1, 'één baken verstuurd');
+    assert.gelijk(new win.URL(win.bakens[0], win.location.href).pathname, '/cma/api/log.php');
 });
 
-test('zonder debugmodus wordt er niets verstuurd', () => {
-    const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'outside-only', url: 'https://test-mijn.rino.nl/cma/form/opleidingen' });
-    const win = dom.window;
-    win.CMA_DEBUG = false;
-    let verstuurd = 0;
-    win.navigator.sendBeacon = () => { verstuurd++; return true; };
-    win.eval(debugLogUitBron() + '\nwindow.debugLog = debugLog;');
+test('zonder debugmodus wordt er niets verstuurd, ook niet op test', () => {
+    const win = pagina('https://test-mijn.rino.nl/cma/form/opleidingen', '');
+    win.CMA_DEBUG = true;
     win.debugLog('test', {});
-    assert.gelijk(verstuurd, 0);
+    win.dispatchEvent(new win.Event('pagehide'));
+    assert.gelijk(win.bakens.length, 0);
 });

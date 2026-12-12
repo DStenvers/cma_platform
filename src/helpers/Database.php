@@ -456,14 +456,17 @@ class Database
     /**
      * Whether the shared (pooled) connection for this DSN is opened persistent
      * (PDO::ATTR_PERSISTENT). Setting db_persistent (DB_PERSISTENT):
-     *   auto (default) - NOT persistent for MS Access, persistent for other drivers
-     *   on             - always persistent
+     *   auto (default) - persistent; MS Access only when nothing was written to that file in the
+     *                    last db_persistent_write_pause seconds (see below)
+     *   on             - always persistent, also for Access right after a write
      *   off            - never persistent
      *
-     * Access caches reads per connection; a persistent handle survives in the
-     * php-cgi process, so a write by one process stays invisible to another for
-     * a long time (observed: >30 s; an uploaded file only showed after a new
-     * login). One connection per request costs only the ODBC open.
+     * Access caches reads per connection and refreshes that cache only after ~5 s (measured 4.5 to
+     * 7.7 s): a persistent handle in another php-cgi process missed a write for that long.
+     * PageTimeout and the commit-sync options in the connection string do not change that. So every
+     * write through AccessPdo sets the write stamp of the file (noteWrite()), and while that stamp is
+     * younger than the pause a request opens a fresh connection (as without persistence) instead of the
+     * persistent one. After the pause the persistent connection has refreshed its cache too.
      */
     public static function usePersistentConnection(string $dsn): bool
     {
@@ -479,7 +482,45 @@ class Database
         if ($mode === 'off') {
             return false;
         }
-        return !self::isAccessDsn($dsn);
+        if ($mode === 'on' || !self::isAccessDsn($dsn)) {
+            return true;
+        }
+        $sinds = self::secondsSinceWrite($dsn);
+        return $sinds === null || $sinds >= (float) Settings::get('db_persistent_write_pause');
+    }
+
+    /**
+     * Het stempelbestand met het moment van de laatste schrijfactie op dit Access-bestand. In .cache/db van de site: alle PHP-processen
+     * van de site (ook taken onder een andere gebruiker) delen het, en het hoort niet bij git.
+     */
+    public static function writeStampFile(string $dsn): string
+    {
+        $pad = DatabaseRelease::accessPath($dsn);
+        return DatabaseRelease::root() . DIRECTORY_SEPARATOR . '.cache' . DIRECTORY_SEPARATOR . 'db' . DIRECTORY_SEPARATOR
+            . 'schrijven_' . substr(md5(strtolower(str_replace('/', '\\', $pad))), 0, 12) . '.stamp';
+    }
+
+    /** Er is (net) geschreven naar dit Access-bestand: zie usePersistentConnection() en AccessPdo. */
+    public static function noteWrite(string $dsn): void
+    {
+        if (DatabaseRelease::accessPath($dsn) === '') {
+            return;
+        }
+        $bestand = self::writeStampFile($dsn);
+        if (!is_dir(dirname($bestand))) {
+            @mkdir(dirname($bestand), 0755, true);
+        }
+        @file_put_contents($bestand, sprintf('%.6F', microtime(true)), LOCK_EX);
+    }
+
+    /** Seconden sinds de laatste schrijfactie op dit Access-bestand, of null als die niet bekend is. */
+    public static function secondsSinceWrite(string $dsn): ?float
+    {
+        $inhoud = @file_get_contents(self::writeStampFile($dsn));
+        if ($inhoud === false || !is_numeric(trim($inhoud))) {
+            return null;
+        }
+        return max(0.0, microtime(true) - (float) trim($inhoud));
     }
 
     /**
@@ -488,10 +529,9 @@ class Database
      *
      * Zonder geopende Access-verbinding in het proces start de engine bij het eerste openen
      * (~200 ms) en stopt hij bij het sluiten van de laatste verbinding (~600 ms). Een niet-persistente
-     * verbinding (db_persistent auto/off) betaalde dat bij elk request: ~800 ms per bestand. Met de
-     * engine geladen kost openen ~75 ms en sluiten enkele ms. De echte databases blijven per request
-     * vers geopend en weer gesloten, dus elke request leest wat een ander proces schreef, en het
-     * databasebestand zelf blijft niet open (back-up, comprimeren, Database vrijgeven).
+     * verbinding (db_persistent off, of auto vlak na een schrijfactie) betaalde dat bij elk request:
+     * ~800 ms per bestand. Met de engine geladen kost openen ~75 ms en sluiten enkele ms. De leescache
+     * hoort bij de verbinding, niet bij de engine: een verse verbinding leest wat een ander proces schreef.
      * Uit met db_engine_hold (DB_ENGINE_HOLD=false) en tijdens onderhoud (maintenance.flag).
      */
     private static function holdAccessEngine(string $dsn): void
@@ -767,12 +807,11 @@ class Database
             self::$openedDsns[strtolower($name)] = $dsn;
         }
 
-        // Persistent of niet: zie usePersistentConnection(). Niet persistent voor
-        // MS Access (standaard), want de Jet/ACE-driver houdt per verbinding een
-        // leescache vast; een persistente handle leeft door in het php-cgi-proces
-        // en ziet schrijfacties van andere processen pas veel later. Binnen één
-        // request blijft de pool in getConnection() één handle per naam geven.
-        // newConnection() vraagt altijd een eigen, niet-persistente verbinding.
+        // Persistent of niet: zie usePersistentConnection(). MS Access (standaard, auto):
+        // persistent, behalve kort na een schrijfactie op dat bestand, want de Jet/ACE-driver
+        // houdt per verbinding een leescache vast. Binnen één request blijft de pool in
+        // getConnection() één handle per naam geven. newConnection() vraagt altijd een eigen,
+        // niet-persistente verbinding.
         $persistent = $pooled && self::usePersistentConnection($dsn);
         if (!$persistent && $driver === 'odbc' && self::isAccessDsn($dsn)) {
             self::holdAccessEngine($dsn);
@@ -782,9 +821,14 @@ class Database
             // Een vergrendelde Access-database (compact, back-up, exclusief open door een
             // ander proces) gaat na een korte pauze meestal weer open: zie withLockRetry().
             $connectStart = hrtime(true);
-            $conn = self::withLockRetry(static fn () => new PDO($dsn, null, null, [
-                PDO::ATTR_PERSISTENT => $persistent
-            ]));
+            // Access: AccessPdo houdt de schrijfacties bij (schrijfstempel, vastleggen aan het eind van het request)
+            $isAccess = $driver === 'odbc' && self::isAccessDsn($dsn);
+            $conn = self::withLockRetry(static fn () => $isAccess
+                ? new AccessPdo($dsn, null, null, [PDO::ATTR_PERSISTENT => $persistent])
+                : new PDO($dsn, null, null, [PDO::ATTR_PERSISTENT => $persistent]));
+            if ($conn instanceof AccessPdo) {
+                $conn->volgSchrijfacties($dsn);
+            }
             self::$stats['connects']++;
             self::$stats['connect_ms'] += (hrtime(true) - $connectStart) / 1e6;
             $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -1562,6 +1606,7 @@ class Database
                 $stmt = self::withLockRetry(static function () use ($conn, $sql) {
                     $stmt = $conn->prepare($sql);
                     $stmt->execute();
+                    self::naUitvoeren($conn, $stmt);
                     return $stmt;
                 });
             } finally {
@@ -2062,6 +2107,7 @@ SQL: " . $sql : ''));
         try {
             $stmt = $conn->prepare(self::forDriver($conn, $sql));
             $uitvoer = (bool)$stmt->execute(self::paramsForDriver($conn, $params));
+            self::naUitvoeren($conn, $stmt);
             self::countQuery($teStart);
             return $uitvoer;
         } catch (\Throwable $t) {
@@ -2366,6 +2412,9 @@ SQL: " . $sql : ''));
             'general error: -1102',
             'general error: -1034',
             'sqldriverconnect: -3810',   // dezelfde melding bij het OPENEN van de verbinding (geen 'general error')
+            // ACE kan bij gelijktijdig openen soms zijn tijdelijke registersleutel niet openen ("Temporary (volatile) Ace DSN for process …",
+            // in elke taal met die Engelse naam erin); een tel later lukt het wel.
+            'temporary (volatile) ace dsn',
             'sqlexecute[-1102]',
         ] as $tekst) {
             if (str_contains($m, $tekst)) {
@@ -2417,6 +2466,14 @@ SQL: " . $sql : ''));
         }
     }
 
+    /** Na execute(): een Access-verbinding (AccessPdo) hoort hoeveel rijen een schrijfactie veranderde (schrijfstempel). */
+    private static function naUitvoeren($conn, \PDOStatement $stmt): void
+    {
+        if ($conn instanceof AccessPdo) {
+            $conn->uitgevoerd($stmt);
+        }
+    }
+
     /** prepare() + execute() met de driverafhankelijke SQL/parameters, en opnieuw bij een vergrendeling. */
     private static function prepareAndExecute(PDO $conn, string $sql, array $params): \PDOStatement
     {
@@ -2426,6 +2483,7 @@ SQL: " . $sql : ''));
                 [$sql, $skip] = self::splitOffset($conn, $sql);
                 $stmt = $conn->prepare(self::forDriver($conn, $sql));
                 $stmt->execute(self::paramsForDriver($conn, $params));
+                self::naUitvoeren($conn, $stmt);
                 self::skipRows($stmt, $skip);
                 return $stmt;
             });
