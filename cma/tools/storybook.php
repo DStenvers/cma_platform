@@ -493,6 +493,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <lib-datepicker name="datum7" value="2026-01-15" data-required="true" required></lib-datepicker>
 </div>
 <div class="demo-row">
+    <span class="demo-label">Small:</span>
+    <lib-datepicker name="datum9" small></lib-datepicker>
+    <lib-datepicker name="datum10" small value="2028-08-28"></lib-datepicker>
+</div>
+<div class="demo-row">
     <span class="demo-label">submit-format:</span>
     <lib-datepicker id="dpSubmit" name="datum8" value="2026-11-12" submit-format="dd-mm-yyyy"></lib-datepicker>
     <button class="btn btn-cancel" onclick="var dp=this.closest('.playground-preview').querySelector('#dpSubmit'); libAlert('value: '+dp.value+', verstuurd: '+dp._submitValue())">Wat wordt verstuurd?</button>
@@ -543,6 +548,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Placeholder tekst voor invoerveld (default: <code>"dd-mm-yyyy"</code>)</dd>
                     <dt>small</dt>
                     <dd>Kleine variant voor filters (default: <code>false</code>)</dd>
+                    <dt>Breedte</dt>
+                    <dd>Het invoerveld is <code>11.5ch</code> breed (plus de binnenruimte): de hele placeholder <code>dd-mm-yyyy</code> en een volledige datum passen, ook als de site een ander lettertype of een grotere letter op het element zet. Bij 13px Trebuchet MS 93px, bij 16px 104px.</dd>
                     <dt>disabled</dt>
                     <dd>Schakel component uit (default: <code>false</code>)</dd>
                     <dt>readonly</dt>
@@ -2351,6 +2358,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <span class="demo-label">Verplicht (met waarde):</span>
     <lib-timepicker name="tijd7" value="14:30" data-required="true" required></lib-timepicker>
 </div>
+<div class="demo-row">
+    <span class="demo-label">Small:</span>
+    <lib-timepicker name="tijd9" small></lib-timepicker>
+    <lib-timepicker name="tijd10" small value="20:48"></lib-timepicker>
+</div>
 
 <p><span class="storybook__strong">In een formulier: ongeldige invoer</span> &mdash; tik <code>25:00</code> en verlaat het veld: de melding komt in het foutvlak, de ingetikte tekst blijft staan</p>
 <form onsubmit="form_valid(this); return false">
@@ -2397,6 +2409,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Verplicht met de rode streep links zolang het veld leeg is, zoals bij een gewone input. De streep ligt over de linkerrand: een verplicht veld is even groot als een gewoon veld.</dd>
                     <dt>small</dt>
                     <dd>Compacte variant (default: <code>false</code>)</dd>
+                    <dt>Breedte</dt>
+                    <dd>Het invoerveld is <code>6.75ch</code> breed (plus de binnenruimte): de hele placeholder <code>uu:mm</code> en een volledige tijd passen, ook bij een ander lettertype of een grotere letter. Bij 13px Trebuchet MS 59px, bij 16px 66px.</dd>
                 </dl>
                 <h4>Verkorte invoer</h4>
                 <dl>

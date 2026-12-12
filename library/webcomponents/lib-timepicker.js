@@ -58,7 +58,7 @@ const LIB_TIMEPICKER_CSS = /* css */ `
                 }
 
                 :host([small]) .timepicker-input {
-                    width: 50px;
+                    width: calc(6.75ch + 10px);   /* 6px + 4px padding */
                     height: 22px;
                     line-height: 22px;
                     font-size: var(--font-size-sm);
@@ -116,7 +116,10 @@ const LIB_TIMEPICKER_CSS = /* css */ `
                        :host houdt dezelfde standaard, dus zonder site-regel verandert er niets. */
                     font-size: inherit;
                     font-family: inherit;
-                    width: 55px;
+                    /* Breed genoeg voor de hele placeholder en een volledige waarde, in ch zodat het meeschaalt met
+                       het lettertype (in Trebuchet, Verdana en de terugval is de placeholder ongeveer 6ch).
+                       + 8px/4px padding (border-box). */
+                    width: calc(6.75ch + 12px);
                     box-sizing: border-box;
                     color: var(--text-primary, #333);
                     height: 24px;

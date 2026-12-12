@@ -60,7 +60,7 @@ const LIB_DATEPICKER_CSS = /* css */ `
                 }
 
                 :host([small]) .datepicker-input {
-                    width: 75px;
+                    width: calc(11.5ch + 10px);   /* 6px + 4px padding */
                     height: 22px;
                     line-height: 22px;
                     font-size: var(--font-size-sm);
@@ -144,7 +144,10 @@ const LIB_DATEPICKER_CSS = /* css */ `
                        standaard, dus zonder site-regel verandert er niets. */
                     font-size: inherit;
                     font-family: inherit;
-                    width: 90px;
+                    /* Breed genoeg voor de hele placeholder en een volledige waarde, in ch zodat het meeschaalt met
+                       het lettertype (in Trebuchet, Verdana en de terugval is de placeholder ongeveer 10,5ch).
+                       + 8px/4px padding (border-box). */
+                    width: calc(11.5ch + 12px);
                     box-sizing: border-box;
                     color: var(--text-primary, #333);
                     height: 24px;

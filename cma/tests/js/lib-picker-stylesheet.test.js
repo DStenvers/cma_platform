@@ -8,6 +8,7 @@
  * - Verplaatsen geeft geen dubbele bladen (de datepicker had er na een verplaatsing 6, waarvan 3 dubbel).
  * - Zonder constructable stylesheets: een eigen <style> per exemplaar, zoals vroeger.
  * - Verplicht (data-required): de rode streep ligt over de linkerrand, het veld blijft even groot als een gewoon veld.
+ * - Breedte in ch: de hele placeholder en een volledige waarde passen bij elk lettertype.
  * - De CSS staat binnen de guard (twee keer laden geeft geen fout) en heeft de css-markering (de build verkleint hem).
  *
  * jsdom kent geen adoptedStyleSheets: CSSStyleSheet en adoptedStyleSheets worden hier nagebootst.
@@ -120,6 +121,17 @@ for (const { naam, klasse, constante } of SOORTEN) {
         const regel = new RegExp(':host\\(\\[data-required="true"\\]:not\\(\\[readonly\\]\\)\\)\\s*\\' + wrapper + ':not\\(:has\\(\\' + klasse + ':not\\(:placeholder-shown\\)\\)\\)::before\\s*\\{([^}]*)\\}').exec(bron);
         assert.waar(Boolean(regel), 'streep als ::before, alleen leeg en niet alleen-lezen');
         assert.waar(/position:\s*absolute/.test(regel[1]) && /left:\s*-1px/.test(regel[1]) && /width:\s*3px/.test(regel[1]), 'absoluut, over de rand: ' + regel[1].replace(/\s+/g, ' '));
+    });
+
+    test('breedte in ch: de hele placeholder en een volledige waarde passen, ook bij een ander lettertype', () => {
+        // Was 90/75px (datum) en 55/50px (tijd): op de site (16px) werd "dd-mm-yyyy" afgesneden tot "dd-mm-yyy" en
+        // "uu:mm" tot "uu:mr". In Chrome nagemeten met Trebuchet MS (13 en 16px) en het terugvallettertype: past.
+        const bron = fs.readFileSync(path.join(WC, naam + '.js'), 'utf8');
+        const ch = naam === 'lib-datepicker' ? '11.5' : '6.75';
+        const invoer = new RegExp('\\n\\s*\\' + klasse + ' \\{[^}]*width: calc\\(' + ch.replace('.', '\\.') + 'ch \\+ 12px\\)');
+        const klein = new RegExp(':host\\(\\[small\\]\\) \\' + klasse + ' \\{[^}]*width: calc\\(' + ch.replace('.', '\\.') + 'ch \\+ 10px\\)');
+        assert.waar(invoer.test(bron), 'invoerveld calc(' + ch + 'ch + 12px)');
+        assert.waar(klein.test(bron), 'small calc(' + ch + 'ch + 10px)');
     });
 
     test('de build verkleint de CSS (minifyJs)', async () => {
