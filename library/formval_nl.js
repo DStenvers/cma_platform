@@ -1237,6 +1237,12 @@ function form_init( form ) {
 		form.formval_submit = true;
 		form.noValidate = true;
 		lib_addEvent(form, "submit", function( e ) {
+			// Een knop met formnovalidate verstuurt zonder controle, zoals de browser dat ook doet (bv. "Annuleren" of een
+			// knop die het verplichte veld niet nodig heeft). novalidate op het formulier zet dat attribuut zelf buiten werking.
+			if (e.submitter && e.submitter.formNoValidate) {
+				form_errors_show( form, {} );
+				return;
+			}
 			if (!form_valid( form )) {
 				if (e.preventDefault) e.preventDefault();
 				e.returnValue = false;
