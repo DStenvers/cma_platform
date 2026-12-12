@@ -132,6 +132,12 @@ test('storage-key onthoudt breedte en open/dicht', async () => {
     assert.waar(tweede.el.collapsed);
 });
 
+test('remember="collapsed": alleen open/dicht onthouden, de breedte begint op size', async () => {
+    const { el } = await pagina('storage-key="proef" size="40" remember="collapsed"', { size: 25, collapsed: true });
+    assert.gelijk(el.size, 40, 'opgeslagen breedte genegeerd');
+    assert.waar(el.collapsed, 'open/dicht wel onthouden');
+});
+
 test('opmaak: breedte uit de variabele, verborgen zijbalk weg, strook met de naam', () => {
     assert.waar(/\.lib-splitter__side \{[^}]*flex: 0 0 var\(--lib-splitter-size, 40%\)/.test(CSS), 'flex-basis uit --lib-splitter-size');
     assert.waar(/\.lib-splitter__side\[hidden\] \{[^}]*display: none !important/.test(CSS), 'hidden wint van de opmaak van de site');

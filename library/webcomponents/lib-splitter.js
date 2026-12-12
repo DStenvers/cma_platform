@@ -18,6 +18,8 @@
  *   - min / max:   grenzen bij het slepen, in procenten (standaard 15 en 75); slepen tot ver onder min verbergt de zijbalk
  *   - collapsed:   de zijbalk is verborgen
  *   - storage-key: onthoudt breedte en open/dicht per gebruiker (localStorage), onder deze naam
+ *   - remember:    wat storage-key onthoudt: all (standaard, breedte en open/dicht) of collapsed (alleen open/dicht; de breedte
+ *                  begint bij elke keer laden op size)
  *   - stack-below: onder deze breedte (px) van de splitter staan de vlakken onder elkaar en is de greep alleen een knop
  *
  * Eigenschappen en methoden: size, collapsed, toggle().
@@ -84,7 +86,8 @@ class LibSplitter extends HTMLElement {
             this._rendered = true;
         }
         const opgeslagen = this._lees();
-        this.size = opgeslagen && isFinite(opgeslagen.size) ? opgeslagen.size : this._getal('size', 40);
+        const breedteOnthouden = this.getAttribute('remember') !== 'collapsed';
+        this.size = breedteOnthouden && opgeslagen && isFinite(opgeslagen.size) ? opgeslagen.size : this._getal('size', 40);
         if (opgeslagen && typeof opgeslagen.collapsed === 'boolean') this.collapsed = opgeslagen.collapsed;
         this._werkAriaBij();
         if (this.hasAttribute('stack-below') && typeof ResizeObserver === 'function' && !this._ro) {

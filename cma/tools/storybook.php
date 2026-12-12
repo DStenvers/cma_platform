@@ -1825,6 +1825,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Zijbalk verborgen (boolean attribuut)</dd>
                     <dt>storage-key</dt>
                     <dd>Onthoudt breedte en open/dicht per gebruiker in <code>localStorage</code> onder deze naam</dd>
+                    <dt>remember</dt>
+                    <dd>Wat <code>storage-key</code> onthoudt: <code>all</code> (standaard: breedte en open/dicht) of <code>collapsed</code> (alleen open/dicht; de breedte begint elke keer op <code>size</code>)</dd>
                     <dt>stack-below</dt>
                     <dd>Onder deze breedte (px) van de splitter staan de vlakken onder elkaar; de greep is dan een balk om te klikken</dd>
                 </dl>
