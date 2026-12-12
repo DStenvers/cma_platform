@@ -16,7 +16,7 @@ function main()
     echo '<div id="c" class="tools">';
     $arrFiles = array();
     $tel = 0;
-    ToolbarHelper::report('Beelden analyse - Verwijderen ongebruikte beelden', false, false, false);
+    ToolbarHelper::tool('Beelden analyse - Verwijderen ongebruikte beelden');
     $arrFiles = explode(',', Request::post('delete', ''));
     if (Arr::isArray($arrFiles)) {
         for ($n = 0; $n < count($arrFiles); $n++) {

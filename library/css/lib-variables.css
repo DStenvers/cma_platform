@@ -382,17 +382,17 @@ h1, h2, h3, .toolbar_title {
 }
 
 /* Text-like inputs - use simple selector, exclude non-text types via :not() */
-input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]),
-textarea,
-select {
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]):where(:not(.lib-field__control)),
+textarea:where(:not(.lib-field__control)),
+select:where(:not(.lib-field__control)) {
     background-color: var(--input-bg);
     border-color: var(--input-border);
     color: var(--text-primary);
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]):not(:read-only):focus,
-textarea:not(:read-only):focus,
-select:focus {
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]):where(:not(.lib-field__control)):not(:read-only):focus,
+textarea:where(:not(.lib-field__control)):not(:read-only):focus,
+select:where(:not(.lib-field__control)):focus {
     /* Use individual border properties to preserve left border for required field indicator */
     border-top: var(--input-border-focus-dashed) !important;
     border-right: var(--input-border-focus-dashed) !important;
@@ -408,8 +408,8 @@ select option:checked {
     border-color: var(--border-hover);
 }
 
-input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]):read-only,
-textarea:read-only {
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="file"]):not([type="hidden"]):not([type="color"]):not([type="range"]):not([type="image"]):where(:not(.lib-field__control)):read-only,
+textarea:where(:not(.lib-field__control)):read-only {
     background-color: var(--input-bg-readonly);
     border-color: transparent !important;
     border-left-width: 0;

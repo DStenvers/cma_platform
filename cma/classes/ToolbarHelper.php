@@ -352,6 +352,39 @@ class ToolbarHelper
     }
 
     /**
+     * Toolbar of a CMA tool page (cma/tools/*): title, an optional description, the page's own actions, and on the
+     * right optional extra HTML and a help button. No print button and no date: a tool is a working screen, not a
+     * report (reports use report(), which keeps both). See "Een CMA-tool toevoegen" in the documentation.
+     *
+     * @param string $title        Tool title
+     * @param string $subtitle     Optional one-line description after the title
+     * @param string $actionsHtml  Optional buttons of the page itself (ToolbarHelper::button() captured with ob_start())
+     * @param string $rightHtml    Optional HTML on the right (e.g. a database selector)
+     * @param string $helpDialogId Optional ID of a lib-dialog to show a help button for
+     */
+    public static function tool(string $title, string $subtitle = '', string $actionsHtml = '', string $rightHtml = '', string $helpDialogId = ''): void
+    {
+        self::start(true);
+        self::title($title);
+        if ($subtitle !== '') {
+            self::separator();
+            self::status($subtitle);
+        }
+        if ($actionsHtml !== '') {
+            self::separator();
+            echo $actionsHtml . PHP_EOL;
+        }
+        self::startRight();
+        if ($rightHtml !== '') {
+            echo $rightHtml . PHP_EOL;
+        }
+        if ($helpDialogId !== '') {
+            self::helpButton($helpDialogId);
+        }
+        self::end(true);
+    }
+
+    /**
      * Render report toolbar
      *
      * @param string $title Report title

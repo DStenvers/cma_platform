@@ -3255,9 +3255,9 @@ input[size="50"] {
     width: var(--control-min-width);
 }
 
-/* Consistent padding for text inputs */
-input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="hidden"]),
-textarea {
+/* Consistent padding for text inputs (not in a lib-field: that has its own box, and :where keeps the weight) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="hidden"]):where(:not(.lib-field__control)),
+textarea:where(:not(.lib-field__control)) {
     padding: 4px;
     padding-left: 8px;
 }

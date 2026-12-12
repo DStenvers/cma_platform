@@ -352,6 +352,19 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     </div>
 </div>
 
+<p><span class="storybook__strong">In een formulier</span> (de waarde gaat mee met het formulier; form_valid controleert <code>required</code>)</p>
+<form class="demo-row" onsubmit="if (form_valid(this)) libAlert('Verstuurd: ' + new URLSearchParams(new FormData(this)).toString()); return false;">
+    <label for="comboForm" class="demo-label">Land</label>
+    <div style="width: 250px;">
+        <lib-combo id="comboForm" name="land" placeholder="Kies een land" required>
+            <option value="nl">Nederland</option>
+            <option value="be">België</option>
+            <option value="de">Duitsland</option>
+        </lib-combo>
+    </div>
+    <button class="btn btn-primary">Versturen</button>
+</form>
+
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
     <span class="demo-label">setOptions:</span>
@@ -379,17 +392,17 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <h4>Attributen</h4>
                 <dl>
                     <dt>name</dt>
-                    <dd>Veldnaam voor formulier</dd>
+                    <dd>Veldnaam. lib-combo is een formulierveld (formAssociated): in een <code>&lt;form&gt;</code> gaat de waarde mee bij versturen en in <code>new FormData(form)</code>, bij <code>multiple</code> als één kommalijst (<code>5,8</code>). Een verborgen veld ernaast is niet nodig.</dd>
                     <dt>value</dt>
-                    <dd>Geselecteerde waarde</dd>
+                    <dd>Geselecteerde waarde; een formulier-reset zet hem terug op dit attribuut</dd>
                     <dt>placeholder</dt>
                     <dd>Placeholder tekst (default: <code>"Selecteer..."</code>)</dd>
                     <dt>disabled</dt>
                     <dd>Schakel component uit (default: <code>false</code>). Toont de waarde, zonder wis-kruisje en zonder verwijderknopjes bij een meervoudige keuze.</dd>
                     <dt>readonly</dt>
                     <dd>Alleen lezen modus (default: <code>false</code>). De waarde blijft zichtbaar maar is niet te wijzigen of te wissen: geen wis-kruisje, en bij <code>multiple</code> geen verwijderknopje per tag. Ook als het attribuut later wordt gezet.</dd>
-                    <dt>required</dt>
-                    <dd>Markeer als verplicht veld, rode rand (default: <code>false</code>)</dd>
+                    <dt>required, data-required, data-label</dt>
+                    <dd>Verplicht veld, rode rand zolang het leeg is. <code>form_valid()</code> (formval_nl.js) ziet de combo in <code>form.elements</code> (type <code>lib-combo</code>) en meldt <span class="storybook__em">… is niet geselecteerd</span>, met de naam uit <code>&lt;label for&gt;</code> of <code>data-label</code>; het foute veld krijgt <code>aria-invalid</code> en een rode rand.</dd>
                     <dt>multiple</dt>
                     <dd>Meerdere selectie toestaan (default: <code>false</code>)</dd>
                 </dl>
@@ -428,6 +441,13 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Bij wijziging. Detail: <code>{value, selectedOptions}</code></dd>
                     <dt>search</dt>
                     <dd>Bij zoekterm wijziging. Detail: <code>{term}</code></dd>
+                </dl>
+                <h4>Shadow parts en opmaak</h4>
+                <dl>
+                    <dt>display, placeholder</dt>
+                    <dd>Het veld en de placeholdertekst, voor <code>lib-combo::part(display)</code> vanuit de pagina (zo geeft <code>lib-field</code> de combo zijn rand en label).</dd>
+                    <dt>Eén stylesheet voor alle combo's</dt>
+                    <dd>De CSS staat één keer op de pagina (<code>adoptedStyleSheets</code>, gedeeld door alle combo's), niet als <code>&lt;style&gt;</code> in elke combo. Een formulier met veel combo's bouwt daardoor sneller op; zonder constructable stylesheets krijgt elke combo een eigen <code>&lt;style&gt;</code>.</dd>
                 </dl>
             </div>
         </div>
@@ -585,7 +605,30 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <button class="btn btn-primary" onclick="document.getElementById('demoDialog5').open()">
         <span class="lnr lnr-frame-expand"></span> Maximaliseerbaar
     </button>
+    <button class="btn btn-secondary" onclick="LibDialog.stackOffset = 16; LibDialog.stackOffsetX = 0; document.getElementById('demoStapel1').open()">
+        <span class="lnr lnr-layers"></span> Gestapeld (alleen omlaag)
+    </button>
 </div>
+<lib-dialog id="demoStapel1" heading="Eerste venster" size="medium" stack="true">
+    <p>Open nog een venster van hetzelfde formaat: het schuift 16px omlaag (<code>stackOffset</code>; op de site een halve titelbalk), zodat je ziet dat dit venster eronder ligt.</p>
+    <div slot="footer">
+        <button class="btn btn-cancel" onclick="this.closest('lib-dialog').close()">Sluiten</button>
+        <button class="btn btn-primary" onclick="document.getElementById('demoStapel2').open()">Nog een venster</button>
+    </div>
+</lib-dialog>
+<lib-dialog id="demoStapel2" heading="Tweede venster" size="medium" stack="true">
+    <p>16px lager dan het eerste.</p>
+    <div slot="footer">
+        <button class="btn btn-cancel" onclick="this.closest('lib-dialog').close()">Sluiten</button>
+        <button class="btn btn-primary" onclick="document.getElementById('demoStapel3').open()">Nog een venster</button>
+    </div>
+</lib-dialog>
+<lib-dialog id="demoStapel3" heading="Derde venster" size="medium" stack="true">
+    <p>En weer 16px lager.</p>
+    <div slot="footer">
+        <button class="btn btn-cancel" onclick="this.closest('lib-dialog').close()">Sluiten</button>
+    </div>
+</lib-dialog>
 <lib-dialog id="demoDialog1" heading="Kleine dialoog" size="small">
     <p>Dit is een klein dialoogvenster.</p>
     <div slot="footer">
@@ -653,6 +696,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <dl>
                     <dt>LibDialog.stack</dt>
                     <dd><code>true</code> laat een dialoog dat boven een ander dialoog opent zien dat er een dialoog onder ligt: per niveau schuift het <code>LibDialog.stackOffset</code> pixels (default 24) naar rechts en omlaag, zodat de rand en titelbalk van het dialoog eronder zichtbaar blijven, en de achtergrond is lichter zodat de dialogen eronder gedimd worden in plaats van zwart. Default <code>false</code>: dan ligt een nieuw dialoog gewoon midden op het scherm. Zet het één keer voor de hele site, bijvoorbeeld in je eigen script: <code>LibDialog.stack = true;</code></dd>
+                    <dt>LibDialog.stackOffsetX</dt>
+                    <dd>De stap naar rechts per niveau, apart van de stap omlaag (<code>stackOffset</code>). Default <code>null</code>: even ver als omlaag. Recht omlaag met een halve titelbalk (bij een titelbalk van 32px): <code>LibDialog.stackOffset = 16; LibDialog.stackOffsetX = 0;</code></dd>
                     <dt>Escape, Enter, klik ernaast</dt>
                     <dd>Werken altijd alleen op het bovenste dialoog, met of zonder stapelen. Sluit je een dialoog midden in de stapel, dan schuiven de andere dialogen mee op.</dd>
                 </dl>
@@ -820,7 +865,22 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <lib-field label="Bio" multiline rows="4" maxlength="500" helper="Vertel iets over jezelf — max 500 tekens"></lib-field>
     <lib-field label="Disabled veld" value="Niet bewerkbaar" disabled></lib-field>
     <lib-field label="Met fout" value="ongeldig@@@" type="email" error="Vul een geldig e-mailadres in"></lib-field>
-</div></textarea>
+</div>
+
+<p><span class="storybook__strong">Om een bestaande control</span>: select, lib-combo, input, textarea (Controleren draait form_valid)</p>
+<form onsubmit="form_valid(this); return false;" style="max-width:32rem;">
+    <lib-field label="Database"><select name="database"><option value="1">data</option><option value="2">users</option></select></lib-field>
+    <lib-field label="Tabel" helper="Doorzoekbaar: typ een deel van de naam">
+        <lib-combo name="tabel" placeholder="Kies een tabel" required>
+            <option value="tblAfspraak">tblAfspraak</option>
+            <option value="tblDeelname">tblDeelname</option>
+            <option value="tblOpleidingen">tblOpleidingen</option>
+        </lib-combo>
+    </lib-field>
+    <lib-field label="Formuliernaam"><input type="text" name="formulier" data-required="J"></lib-field>
+    <lib-field label="SQL">&lt;textarea name="sql" rows="3"&gt;SELECT * FROM tblAfspraak&lt;/textarea&gt;</lib-field>
+    <button class="btn btn-primary">Controleren</button>
+</form></textarea>
                 </div>
             </div>
             <div class="component-options">
@@ -836,6 +896,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Foutmelding onder het veld; veld kleurt rood en krijgt class <code>has-error</code></dd>
                     <dt>multiline</dt>
                     <dd>Boolean — schakelt naar &lt;textarea&gt;.  Combineer met <code>rows</code></dd>
+                    <dt>Om een bestaande control</dt>
+                    <dd>Staat er een <code>&lt;select&gt;</code>, <code>&lt;lib-combo&gt;</code>, <code>&lt;input&gt;</code> of <code>&lt;textarea&gt;</code> in de lib-field, dan maakt hij geen eigen veld maar zet hij zijn box, label, helper en error om die control. De control houdt zijn id, naam, waarde, events en formuliergedrag; het label wordt een <code>&lt;label for&gt;</code>, dus <code>form_valid()</code> noemt het veld bij die naam. Bij een keuze (select, lib-combo) staat het label altijd klein op de rand: daar staat altijd iets in het veld.</dd>
                     <dt>placeholder</dt>
                     <dd>Optioneel.  Meestal niet nodig — de label fungeert als placeholder als het veld leeg en niet-gefocused is</dd>
                     <dt>required, disabled, readonly, autofocus</dt>
@@ -1722,6 +1784,10 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <lib-switch name="switch4" disabled></lib-switch>
     <lib-switch name="switch4b" disabled checked></lib-switch>
 </div>
+<div class="demo-row">
+    <span class="demo-label">Met tekst (label):</span>
+    <label class="lib-switch-label"><lib-switch name="switch5"></lib-switch> Kopiëren toegestaan</label>
+</div>
 
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
@@ -1740,6 +1806,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <dl>
                     <dt>name</dt>
                     <dd>Veldnaam voor formulier</dd>
+                    <dt>In een &lt;label&gt;</dt>
+                    <dd>De standaard voor een schakelaar met tekst, in de CMA én op de front-end (klasse in <code>lib-components.css</code>; geen eigen schakelknop per scherm). Met de tekst ernaast in een label (<code>&lt;label class="lib-switch-label"&gt;&lt;lib-switch …&gt;&lt;/lib-switch&gt; Tekst&lt;/label&gt;</code>, of <code>&lt;label for&gt;</code>): een klik op de tekst zet hem om, zoals bij een vinkje.</dd>
                     <dt>checked</dt>
                     <dd>Ingeschakeld (boolean attribuut)</dd>
                     <dt>disabled</dt>
@@ -4971,10 +5039,10 @@ box-shadow: var(--shadow-md);</div>
                 <h4>Opbouw in PHP</h4>
                 <pre class="storybook__code"><code>cma_html_header('Titel');
 echo '&lt;body class="contentbody tools tool-&lt;naam&gt;"&gt;';
-ob_start();                                   // acties van de hele pagina: achter Print
+ob_start();                                   // acties van de hele pagina: achter de ondertitel
 ToolbarHelper::button('javascript:doeIets()', 'lnr-play', true, 'Uitvoeren', 'Uitvoeren');
 $acties = ob_get_clean();
-ToolbarHelper::report('Titel', false, false, false, false, 'Ondertitel: wat deze tool doet', '', '', $acties);
+ToolbarHelper::tool('Titel', 'Ondertitel: wat deze tool doet', $acties);   // geen Print en geen datum
 echo '&lt;div id="c" class="tools"&gt;';
 // eventueel &lt;cma-tabs tabs='["Eerste", "Tweede"]'&gt; als eerste element: sluit aan op de toolbar
 // ... inhoud, zie hieronder ...
@@ -4987,33 +5055,22 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
                     <h2><span class="lnr lnr-cog"></span> Instellingen <span class="cma-tool__teller">(3)</span></h2>
                     <div class="cma-tool__formulier">
                         <div class="cma-tool__velden">
-                            <div class="cma-tool__veld cma-tool__veld--smal">
-                                <label for="sbToolDb">Database</label>
-                                <select id="sbToolDb"><option>data</option><option>users</option></select>
-                            </div>
-                            <div class="cma-tool__veld cma-tool__veld--breed">
-                                <label for="sbToolTabel">Tabel</label>
-                                <lib-combo id="sbToolTabel" aria-label="Tabel" placeholder="Selecteer een tabel">
+                            <lib-field label="Database" class="cma-tool__veld--smal"><select id="sbToolDb"><option>data</option><option>users</option></select></lib-field>
+                            <lib-field label="Tabel" class="cma-tool__veld--breed">
+                                <lib-combo id="sbToolTabel" placeholder="Selecteer een tabel">
                                     <option value="tblOpleidingen">tblOpleidingen</option>
                                     <option value="tblDeelname">tblDeelname</option>
                                     <option value="tblLogins">tblLogins</option>
                                 </lib-combo>
-                            </div>
+                            </lib-field>
                         </div>
                         <div class="cma-tool__velden">
-                            <div class="cma-tool__veld">
-                                <label for="sbToolNaam">Naam</label>
-                                <input type="text" id="sbToolNaam" value="opleidingen">
-                                <div class="cma-tool__hint">Een hint onder het veld: <code>cma-tool__hint</code>.</div>
-                            </div>
-                            <div class="cma-tool__veld cma-tool__veld--smal">
-                                <label for="sbToolAantal">Aantal</label>
-                                <input type="number" id="sbToolAantal" value="25">
-                            </div>
+                            <lib-field label="Naam" value="opleidingen" helper="Een hint onder het veld: het attribuut helper"></lib-field>
+                            <lib-field label="Aantal" type="number" value="25" class="cma-tool__veld--smal"></lib-field>
                         </div>
                         <div class="cma-tool__opties">
-                            <label><input type="checkbox" checked> Toevoegen toegestaan</label>
-                            <label><input type="checkbox"> Kopiëren toegestaan</label>
+                            <label class="lib-switch-label"><lib-switch checked></lib-switch> Toevoegen toegestaan</label>
+                            <label class="lib-switch-label"><lib-switch></lib-switch> Kopiëren toegestaan</label>
                         </div>
                         <div class="cma-tool__acties">
                             <button type="button" class="btn btn-primary"><span class="lnr lnr-checkmark-circle"></span> Opslaan</button>
@@ -5038,13 +5095,13 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
                 <h4>Onderdelen</h4>
                 <dl>
                     <dt>Toolbar</dt>
-                    <dd><code>ToolbarHelper::report()</code>: titel, ondertitel, Print en de datum; de acties van de pagina achter Print. Geen eigen toolbar en geen rij actieknoppen bovenaan de inhoud.</dd>
+                    <dd><code>ToolbarHelper::tool()</code>: titel, ondertitel en de acties van de pagina; rechts eventueel een keuze (database) en de helpknop. Geen Print en geen datum: een tool is een werkscherm, geen rapport (dat gebruikt <code>report()</code>). Geen eigen toolbar en geen rij actieknoppen bovenaan de inhoud.</dd>
                     <dt>Marges</dt>
                     <dd>Komen uit <code>style.css</code>: de inhoud op 14px van de rand en 20px onder de toolbar. Een tabstrip (<code>cma-tabs</code>) of een tabel (<code>lib-table</code>) als eerste element loopt over de volle breedte en sluit aan op de toolbar.</dd>
                     <dt>Koppen</dt>
                     <dd><code>&lt;h2&gt;</code> per sectie, met een <code>lnr</code>-icoon ervoor en eventueel <code>span.cma-tool__teller</code> erachter; <code>&lt;h3&gt;</code> alleen binnen een sectie.</dd>
                     <dt>Formulier</dt>
-                    <dd><code>.cma-tool__formulier</code> met <code>.cma-tool__velden</code> (een rij), <code>.cma-tool__veld</code> (label erboven, <code>--smal</code>, <code>--breed</code>, <code>--vol</code>), <code>.cma-tool__opties</code> (vinkjes) en <code>.cma-tool__acties</code> (knoppen). Een lange lijst om uit te kiezen is een <code>lib-combo</code>; een schakelaar een <code>lib-switch</code>; een datum een <code>lib-datepicker</code>.</dd>
+                    <dd><code>.cma-tool__formulier</code> met <code>.cma-tool__velden</code> (een rij velden) en elk veld een <code>lib-field</code> (label op de rand, hint met <code>helper</code>; breedte <code>cma-tool__veld--smal</code>, <code>--breed</code>, <code>--vol</code>). Om een keuze zet je de lib-field om de control heen: <code>&lt;lib-field label="Tabel"&gt;&lt;lib-combo …&gt;&lt;/lib-combo&gt;&lt;/lib-field&gt;</code>, net zo om een <code>select</code> of een bestaand <code>input</code>/<code>textarea</code> dat zijn id moet houden. Een lange lijst is een <code>lib-combo</code> (een formulierveld: de waarde gaat mee met het formulier). Ja/nee is een <code>lib-switch</code> met de tekst ernaast in <code>.cma-tool__opties</code> (<code>&lt;label class="lib-switch-label"&gt;</code>; een klik op de tekst zet hem om). Knoppen in <code>.cma-tool__acties</code>. Compacte controls in een werkbalk (zoals in <span class="storybook__em">SQL uitvoeren</span>) blijven zonder lib-field.</dd>
                     <dt>Lijsten</dt>
                     <dd><code>&lt;lib-table&gt;</code> om <code>table.listtable</code>; status in een cel met <code>lib-label</code>. Hoort een rij bij de rij erboven (uitvoer, details), zet dan <code>data-no-sort data-no-filter</code> op de koppen.</dd>
                     <dt>Meldingen en vragen</dt>

@@ -195,7 +195,7 @@ function main(): void
     Response::noCache();
     cma_html_header('CMA - Server informatie');
     echo '<BODY class="contentbody tools tool-serverinfo">';
-    ToolbarHelper::report('Server informatie', false, false, false, false, 'Bekijk server en PHP configuratie');
+    ToolbarHelper::tool('Server informatie', 'Bekijk server en PHP configuratie');
     echo '<div id="c" class="tools">';
 
     // Build tabs array — Omgeving lands first so the most actionable

@@ -27,12 +27,405 @@
  * Events:
  *   - change: Fired when selection changes
  *   - search: Fired when search term changes
+ *
+ * Form field (formAssociated, like lib-switch and lib-radio-group): inside a <form> the value goes along with a plain
+ * submit and with new FormData(form) under its name; a multiple combo sends its values as one comma-separated list
+ * (5,8), as the CMA does. It is in form.elements with type "lib-combo", so form_valid() (formval_nl.js) checks
+ * required/data-required ("… is niet geselecteerd"), takes the name for the message from <label for> or data-label,
+ * and the red border comes with aria-invalid. A form reset restores the value attribute.
+ * Parts for styling from outside (lib-field uses them): ::part(display), ::part(placeholder).
  */
 
 // Guard against double registration
 if (!customElements.get('lib-combo')) {
 
+/**
+ * De opmaak van lib-combo (gebruikt de CSS-variabelen uit lib-shared-styles). Eén CSSStyleSheet per pagina (per
+ * icoonset), via adoptedStyleSheets in elke combo: de browser leest de CSS één keer, niet één <style> per combo.
+ * Binnen deze guard: een tweede keer laden (los en in een bundel) declareert de constante niet opnieuw.
+ * Staat in de JS (geen los bestand), zodat er geen moment zonder opmaak is; de css-markering laat de build hem mee verkleinen.
+ */
+const LIB_COMBO_CSS = /* css */ `
+    :host {
+        display: inline-block;
+        position: relative;
+        width: 100%;
+    }
+
+    .combo-container {
+        position: relative;
+    }
+
+    .combo-display {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: var(--spacing-xs, 4px);
+        min-height: 26px;
+        padding: var(--spacing-xs, 2px) 32px var(--spacing-xs, 2px) var(--spacing-sm, 10px);
+        border: 1px solid var(--border-color, #ccc);
+        border-radius: var(--radius-md, 4px);
+        border-top-right-radius: var(--combo-right-radius, var(--radius-md, 4px));
+        border-bottom-right-radius: var(--combo-right-radius, var(--radius-md, 4px));
+        background-color: var(--input-bg, #fff);
+        cursor: pointer;
+        transition: border-color var(--transition-base, 0.15s ease), box-shadow var(--transition-base, 0.15s ease);
+    }
+
+    .combo-display:hover {
+        border-color: var(--border-dark, #999);
+    }
+
+    .combo-display.open {
+        border-bottom-right-radius: 0;
+        border-bottom-left-radius: 0;
+    }
+
+    .combo-display.disabled {
+        background-color: var(--bg-disabled, #f5f5f5);
+        cursor: not-allowed;
+        opacity: 0.7;
+    }
+
+    .combo-display.readonly {
+        background-color: var(--bg-disabled, #f5f5f5);
+        cursor: default;
+        opacity: 0.7;
+    }
+
+    /* Required indicator - red left border when empty */
+    :host([required]) .combo-display {
+        border-left: 3px solid var(--color-error, #dc3545);
+    }
+
+    :host([required]) .combo-display.has-value {
+        border-left: 3px solid var(--border-color, #ccc);
+        padding-right: 40px;
+    }
+
+    :host([required][readonly]) .combo-display {
+        border-left: none;
+    }
+
+    /* form_valid() marks a wrong field with aria-invalid */
+    :host([aria-invalid="true"]) .combo-display {
+        border-color: var(--color-error, #dc3545);
+    }
+
+    .combo-placeholder {
+        color: var(--text-muted, #999);
+        font-style: italic;
+    }
+
+    .combo-value {
+        color: var(--text-primary, #333);
+        overflow: hidden;
+        white-space: nowrap;
+    }
+
+    .combo-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--spacing-xs, 4px);
+        padding: 2px var(--spacing-sm, 8px);
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-color, #ccc);
+        border-radius: var(--radius-sm, 3px);
+        font-size: var(--font-size-sm, 13px);
+        color: var(--color-primary-dark, #1a365d);
+    }
+
+    .combo-tag:hover {
+        background-color: var(--bg-hover, #d0e8f8);
+        border: 1px solid var(--color-accent-hover);
+    }
+
+    .combo-tag-remove {
+        cursor: pointer;
+        font-size: var(--font-size-lg);
+        line-height: 1;
+        opacity: 0.6;
+    }
+
+    .combo-tag-remove:hover {
+        opacity: 1;
+    }
+
+    .combo-arrow {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: var(--font-size-xs);
+        color: var(--text-secondary, #666);
+        transition: transform 0.2s ease;
+        pointer-events: none;
+    }
+
+    /* Fallback arrow icon when CMA icon system is not available */
+    .combo-arrow:not(.lnr)::before {
+        font-family: 'Linearicons';
+        content: "\\e93a";
+    }
+
+    .combo-display:hover .combo-arrow::before {
+        color: var(--color-accent, #e65100);
+    }
+
+    .combo-display.open .combo-arrow {
+        transform: translateY(-50%) rotate(180deg);
+    }
+
+    .combo-dropdown {
+        position: fixed;
+        background-color: var(--bg-surface, #fff);
+        border: 1px solid var(--border-color, #ccc);
+        border-radius: var(--radius-md, 4px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        z-index: var(--z-dropdown, 1000);
+        display: none;
+        max-height: 300px;
+        max-width: 90vw;
+        overflow: hidden;
+        width: max-content;
+    }
+
+    .combo-dropdown.open {
+        display: block;
+        /* Lift the open dropdown above dialog/modal overlays so a combo
+           used inside a dialog isn't clipped behind it. Stays below the
+           top alert/notification/error layers (99999+). */
+        z-index: 99998;
+        margin-top: -17px;
+        border-top-left-radius: 0;
+        border-top-right-radius: 0;
+        animation: fadeIn var(--transition-base, 0.15s ease);
+    }
+
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .combo-search {
+        padding: 8px;
+        border: none;
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .combo-search .search-icon {
+        position: absolute;
+        left: 14px;
+        top: 50%;
+        transform: translateY(-50%);
+        pointer-events: none;
+    }
+
+    .combo-search .search-icon::before {
+        font-family: 'Linearicons';
+        content: "\\e922";
+        display: inline-block;
+        color: var(--text-muted, #999);
+        font-size: var(--font-size-sm);
+        font-weight: normal;
+    }
+
+    .combo-search .clear-btn {
+        position: absolute;
+        right: 12px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        cursor: pointer;
+        padding: 2px;
+        display: none;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .combo-search .clear-btn.visible {
+        display: flex;
+    }
+
+    .combo-search .clear-btn .lnr {
+        width: 12px;
+        height: 12px;
+    }
+
+    .combo-search .clear-btn .lnr::before {
+        font-family: 'Linearicons';
+        content: "\\e92a";
+        display: inline-block;
+        font-size: var(--font-size-2xs);
+        color: var(--text-muted, #999);
+        width: 12px;
+        height: 12px;
+        line-height: 12px;
+        font-weight: normal;
+    }
+
+    .combo-search .clear-btn:hover .lnr::before {
+        color: var(--color-error, #dc3545);
+    }
+
+    .combo-search input {
+        width: 100%;
+        padding: 4px 24px 4px 24px;
+        border: 1px solid var(--border-color, #ddd);
+        border-radius: var(--radius-md, 4px);
+        font-size: var(--font-size);
+        outline: none;
+        box-sizing: border-box;
+    }
+
+    .combo-search input::placeholder {
+        color: var(--text-muted, #999);
+        font-style: italic;
+    }
+
+    .combo-search input:focus {
+        border-color: var(--color-primary, #204496);
+        border-style: dashed;
+    }
+
+    .combo-options {
+        max-height: 240px;
+        overflow-y: auto;
+    }
+
+    .combo-option {
+        padding: 6px 6px 6px 8px;
+        min-height: 24px;
+        box-sizing: border-box;
+        cursor: pointer;
+        transition: background-color var(--transition-fast, 0.1s ease), border-color var(--transition-fast, 0.1s ease);
+        border: 1px solid transparent;
+    }
+
+    .combo-option:hover,
+    .combo-option.highlighted {
+        background-color: var(--bg-active, #d0e8f8);
+        border-color: var(--border-hover, #077ab2);
+    }
+
+    .combo-option.selected {
+        background-color: var(--bg-hover, #d0e8f8);
+        color: var(--color-primary-dark, #1a365d);
+    }
+
+    .combo-option.disabled {
+        color: var(--text-muted, #999);
+        cursor: not-allowed;
+    }
+
+    .combo-option-group {
+        padding: var(--spacing-sm, 8px) var(--spacing-md, 12px) var(--spacing-xs, 4px);
+        font-size: var(--font-size-sm, 12px);
+        font-weight: 600;
+        color: var(--text-secondary, #666);
+        text-transform: uppercase;
+    }
+
+    .combo-empty {
+        padding: var(--spacing-lg, 20px);
+        text-align: center;
+        color: var(--text-muted, #999);
+    }
+
+    .combo-loading {
+        padding: var(--spacing-lg, 16px);
+        text-align: center;
+        color: var(--text-secondary, #666);
+    }
+
+    .combo-loading::before {
+        content: '';
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border: 2px solid var(--border-color, #ddd);
+        border-top-color: var(--color-primary, #204496);
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+        margin-right: var(--spacing-sm, 8px);
+        vertical-align: middle;
+    }
+
+    @keyframes spin {
+        to { transform: rotate(360deg); }
+    }
+
+    /* Met een wiskruisje erin is de 32px rechts te krap: de gekozen waarde liep
+       eronder door. Het kruisje staat er alleen als er iets gekozen IS (zie
+       _updateDisplay), dus :has() zet de extra ruimte precies dan neer en niet
+       op een leeg veld. */
+    .combo-display:has(.combo-clear) {
+        padding-right: 38px;
+    }
+
+    .combo-clear {
+        position: absolute;
+        right: 13px;
+        top: 52%;
+        transform: translateY(-50%);
+        cursor: pointer;
+        color: var(--text-muted, #999);
+        line-height: 1;
+        padding: 2px;
+    }
+
+    .combo-clear::before {
+        font-family: 'Linearicons';
+        content: "\\e92a";
+        display: inline-block;
+        color: var(--text-secondary, #666);
+        font-size: 12px;
+        line-height: 23px;
+        width: 23px;
+        height: 23px;
+        text-align: center;
+        font-weight: normal !important;
+    }
+
+    .combo-clear:hover::before {
+        color: var(--color-accent, #e65100);
+    }
+
+    input[type="hidden"] {
+        display: none;
+    }
+`;
+
+
 class LibCombo extends HTMLElement {
+    static formAssociated = true;
+
+    /** Gedeelde stylesheets, per icoonset (CMA.getIconStylesFor of de terugval met @font-face). */
+    static _sheets = new Map();
+
+    /**
+     * Het gedeelde CSSStyleSheet voor deze icoonset; null als de browser geen constructable stylesheets kent (dan
+     * krijgt de combo een eigen <style>, zoals vroeger).
+     */
+    static _sheet(iconStyles) {
+        if (typeof CSSStyleSheet === 'undefined' || !('adoptedStyleSheets' in Document.prototype)) return null;
+        let sheet = LibCombo._sheets.get(iconStyles);
+        if (!sheet) {
+            try {
+                sheet = new CSSStyleSheet();
+                sheet.replaceSync(iconStyles + LIB_COMBO_CSS);
+            } catch (e) {
+                return null;
+            }
+            LibCombo._sheets.set(iconStyles, sheet);
+        }
+        return sheet;
+    }
+
     static get observedAttributes() {
         return ['value', 'placeholder', 'disabled', 'readonly', 'multiple', 'ajax-url', 'required'];
     }
@@ -40,6 +433,9 @@ class LibCombo extends HTMLElement {
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
+        // Form association (see the header): the value goes along with the form. Without ElementInternals (an old
+        // engine, jsdom) the combo still works; the CMA form controller reads .value itself.
+        this._internals = this.attachInternals ? this.attachInternals() : null;
         this._options = [];
         // Results of the current AJAX search. Kept apart from _options so a search
         // (also one with no hits) never replaces the base list or drops the option
@@ -174,6 +570,36 @@ class LibCombo extends HTMLElement {
         }
     }
 
+    /* ---- form field (formAssociated) ---- */
+
+    get form() { return (this._internals && this._internals.form) || this.closest('form'); }
+    get name() { return this.getAttribute('name') || ''; }
+    set name(v) { this.setAttribute('name', v); }
+    /** Not "select-one": code that loops over form.elements would then read .options, which a combo does not have. */
+    get type() { return 'lib-combo'; }
+    get labels() { return this._internals && this._internals.labels ? this._internals.labels : []; }
+
+    /** Pass the current value to the form: one entry, a multiple combo as a comma-separated list. */
+    _syncFormValue() {
+        if (!this._internals || typeof this._internals.setFormValue !== 'function') return;
+        const waarde = this._selectedValues.join(',');
+        this._internals.setFormValue(waarde === '' ? null : waarde);
+    }
+
+    formResetCallback() {
+        this.value = this.getAttribute('value') || '';
+    }
+
+    formStateRestoreCallback(state) {
+        if (typeof state === 'string') this.value = state;
+    }
+
+    /** focus() on the combo (form_valid on the first wrong field, a <label for>) lands on its display. */
+    focus(options) {
+        const display = this.shadowRoot.querySelector('.combo-display');
+        if (display) display.focus(options);
+    }
+
     get value() {
         if (this.hasAttribute('multiple')) {
             return this._selectedValues;
@@ -227,362 +653,19 @@ class LibCombo extends HTMLElement {
         const hasCmaIcons = (typeof CMA !== 'undefined' && typeof CMA.getIconStylesFor === 'function');
         const arrowClass = hasCmaIcons ? 'combo-arrow lnr lnr-chevron-down' : 'combo-arrow';
 
-        // Component-specific CSS (uses CSS vars from shared styles)
+        // Eén stylesheet voor alle combo's op de pagina (zie LIB_COMBO_CSS); zonder constructable stylesheets een <style>
+        const sheet = LibCombo._sheet(iconStyles);
+        if (sheet) {
+            // Vooraan: een <style> in de shadow root kwam in de cascade vóór de adoptedStyleSheets (de gedeelde stijlen),
+            // dus daar hoort dit blad ook. Dubbele gedeelde stijlen (opnieuw aangenomen na verplaatsen) vallen weg.
+            const rest = this.shadowRoot.adoptedStyleSheets.filter((s, i, a) => s !== sheet && a.indexOf(s) === i);
+            this.shadowRoot.adoptedStyleSheets = [sheet, ...rest];
+        }
         this.shadowRoot.innerHTML = `
-            <style>
-                ${iconStyles}
-
-                :host {
-                    display: inline-block;
-                    position: relative;
-                    width: 100%;
-                }
-
-                .combo-container {
-                    position: relative;
-                }
-
-                .combo-display {
-                    display: flex;
-                    align-items: center;
-                    flex-wrap: wrap;
-                    gap: var(--spacing-xs, 4px);
-                    min-height: 26px;
-                    padding: var(--spacing-xs, 2px) 32px var(--spacing-xs, 2px) var(--spacing-sm, 10px);
-                    border: 1px solid var(--border-color, #ccc);
-                    border-radius: var(--radius-md, 4px);
-                    border-top-right-radius: var(--combo-right-radius, var(--radius-md, 4px));
-                    border-bottom-right-radius: var(--combo-right-radius, var(--radius-md, 4px));
-                    background-color: var(--input-bg, #fff);
-                    cursor: pointer;
-                    transition: border-color var(--transition-base, 0.15s ease), box-shadow var(--transition-base, 0.15s ease);
-                }
-
-                .combo-display:hover {
-                    border-color: var(--border-dark, #999);
-                }
-
-                .combo-display.open {
-                    border-bottom-right-radius: 0;
-                    border-bottom-left-radius: 0;
-                }
-
-                .combo-display.disabled {
-                    background-color: var(--bg-disabled, #f5f5f5);
-                    cursor: not-allowed;
-                    opacity: 0.7;
-                }
-
-                .combo-display.readonly {
-                    background-color: var(--bg-disabled, #f5f5f5);
-                    cursor: default;
-                    opacity: 0.7;
-                }
-
-                /* Required indicator - red left border when empty */
-                :host([required]) .combo-display {
-                    border-left: 3px solid var(--color-error, #dc3545);
-                }
-
-                :host([required]) .combo-display.has-value {
-                    border-left: 3px solid var(--border-color, #ccc);
-                    padding-right: 40px;
-                }
-
-                :host([required][readonly]) .combo-display {
-                    border-left: none;
-                }
-
-                .combo-placeholder {
-                    color: var(--text-muted, #999);
-                    font-style: italic;
-                }
-
-                .combo-value {
-                    color: var(--text-primary, #333);
-                    overflow: hidden;
-                    white-space: nowrap;
-                }
-
-                .combo-tag {
-                    display: inline-flex;
-                    align-items: center;
-                    gap: var(--spacing-xs, 4px);
-                    padding: 2px var(--spacing-sm, 8px);
-                    background-color: var(--bg-surface);
-                    border: 1px solid var(--border-color, #ccc);
-                    border-radius: var(--radius-sm, 3px);
-                    font-size: var(--font-size-sm, 13px);
-                    color: var(--color-primary-dark, #1a365d);
-                }
-
-                .combo-tag:hover {
-                    background-color: var(--bg-hover, #d0e8f8);
-                    border: 1px solid var(--color-accent-hover);
-                }
-
-                .combo-tag-remove {
-                    cursor: pointer;
-                    font-size: var(--font-size-lg);
-                    line-height: 1;
-                    opacity: 0.6;
-                }
-
-                .combo-tag-remove:hover {
-                    opacity: 1;
-                }
-
-                .combo-arrow {
-                    position: absolute;
-                    right: 8px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    font-size: var(--font-size-xs);
-                    color: var(--text-secondary, #666);
-                    transition: transform 0.2s ease;
-                    pointer-events: none;
-                }
-
-                /* Fallback arrow icon when CMA icon system is not available */
-                .combo-arrow:not(.lnr)::before {
-                    font-family: 'Linearicons';
-                    content: "\\e93a";
-                }
-
-                .combo-display:hover .combo-arrow::before {
-                    color: var(--color-accent, #e65100);
-                }
-
-                .combo-display.open .combo-arrow {
-                    transform: translateY(-50%) rotate(180deg);
-                }
-
-                .combo-dropdown {
-                    position: fixed;
-                    background-color: var(--bg-surface, #fff);
-                    border: 1px solid var(--border-color, #ccc);
-                    border-radius: var(--radius-md, 4px);
-                    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-                    z-index: var(--z-dropdown, 1000);
-                    display: none;
-                    max-height: 300px;
-                    max-width: 90vw;
-                    overflow: hidden;
-                    width: max-content;
-                }
-
-                .combo-dropdown.open {
-                    display: block;
-                    /* Lift the open dropdown above dialog/modal overlays so a combo
-                       used inside a dialog isn't clipped behind it. Stays below the
-                       top alert/notification/error layers (99999+). */
-                    z-index: 99998;
-                    margin-top: -17px;
-                    border-top-left-radius: 0;
-                    border-top-right-radius: 0;
-                    animation: fadeIn var(--transition-base, 0.15s ease);
-                }
-
-                @keyframes fadeIn {
-                    from { opacity: 0; transform: translateY(-4px); }
-                    to { opacity: 1; transform: translateY(0); }
-                }
-
-                .combo-search {
-                    padding: 8px;
-                    border: none;
-                    position: relative;
-                    display: flex;
-                    align-items: center;
-                    gap: 4px;
-                }
-
-                .combo-search .search-icon {
-                    position: absolute;
-                    left: 14px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    pointer-events: none;
-                }
-
-                .combo-search .search-icon::before {
-                    font-family: 'Linearicons';
-                    content: "\\e922";
-                    display: inline-block;
-                    color: var(--text-muted, #999);
-                    font-size: var(--font-size-sm);
-                    font-weight: normal;
-                }
-
-                .combo-search .clear-btn {
-                    position: absolute;
-                    right: 12px;
-                    top: 50%;
-                    transform: translateY(-50%);
-                    background: none;
-                    border: none;
-                    cursor: pointer;
-                    padding: 2px;
-                    display: none;
-                    align-items: center;
-                    justify-content: center;
-                }
-
-                .combo-search .clear-btn.visible {
-                    display: flex;
-                }
-
-                .combo-search .clear-btn .lnr {
-                    width: 12px;
-                    height: 12px;
-                }
-
-                .combo-search .clear-btn .lnr::before {
-                    font-family: 'Linearicons';
-                    content: "\\e92a";
-                    display: inline-block;
-                    font-size: var(--font-size-2xs);
-                    color: var(--text-muted, #999);
-                    width: 12px;
-                    height: 12px;
-                    line-height: 12px;
-                    font-weight: normal;
-                }
-
-                .combo-search .clear-btn:hover .lnr::before {
-                    color: var(--color-error, #dc3545);
-                }
-
-                .combo-search input {
-                    width: 100%;
-                    padding: 4px 24px 4px 24px;
-                    border: 1px solid var(--border-color, #ddd);
-                    border-radius: var(--radius-md, 4px);
-                    font-size: var(--font-size);
-                    outline: none;
-                    box-sizing: border-box;
-                }
-
-                .combo-search input::placeholder {
-                    color: var(--text-muted, #999);
-                    font-style: italic;
-                }
-
-                .combo-search input:focus {
-                    border-color: var(--color-primary, #204496);
-                    border-style: dashed;
-                }
-
-                .combo-options {
-                    max-height: 240px;
-                    overflow-y: auto;
-                }
-
-                .combo-option {
-                    padding: 6px 6px 6px 8px;
-                    min-height: 24px;
-                    box-sizing: border-box;
-                    cursor: pointer;
-                    transition: background-color var(--transition-fast, 0.1s ease), border-color var(--transition-fast, 0.1s ease);
-                    border: 1px solid transparent;
-                }
-
-                .combo-option:hover,
-                .combo-option.highlighted {
-                    background-color: var(--bg-active, #d0e8f8);
-                    border-color: var(--border-hover, #077ab2);
-                }
-
-                .combo-option.selected {
-                    background-color: var(--bg-hover, #d0e8f8);
-                    color: var(--color-primary-dark, #1a365d);
-                }
-
-                .combo-option.disabled {
-                    color: var(--text-muted, #999);
-                    cursor: not-allowed;
-                }
-
-                .combo-option-group {
-                    padding: var(--spacing-sm, 8px) var(--spacing-md, 12px) var(--spacing-xs, 4px);
-                    font-size: var(--font-size-sm, 12px);
-                    font-weight: 600;
-                    color: var(--text-secondary, #666);
-                    text-transform: uppercase;
-                }
-
-                .combo-empty {
-                    padding: var(--spacing-lg, 20px);
-                    text-align: center;
-                    color: var(--text-muted, #999);
-                }
-
-                .combo-loading {
-                    padding: var(--spacing-lg, 16px);
-                    text-align: center;
-                    color: var(--text-secondary, #666);
-                }
-
-                .combo-loading::before {
-                    content: '';
-                    display: inline-block;
-                    width: 14px;
-                    height: 14px;
-                    border: 2px solid var(--border-color, #ddd);
-                    border-top-color: var(--color-primary, #204496);
-                    border-radius: 50%;
-                    animation: spin 0.6s linear infinite;
-                    margin-right: var(--spacing-sm, 8px);
-                    vertical-align: middle;
-                }
-
-                @keyframes spin {
-                    to { transform: rotate(360deg); }
-                }
-
-                /* Met een wiskruisje erin is de 32px rechts te krap: de gekozen waarde liep
-                   eronder door. Het kruisje staat er alleen als er iets gekozen IS (zie
-                   _updateDisplay), dus :has() zet de extra ruimte precies dan neer en niet
-                   op een leeg veld. */
-                .combo-display:has(.combo-clear) {
-                    padding-right: 38px;
-                }
-
-                .combo-clear {
-                    position: absolute;
-                    right: 13px;
-                    top: 52%;
-                    transform: translateY(-50%);
-                    cursor: pointer;
-                    color: var(--text-muted, #999);
-                    line-height: 1;
-                    padding: 2px;
-                }
-
-                .combo-clear::before {
-                    font-family: 'Linearicons';
-                    content: "\\e92a";
-                    display: inline-block;
-                    color: var(--text-secondary, #666);
-                    font-size: 12px;
-                    line-height: 23px;
-                    width: 23px;
-                    height: 23px;
-                    text-align: center;
-                    font-weight: normal !important;
-                }
-
-                .combo-clear:hover::before {
-                    color: var(--color-accent, #e65100);
-                }
-
-                input[type="hidden"] {
-                    display: none;
-                }
-            </style>
+            ${sheet ? '' : `<style>${iconStyles}${LIB_COMBO_CSS}</style>`}
             <div class="combo-container">
-                <div class="combo-display ${isDisabled ? 'disabled' : ''}${isReadonly ? ' readonly' : ''}" tabindex="${(isDisabled || isReadonly) ? -1 : 0}">
-                    <span class="combo-placeholder">${placeholder}</span>
+                <div class="combo-display ${isDisabled ? 'disabled' : ''}${isReadonly ? ' readonly' : ''}" part="display" tabindex="${(isDisabled || isReadonly) ? -1 : 0}">
+                    <span class="combo-placeholder" part="placeholder">${placeholder}</span>
                     <span class="${arrowClass}"></span>
                 </div>
                 <div class="combo-dropdown">
@@ -982,7 +1065,7 @@ class LibCombo extends HTMLElement {
         const unmatchedValues = [];
 
         if (this._selectedValues.length === 0) {
-            display.innerHTML = `<span class="combo-placeholder">${placeholder}</span>`;
+            display.innerHTML = `<span class="combo-placeholder" part="placeholder">${placeholder}</span>`;
         } else if (isMultiple) {
             // Show tags
             this._selectedValues.forEach(val => {
@@ -1059,6 +1142,7 @@ class LibCombo extends HTMLElement {
     }
 
     _updateHiddenInput() {
+        this._syncFormValue();
         const input = this.shadowRoot.querySelector('input[type="hidden"]');
         if (input) {
             if (this.hasAttribute('multiple')) {

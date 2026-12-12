@@ -378,7 +378,7 @@ if ($action !== '') {
 // HTML page
 cma_html_header('WebP conversie');
 echo '<body class="contentbody tools tool-webp-convert">';
-ToolbarHelper::report('WebP conversie', false, false, false, false, 'Converteer afbeeldingen naar WebP met responsieve varianten', '', 'helpDialog');
+ToolbarHelper::tool('WebP conversie', 'Converteer afbeeldingen naar WebP met responsieve varianten', '', '', 'helpDialog');
 ?>
 <?php
 // Build a directory selector from a server-side scan: any folder under

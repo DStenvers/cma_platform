@@ -1023,7 +1023,7 @@ Response::noCache();
 cma_html_header('CMA - LLM management');
 echo '<body class="contentbody tools tool-llm">';
 $rescanBtn  = '<span class="tb-btn"><a href="javascript:void(0)" id="llm-rescan-btn" title="Opnieuw scannen"><span class="lnr lnr-sync"></span><span class="tb-btn-text">Opnieuw scannen</span></a></span>';
-ToolbarHelper::report('LLM management', false, false, false, false, 'Detecteer lokale LLM-engines en geïnstalleerde modellen', $rescanBtn);
+ToolbarHelper::tool('LLM management', 'Detecteer lokale LLM-engines en geïnstalleerde modellen', '', $rescanBtn);
 
 
 

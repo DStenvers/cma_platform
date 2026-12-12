@@ -235,7 +235,7 @@ ob_start();
 ToolbarHelper::button('javascript:runAllTests()', 'lnr-rocket', $canRun, 'Alle tests', 'Alle tests uitvoeren', 'btnRunAll');
 ToolbarHelper::button('javascript:runSelectedTests()', 'lnr-play', $canRun, 'Selectie', 'Geselecteerde tests uitvoeren', 'btnRunSelected');
 $acties = ob_get_clean();
-ToolbarHelper::report('PHP Unit Tests', false, false, false, false, 'Voer de PHP-tests van het platform uit', '', '', $acties);
+ToolbarHelper::tool('PHP Unit Tests', 'Voer de PHP-tests van het platform uit', $acties);
 
 echo '<div id="c" class="tools">';
 

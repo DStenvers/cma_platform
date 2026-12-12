@@ -430,7 +430,7 @@ cma_html_header('SQL uitvoeren', $extraHead);
 echo '<BODY class="contentbody tools tool-query query">';
 echo '<lib-loader id="queryLoader" overlay text="Query uitvoeren..."></lib-loader>';
 
-ToolbarHelper::report('SQL uitvoeren', false, false, false, false, 'Voer SQL queries uit op de database', $extras);
+ToolbarHelper::tool('SQL uitvoeren', 'Voer SQL queries uit op de database', '', $extras);
 echo '<div id="c" class="tools">';
 if ($CustomSQL != '') {
     $strHistory = $CustomSQL . '|' . Request::post('_save_history', '');
@@ -638,7 +638,7 @@ function DisplayForm()
         echo '<lib-message type="error" class="query-laadfout">Fout bij laden tabellen: ' . htmlspecialchars(Database::cleanErrorMessage($tableLoadError)) . '</lib-message>';
     }
 ?>
-            <TEXTAREA id="query" name="query"><?php echo $CustomSQL != '' ? htmlspecialchars($CustomSQL) : 'SELECT [veld], [veld2] FROM [tabel] WHERE [veld3]=value'; ?></TEXTAREA>
+            <lib-field label="SQL" class="query-sql"><TEXTAREA id="query" name="query"><?php echo $CustomSQL != '' ? htmlspecialchars($CustomSQL) : 'SELECT [veld], [veld2] FROM [tabel] WHERE [veld3]=value'; ?></TEXTAREA></lib-field>
             <button class="btn btn-primary" onclick="executeQuery(); return false;" id="go">Query uitvoeren</button>
             </div>
         </div>

@@ -126,7 +126,7 @@ $checkRow = static function (string $label, bool $ok, string $detail): string {
 
 cma_html_header('Deploy setup');
 echo '<body class="contentbody tools tool-deploy-setup">';
-ToolbarHelper::report('Deploy setup', false, false, false, false, 'Controleer en vul de deploy-configuratie aan');
+ToolbarHelper::tool('Deploy setup', 'Controleer en vul de deploy-configuratie aan');
 echo '<div id="c" class="tools">';
 
 if ($flash !== null) {

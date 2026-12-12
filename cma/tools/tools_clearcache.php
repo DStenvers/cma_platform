@@ -1055,7 +1055,7 @@ cma_html_header('Cache leegmaken');
 echo '<BODY class="contentbody tools tool-clearcache">';
 // The work is done — remove the early-flushed busy indicator.
 echo '<script>document.getElementById("clearcacheBusy") && document.getElementById("clearcacheBusy").remove();</script>' . "\n";
-ToolbarHelper::report('Cache leegmaken', false, false, false, false, 'Leeg de applicatie en form caches');
+ToolbarHelper::tool('Cache leegmaken', 'Leeg de applicatie en form caches');
 echo '<div id="c" class="tools">';
 
 // ==================== RESULT FIRST ====================

@@ -573,7 +573,7 @@ function form_valid_field( objfield ) {
 					default:
 						// Met een gemelde ongeldige invoer is het veld niet leeg (er staat iets, alleen fout): niet ook "niet ingevuld".
 						if (objfield.value=='' && !objfield.formval_eigen) {
-							form_valid_add_error( objfield, '<span class="libval__strong">'+sNiceField+'</span> is niet ' + (objfield.type=='select-one'?'geselecteerd':'ingevuld'), 'Een waarde is vereist' );
+							form_valid_add_error( objfield, '<span class="libval__strong">'+sNiceField+'</span> is niet ' + (/^(select-one|select-multiple|lib-combo)$/.test(objfield.type)?'geselecteerd':'ingevuld'), 'Een waarde is vereist' );
 							bfld_error = true;
 						}
 						break;

@@ -1423,6 +1423,29 @@ function lib_OpenPopupCentered(adres, naam, win_width, win_height, title) {
 }
 
 
+// Gestapelde vensters: een venster dat boven een ander venster opent, komt per venster eronder een halve titelbalk
+// lager te staan (het tweede een halve titelbalk, het derde een hele …). Vensters van hetzelfde formaat lagen anders
+// precies op elkaar en je zag niet dat er nog een venster onder zat. De verschuiving is een CSS-variabele op de container
+// (--lib-window-stapel, library.css: translate van het venster); slepen (top/left) en maximaliseren werken los daarvan.
+// Uit voor een hele site: lib_window_stapelen = false.
+var lib_window_stapelen = true;
+
+function lib_window_stapel(container, doc) {
+	if (!lib_window_stapelen || !container || !doc) { return 0; }
+	var onder = 0;
+	var vensters = doc.querySelectorAll('div.lib_window_container[id^="__lib_win"]');
+	for (var i = 0; i < vensters.length; i++) {
+		if (vensters[i] !== container) { onder++; }
+	}
+	var titel = container.querySelector('.lib_window_caption');
+	var hoogte = (titel && titel.offsetHeight) || lib_caption_height;
+	var verschuiving = onder * Math.round(hoogte / 2);
+	if (verschuiving > 0) {
+		container.style.setProperty('--lib-window-stapel', verschuiving + 'px');
+	}
+	return verschuiving;
+}
+
 // 	Open a centered DIV
 //
 // 	new: win_content to add content instead of an iframe
@@ -1508,6 +1531,7 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 			if (dialogElt && captionElt) {
 				dragElement(dialogElt, captionElt);
 			}
+			lib_window_stapel(mObj, top_elt);
 
 			// Check content height and adjust dialog if content is smaller than container
 			// libLog.log('lib_OpenWindowCentered: win_content =', !!win_content, 'win_height =', win_height);

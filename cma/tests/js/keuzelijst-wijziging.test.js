@@ -43,7 +43,12 @@ function knipConstante(src, naam) {
     return m[0];
 }
 
-function bouw() {
+/**
+ * metKoppeling: de browser zoals Chrome, waar lib-combo een formulierveld is (formAssociated): new FormData(form) bevat
+ * dan ook de waarde van de keuzelijst. jsdom kent dat niet; hier nagebootst met ElementInternals.setFormValue() en een
+ * FormData die die waarden meeneemt.
+ */
+function bouw(metKoppeling) {
     const src = fs.readFileSync(CONTROLLER, 'utf8');
     const methoden = [
         'get originalValues()', 'componentFieldValue(', 'componentFieldLabel(',
@@ -69,6 +74,21 @@ function bouw() {
         { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/cma/form.php' });
     const { window } = dom;
     const doc = window.document;
+    if (metKoppeling) {
+        window.HTMLElement.prototype.attachInternals = function () {
+            const el = this;
+            return { setFormValue(v) { el.__formValue = v; }, get form() { return el.closest('form'); }, labels: [] };
+        };
+        const Echt = window.FormData;
+        window.FormData = class extends Echt {
+            constructor(form) {
+                super(form);
+                if (form) form.querySelectorAll('lib-combo[name]').forEach((c) => {
+                    if (c.__formValue !== null && c.__formValue !== undefined && !c.disabled) this.append(c.getAttribute('name'), c.__formValue);
+                });
+            }
+        };
+    }
 
     for (const bestand of [COMBO, DATEPICKER]) {
         const s = doc.createElement('script');
@@ -159,4 +179,36 @@ test('een gewijzigd tekstveld werkt nog zoals voorheen', () => {
     assert.gelijk(wijzigingen[0].field, 'Naam');
     ctrl.buildChangelog();
     assert.gelijk(doc.getElementById('_changelog_flds').value, 'Naam');
+});
+
+suite('Keuzelijst-wijziging met formulierkoppeling (lib-combo in FormData, zoals in Chrome)');
+
+test('ongewijzigd: geen wijzigingen, ook nu de keuzelijst in FormData zit', () => {
+    const { ctrl } = bouw(true);
+    assert.gelijk(JSON.stringify(ctrl.getChangedFields()), '[]');
+    assert.onwaar(ctrl.buildChangelog(), 'geen wijziging gemeld');
+});
+
+test('keuzelijst gewijzigd: één wijziging, en in de changelog "was" als tekst (het label is bewaard)', () => {
+    const { doc, ctrl } = bouw(true);
+    const combo = doc.querySelector('[name="fkPraktijkOpleider"]');
+    assert.gelijk(combo.dataset.originalLabel, 'Piet', 'het oorspronkelijke label is vastgelegd, ook al zat de waarde in FormData');
+    combo.value = '13';
+    const wijzigingen = ctrl.getChangedFields();
+    assert.gelijk(wijzigingen.length, 1, JSON.stringify(wijzigingen));
+    assert.gelijk(wijzigingen[0].oldValue + '->' + wijzigingen[0].newValue, '12->13');
+    assert.waar(ctrl.buildChangelog(), 'buildChangelog meldt een wijziging');
+    assert.gelijk(doc.getElementById('_changelog_flds').value, 'fkPraktijkOpleider');
+    const log = doc.getElementById('_changelog').value;
+    assert.waar(log.includes('Piet') && log.includes('Klaas'), 'was/gewijzigd als tekst: ' + log);
+});
+
+test('meervoudige keuzelijst: één kommalijst in FormData, gewijzigd gezien', () => {
+    const { window, doc, ctrl } = bouw(true);
+    const lijst = doc.querySelector('[name="chklst_Doelgroep"]');
+    lijst.value = ['1', '2'];
+    assert.gelijk(new window.FormData(doc.getElementById('mainForm')).getAll('chklst_Doelgroep').join('|'), '1,2');
+    const wijzigingen = ctrl.getChangedFields();
+    assert.gelijk(wijzigingen.length, 1, JSON.stringify(wijzigingen));
+    assert.gelijk(wijzigingen[0].newValue, '1,2');
 });

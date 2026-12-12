@@ -451,7 +451,7 @@ $backupFiles = $backupService->getAllBackups();
 // Output HTML
 cma_html_header('Database beheer');
 echo '<BODY class="contentbody tools tool-backup backup">';
-ToolbarHelper::report('Database beheer', false, false, false, false, 'Databases vrijgeven, back-ups maken en terugzetten');
+ToolbarHelper::tool('Database beheer', 'Databases vrijgeven, back-ups maken en terugzetten');
 echo '<div id="c" class="tools">';
 
 // ---- Database vrijgeven (voor backup en herstel van een Access-bestand) ------------------------------

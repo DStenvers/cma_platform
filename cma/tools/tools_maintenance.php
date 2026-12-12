@@ -115,7 +115,7 @@ $msgValue = preg_replace('#<br\s*/?>#i', "\n", $msgValue);
 // ---- render -------------------------------------------------------------
 cma_html_header('Onderhoudsscherm');
 echo '<body class="contentbody tools tool-maintenance">';
-ToolbarHelper::report('Onderhoudsscherm', false, false, false, false, 'Zet de site handmatig in onderhoud met een eigen bericht');
+ToolbarHelper::tool('Onderhoudsscherm', 'Zet de site handmatig in onderhoud met een eigen bericht');
 echo '<div id="c" class="tools">';
 
 if ($notice !== null) {

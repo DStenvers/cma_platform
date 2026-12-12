@@ -180,7 +180,7 @@ $errors = $migrationService->getErrors();
 cma_html_header('Platform updates');
 cma_script('/cma/assets/js/migration-log.js');
 echo '<body class="contentbody tools migrations tool-migrations' . ($meerdereBronnen ? ' migratie-meer-bronnen' : '') . '">';
-ToolbarHelper::report('Platform updates', false, false, false, false, 'Stappen die na een update van het platform op deze site worden uitgevoerd');
+ToolbarHelper::tool('Platform updates', 'Stappen die na een update van het platform op deze site worden uitgevoerd');
 echo '<div id="c" class="tools">';
 
 // Show result from action

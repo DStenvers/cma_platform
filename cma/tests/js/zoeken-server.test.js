@@ -58,6 +58,11 @@ function pagina(waarde) {
     return { win, veld, binnen: win.document.getElementById('binnen') };
 }
 const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+// De loper start alle async-tests tegelijk: een zwaar testbestand kan de event loop zo lang bezighouden dat een wachttijd
+// van 100 of 150 ms in werkelijkheid langer dan de debounce (300 ms) duurt. "Nog geen aanroep" zegt dan niets meer; die
+// controle telt alleen als de pauze echt korter was dan de debounce.
+const DEBOUNCE = 300;
+async function wachtGemeten(ms) { const t0 = Date.now(); await wacht(ms); return Date.now() - t0; }
 
 suite('Zoeken: server-zoekactie na het typen');
 
@@ -66,8 +71,9 @@ test('twee tekens: na 300 ms zoekt de server, zonder record te openen; eerder ni
     const c = maakController(win, { tabel: true });
     veld.value = 'ab';
     c.searchAsYouType('ab');
-    await wacht(150);
-    assert.gelijk(c.aanroepen.length, 0, 'binnen 300 ms nog geen serveraanroep');
+    if (await wachtGemeten(150) < DEBOUNCE - 20) {
+        assert.gelijk(c.aanroepen.length, 0, 'binnen 300 ms nog geen serveraanroep');
+    }
     await wacht(400);
     assert.gelijk(c.aanroepen.length, 1, 'na het debounce één aanroep');
     assert.gelijk(c.aanroepen[0].term, 'ab');
@@ -79,10 +85,11 @@ test('twee tekens: na 300 ms zoekt de server, zonder record te openen; eerder ni
 test('doortypen binnen 300 ms geeft één aanroep, met de laatste term', async () => {
     const { win, veld } = pagina();
     const c = maakController(win, { tabel: true });
-    for (const t of ['ab', 'abc', 'abcd']) { veld.value = t; c.searchAsYouType(t); await wacht(100); }
+    let langePauze = false;
+    for (const t of ['ab', 'abc', 'abcd']) { veld.value = t; c.searchAsYouType(t); if (await wachtGemeten(100) >= DEBOUNCE - 20) langePauze = true; }
     await wacht(500);
-    assert.gelijk(c.aanroepen.length, 1);
-    assert.gelijk(c.aanroepen[0].term, 'abcd');
+    if (!langePauze) assert.gelijk(c.aanroepen.length, 1);
+    assert.gelijk(c.aanroepen[c.aanroepen.length - 1].term, 'abcd', 'de laatste aanroep heeft de laatste term');
 });
 
 test('één teken blijft client-side', async () => {

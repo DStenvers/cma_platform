@@ -39,6 +39,14 @@ class LibSwitch extends HTMLElement {
         this._checked = false;
         this._rendered = false;
         this._internals = this.attachInternals ? this.attachInternals() : null;
+        // A click on its <label> (<label><lib-switch></lib-switch> Tekst</label>, or <label for>) reaches the element
+        // itself: toggle as a checkbox does. A click on the switch stops at the switch (see render()), so never twice.
+        this.addEventListener('click', (e) => {
+            if (e.target !== this) return;
+            this.toggle();
+            const switchEl = this.querySelector('.lib-switch');
+            if (switchEl && !this.disabled && !this.readonly) switchEl.focus();
+        });
     }
 
     connectedCallback() {

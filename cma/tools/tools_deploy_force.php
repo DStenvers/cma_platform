@@ -84,7 +84,7 @@ if (Request::method() === 'POST' && Request::post('action', '') === 'run') {
 
 cma_html_header('Deployment forceren');
 echo '<body class="contentbody tools tool-deploy-force">';
-ToolbarHelper::report('Deployment forceren', false, false, false, false, 'Start nu een deploy, zonder git push');
+ToolbarHelper::tool('Deployment forceren', 'Start nu een deploy, zonder git push');
 echo '<div id="c" class="tools">';
 
 if ($secret === '') {

@@ -968,8 +968,8 @@ function cmaSetIsDirty(value, element) {
 }
 
 /**
- * Form web components that hold their own value: lib-combo is not form-associated,
- * the pickers and the radio group only are where the engine has ElementInternals,
+ * Form web components that hold their own value: lib-combo, the pickers and the radio
+ * group are form-associated only where the engine has ElementInternals,
  * and none of them is handled by the form.elements loop of buildChangelog(). Change
  * tracking (captureOriginalValues / getChangedFields / buildChangelog) reads these
  * by .value, the same way collectFormData() posts them.
@@ -12275,11 +12275,12 @@ class CmaFormController {
             }
         });
 
-        // Capture the value components FormData does not carry (see getChangedFields).
-        // The label is kept too, so the changelog can show "was" as text, not an id.
+        // Capture the value components (see getChangedFields), also the ones FormData did carry (a form-associated
+        // lib-combo, the pickers where the engine has ElementInternals): same value, and the label is kept too, so the
+        // changelog can show "was" as text, not an id.
         mainForm.querySelectorAll(CMA_VALUE_COMPONENTS).forEach(field => {
             const name = field.getAttribute('name');
-            if (!name || name.startsWith('_') || processedFields.has(name)) return;
+            if (!name || name.startsWith('_')) return;
             field.dataset.originalValue = this.componentFieldValue(field);
             field.dataset.originalLabel = this.componentFieldLabel(field);
             capturedCount++;

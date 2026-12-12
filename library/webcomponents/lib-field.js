@@ -9,6 +9,9 @@
  *
  * Usage:
  *   <lib-field label="E-mailadres" name="email" type="email" required></lib-field>
+ *   <lib-field label="Tabel"><lib-combo id="tabel" name="tabel" placeholder="Kies een tabel"></lib-combo></lib-field>
+ *   <lib-field label="Database"><select name="db">…</select></lib-field>
+ *   <lib-field label="SQL"><textarea id="query" name="query"></textarea></lib-field>
  *   <lib-field label="Wachtwoord" name="pwd" type="password" minlength="12" helper="Minimaal 12 tekens"></lib-field>
  *   <lib-field label="Bio" name="bio" multiline rows="4" maxlength="500"></lib-field>
  *   <lib-field label="Naam" name="name" value="Diederik" autofocus></lib-field>
@@ -27,6 +30,13 @@
  *   - minlength, maxlength, min, max, step, pattern
  *   - autocomplete
  *   - inputmode
+ *
+ * Around an existing control: put a <select>, <lib-combo>, <input> or <textarea> inside the lib-field and it wraps
+ * that control instead of making its own: the same box, the same label on the border, helper and error underneath.
+ * The control keeps its own id, name, value, events and form behaviour (script that reads selectionStart of a
+ * textarea keeps working); lib-field only adds the label (<label for>, so form_valid() names the field by it) and
+ * the styling (lib-combo through ::part(display)). A choice (select, lib-combo) always shows something, the chosen
+ * option or a placeholder, so its label always floats; an input or textarea floats it as soon as it has content.
  *
  * The floating-label trick is CSS-only — see lib-components.css.  We
  * always set the inner control's placeholder to a single space so
@@ -71,8 +81,57 @@ class LibField extends HTMLElement {
 
     _init() {
         if (this._rendered) { return; }
-        this._render();
+        // A <select>, <lib-combo>, <input> or <textarea> as a child: wrap it (see the header)
+        const keuze = Array.from(this.children).find((el) => /^(select|lib-combo|input|textarea)$/i.test(el.tagName));
+        if (keuze) {
+            this._omhul(keuze);
+        } else {
+            this._render();
+        }
         this._rendered = true;
+    }
+
+    /** The control the field shows: its own input/textarea, or the wrapped select / lib-combo. */
+    _control() {
+        return this._keuze || this.querySelector('.lib-field__control');
+    }
+
+    /** Wrap an existing control: move it into the box and add the label, helper and error around it. */
+    _omhul(keuze) {
+        this._keuze = keuze;
+        if (!keuze.id) { keuze.id = `lib-field-${++_libFieldId}`; }
+        keuze.classList.add('lib-field__control');
+        if (/^(select|lib-combo)$/i.test(keuze.tagName)) {
+            this.classList.add('lib-field--keuze');
+        } else if (!keuze.hasAttribute('placeholder')) {
+            // As for its own input: an empty placeholder makes :placeholder-shown the "field is empty" test
+            keuze.setAttribute('placeholder', ' ');
+        }
+        const inner = document.createElement('div');
+        inner.className = 'lib-field__inner';
+        const label = document.createElement('label');
+        label.className = 'lib-field__label';
+        label.htmlFor = keuze.id;
+        label.textContent = this.getAttribute('label') || '';
+        this.insertBefore(inner, keuze);
+        inner.appendChild(keuze);
+        inner.appendChild(label);
+        this._extras();
+    }
+
+    /** Helper and error text under the wrapped control (a re-render would throw the control away). */
+    _extras() {
+        this.querySelectorAll(':scope > .lib-field__helper, :scope > .lib-field__error').forEach((el) => el.remove());
+        const helper = this.getAttribute('helper');
+        const error = this.getAttribute('error');
+        if (helper) { this.insertAdjacentHTML('beforeend', `<small class="lib-field__helper">${this._escape(helper)}</small>`); }
+        if (error) { this.insertAdjacentHTML('beforeend', `<small class="lib-field__error">${this._escape(error)}</small>`); }
+        this.classList.toggle('has-error', Boolean(error));
+        if (this._keuze) {
+            ['disabled', 'readonly'].forEach((a) => {
+                if (this.hasAttribute(a)) { this._keuze.setAttribute(a, ''); }
+            });
+        }
     }
 
     _render() {
@@ -127,6 +186,21 @@ class LibField extends HTMLElement {
     attributeChangedCallback(name, oldValue, newValue) {
         if (!this._rendered || oldValue === newValue) { return; }
 
+        if (this._keuze) {
+            // Wrapped control: only the label and the texts around it belong to lib-field
+            if (name === 'label') {
+                const lbl = this.querySelector('.lib-field__label');
+                if (lbl) { lbl.textContent = newValue || ''; }
+            } else if (name === 'value') {
+                this._keuze.value = newValue || '';
+            } else if (name === 'disabled' || name === 'readonly') {
+                this._keuze.toggleAttribute(name, newValue !== null);
+            } else {
+                this._extras();
+            }
+            return;
+        }
+
         switch (name) {
             case 'label': {
                 const lbl = this.querySelector('.lib-field__label');
@@ -161,12 +235,13 @@ class LibField extends HTMLElement {
     /* ---- public API ---- */
 
     get value() {
-        const ctrl = this.querySelector('.lib-field__control');
+        const ctrl = this._control();
         return ctrl ? ctrl.value : (this.getAttribute('value') || '');
     }
     set value(v) {
-        const ctrl = this.querySelector('.lib-field__control');
+        const ctrl = this._control();
         if (ctrl) { ctrl.value = v ?? ''; }
+        if (this._keuze) { return; }
         if (v === null || v === undefined || v === '') {
             this.removeAttribute('value');
         } else {
@@ -174,19 +249,20 @@ class LibField extends HTMLElement {
         }
     }
 
-    get name() { return this.getAttribute('name') || ''; }
+    get name() { return this._keuze ? this._keuze.name : (this.getAttribute('name') || ''); }
     set name(v) {
+        if (this._keuze) { this._keuze.name = v; return; }
         this.setAttribute('name', v);
         const ctrl = this.querySelector('.lib-field__control');
         if (ctrl) { ctrl.name = v; }
     }
 
     focus() {
-        const ctrl = this.querySelector('.lib-field__control');
+        const ctrl = this._control();
         if (ctrl) { ctrl.focus(); }
     }
     blur() {
-        const ctrl = this.querySelector('.lib-field__control');
+        const ctrl = this._control();
         if (ctrl) { ctrl.blur(); }
     }
     select() {

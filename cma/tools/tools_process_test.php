@@ -81,7 +81,7 @@ BASH;
 
 cma_html_header('Test van de process runner');
 echo '<body class="contentbody tools tool-process-test">';
-ToolbarHelper::report('Test van de process runner', false, false, false, false, 'Start een langlopend proces vanuit PHP, synchroon of op de achtergrond');
+ToolbarHelper::tool('Test van de process runner', 'Start een langlopend proces vanuit PHP, synchroon of op de achtergrond');
 echo '<div id="c" class="tools">';
 ?>
 

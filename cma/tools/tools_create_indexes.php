@@ -375,7 +375,7 @@ Response::noCache();
 if (Request::query('ajax', '') !== '1') {
     cma_html_header('Indexen aanmaken');
     echo '<BODY class="contentbody tools tool-create-indexes">';
-    ToolbarHelper::report('Indexen aanmaken', false, false, false, false, 'Indexen aanmaken om het systeem sneller te maken');
+    ToolbarHelper::tool('Indexen aanmaken', 'Indexen aanmaken om het systeem sneller te maken');
     echo '<div id="c" class="tools">';
     echo '<lib-loader id="idx-loader" delay="0" size="large" text="Indexen en metingen laden..." active></lib-loader>';
     $post = array_intersect_key($_POST, ['action' => 1, 'idx' => 1]);

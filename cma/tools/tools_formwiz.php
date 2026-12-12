@@ -578,43 +578,32 @@ document.addEventListener("DOMContentLoaded", function() {
 cma_html_header('Formulier wizard', $extraScript);
 echo '<body class="contentbody tools tool-formwiz">';
 
-ToolbarHelper::report('Formulier wizard', false, false, false, false, 'Genereer automatisch een JSON formulierdefinitie vanuit een database tabel');
+ToolbarHelper::tool('Formulier wizard', 'Genereer automatisch een JSON formulierdefinitie vanuit een database tabel');
 echo '<div id="c" class="tools">';
 
 // Database selection - default to 'data' database
 $defaultDbId = CmaRepository::getDefaultDatabaseId() ?? 6;
-// Standaardopbouw van een toolformulier (tools.css, "Standaardonderdelen"): velden met het label erboven, vinkjes in een rij
+// Standaardopbouw van een toolformulier (tools.css, "Standaardonderdelen"): lib-field met het label op de rand, ook om
+// een keuzelijst; ja/nee als lib-switch met de tekst ernaast
 echo '<div class="cma-tool__formulier">';
 echo '<div class="cma-tool__velden">';
-echo '<div class="cma-tool__veld cma-tool__veld--smal">';
-echo '<label for="database">Database</label>';
-echo ToolsDatabaseSelect($defaultDbId, true, false, false);
-echo '</div>';
-echo '<div class="cma-tool__veld cma-tool__veld--breed">';
-echo '<label for="table">Tabel</label>';
+echo '<lib-field label="Database" class="cma-tool__veld--smal">' . ToolsDatabaseSelect($defaultDbId, true, false, false) . '</lib-field>';
 // Een doorzoekbare keuzelijst: een database heeft al gauw honderd tabellen en queries
-echo '<lib-combo id="table" aria-label="Tabel" placeholder="Selecteer eerst een database" disabled></lib-combo>';
-echo '</div>';
+echo '<lib-field label="Tabel" class="cma-tool__veld--breed"><lib-combo id="table" placeholder="Selecteer eerst een database" disabled></lib-combo></lib-field>';
 echo '</div>';
 
 // Form settings
 echo '<div class="cma-tool__velden">';
-echo '<div class="cma-tool__veld">';
-echo '<label for="form-name">Naam formulier</label>';
-echo '<input type="text" id="form-name" name="form_name">';
-echo '</div>';
-echo '<div class="cma-tool__veld">';
-echo '<label for="form-title">Titel</label>';
-echo '<input type="text" id="form-title" name="form_title">';
-echo '</div>';
+echo '<lib-field label="Naam formulier" id="form-name" name="form_name"></lib-field>';
+echo '<lib-field label="Titel" id="form-title" name="form_title"></lib-field>';
 echo '</div>';
 
 // Form options
 echo '<div class="cma-tool__opties">';
-echo '<label><input type="checkbox" id="opt-allowAdd" checked> Toevoegen toegestaan</label>';
-echo '<label><input type="checkbox" id="opt-allowDelete" checked> Verwijderen toegestaan</label>';
-echo '<label><input type="checkbox" id="opt-allowCopy"> Kopiëren toegestaan</label>';
-echo '<label><input type="checkbox" id="opt-storeLastModified"> Laatste wijziging opslaan</label>';
+echo '<label class="lib-switch-label"><lib-switch id="opt-allowAdd" checked></lib-switch> Toevoegen toegestaan</label>';
+echo '<label class="lib-switch-label"><lib-switch id="opt-allowDelete" checked></lib-switch> Verwijderen toegestaan</label>';
+echo '<label class="lib-switch-label"><lib-switch id="opt-allowCopy"></lib-switch> Kopiëren toegestaan</label>';
+echo '<label class="lib-switch-label"><lib-switch id="opt-storeLastModified"></lib-switch> Laatste wijziging opslaan</label>';
 echo '</div>';
 echo '</div>';
 

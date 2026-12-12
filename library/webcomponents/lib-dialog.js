@@ -51,8 +51,10 @@
  * Stacking:
  *   Opening a dialog while another one is open puts it on top. With LibDialog.stack = true (default: false) the
  *   dialog underneath stays recognisable: every dialog above the first is shifted LibDialog.stackOffset px
- *   (default 24) down and to the right per level, so the edge and title bar of the one below remain visible, and
- *   its own backdrop is lighter so the dialogs below are dimmed instead of blacked out. Escape, Enter and a click
+ *   (default 24) down and LibDialog.stackOffsetX px (default: the same as stackOffset) to the right per level, so
+ *   the edge and title bar of the one below remain visible, and its own backdrop is lighter so the dialogs below
+ *   are dimmed instead of blacked out. Straight down by half a title bar: stackOffset = 16, stackOffsetX = 0.
+ *   Escape, Enter and a click
  *   next to the dialog always act on the top dialog only, with or without stacking.
  *
  * Styling from outside (::part): content (the box), header (the title bar), title (the heading text), body, footer.
@@ -384,8 +386,12 @@ class LibDialog extends HTMLElement {
         if (!backdrop) return;
         const stacked = level > 0 && this._stacks;
         backdrop.classList.toggle('stacked', stacked);
-        const offset = (Number(LibDialog.stackOffset) || 24) * level;
-        backdrop.style.setProperty('--lib-dialog-stack-offset', stacked ? offset + 'px' : '0px');
+        // Een stap in px; leeg of ongeldig: de standaard. 0 is een geldige stap (stackOffsetX = 0: alleen omlaag).
+        const stap = (v, standaard) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? standaard : Number(v));
+        const omlaag = stap(LibDialog.stackOffset, 24);
+        const rechts = stap(LibDialog.stackOffsetX, omlaag);
+        backdrop.style.setProperty('--lib-dialog-stack-offset', stacked ? omlaag * level + 'px' : '0px');
+        backdrop.style.setProperty('--lib-dialog-stack-offset-x', stacked ? rechts * level + 'px' : '0px');
     }
 
     _updateType(type) {
@@ -560,7 +566,7 @@ class LibDialog extends HTMLElement {
                 }
 
                 .dialog-backdrop.stacked .dialog-content {
-                    translate: var(--lib-dialog-stack-offset, 0px) var(--lib-dialog-stack-offset, 0px);
+                    translate: var(--lib-dialog-stack-offset-x, var(--lib-dialog-stack-offset, 0px)) var(--lib-dialog-stack-offset, 0px);
                 }
 
                 .dialog-backdrop.closing {
@@ -1588,6 +1594,7 @@ class LibDialog extends HTMLElement {
 LibDialog._open = [];
 LibDialog.stack = false;
 LibDialog.stackOffset = 24;
+LibDialog.stackOffsetX = null;   // null: gelijk aan stackOffset
 
 customElements.define('lib-dialog', LibDialog);
 

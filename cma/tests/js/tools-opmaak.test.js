@@ -97,10 +97,19 @@ test('tools.css heeft de standaardonderdelen bovenaan, vóór de eerste tool', (
     const begin = TOOLS_CSS.indexOf('Standaardonderdelen van een toolpagina');
     const eersteTool = TOOLS_CSS.search(/^body\.tool-[a-z]/m);
     assert.waar(Boolean(begin > 0 && begin < eersteTool), 'de sectie staat vóór de secties per tool');
-    for (const klasse of ['cma-tool__formulier', 'cma-tool__velden', 'cma-tool__veld', 'cma-tool__veld--smal', 'cma-tool__veld--breed',
-        'cma-tool__opties', 'cma-tool__acties', 'cma-tool__teller']) {
+    for (const klasse of ['cma-tool__formulier', 'cma-tool__velden', 'cma-tool__opties', 'cma-tool__acties',
+        'cma-tool__teller']) {
         assert.waar(Boolean(new RegExp('body\\.tools \\.' + klasse.replace(/-/g, '\\-') + '[\\s{>]').test(TOOLS_CSS)), klasse + ' ontbreekt');
     }
+    // Velden zijn lib-field (label op de rand), met de breedtes als klasse op de lib-field
+    for (const breedte of ['--smal', '--breed', '--vol']) {
+        assert.waar(TOOLS_CSS.includes('body.tools .cma-tool__velden > lib-field.cma-tool__veld' + breedte + ' {'), 'breedte ' + breedte);
+    }
+    assert.onwaar(/body\.tools \.cma-tool__veld > label/.test(TOOLS_CSS), 'geen label-boven-veld meer (lib-field)');
+    // Schakelaar met tekst: de standaardklasse uit lib-components.css (ook op de front-end), geen eigen klasse in tools.css
+    const LIBCSS = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'library', 'css', 'lib-components.css'), 'utf8');
+    assert.waar(/label\.lib-switch-label \{[^}]*display: inline-flex/.test(LIBCSS), 'label.lib-switch-label in lib-components.css');
+    assert.onwaar(/\.cma-tool__optie[ {]/.test(TOOLS_CSS), 'geen eigen cma-tool__optie meer');
 });
 
 test('de bovenmarge van #c valt niet meer weg door een lib-table, alleen bij een tabstrip of tabel als eerste element', () => {
@@ -113,7 +122,8 @@ test('de storybook heeft het voorbeeld "Toolpagina" en de documentatie beschrijf
     const sb = bron('storybook.php');
     assert.waar(Boolean(sb.includes('<section class="component-section" id="toolpagina">')), 'sectie #toolpagina');
     assert.waar(Boolean(sb.includes("{ label: 'Toolpagina', href: '#toolpagina'")), 'in de navigatie');
-    for (const k of ['cma-tool__formulier', 'cma-tool__veld', 'cma-tool__acties', '<lib-table', 'lib-label', 'ToolbarHelper::report(']) {
+    for (const k of ['cma-tool__formulier', '<lib-field label="Tabel"', '<lib-combo', 'class="lib-switch-label"><lib-switch',
+        'cma-tool__acties', '<lib-table', 'lib-label', 'ToolbarHelper::tool(']) {
         assert.waar(Boolean(sb.slice(sb.indexOf('id="toolpagina"')).includes(k)), 'het voorbeeld toont ' + k);
     }
     const doc = bron('documentation.php');
@@ -123,7 +133,8 @@ test('de storybook heeft het voorbeeld "Toolpagina" en de documentatie beschrijf
 for (const f of OMGEZET) {
     test(f + ': standaardtoolbar, geen eigen badges, spinners of formulierrijen', () => {
         const s = bron(f);
-        assert.waar(Boolean(s.includes('ToolbarHelper::report(')), 'ToolbarHelper::report()');
+        assert.waar(Boolean(s.includes('ToolbarHelper::tool(')), 'ToolbarHelper::tool() (geen Print, geen datum)');
+        assert.onwaar(s.includes('ToolbarHelper::report('), 'geen report(): dat is voor rapporten');
         assert.waar(Boolean(!/ToolbarHelper::start\(true\)/.test(s)), 'geen eigen toolbar met start(true)');
         assert.waar(Boolean(!/class=\\?["'][^"']*\bbadge\b/.test(s) && !/'badge badge-/.test(s)), 'status met lib-label, niet met .badge');
         assert.waar(Boolean(!/class=\\*["']loading\\*["']/.test(s)), 'laden met lib-loader, niet met een eigen .loading');
@@ -131,6 +142,20 @@ for (const f of OMGEZET) {
         assert.waar(Boolean(!/<h3>Resultaat:|<h3>Beschikbare/.test(s)), 'sectiekoppen zijn h2');
     });
 }
+
+test('formulier wizard: velden in lib-field, ja/nee als lib-switch met de tekst ernaast', () => {
+    const w = bron('tools_formwiz.php');
+    assert.waar(w.includes('<lib-field label="Database"') && w.includes('<lib-field label="Tabel"'), 'database en tabel in lib-field');
+    assert.waar(w.includes('<lib-field label="Naam formulier" id="form-name"') && w.includes('<lib-field label="Titel" id="form-title"'), 'naam en titel');
+    assert.gelijk((w.match(/<label class=\"lib-switch-label\"><lib-switch id=\"opt-/g) || []).length, 4, 'vier schakelaars');
+    assert.onwaar(/type=\\?"checkbox\\?" id=\\?"opt-/.test(w), 'geen kale vinkjes meer');
+    assert.onwaar(/class=\"cma-tool__veld[ "]/.test(w), 'geen veld met het label erboven');
+});
+
+test('SQL uitvoeren: het SQL-veld in een lib-field, de keuzelijsten blijven compact in de werkbalk', () => {
+    const q = bron('tools_query.php');
+    assert.waar(/<lib-field label="SQL" class="query-sql"><TEXTAREA id="query" name="query">/.test(q), 'textarea#query in lib-field (houdt zijn id)');
+});
 
 test('lange keuzelijsten op de omgezette pagina\'s zijn een lib-combo', () => {
     assert.waar(Boolean(/<lib-combo id="table"/.test(bron('tools_formwiz.php'))), 'wizard: tabel');

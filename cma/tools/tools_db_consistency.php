@@ -141,7 +141,7 @@ function main()
     // kan ff duren!
     set_time_limit(60000);
 
-    ToolbarHelper::report('Controleer bestanden', false, false, false, false, 'Afbeeldingen, bestanden en verwijzingen controleren');
+    ToolbarHelper::tool('Controleer bestanden', 'Afbeeldingen, bestanden en verwijzingen controleren');
     echo '<div id="c" class="tools">';
 
     // =========================================================================

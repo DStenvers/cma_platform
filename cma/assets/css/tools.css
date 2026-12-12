@@ -15,20 +15,19 @@ body.tools [hidden], body.tool-formedit [hidden] { display: none !important; }
    daarvoor staat hier niets. Hieronder alleen wat er nog niet was: de indeling van een formulier en een kop met teller.
    ========================================================================== */
 
-/* Formulier: velden met het label erboven en een hint eronder, naast elkaar zolang ze passen; knoppen eronder. */
-body.tools .cma-tool__formulier { display: flex; flex-direction: column; gap: 14px; margin: 0 0 20px; }
-body.tools .cma-tool__velden { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 20px; }
-body.tools .cma-tool__veld { display: flex; flex-direction: column; gap: 4px; width: 260px; max-width: 100%; }
-body.tools .cma-tool__veld--smal { width: 120px; }
-body.tools .cma-tool__veld--breed { width: 420px; }
-body.tools .cma-tool__veld--vol { width: 100%; }
-body.tools .cma-tool__veld > label { font-weight: 600; }
-body.tools .cma-tool__veld > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, lib-combo) { width: 100%; box-sizing: border-box; margin: 0; }
-body.tools .cma-tool__veld > .cma-tool__hint { margin-top: 0; }
-/* Een rij vinkjes of schakelaars */
-body.tools .cma-tool__opties { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-body.tools .cma-tool__opties > label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
-body.tools .cma-tool__opties input { margin: 0; }
+/* Formulier: elk veld een lib-field (label op de rand, ook om een select of lib-combo), naast elkaar zolang ze passen;
+   ja/nee als lib-switch met de tekst ernaast; knoppen eronder. */
+body.tools .cma-tool__formulier { display: flex; flex-direction: column; gap: 16px; margin: 0 0 20px; }
+body.tools .cma-tool__velden { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px 20px; }
+body.tools .cma-tool__velden > lib-field { width: 260px; max-width: 100%; margin: 0; }
+body.tools .cma-tool__velden > lib-field.cma-tool__veld--smal { width: 160px; }
+body.tools .cma-tool__velden > lib-field.cma-tool__veld--breed { width: 420px; }
+body.tools .cma-tool__velden > lib-field.cma-tool__veld--vol { width: 100%; }
+/* De control vult het veld, ook een select met een eigen breedte (select.cma-database-keuze) */
+body.tools lib-field .lib-field__control { width: 100%; }
+/* Een rij schakelaars, elk met de tekst ernaast: de standaard <label class="lib-switch-label"> (lib-components.css) */
+body.tools .cma-tool__opties { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+
 /* Knoppen onder een formulier of boven een lijst */
 body.tools .cma-tool__acties { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
@@ -57,16 +56,12 @@ body.tool-query .history-area {
     padding-right: var(--tool-inhoud-links, 14px);
     padding-bottom: 8px;
 }
+/* Het SQL-veld is een lib-field (box en label van lib-field); hier alleen hoogte en lettertype */
+body.tool-query lib-field.query-sql { margin: 8px 0 12px; }
 body.tool-query textarea#query {
-    width: 100%;
     height: 200px;
-    font-size: var(--font-size);
-    padding: 8px;
     font-family: "Consolas", "Monaco", monospace;
     resize: vertical;
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border: 1px solid var(--border-color);
 }
 body.tool-query select[name="history"] {
     width: 100%;
