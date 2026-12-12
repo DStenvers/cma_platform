@@ -32,7 +32,7 @@ class LibDatepicker extends HTMLElement {
     static formAssociated = true;
 
     static get observedAttributes() {
-        return ['value', 'min', 'max', 'disabled', 'readonly', 'format', 'locale', 'required'];
+        return ['value', 'min', 'max', 'disabled', 'readonly', 'format', 'locale', 'required', 'submit-format'];
     }
 
     constructor() {
@@ -67,8 +67,31 @@ class LibDatepicker extends HTMLElement {
             // Always a string (never null) so clearing a date submits an empty
             // value → the server writes NULL, instead of the field being omitted
             // and the old date silently kept.
-            this._internals.setFormValue(this._value || '');
+            this._internals.setFormValue(this._submitValue());
         }
+    }
+
+    // Wat het formulier verstuurt: zonder submit-format de waarde zelf (jjjj-mm-dd); met submit-format="dd-mm-yyyy" (of
+    // "mm-dd-yyyy", "yyyy-mm-dd") in dat formaat, voor een server die het zo verwacht. .value verandert niet. Een waarde die
+    // de server als dd-mm-jjjj in het value-attribuut zette, gaat ook in het gevraagde formaat mee.
+    _submitValue() {
+        const v = this._value || '';
+        let j, m, d, t;
+        if ((t = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(v))) { [j, m, d] = [t[1], t[2], t[3]]; }
+        else if ((t = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(v))) { [d, m, j] = [t[1], t[2], t[3]]; }
+        else return v;
+        m = m.padStart(2, '0'); d = d.padStart(2, '0');
+        switch (this.getAttribute('submit-format')) {
+            case 'dd-mm-yyyy': return `${d}-${m}-${j}`;
+            case 'mm-dd-yyyy': return `${m}-${d}-${j}`;
+            case 'yyyy-mm-dd': return `${j}-${m}-${d}`;
+            default: return v;
+        }
+    }
+
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    _meldingHersteld() {
+        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
     }
 
     _applySharedStyles() {
@@ -98,6 +121,12 @@ class LibDatepicker extends HTMLElement {
                 this.updateDisplay();
                 this._syncFormValue();
                 break;
+            case 'submit-format': {
+                this._syncFormValue();
+                const hidden = this.shadowRoot.querySelector('input[type="hidden"]');
+                if (hidden) hidden.value = this._submitValue();
+                break;
+            }
             case 'format':
                 this._format = newValue || 'dd-mm-yyyy';
                 this.updateDisplay();
@@ -118,6 +147,7 @@ class LibDatepicker extends HTMLElement {
     }
 
     set value(val) {
+        this._meldingHersteld();
         this._value = val || '';
         this.setAttribute('value', this._value);
         this.updateDisplay();
@@ -922,6 +952,8 @@ class LibDatepicker extends HTMLElement {
     }
 
     selectDate(dateStr) {
+        // Een eerder gemelde ongeldige invoer is hiermee hersteld.
+        this._meldingHersteld();
         this._value = dateStr;
         this.setAttribute('value', dateStr);
         this.updateDisplay();
@@ -930,7 +962,7 @@ class LibDatepicker extends HTMLElement {
 
         // Update hidden input
         const hidden = this.shadowRoot.querySelector('input[type="hidden"]');
-        hidden.value = dateStr;
+        hidden.value = this._submitValue();
 
         // Dispatch change event
         this.dispatchEvent(new CustomEvent('change', {
@@ -969,6 +1001,8 @@ class LibDatepicker extends HTMLElement {
         const input = this.shadowRoot?.querySelector('.datepicker-input');
         const reject = (message) => {
             // Old form named the problem ("ongeldige dag 32"); keep the typed text so it can be fixed
+            // In een formulier: een regel in het foutvlak van de validatie (formval_nl.js), geen browserballon.
+            if (typeof window.form_field_melding === 'function' && window.form_field_melding(this, message)) return;
             if (input && typeof input.setCustomValidity === 'function') {
                 input.setCustomValidity(message);
                 input.reportValidity?.();
@@ -1095,7 +1129,7 @@ class LibDatepicker extends HTMLElement {
         }
 
         if (hidden) {
-            hidden.value = this._value;
+            hidden.value = this._submitValue();
         }
     }
 

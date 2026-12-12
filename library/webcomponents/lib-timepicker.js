@@ -95,6 +95,7 @@ class LibTimepicker extends HTMLElement {
     }
 
     set value(val) {
+        this._meldingHersteld();
         this._value = this._normalizeTime(val) || '';
         this.setAttribute('value', this._value);
         const input = this.shadowRoot?.querySelector('input[type="time"]');
@@ -103,6 +104,11 @@ class LibTimepicker extends HTMLElement {
         }
         this._updateHiddenInput();
         this._updateDisplayInput();
+    }
+
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    _meldingHersteld() {
+        if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
     }
 
     get name() {
@@ -437,6 +443,7 @@ class LibTimepicker extends HTMLElement {
 
         // Native time input change
         timeInput.addEventListener('change', (e) => {
+            this._meldingHersteld();
             this._value = e.target.value || '';
             this._updateHiddenInput();
             this._updateDisplayInput();
@@ -453,6 +460,8 @@ class LibTimepicker extends HTMLElement {
         displayInput.addEventListener('change', (e) => {
             const typed = e.target.value || '';
             const normalized = this._normalizeTime(typed);
+            // Een eerder gemelde ongeldige invoer is weer goed (of leeg): regel in het foutvlak doorstrepen.
+            if (normalized || typed === '') this._meldingHersteld();
             if (normalized) {
                 this._value = normalized;
                 timeInput.value = normalized;
@@ -475,9 +484,14 @@ class LibTimepicker extends HTMLElement {
                     composed: true
                 }));
             } else {
-                // Invalid input: say so (old form: "ongeldige uur-indicatie"), then revert
+                // Invalid input: say so (old form: "ongeldige uur-indicatie").
+                // In een formulier: een regel in het foutvlak van de validatie (formval_nl.js), geen browserballon. De
+                // ingetikte tekst blijft dan staan om te verbeteren, en versturen wacht tot hij klopt (form_valid_field).
+                const melding = `'${typed}' is geen geldige tijd (uu:mm)`;
+                if (typeof window.form_field_melding === 'function' && window.form_field_melding(this, melding)) return;
+                // Buiten een formulier: kort de browsermelding, dan terug naar de vorige tijd.
                 if (typeof displayInput.setCustomValidity === 'function') {
-                    displayInput.setCustomValidity(`'${typed}' is geen geldige tijd (uu:mm)`);
+                    displayInput.setCustomValidity(melding);
                     displayInput.reportValidity?.();
                     setTimeout(() => displayInput.setCustomValidity(''), 2500);
                 }

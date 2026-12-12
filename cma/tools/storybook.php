@@ -871,6 +871,20 @@ html.dark-mode .hex-dark { display: inline; }
     <span class="demo-label">Verplicht (met waarde):</span>
     <lib-datepicker name="datum7" value="2026-01-15" data-required="true" required></lib-datepicker>
 </div>
+<div class="demo-row">
+    <span class="demo-label">submit-format:</span>
+    <lib-datepicker id="dpSubmit" name="datum8" value="2026-11-12" submit-format="dd-mm-yyyy"></lib-datepicker>
+    <button class="btn btn-cancel" onclick="var dp=this.closest('.playground-preview').querySelector('#dpSubmit'); libAlert('value: '+dp.value+', verstuurd: '+dp._submitValue())">Wat wordt verstuurd?</button>
+</div>
+
+<p><span class="storybook__strong">In een formulier: ongeldige invoer</span> &mdash; tik <code>32-01-2026</code> en verlaat het veld: de melding komt in het foutvlak van de validatie, niet in een ballon</p>
+<form onsubmit="form_valid(this); return false">
+    <div class="demo-row">
+        <label class="demo-label" for="sbDpForm">Begindatum</label>
+        <lib-datepicker id="sbDpForm" name="begindatum"></lib-datepicker>
+        <button class="btn btn-primary">Bewaren</button>
+    </div>
+</form>
 
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
@@ -902,6 +916,8 @@ html.dark-mode .hex-dark { display: inline; }
                     <dd>Weergaveformaat: <code>dd-mm-yyyy</code> (default), <code>mm-dd-yyyy</code>, <code>yyyy-mm-dd</code></dd>
                     <dt>locale</dt>
                     <dd>Taal: <code>nl</code> (default) of <code>en</code></dd>
+                    <dt>submit-format</dt>
+                    <dd>Formaat waarin het formulier de datum verstuurt, voor een server die geen <code>yyyy-mm-dd</code> verwacht: <code>dd-mm-yyyy</code>, <code>mm-dd-yyyy</code> of <code>yyyy-mm-dd</code>. Zonder dit attribuut gaat de waarde zoals hij is (<code>yyyy-mm-dd</code>). <code>.value</code> blijft <code>yyyy-mm-dd</code></dd>
                     <dt>placeholder</dt>
                     <dd>Placeholder tekst voor invoerveld (default: <code>"dd-mm-yyyy"</code>)</dd>
                     <dt>small</dt>
@@ -918,7 +934,7 @@ html.dark-mode .hex-dark { display: inline; }
                     <dt>Dag-eerst formaten</dt>
                     <dd>Bij <code>dd-mm-yyyy</code> (default) leidt het veld de rest af: <code>5</code> wordt de 5e van deze maand, <code>0101</code> wordt 1 januari van dit jaar, <code>010126</code> en <code>01012026</code> zijn volledige datums. Een spatie telt als scheidingsteken. Bij <code>yyyy-mm-dd</code> en <code>mm-dd-yyyy</code> geldt dit niet.</dd>
                     <dt>Foutmelding</dt>
-                    <dd>Een ongeldige invoer blijft in het veld staan en het veld noemt het probleem ("Ongeldige maand 13", "Ongeldige dag 31 voor maand 2", "Ongeldig jaar"), zodat de gebruiker het kan corrigeren. De melding verdwijnt na 2,5 seconde.</dd>
+                    <dd>Een ongeldige invoer blijft in het veld staan en het veld noemt het probleem ("Ongeldige maand 13", "Ongeldige dag 31 voor maand 2", "Ongeldig jaar"), zodat de gebruiker het kan corrigeren. In een formulier komt de melding als regel in het foutvlak van de validatie (<code>form_field_melding()</code>, <code>formval_nl.js</code>) en houdt <code>form_valid()</code> het versturen tegen tot de datum klopt. Buiten een formulier: een melding van de browser die na 2,5 seconde verdwijnt.</dd>
                 </dl>
                 <h4>Methodes</h4>
                 <dl>
@@ -2660,6 +2676,15 @@ html.dark-mode .hex-dark { display: inline; }
     <lib-timepicker name="tijd7" value="14:30" data-required="true" required></lib-timepicker>
 </div>
 
+<p><span class="storybook__strong">In een formulier: ongeldige invoer</span> &mdash; tik <code>25:00</code> en verlaat het veld: de melding komt in het foutvlak, de ingetikte tekst blijft staan</p>
+<form onsubmit="form_valid(this); return false">
+    <div class="demo-row">
+        <label class="demo-label" for="sbTpForm">Begintijd</label>
+        <lib-timepicker id="sbTpForm" name="begintijd" value="09:00"></lib-timepicker>
+        <button class="btn btn-primary">Bewaren</button>
+    </div>
+</form>
+
 <p><span class="storybook__strong">Properties</span></p>
 <div class="demo-row">
     <span class="demo-label">Property demo:</span>
@@ -2700,7 +2725,7 @@ html.dark-mode .hex-dark { display: inline; }
                     <dt>Uur en minuten</dt>
                     <dd><code>9</code> en <code>9:</code> worden 09:00; <code>930</code> en <code>1730</code> worden 09:30 en 17:30; <code>9.3</code> en <code>9 3</code> worden 09:30. Een enkel cijfer als minuten telt als kwartier: <code>9:1</code> is 09:15, <code>9:3</code> is 09:30, <code>9:4</code> is 09:45.</dd>
                     <dt>Foutmelding</dt>
-                    <dd>Een tijd buiten 00:00-23:59 of onleesbare invoer wordt teruggezet naar de vorige waarde, met de melding "'&lt;invoer&gt;' is geen geldige tijd (uu:mm)". De melding verdwijnt na 2,5 seconde.</dd>
+                    <dd>Een tijd buiten 00:00-23:59 of onleesbare invoer geeft de melding "'&lt;invoer&gt;' is geen geldige tijd (uu:mm)". In een formulier komt die als regel in het foutvlak van de validatie (<code>form_field_melding()</code>, <code>formval_nl.js</code>): de ingetikte tekst blijft staan en <code>form_valid()</code> houdt het versturen tegen tot de tijd klopt. Buiten een formulier gaat het veld terug naar de vorige waarde, met een melding van de browser die na 2,5 seconde verdwijnt.</dd>
                 </dl>
                 <h4>Events</h4>
                 <dl>
@@ -2834,6 +2859,7 @@ LibTip.reset();</div>
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row" style="gap: 6px; flex-wrap: wrap;">
     <button class="btn btn-secondary" onclick="libToast.info('Persistent toast', 0)">Persistent (0ms)</button>
+    <button class="btn btn-secondary" onclick="libToast.success('Opgeslagen. <a href=\'#lib-toaster\'>Naar de lijst</a>', {html: true, duration: 8000})">Met link (html)</button>
     <button class="btn btn-secondary" onclick="libToast.configure({position:'bottom-right'}); libToast.info('Rechtsonder!')">Positie: bottom-right</button>
     <button class="btn btn-secondary" onclick="libToast.configure({position:'top-right'}); libToast.info('Rechtsboven (standaard)')">Positie: top-right</button>
     <button class="btn btn-cancel" onclick="libToast.clear()">clear()</button>
@@ -2860,6 +2886,8 @@ LibTip.reset();</div>
                 <dl>
                     <dt>show(msg, type, duration?)</dt>
                     <dd>Toon een toast waarvan het type een variabele is (een onbekend type wordt info). Gebruik dit in plaats van een eigen <code>libToast[type]</code>-omhulling.</dd>
+                    <dt>duration of { duration, html }</dt>
+                    <dd>Bij elke methode mag in plaats van de duur een object staan. <code>html: true</code> zet de melding als HTML neer, bijvoorbeeld met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code>. Script, style, iframe, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit. Geef een melding met een link een langere duur (of <code>0</code>), anders is hij weg voor iemand kan klikken. Zonder <code>html</code> blijft de melding tekst.</dd>
                     <dt>info(msg, duration?)</dt>
                     <dd>Toon info toast</dd>
                     <dt>success(msg, duration?)</dt>
@@ -2957,6 +2985,8 @@ window.sbFvDatums = function (form) {
                     <dd>Een eigen melding, in <code>data-validation="fn(form)"</code> op het formulier. <code>veld</code> mag <code>null</code> zijn (regel zonder veld)</dd>
                     <dt>form_errors_show(form, fouten)</dt>
                     <dd>Meldingen van de server: <code>{veld: 'melding'}</code>, <code>{veld: ['melding 1', 'melding 2']}</code>, <code>{'': 'zonder veld'}</code>. Tekst, geen HTML. <code>{}</code> haalt het vlak weg</dd>
+                    <dt>form_field_melding(veld, melding)</dt>
+                    <dd>Een veld (webcomponent) meldt zelf ongeldige invoer, buiten <code>form_valid</code> om: een regel in het vlak, en versturen wacht tot hij hersteld is. <code>''</code> = weer goed (regel doorgestreept). Gebruikt door <code>lib-datepicker</code> en <code>lib-timepicker</code></dd>
                     <dt>form_single_submit(form, knopId)</dt>
                     <dd>Met <code>data-validate="true"</code> op de knop: eerst <code>form_valid</code>, en geen dubbele verzending (front-end, <code>general.js</code>)</dd>
                 </dl>

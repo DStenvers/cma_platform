@@ -12,6 +12,11 @@
  *   libToast.error('Something went wrong');
  *   libToast.clear(); // Clear all toasts
  *
+ * Options (second argument, or third for show): a number is the duration, an object { duration, html }.
+ *   libToast.info('Opgeslagen. <a href="/lijst.php">Naar de lijst</a>', { html: true, duration: 8000 });
+ *   html: true zet de melding als HTML neer (een link, <strong>); script, style, iframe, on…-attributen en
+ *   javascript:-links worden eruit gehaald. Zonder html blijft de melding tekst.
+ *
  * Configuration (optional, call before first toast):
  *   libToast.configure({ position: 'bottom-right', duration: 5000 });
  *
@@ -261,6 +266,13 @@ class LibToaster extends HTMLElement {
                     min-width: 0;
                 }
 
+                /* Een link in een melding met html: dezelfde kleur als de tekst, onderstreept */
+                .toast-content a {
+                    color: inherit;
+                    text-decoration: underline;
+                    font-weight: 600;
+                }
+
                 .toast-close {
                     flex-shrink: 0;
                     background: none;
@@ -312,7 +324,13 @@ class LibToaster extends HTMLElement {
         return highest;
     }
 
+    // duration: aantal ms, of een object { duration, html } (zie de kop van dit bestand).
     show(message, type = 'info', duration) {
+        let html = false;
+        if (duration && typeof duration === 'object') {
+            html = !!duration.html;
+            duration = duration.duration;
+        }
         const container = this.shadowRoot.getElementById('container');
         if (!container) return;
 
@@ -327,7 +345,7 @@ class LibToaster extends HTMLElement {
         const icon = this.getIcon(type);
         toast.innerHTML = `
             <span class="toast-icon">${icon}</span>
-            <span class="toast-content">${this.escapeHtml(message)}</span>
+            <span class="toast-content">${html ? this.sanitizeHtml(message) : this.escapeHtml(message)}</span>
             <button class="toast-close" title="Sluiten">
                 <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
             </button>
@@ -387,6 +405,25 @@ class LibToaster extends HTMLElement {
         }
     }
 
+    // HTML van de aanroeper, zonder wat iets uitvoert: script/style/iframe/object/embed, on…-attributen, javascript:-links.
+    sanitizeHtml(html) {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = String(html ?? '');
+        tpl.content.querySelectorAll('script, style, iframe, object, embed, link, meta').forEach(el => el.remove());
+        tpl.content.querySelectorAll('*').forEach(el => {
+            for (const attr of Array.from(el.attributes)) {
+                const naam = attr.name.toLowerCase();
+                const waarde = attr.value.replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+                if (naam.startsWith('on') || ((naam === 'href' || naam === 'src' || naam === 'xlink:href' || naam === 'formaction') && /^(javascript|vbscript|data):/.test(waarde))) {
+                    el.removeAttribute(attr.name);
+                }
+            }
+        });
+        const div = document.createElement('div');
+        div.appendChild(tpl.content);
+        return div.innerHTML;
+    }
+
     escapeHtml(text) {
         const div = document.createElement('div');
         div.textContent = text;
@@ -428,6 +465,7 @@ customElements.define('lib-toaster', LibToaster);
         show: function(msg, type, duration) {
             return getInstance().show(msg, TYPES.includes(type) ? type : 'info', duration);
         },
+        // duration: aantal ms, of { duration, html } (zie de kop van dit bestand).
         info: function(msg, duration) { return getInstance().show(msg, 'info', duration); },
         success: function(msg, duration) { return getInstance().show(msg, 'success', duration); },
         warning: function(msg, duration) { return getInstance().show(msg, 'warning', duration); },

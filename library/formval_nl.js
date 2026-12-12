@@ -520,6 +520,11 @@ function form_valid_field( objfield ) {
 		objfield.setAttribute("data-error", "")
 		objfield.setAttribute("data-error-short", "")
 		objfield.formval_fouten = [];
+		// Een webcomponent meldde ongeldige invoer (form_field_melding) die nog niet hersteld is: die melding blijft staan.
+		if (objfield.formval_eigen) {
+			form_valid_add_error( objfield, objfield.formval_eigen, objfield.formval_eigen.replace(/<[^>]*>/g, '') );
+			bfld_error = true;
+		}
 		
 		// trim value
 		if (objfield.type=="text") { 
@@ -543,7 +548,8 @@ function form_valid_field( objfield ) {
 						break; 
 						
 					default:
-						if (objfield.value=='') {
+						// Met een gemelde ongeldige invoer is het veld niet leeg (er staat iets, alleen fout): niet ook "niet ingevuld".
+						if (objfield.value=='' && !objfield.formval_eigen) {
 							form_valid_add_error( objfield, '<span class="libval__strong">'+sNiceField+'</span> is niet ' + (objfield.type=='select-one'?'geselecteerd':'ingevuld'), 'Een waarde is vereist' );
 							bfld_error = true;
 						}
@@ -910,6 +916,41 @@ function form_field_groep( fld ) {
 function form_field_heeft_fout( fld, html ) {
 	return !!(fld && fld.formval_fouten && fld.formval_fouten.indexOf( html ) > -1);
 }
+
+//
+//	Eén veld meldt zelf een fout, buiten form_valid om: een webcomponent na ongeldige invoer ("Ongeldige dag 32",
+//	"'25:00' is geen geldige tijd"). De melding komt als regel in het vlak van het formulier, naast de meldingen die er al
+//	staan; geen browserballon. Met een lege melding is het veld weer goed: zijn regel wordt doorgestreept. Geeft false als
+//	het veld niet in een formulier staat (dan meldt de aanroeper het zelf). Zolang de melding staat, houdt form_valid() het
+//	formulier tegen (zie form_valid_field): anders ging de oude waarde mee en was de ingetikte stilletjes weg.
+//
+//	    form_field_melding(kiezer, 'Ongeldige dag 32');   form_field_melding(kiezer, '');
+//
+function form_field_melding( fld, melding ) {
+	var form = form_field_form( fld );
+	if (!form) return false;
+	if (!(form.getAttribute("data-form-init"))) form_init( form );
+	form_set_field_label( fld );
+	if (fld.formval_eigen && fld.formval_fouten) {
+		var oud = fld.formval_fouten.indexOf( fld.formval_eigen );
+		if (oud > -1) fld.formval_fouten.splice( oud, 1 );
+	}
+	fld.formval_eigen = null;
+	if (melding) {
+		var esc = function(t) { return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+		var lbl = fld.getAttribute('data-label') || '';
+		// Na de naam gaat de zin met een kleine letter verder: "Begindatum: ongeldige dag 32".
+		var html = lbl ? '<span class="libval__strong">' + esc(lbl) + '</span>: ' + esc(melding.charAt(0).toLowerCase() + melding.slice(1)) : esc(melding);
+		form_valid_add_error( fld, html, melding );
+		fld.formval_eigen = html;
+		form_errors_render( form );
+	} else {
+		if (!(fld.formval_fouten && fld.formval_fouten.length)) form_valid_add_error( fld, '', '' );
+		form_errors_render( form, true );
+	}
+	return true;
+}
+
 
 //
 //	Overridable function to show a field error

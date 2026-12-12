@@ -99,7 +99,11 @@
                 laadToaster().then(function () {
                     if (window.libToast && window.libToast !== stub) { window.libToast[methode].apply(window.libToast, args); }
                 }).catch(function () {
-                    if (methode !== 'clear' && methode !== 'configure') { window.libAlert(String(args[0] || '')); }
+                    if (methode === 'clear' || methode === 'configure') { return; }
+                    // Een melding met { html: true } als tekst, zonder de opmaak.
+                    var opties = methode === 'show' ? args[2] : args[1], tekst = String(args[0] || '');
+                    if (opties && typeof opties === 'object' && opties.html) { tekst = new DOMParser().parseFromString(tekst, 'text/html').body.textContent || ''; }
+                    window.libAlert(tekst);
                 });
             };
         };
