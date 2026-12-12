@@ -499,6 +499,8 @@ html.dark-mode .hex-dark { display: inline; }
                 { label: 'libAlert', href: '#libAlert', icon: 'lnr-warning' },
                 { label: 'libConfirm', href: '#libConfirm', icon: 'lnr-question-circle' },
                 { label: 'libPrompt', href: '#libPrompt', icon: 'lnr-text-format' },
+                { label: 'libChoice', href: '#libChoice', icon: 'lnr-list' },
+                { label: 'data-confirm', href: '#data-confirm', icon: 'lnr-checkmark-circle' },
                 { label: 'libLog', href: '#liblog', icon: 'lnr-bug' }
             ]
         },
@@ -3238,6 +3240,127 @@ window.sbFvDatums = function (form) {
         </div>
     </section>
 
+    <section class="component-section" id="libChoice">
+        <div class="component-header">
+            <h2>libChoice</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Een vraag met meer dan twee antwoorden: één knop per antwoord. Retourneert een Promise met de <code>value</code> van de gekozen knop, of <code>null</code> bij sluiten. Voor twee antwoorden is <code>libConfirm</code> er.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><p><span class="storybook__strong">Drie keuzes en annuleren</span></p>
+<div class="demo-row">
+    <button class="btn btn-primary" onclick="libChoice('Deze afspraak hoort bij een reeks. Wat wil je wijzigen?', {title:'Herhalende afspraak', buttons:[{label:'Annuleren', value:null, cancel:true}, {label:'Alleen deze', value:'deze'}, {label:'Deze en volgende', value:'volgende'}, {label:'Alle', value:'alle', primary:true}]}).then(v => libToast.info('Gekozen: ' + v))">Herhalende afspraak</button>
+</div>
+
+<p><span class="storybook__strong">Teksten als knoppen, verplicht kiezen</span> &mdash; <code>closable:false</code>: geen X en geen Escape</p>
+<div class="demo-row">
+    <button class="btn btn-primary" onclick="libChoice('In welk formaat exporteren?', {title:'Exporteren', buttons:['Excel', 'CSV', 'PDF'], closable:false}).then(v => libToast.info('Gekozen: ' + v))">Exportformaat</button>
+</div>
+
+<p><span class="storybook__strong">Breder venster</span> &mdash; <code>width</code>, zoals bij libAlert en libConfirm</p>
+<div class="demo-row">
+    <button class="btn btn-primary" onclick="libChoice('Er staan al 3 deelnemers op deze plek ingeschreven. Wat wil je met de nieuwe inschrijving doen?', {title:'Dubbele inschrijving', type:'warning', width:560, buttons:[{label:'Annuleren', value:null, cancel:true}, {label:'Op de wachtlijst', value:'wachtlijst'}, {label:'Toch inschrijven', value:'inschrijven', primary:true}]}).then(v => libToast.info('Gekozen: ' + v))">Met breedte</button>
+</div></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Signatuur</h4>
+                <dl>
+                    <dt>libChoice(message, options)</dt>
+                    <dd>Alias voor LibDialog.choice(); bestaat op elke pagina met <code>library.js</code> (laadt lib-dialog zelf)</dd>
+                </dl>
+                <h4>Parameters</h4>
+                <dl>
+                    <dt>options.buttons</dt>
+                    <dd>Van links naar rechts: <code>{label, value, primary, cancel}</code>, of een tekst (dan is de waarde de tekst). <code>primary</code> = hoofdknop (ook Enter), <code>cancel</code> = grijze annuleerknop, anders een secundaire knop</dd>
+                    <dt>options.title</dt>
+                    <dd>Titel (default: 'Kiezen')</dd>
+                    <dt>options.type</dt>
+                    <dd>'info' | 'warning' | 'danger' | 'success' (default: 'info')</dd>
+                    <dt>options.closable</dt>
+                    <dd>false = geen X en geen Escape: er moet een knop gekozen worden (default: true)</dd>
+                    <dt>options.size / width / maxHeight</dt>
+                    <dd>Zoals bij libAlert; meer dan drie knoppen: standaard <code>medium</code></dd>
+                    <dt>options.html</dt>
+                    <dd>Bericht als HTML (default: zelf herkend, zoals bij libConfirm)</dd>
+                </dl>
+                <h4>Return</h4>
+                <dl>
+                    <dt>Promise&lt;*&gt;</dt>
+                    <dd>De <code>value</code> van de gekozen knop; Enter = de hoofdknop; X of Escape = null</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="data-confirm">
+        <div class="component-header">
+            <h2>data-confirm</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Eerst bevestigen, dan pas de link, de knop of het formulier: <code>data-confirm="vraag"</code>, zonder eigen JavaScript. De vraag is een libConfirm. <code>library.js</code> regelt het op elke pagina.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><p><span class="storybook__strong">Link</span></p>
+<div class="demo-row">
+    <a href="#data-confirm" data-confirm="Deze afspraak verwijderen?" data-confirm-type="danger" data-confirm-ok="Verwijderen" data-confirm-cancel="Behouden" onclick="libToast.success('De link wordt gevolgd')">Afspraak verwijderen</a>
+</div>
+
+<p><span class="storybook__strong">Formulier</span> &mdash; eerst de validatie (laat Naam leeg), daarna de vraag</p>
+<form class="sb-dc-form" onsubmit="return form_valid(this)" data-confirm="De aanvraag versturen?" data-confirm-ok="Versturen" data-confirm-cancel="Terug">
+    <div class="demo-row">
+        <label class="demo-label" for="sbDcNaam">Naam</label>
+        <input id="sbDcNaam" name="naam" required>
+        <button class="btn btn-primary">Versturen</button>
+    </div>
+</form>
+
+<p><span class="storybook__strong">Alleen op één knop</span> &mdash; Opslaan vraagt niets, Verwijderen wel</p>
+<form class="sb-dc-form">
+    <div class="demo-row">
+        <button class="btn btn-primary" name="actie" value="opslaan">Opslaan</button>
+        <button class="btn btn-cancel" name="actie" value="verwijderen" data-confirm="Dit record verwijderen?" data-confirm-type="danger">Verwijderen</button>
+    </div>
+</form>
+<script>
+// Alleen voor het voorbeeld: wat echt verstuurd zou worden als toast, in plaats van de pagina te verlaten (op window: ná data-confirm).
+if (!window.sbDcVoorbeeld) {
+    window.sbDcVoorbeeld = true;
+    window.addEventListener('submit', function (e) {
+        if (!e.target.classList.contains('sb-dc-form') || e.defaultPrevented) return;
+        e.preventDefault();
+        libToast.success('Verstuurd' + (e.submitter && e.submitter.value ? ' met: ' + e.submitter.value : ''));
+    });
+}
+</script></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>data-confirm</dt>
+                    <dd>De vraag. Op <code>&lt;a&gt;</code>, <code>&lt;button&gt;</code>, <code>&lt;input type="submit|button"&gt;</code> of <code>&lt;form&gt;</code></dd>
+                    <dt>data-confirm-ok / data-confirm-cancel</dt>
+                    <dd>Knopteksten (default: 'Ja' / 'Nee')</dd>
+                    <dt>data-confirm-title</dt>
+                    <dd>Titel (default: 'Bevestigen')</dd>
+                    <dt>data-confirm-type</dt>
+                    <dd>'info' | 'warning' | 'danger' (default: 'warning')</dd>
+                </dl>
+                <h4>Gedrag</h4>
+                <ul style="font-size:var(--font-size); color: var(--text-secondary); margin:0; padding-left:18px;">
+                    <li>Een formulier valideert eerst; de vraag komt alleen als het verstuurd zou worden. Na "ja" gaat het opnieuw door de <code>onsubmit</code> en wordt het verstuurd met dezelfde knop</li>
+                    <li>Een <code>onsubmit</code> die het versturen zelf tegenhoudt (bewaren via fetch) krijgt geen vraag: roep daar zelf <code>libConfirm</code> aan</li>
+                    <li><code>form.submit()</code> uit JavaScript gaat buiten de vraag om (de browser geeft dan geen submit-event)</li>
+                    <li>Een link of gewone knop: de klik (en een <code>onclick</code> erop) wacht op het antwoord</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
     <section class="component-section" id="liblog">
         <div class="component-header">
             <h2>libLog</h2>
@@ -5383,7 +5506,7 @@ box-shadow: var(--shadow-md);</div>
         <div class="component-header">
             <h2>Tooltips</h2>
             <span class="tag">Ontwerp</span>
-            <p class="component-description">Tooltip via data-tooltip attribuut.</p>
+            <p class="component-description">Tooltip via het attribuut <code>data-tooltip</code>, in CMA en front-end. <code>libTooltip</code> (<code>library.js</code>) toont de tekst in één element met <code>position:fixed</code> in body, met een z-index boven de hoogste op de pagina (<code>lib_getMaxZIndex()</code>): altijd bovenop, ook in een dialoog, een kolom met z-index of een container met <code>overflow:hidden</code>, en ook op invoervelden. Een tekst met regels (<code>&amp;#10;</code>) blijft in regels. De CSS-regels in <code>library/css/lib-components.css</code> zijn de terugval zonder JavaScript; een site hoeft ze niet zelf te hebben.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
@@ -5395,6 +5518,16 @@ box-shadow: var(--shadow-md);</div>
                         <button class="btn" data-tooltip="Tooltip rechts" data-tooltip-pos="right">Right</button>
                         <button class="btn" data-tooltip="Tooltip links" data-tooltip-pos="left">Left</button>
                     </div>
+                </div>
+
+                <div class="component-example">
+                    <h3>Onder een element met een hogere z-index</h3>
+                    <p style="font-size: var(--font-size-sm); color: var(--text-muted); margin-bottom: 15px;">De knop staat in een blok met z-index 1; het gele blok eronder heeft z-index 5. Een CSS-tooltip zou erachter vallen.</p>
+                    <div style="position: relative; z-index: 1; padding: 10px 20px;">
+                        <button class="btn" data-tooltip="Deze tooltip staat boven het blok eronder, ook al heeft dat een hogere z-index">Hover mij</button>
+                    </div>
+                    <div style="position: relative; z-index: 5; background: var(--color-warning-bg, #fff3cd); padding: 12px 20px;">Blok met z-index 5</div>
+                    <div style="padding: 10px 20px;"><span data-tooltip="Eerste regel&#10;Tweede regel" style="border-bottom: 1px dotted; cursor: help;">Tooltip met twee regels</span></div>
                 </div>
 
                 <div class="component-example">

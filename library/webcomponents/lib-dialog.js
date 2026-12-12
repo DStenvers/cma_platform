@@ -23,10 +23,16 @@
  *   const name = await LibDialog.prompt('What is your name?', { title: 'Name', defaultValue: 'John' });
  *   if (name !== null) { console.log('Hello', name); }
  *
+ *   // Choice - een vraag met meer dan twee knoppen, returns Promise<waarde|null> (null = gesloten met X/Escape)
+ *   const keuze = await LibDialog.choice('Wat wil je wijzigen?', { buttons: [
+ *       { label: 'Annuleren', value: null, cancel: true }, { label: 'Alleen deze', value: 'deze' },
+ *       { label: 'Deze en volgende', value: 'alle', primary: true } ] });
+ *
  * Global functions (backward compatibility):
  *   libAlert(message, options)   - Same as LibDialog.alert()
  *   libConfirm(message, options) - Same as LibDialog.confirm()
  *   libPrompt(message, options)  - Same as LibDialog.prompt()
+ *   libChoice(message, options)  - Same as LibDialog.choice()
  *
  * Attributes:
  *   - heading: Dialog header title (preferred; 'title' also works for backward compat but causes browser tooltip)
@@ -1338,6 +1344,67 @@ class LibDialog extends HTMLElement {
     }
 
     /**
+     * Een vraag met meer dan twee antwoorden: één knop per antwoord.
+     * @param {string} message - De vraag
+     * @param {Object} options
+     * @param {Array<Object|string>} options.buttons - in de volgorde van links naar rechts: { label, value, primary, cancel }.
+     *        primary = de hoofdknop (ook Enter), cancel = grijze annuleerknop, anders een secundaire knop. Een tekst is
+     *        { label: tekst, value: tekst }. Zonder value is de waarde het label.
+     * @param {string} [options.title='Kiezen'] - Titel
+     * @param {string} [options.type='info'] - info | warning | danger | success (icoon en kleur)
+     * @param {boolean} [options.closable=true] - false: geen X en geen Escape, er moet een knop gekozen worden
+     * @param {boolean} [options.html] - bericht als HTML (standaard: zelf herkend, zoals bij confirm)
+     * @param {string} [options.size] / options.width / options.maxHeight - zoals bij alert
+     * @returns {Promise<*>} de value van de gekozen knop; null bij sluiten met X of Escape
+     */
+    static choice(message, options = {}) {
+        const title = options.title || 'Kiezen';
+        const type = options.type || 'info';
+        const allowHtml = options.html !== undefined ? options.html : LibDialog._containsHtml(message);
+        const knoppen = (options.buttons && options.buttons.length ? options.buttons : ['OK']).map(b =>
+            (b && typeof b === 'object') ? Object.assign({}, b, { value: ('value' in b) ? b.value : b.label }) : { label: String(b), value: b });
+
+        const targetBody = _getTopBody();
+        const existing = targetBody.querySelector('lib-dialog[data-programmatic]');
+        if (existing) existing.remove();
+
+        const doc = targetBody.ownerDocument || document;
+        const dialog = doc.createElement('lib-dialog');
+        dialog.setAttribute('data-programmatic', '');
+        dialog.setAttribute('no-maximize', '');
+        dialog.setAttribute('heading', title);
+        dialog.setAttribute('type', type === 'error' ? 'danger' : type);
+        dialog.setAttribute('size', options.size || (knoppen.length > 3 ? 'medium' : 'small'));
+        LibDialog._applyOptionBox(dialog, options);
+        if (options.closable === false) dialog.setAttribute('closable', 'false');
+
+        const tekst = doc.createElement('div');
+        tekst.innerHTML = allowHtml ? message : LibDialog._escapeHtml(message);
+        const voet = doc.createElement('div');
+        voet.setAttribute('slot', 'footer');
+        let gekozen;   // undefined tot er een knop gekozen is
+        knoppen.forEach(k => {
+            const knop = doc.createElement('button');
+            knop.type = 'button';
+            knop.className = k.cancel ? 'btn-cancel' : (k.primary ? 'btn-primary' : 'btn-secondary');
+            knop.textContent = k.label;
+            knop.addEventListener('click', () => { gekozen = k.value; dialog.close(true); });
+            voet.appendChild(knop);
+        });
+        dialog.appendChild(tekst);
+        dialog.appendChild(voet);
+        targetBody.appendChild(dialog);
+
+        return dialog.open().then(bevestigd => {
+            dialog.remove();
+            if (gekozen !== undefined) return gekozen;
+            // Enter (close(true) zonder knop): de hoofdknop. X of Escape: null.
+            const hoofd = knoppen.find(k => k.primary);
+            return bevestigd && hoofd ? hoofd.value : null;
+        });
+    }
+
+    /**
      * Show a prompt dialog with an input field
      * @param {string} message - The message/question to display
      * @param {Object} options - Configuration options
@@ -1564,6 +1631,14 @@ function libAlert(message, options) {
  */
 function libPrompt(message, options) {
     return LibDialog.prompt(message, options);
+}
+
+/**
+ * Een vraag met meer dan twee knoppen; zie LibDialog.choice().
+ * @returns {Promise<*>} de value van de gekozen knop, of null
+ */
+function libChoice(message, options) {
+    return LibDialog.choice(message, options);
 }
 
 } // End of LibDialog guard

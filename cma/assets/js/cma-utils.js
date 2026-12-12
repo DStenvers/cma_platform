@@ -1006,10 +1006,12 @@ window.cmaTooltips = (function() {
         document.addEventListener('scroll', hideTooltip, true);
     }
 
+    // Met library.js (in de CMA-bundel na dit bestand; init loopt pas bij DOMContentLoaded) is er één tooltip voor CMA
+    // en front-end: libTooltip, voor elk [data-tooltip] en altijd bovenop (lib_getMaxZIndex). Deze code blijft de terugval.
     return {
-        init: init,
-        show: showTooltip,
-        hide: hideTooltip
+        init: function () { return window.libTooltip ? window.libTooltip.init() : init(); },
+        show: function (el, x, y) { return window.libTooltip ? window.libTooltip.show(el) : showTooltip(el, x, y); },
+        hide: function () { return window.libTooltip ? window.libTooltip.hide() : hideTooltip(); }
     };
 })();
 

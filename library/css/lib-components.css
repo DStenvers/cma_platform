@@ -1349,3 +1349,93 @@ lib-scale:not(:defined) > option {
     --lib-scale-fill: #3d4452;
     --lib-scale-color: #e6e9ef;
 }
+
+/* ============================================================
+   data-tooltip — de standaardtooltip, ook op de front-end
+   data-tooltip="Tekst" op een element; data-tooltip-pos="bottom" (standaard), "top", "left" of "right".
+   Een input, select of textarea heeft geen ::after: zet de tooltip op een <span class="tooltip-wrap"> eromheen.
+   Met JavaScript toont libTooltip (library.js) de tekst in een eigen element met position:fixed en een z-index boven
+   de hoogste op de pagina (.lib-tooltip hieronder): een ::after komt niet boven een stapelcontext van een voorouder
+   uit. Deze ::after-regels zijn de terugval zonder JavaScript. De CMA heeft dezelfde regels in cma/assets/css/style.css
+   (voor schermen die lib-components.css niet laden).
+   ============================================================ */
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]:not(input):not(select):not(textarea):hover::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-top: 10px;
+    padding: 6px 10px;
+    background: var(--text-primary);
+    color: var(--text-inverse);
+    border-radius: 4px;
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+    white-space: nowrap;
+    z-index: 10000;
+    pointer-events: none;
+    box-shadow: var(--shadow-md);
+}
+
+[data-tooltip-pos="top"][data-tooltip]:not(input):not(select):not(textarea):hover::after {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+[data-tooltip-pos="right"][data-tooltip]:not(input):not(select):not(textarea):hover::after {
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+    margin-top: 0;
+    margin-left: 10px;
+}
+
+[data-tooltip-pos="left"][data-tooltip]:not(input):not(select):not(textarea):hover::after {
+    top: 50%;
+    left: auto;
+    right: 100%;
+    transform: translateY(-50%);
+    margin-top: 0;
+    margin-right: 10px;
+}
+
+.tooltip-wrap {
+    display: inline-block;
+    position: relative;
+}
+
+/* libTooltip neemt het over: de ::after van het element zelf weg */
+[data-tooltip].js-tooltip-active:hover::after {
+    display: none !important;
+}
+
+/* De tooltip van libTooltip: één element in body, position:fixed. De z-index zet libTooltip (boven de hoogste op de
+   pagina); white-space zet hij op pre-line bij een tekst met regels. */
+.lib-tooltip {
+    position: fixed;
+    top: 0;
+    left: 0;
+    padding: 6px 10px;
+    background: var(--text-primary);
+    color: var(--text-inverse);
+    border-radius: 4px;
+    font-size: var(--font-size-sm);
+    font-weight: normal;
+    line-height: 1.4;
+    white-space: nowrap;
+    max-width: calc(100vw - 10px);
+    pointer-events: none;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.lib-tooltip.visible {
+    opacity: 1;
+}

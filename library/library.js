@@ -52,9 +52,16 @@
 
     // Valt lib-dialog niet te laden, dan nog steeds iets tonen: een stille fout is
     // erger dan een lelijke melding, zeker omdat dit meestal een foutmelding IS.
-    function terugval(methode, bericht) {
+    function terugval(methode, bericht, opties) {
         if (methode === 'confirm') { return Promise.resolve(window.confirm(bericht)); }
         if (methode === 'prompt')  { return Promise.resolve(window.prompt(bericht)); }
+        if (methode === 'choice')  {
+            // Knoppen als genummerde lijst; het nummer kiest.
+            var knoppen = ((opties && opties.buttons) || ['OK']).map(function (b) { return (b && typeof b === 'object') ? b : { label: String(b), value: b }; });
+            var nr = window.prompt(bericht + '\n\n' + knoppen.map(function (b, i) { return (i + 1) + '. ' + b.label; }).join('\n'));
+            var k = knoppen[parseInt(nr, 10) - 1];
+            return Promise.resolve(k ? ('value' in k ? k.value : k.label) : null);
+        }
         (window.modal_alert || window.alert)(bericht);
         return Promise.resolve();
     }
@@ -64,7 +71,7 @@
             return laadDialog().then(function () {
                 return window.LibDialog[methode](bericht, opties);
             }).catch(function () {
-                return terugval(methode, bericht);
+                return terugval(methode, bericht, opties);
             });
         };
     }
@@ -73,6 +80,7 @@
         window.libAlert   = maakStub('alert');
         window.libConfirm = maakStub('confirm');
         window.libPrompt  = maakStub('prompt');
+        window.libChoice  = maakStub('choice');
     }
 
     // libToast: ook zonder lib-toaster.js op de pagina te gebruiken. De eerste aanroep laadt het script (dat window.libToast
@@ -110,6 +118,180 @@
         ['show', 'info', 'success', 'warning', 'error', 'validation', 'clear', 'configure'].forEach(function (m) { stub[m] = toastStub(m); });
         window.libToast = stub;
     }
+})();
+
+// =========================================================================
+// libTooltip — de tooltip van data-tooltip, altijd bovenop
+// -------------------------------------------------------------------------
+// data-tooltip="tekst" (en data-tooltip-pos top/right/left/bottom) op een element. Een ::after uit CSS kan niet boven
+// een stapelcontext van een voorouder uitkomen (een dialoog, een kolom met z-index, overflow:hidden), hoe hoog zijn
+// z-index ook is. Daarom één element met position:fixed in body (.lib-tooltip, opmaak in lib-components.css), met
+// een z-index boven de hoogste op de pagina (lib_getMaxZIndex). De CSS-regels in lib-components.css blijven de terugval
+// zonder JavaScript; met .js-tooltip-active verbergt het element zijn eigen ::after.
+// Regels in de tekst (\n) blijven regels; een ::after met white-space pre (van de site) wordt overgenomen.
+// De CMA (cmaTooltips in cma-utils.js) gebruikt deze tooltip.
+window.libTooltip = window.libTooltip || (function () {
+    var tip = null, actief = null, verbergTimer = null, gestart = false;
+    var zCache = 0, zTijd = 0;
+
+    function hoogsteZ() {
+        // lib_getMaxZIndex loopt de hele pagina af: niet bij elke muisbeweging opnieuw.
+        var nu = Date.now();
+        if (nu - zTijd > 500) {
+            if (tip) { tip.style.zIndex = '0'; }   // niet zichzelf meetellen
+            zCache = typeof lib_getMaxZIndex === 'function' ? lib_getMaxZIndex(document) : 0;
+            zTijd = nu;
+        }
+        return Math.min(Math.max(zCache + 1, 10000), 2147483647);
+    }
+
+    function maak() {
+        if (tip && tip.isConnected) { return; }
+        tip = document.createElement('div');
+        tip.className = 'lib-tooltip';
+        tip.setAttribute('role', 'tooltip');
+        document.body.appendChild(tip);
+    }
+
+    function toon(el) {
+        var tekst = el.getAttribute('data-tooltip');
+        if (!tekst || !document.body) { return; }
+        maak();
+        clearTimeout(verbergTimer);
+        if (actief && actief !== el) { actief.classList.remove('js-tooltip-active'); }
+
+        // Witruimte: een site kan de ::after op white-space pre zetten (meer regels); anders regels bij \n.
+        var ws = '';
+        try { ws = getComputedStyle(el, '::after').whiteSpace; } catch (e) { ws = ''; }
+        tip.style.whiteSpace = /^pre/.test(ws || '') ? ws : (tekst.indexOf('\n') > -1 ? 'pre-line' : '');
+        tip.textContent = tekst;
+
+        var pos = el.getAttribute('data-tooltip-pos') || 'bottom';
+        tip.className = 'lib-tooltip pos-' + pos;
+        tip.style.zIndex = String(hoogsteZ());
+        tip.style.visibility = 'hidden';
+        tip.classList.add('visible');
+
+        var r = el.getBoundingClientRect(), t = tip.getBoundingClientRect(), gat = 10;
+        var top, left;
+        if (pos === 'top')        { top = r.top - t.height - gat; left = r.left + (r.width - t.width) / 2; }
+        else if (pos === 'right') { top = r.top + (r.height - t.height) / 2; left = r.right + gat; }
+        else if (pos === 'left')  { top = r.top + (r.height - t.height) / 2; left = r.left - t.width - gat; }
+        else                      { top = r.bottom + gat; left = r.left + (r.width - t.width) / 2; }
+
+        // Binnen het venster; past hij boven of onder niet, dan aan de andere kant.
+        var vb = window.innerWidth, vh = window.innerHeight;
+        if (left < 5) { left = 5; }
+        if (left + t.width > vb - 5) { left = Math.max(5, vb - t.width - 5); }
+        if (top < 5) { top = pos === 'top' ? r.bottom + gat : 5; }
+        if (top + t.height > vh - 5) { top = pos === 'bottom' ? r.top - t.height - gat : Math.max(5, vh - t.height - 5); }
+
+        tip.style.top = top + 'px';
+        tip.style.left = left + 'px';
+        tip.style.visibility = '';
+        el.classList.add('js-tooltip-active');
+        actief = el;
+    }
+
+    function verberg() {
+        if (!tip) { return; }
+        if (actief) { actief.classList.remove('js-tooltip-active'); }
+        verbergTimer = setTimeout(function () {
+            if (tip) { tip.classList.remove('visible'); }
+            actief = null;
+        }, 50);
+    }
+
+    function start() {
+        if (gestart) { return; }
+        gestart = true;
+        document.addEventListener('mouseenter', function (e) {
+            if (!e.target || typeof e.target.closest !== 'function') { return; }
+            var el = e.target.closest('[data-tooltip]');
+            if (el && el.getAttribute('data-tooltip')) { toon(el); }
+        }, true);
+        document.addEventListener('mouseleave', function (e) {
+            if (!e.target || typeof e.target.closest !== 'function') { return; }
+            var el = e.target.closest('[data-tooltip]');
+            if (el && el === actief && e.target === el) { verberg(); }
+        }, true);
+        // Scrollen of klikken: weg, anders blijft hij op de oude plek hangen.
+        document.addEventListener('scroll', verberg, true);
+        document.addEventListener('mousedown', verberg, true);
+    }
+
+    if (typeof document !== 'undefined') {
+        if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); }
+        else { start(); }
+    }
+    return { init: start, show: toon, hide: verberg };
+})();
+
+// =========================================================================
+// data-confirm — eerst bevestigen, dan pas de link, de knop of het formulier
+// -------------------------------------------------------------------------
+//   <a href="verwijder.php?id=1" data-confirm="Deze afspraak verwijderen?">Verwijderen</a>
+//   <form … data-confirm="De aanvraag versturen?">   of   <button type="submit" data-confirm="…">
+//   <button type="button" onclick="…" data-confirm="…">
+// De vraag is een libConfirm (lib-dialog), geen window.confirm. Knoppen en titel: data-confirm-ok, data-confirm-cancel,
+// data-confirm-title, data-confirm-type (info, warning (standaard), danger).
+// Een formulier valideert eerst (form_valid via onsubmit of de required-afhandeling) en vraagt pas daarna; wie het
+// versturen tegenhoudt (preventDefault, ook een onsubmit die zelf via fetch bewaart) krijgt geen vraag. Na "ja" gaat
+// het formulier via requestSubmit opnieuw door de onsubmit en wordt het verstuurd met dezelfde knop.
+// Een link of een gewone knop: de klik wacht op het antwoord en wordt na "ja" opnieuw gegeven.
+(function () {
+    if (window.__libDataConfirm || typeof document === 'undefined') { return; }
+    window.__libDataConfirm = true;
+
+    function opties(el) {
+        var o = {};
+        if (el.getAttribute('data-confirm-title'))  { o.title = el.getAttribute('data-confirm-title'); }
+        if (el.getAttribute('data-confirm-ok'))     { o.confirmText = el.getAttribute('data-confirm-ok'); }
+        if (el.getAttribute('data-confirm-cancel')) { o.cancelText = el.getAttribute('data-confirm-cancel'); }
+        if (el.getAttribute('data-confirm-type'))   { o.type = el.getAttribute('data-confirm-type'); }
+        return o;
+    }
+    function isVerzendknop(el) {
+        return !!el.form && (el.tagName === 'BUTTON' ? (el.getAttribute('type') || 'submit').toLowerCase() === 'submit'
+                                                     : /^(submit|image)$/i.test(el.type || ''));
+    }
+
+    // Klik op een link of een gewone knop: in de capture-fase, vóór een onclick op het element zelf.
+    document.addEventListener('click', function (e) {
+        // Alleen links en knoppen: een invoerveld of lib-switch met data-confirm (cma/tools/tools_settings.php: vragen bij een
+        // gewijzigde waarde) regelt dat zelf, een klik erin is geen handeling.
+        var el = e.target && e.target.closest ? e.target.closest('a[data-confirm], button[data-confirm], input[type="submit"][data-confirm], input[type="button"][data-confirm], input[type="image"][data-confirm]') : null;
+        if (!el || isVerzendknop(el)) { return; }   // een verzendknop: bij het versturen, na de validatie
+        if (el.__libBevestigd) { el.__libBevestigd = false; return; }
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.libConfirm(el.getAttribute('data-confirm'), opties(el)).then(function (ja) {
+            if (!ja) { return; }
+            el.__libBevestigd = true;
+            el.click();
+            el.__libBevestigd = false;   // click() loopt synchroon; ook als iemand de klik onderweg tegenhield
+        });
+    }, true);
+
+    // Versturen: na de eigen onsubmit (validatie) van het formulier, dus in de bubbelfase op document.
+    document.addEventListener('submit', function (e) {
+        var form = e.target;
+        if (!form || form.tagName !== 'FORM') { return; }
+        if (form.__libBevestigd) { form.__libBevestigd = false; return; }
+        if (e.defaultPrevented) { return; }
+        var knop = e.submitter && e.submitter.hasAttribute && e.submitter.hasAttribute('data-confirm') ? e.submitter : null;
+        var bron = knop || (form.hasAttribute('data-confirm') ? form : null);
+        if (!bron) { return; }
+        e.preventDefault();
+        var submitter = e.submitter || null;
+        window.libConfirm(bron.getAttribute('data-confirm'), opties(bron)).then(function (ja) {
+            if (!ja) { return; }
+            form.__libBevestigd = true;
+            if (typeof form.requestSubmit === 'function') { form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); }
+            else { form.submit(); }
+            form.__libBevestigd = false;   // requestSubmit loopt synchroon; ook als iemand het versturen onderweg tegenhield
+        });
+    });
 })();
 //
 // Conditional logging helper - delegates to the logger in lib-log.js if available

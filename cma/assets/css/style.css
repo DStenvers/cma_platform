@@ -1256,6 +1256,9 @@ body.contentbody.reportdetails:has(> .toolbar-top) .listtable thead {
    - Input/select/textarea: wrap in <span class="tooltip-wrap" data-tooltip="...">
    - For containers with overflow:hidden, tooltips are automatically converted
      to fixed positioning via JavaScript (see cma-utils.js initTooltips)
+   - De algemene regels staan ook in library/css/lib-components.css (de front-end
+     laadt die); hier blijven ze voor schermen die alleen style.css laden
+     (dashboard, image-editor, file-browser). Wijzig ze op beide plekken.
    ========================================================================== */
 
 [data-tooltip] {
@@ -1336,8 +1339,11 @@ body.contentbody.reportdetails:has(> .toolbar-top) .listtable thead {
     display: none !important;
 }
 
-/* Enhanced tooltips (JS-created, position:fixed for clipping issues) */
-.cma-tooltip {
+/* Enhanced tooltips (JS-created, position:fixed for clipping issues). .lib-tooltip is die van library.js (libTooltip);
+   dezelfde opmaak staat in lib-components.css, hier voor schermen die dat blad niet laden. De z-index zet libTooltip
+   zelf, boven de hoogste op de pagina. */
+.cma-tooltip,
+.lib-tooltip {
     position: fixed;
     padding: 6px 10px;
     background: var(--text-primary);
@@ -1352,7 +1358,8 @@ body.contentbody.reportdetails:has(> .toolbar-top) .listtable thead {
     opacity: 0;
     transition: opacity 0.15s ease;
 }
-.cma-tooltip.visible {
+.cma-tooltip.visible,
+.lib-tooltip.visible {
     opacity: 1;
 }
 .cma-tooltip-arrow {
