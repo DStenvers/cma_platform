@@ -596,7 +596,7 @@ async function submitMigration(e) {
         });
 
         if (!selectedVersion) {
-            alert("Selecteer een doelversie");
+            libAlert("Er is geen doelversie geselecteerd.", {title: "Doelversie", type: "warning"});
             return false;
         }
 
@@ -770,7 +770,7 @@ function migrationStatusCell(state, version) {
 }
 
 async function rerunMigration(version) {
-    var confirmed = await libConfirm("Weet je zeker dat je update " + version.replace(":", " ") + " opnieuw wilt uitvoeren?", {
+    var confirmed = await libConfirm("Update " + version.replace(":", " ") + " opnieuw uitvoeren?", {
         title: "Update opnieuw uitvoeren",
         confirmText: "Uitvoeren",
         cancelText: "Annuleren"
@@ -845,7 +845,7 @@ async function rerunMigration(version) {
         if (statusCell) {
             statusCell.innerHTML = originalContent;
         }
-        alert("Fout bij uitvoeren update: " + e.message);
+        libAlert("De update kon niet worden uitgevoerd.", {title: "Update mislukt", type: "danger", details: e.message});
     }
 
     return false;

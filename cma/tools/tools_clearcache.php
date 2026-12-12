@@ -338,7 +338,7 @@ if (is_dir($_sessionDir) && is_readable($_sessionDir)) {
                         'name' => $basename,
                         'path' => $_sessionDir . '/' . $basename,
                         'size' => $size,
-                        'type' => 'Sessiebestand (' . date('d-m-Y', $mtime) . ')'
+                        'type' => 'Sessiebestand (' . \App\Library\Date::displayDate($mtime) . ')'
                     ];
                 }
             }
@@ -367,7 +367,7 @@ if (is_dir($_tempDir) && is_readable($_tempDir)) {
                             'name' => $basename,
                             'path' => $_tempDir . '/' . $basename,
                             'size' => $size,
-                            'type' => 'Tijdelijk bestand (' . date('d-m-Y', $mtime) . ')'
+                            'type' => 'Tijdelijk bestand (' . \App\Library\Date::displayDate($mtime) . ')'
                         ];
                     }
                 }

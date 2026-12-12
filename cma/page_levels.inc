@@ -114,13 +114,13 @@ function cma_enforce_page_level(string $requestedPage): void
     if (isset($_GET['nomenu'])) {
         echo '<div class="session-expired-message" style="padding:40px;text-align:center">';
         echo '<lib-message type="warning"><span class="cma-page__strong">Geen toegang</span><br>'
-            . 'Deze functie vereist minimaal het niveau <b>' . htmlspecialchars($label) . '</b>.</lib-message>';
+            . 'Deze functie vereist minimaal het niveau <span class="cma-page__strong">' . htmlspecialchars($label) . '</span>.</lib-message>';
         echo '</div>';
     } else {
         echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><title>Geen toegang</title></head>'
             . '<body style="font-family:Segoe UI,Arial,sans-serif;padding:48px;color:#333">'
             . '<h2 style="color:#b00">Geen toegang</h2>'
-            . '<p>Deze functie vereist minimaal het niveau <b>' . htmlspecialchars($label) . '</b>.</p>'
+            . '<p>Deze functie vereist minimaal het niveau <span class="cma-page__strong">' . htmlspecialchars($label) . '</span>.</p>'
             . '<p><a href="/cma/">&larr; Terug naar CMA</a></p></body></html>';
     }
     exit;

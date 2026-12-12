@@ -128,7 +128,7 @@ $statusType  = $isOn ? 'warning' : 'success';
 echo '<lib-message type="' . $statusType . '" compact>';
 echo '<span class="cma-tool__strong">Status: ' . $statusLabel . '</span>';
 if ($isOn && $since) {
-    echo '<br>Sinds ' . htmlspecialchars(date('d-m-Y H:i', $since));
+    echo '<br>Sinds ' . htmlspecialchars(\App\Library\Date::displayDate($since, true));
     if (!$isManual) {
         echo ' — een deploy-vlag; deze verdwijnt automatisch na afloop (of na 20 min).';
     }

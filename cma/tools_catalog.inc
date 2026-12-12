@@ -144,7 +144,7 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-book',
         'children' => [
             ['type' => 'item', 'label' => 'Overzicht',          'href' => 'tools/documentation.php', 'target' => 'R', 'icon' => 'lnr-book'],
-            ['type' => 'item', 'label' => 'Component Storybook','badge' => 'D', 'href' => 'tools/storybook.php', 'target' => 'R', 'icon' => 'lnr-bubble'],
+            ['type' => 'item', 'label' => 'Storybook','badge' => 'D', 'href' => 'tools/storybook.php', 'target' => 'R', 'icon' => 'lnr-bubble'],
         ]
     ];
     $folders[] = $docsFolder;

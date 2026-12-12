@@ -166,7 +166,7 @@ function main()
     echo '</tr>';
     echo '<tr height=35><td>Cel ruimte:&nbsp;</td>';
     echo '<td><input type="text" id="table_padding" ONKEYPRESS="event.returnValue=IsDigit()" size="2" maxlength="2"></td>';
-    echo '<td nowrap>Extra ruimte <b>in</b> cellen</td>';
+    echo '<td nowrap>Extra ruimte <span class="cma-page__strong">in</span> cellen</td>';
     echo '</tr>';
     echo '<tr height=35><td>Rand dikte:&nbsp;</td>';
     echo '<td><input type="text" id="table_border" ONKEYPRESS="event.returnValue=IsDigit()" size="2" value="1" maxlength="2"></td>';

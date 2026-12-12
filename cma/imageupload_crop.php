@@ -42,6 +42,8 @@ function main()
     echo '	<link rel="stylesheet" href="/cma/minify.php?f=../library/css/lib-variables.css,assets/css/colors.css,../library/library.css,assets/css/style.css" type="text/css">';
     echo '	<script src="//ajax.googleapis.com/ajax/libs/jquery/' . STRJQUERYVERSION . '/jquery.' . ((Application::get('local')) ? "" : "min.") . 'js"></script>';
     echo '	<script src="../library/formval_nl.js"></script>';
+    // libAlert voor de uitleg over het beeldformaat en de meldingen van kiezen, draaien, helderheid en verscherpen
+    cma_script('../library/webcomponents/lib-dialog.js');
     if ($intStep == '1') {
         cma_script('../library/webcomponents/lib-shared-styles.js');
         cma_script('../library/webcomponents/lib-fileuploader.js');
@@ -182,7 +184,7 @@ function main()
     {
         var strText = "' . ($parCropStyle == "1" ? "Vast formaat:" : "Maximum formaat (het beeld moet binnen deze afmetingen vallen):") . '";
         strText = strText + \'hoogte :  ' . $THUMB_HEIGHT . 'px   -   breedte :  ' . $THUMB_WIDTH . 'px\n\';
-        lib_alertbox(strText, "Beeldformaat", "info");
+        libAlert(strText, {title: "Beeldformaat", type: "info"});
     }
     </script>';
     echo '</HEAD>';
@@ -203,7 +205,7 @@ function main()
             if (jQuery("#bestandsnaam_id").val()!="") {
                 document.forms[0].submit();
             } else {
-                modal_alert("Kies eerst een bestand")
+                libAlert("Er is nog geen bestand gekozen.", {title: "Beeld plaatsen", type: "warning"});
             }
         }
         </script>			';
@@ -407,7 +409,7 @@ function main()
                 document.getElementById("formulier").submit();
             })
             .fail(function() {
-                modal_alert( "Error: " + sUrl );
+                libAlert("Het draaien van de afbeelding is mislukt.", {title: "Afbeelding bewerken", type: "danger", details: sUrl});
             });
         }
         /**
@@ -421,7 +423,7 @@ function main()
                 document.getElementById("formulier").submit();
             })
             .fail(function() {
-                modal_alert( "Error: " + sUrl );
+                libAlert("Het aanpassen van de helderheid is mislukt.", {title: "Afbeelding bewerken", type: "danger", details: sUrl});
             });
         }
         /**
@@ -435,7 +437,7 @@ function main()
                 document.getElementById("formulier").submit();
             })
             .fail(function() {
-                modal_alert( "Error: " + sUrl );
+                libAlert("Het verscherpen van de afbeelding is mislukt.", {title: "Afbeelding bewerken", type: "danger", details: sUrl});
             });
         }
         </script>';

@@ -295,7 +295,7 @@ function cma_idx_render_gecombineerd(array $rijen, array $resultaten): void
         [$status, $knop] = cma_idx_statustekst($idx);
         $m = $idx['meting'];
         echo '<tr><td>' . htmlspecialchars((string) $idx['bron']) . '<br><span class="text-muted">' . htmlspecialchars($idx['table']) . '</span></td>';
-        echo '<td><strong>' . htmlspecialchars(implode(', ', $idx['columns'])) . '</strong><br><span class="text-muted">' . htmlspecialchars((string) $idx['reden']) . '</span></td>';
+        echo '<td><span class="cma-tool__strong">' . htmlspecialchars(implode(', ', $idx['columns'])) . '</span><br><span class="text-muted">' . htmlspecialchars((string) $idx['reden']) . '</span></td>';
         if ($m !== null) {
             echo '<td data-sort-value="' . $m['count'] . '">' . $m['count'] . '</td>';
             echo '<td data-sort-value="' . (int) round($m['total'] / max(1, $m['count'])) . '">' . number_format($m['total'] / max(1, $m['count']), 0, ',', '.') . ' ms</td>';
@@ -303,7 +303,7 @@ function cma_idx_render_gecombineerd(array $rijen, array $resultaten): void
         } else {
             echo '<td data-sort-value="0">-</td><td data-sort-value="0">-</td><td data-sort-value="0">-</td>';
         }
-        echo '<td>' . (isset($resultaten[$key]) ? cma_idx_resultaat($resultaten[$key]) : ($idx['log'] ? '<span class="tool-status-ok"><strong>Aangemaakt</strong></span> ' . htmlspecialchars(substr((string) $idx['log']['aangemaakt'], 0, 10)) : $status)) . '</td>';
+        echo '<td>' . (isset($resultaten[$key]) ? cma_idx_resultaat($resultaten[$key]) : ($idx['log'] ? '<span class="tool-status-ok"><span class="cma-tool__strong">Aangemaakt</span></span> ' . htmlspecialchars(substr((string) $idx['log']['aangemaakt'], 0, 10)) : $status)) . '</td>';
         echo '<td>' . ($idx['log'] ? cma_idx_effect($idx['log'], $m) : '<span class="text-muted">-</span>') . '</td><td>';
         if ($knop && !isset($resultaten[$key])) {
             echo '<button type="submit" form="idxForm" name="idx" value="' . htmlspecialchars($key) . '" class="btn btn-primary btn-rij" title="CREATE INDEX op '
@@ -318,7 +318,7 @@ function cma_idx_render_gecombineerd(array $rijen, array $resultaten): void
 function cma_idx_resultaat(array $r): string
 {
     return match ($r['status']) {
-        'created' => '<span class="tool-status-ok"><strong>Aangemaakt</strong></span>',
+        'created' => '<span class="tool-status-ok"><span class="cma-tool__strong">Aangemaakt</span></span>',
         'exists'  => '<span class="tool-status-ok">Bestond al</span>',
         'missing' => '<span class="tool-status-waarsch">Tabel niet aanwezig</span>',
         default   => '<span class="tool-status-fout">' . htmlspecialchars($r['message']) . '</span>',
@@ -333,9 +333,9 @@ function cma_idx_statustekst(array $idx): array
     }
     $s = IndexAdvisor::indexStatus($idx['db'], $idx['table'], $idx['name'], $idx['columns']);
     return match ($s['status']) {
-        'aanwezig' => ['<span class="tool-status-ok"><strong>Aanwezig</strong></span>', false],
+        'aanwezig' => ['<span class="tool-status-ok"><span class="cma-tool__strong">Aanwezig</span></span>', false],
         'gedekt'   => ['<span class="tool-status-ok">Gedekt door <code>' . htmlspecialchars($s['naam']) . '</code></span>', false],
-        'ontbreekt' => ['<span class="tool-status-waarsch"><strong>Ontbreekt</strong></span>', true],
+        'ontbreekt' => ['<span class="tool-status-waarsch"><span class="cma-tool__strong">Ontbreekt</span></span>', true],
         default    => ['<span class="text-muted">Onbekend</span>', true],
     };
 }

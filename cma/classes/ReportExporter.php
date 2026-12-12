@@ -220,7 +220,7 @@ class ReportExporter
             $html .= '<h1>' . htmlspecialchars($title) . '</h1>';
         }
 
-        $html .= '<div class="meta">Gegenereerd: ' . date('d-m-Y H:i:s') . ' | ' . count($data) . ' rij(en)</div>';
+        $html .= '<div class="meta">Gemaakt op ' . \App\Library\Date::displayDate(time(), true) . ' | ' . count($data) . ' rij(en)</div>';
 
         $html .= '<table>
 <thead>

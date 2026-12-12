@@ -97,7 +97,7 @@ class FormErrorSummaryTest extends TestCase
         $this->assertTrue(strpos($body, 'form_errors_render') !== false,
             'form_valid_report() does not render the summary');
         // A caller that omits the form must still get a visible message.
-        $this->assertTrue(strpos($body, 'lib_alertbox') !== false,
+        $this->assertTrue(strpos($body, 'libAlert') !== false && strpos($body, 'modal_alert') !== false,
             'form_valid_report() lost its fallback for callers without a form');
     }
 

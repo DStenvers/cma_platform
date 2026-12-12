@@ -143,7 +143,7 @@
         resetPassword: async function(userId) {
             // Confirm action
             var confirmed = await libConfirm(
-                'Weet je zeker dat je het wachtwoord wilt resetten? Er wordt een tijdelijk wachtwoord gegenereerd.',
+                'Het wachtwoord resetten? Er wordt een tijdelijk wachtwoord gegenereerd.',
                 {
                     title: 'Wachtwoord resetten',
                     type: 'warning',

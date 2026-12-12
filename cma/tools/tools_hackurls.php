@@ -39,7 +39,7 @@ echo '<p>Een 404 op een pad dat bij een van deze patronen past, telt als hackpog
    . 'Houd patronen nauw: een te ruim patroon blokkeert ook gewone bezoekers met een kapotte link.</p>';
 
 if ($analyseMogelijk) {
-    echo '<p class="text-muted">Laatste 404-analyse: ' . ($laatsteAnalyse ? date('d-m-Y', $laatsteAnalyse) : 'nog nooit') . '. De analyse stuurt alleen paden en aantallen (geen IP\'s) naar de ingestelde LLM en doet voorstellen; er wordt niets automatisch toegevoegd.</p>';
+    echo '<p class="text-muted">Laatste 404-analyse: ' . ($laatsteAnalyse ? \App\Library\Date::displayDate($laatsteAnalyse) : 'nog nooit') . '. De analyse stuurt alleen paden en aantallen (geen IP\'s) naar de ingestelde LLM en doet voorstellen; er wordt niets automatisch toegevoegd.</p>';
 }
 echo '<p><button type="button" class="btn btn-primary" id="hackurlToevoegen"><span class="lnr lnr-plus-circle"></span> Patroon toevoegen</button>'
    . ($lijsten->canAddDefaults() ? ' <button type="button" class="btn" id="hackurlStandaard"><span class="lnr lnr-layers"></span> Standaardlijst toevoegen</button>' : '')

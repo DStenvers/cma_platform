@@ -18,7 +18,7 @@ if (!SecurityHelper::isDeveloper()) {
     exit;
 }
 
-cma_html_header('Component Storybook');
+cma_html_header('Storybook');
 ?>
 <script src="/cma/ckeditor/ckeditor.js" defer></script>
 </HEAD>
@@ -26,7 +26,7 @@ cma_html_header('Component Storybook');
 
 <?php
 ToolbarHelper::start(true);
-ToolbarHelper::title('Component Storybook');
+ToolbarHelper::title('Storybook');
 ToolbarHelper::end();
 // lib-log.js zit bewust niet in de bundel (het neemt console.* over); de sectie "libLog"
 // hieronder demonstreert precies dat, dus hier hoort het wél te laden. Zonder dit script
@@ -1154,7 +1154,7 @@ html.dark-mode .hex-dark { display: inline; }
     show-link="false">
 </lib-fileuploader>
 
-<p style="margin-top: 20px"><span class="storybook__strong">Reset</span></p>
+<p style="margin-top: 20px"><span class="storybook__strong">Leegmaken</span></p>
 <div class="demo-row" style="gap: 6px;">
     <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('lib-fileuploader').reset()">reset()</button>
 </div></textarea>
@@ -2999,7 +2999,7 @@ window.sbFvDatums = function (form) {
                     <li>Na het verlaten van een hersteld veld wordt zijn regel doorgestreept; het vlak verandert niet van hoogte, zodat de klik op het volgende veld of de knop niet mist. Bij opnieuw versturen wordt de lijst opnieuw opgebouwd</li>
                     <li>Een regel is een knop: hij brengt het veld in beeld (ook in een ander tabblad)</li>
                     <li>Een ongeldig veld krijgt alleen een rode rand, geen icoon</li>
-                    <li>Meldingen zijn de standaardtekst (<em>Naam is niet ingevuld</em>, <em>… is niet geselecteerd</em>, <em>… is niet aangevinkt</em>), behalve als een eigen tekst iets toevoegt (<em>Een BIG-nummer heeft 11 cijfers</em>). Niet: <em>Vul dit in</em>, <em>Maak een keuze</em></li>
+                    <li>Meldingen zijn de standaardtekst (<span class="storybook__em">Naam is niet ingevuld</span>, <span class="storybook__em">… is niet geselecteerd</span>, <span class="storybook__em">… is niet aangevinkt</span>), behalve als een eigen tekst iets toevoegt (<span class="storybook__em">Een BIG-nummer heeft 11 cijfers</span>). Niet: <span class="storybook__em">Vul dit in</span>, <span class="storybook__em">Maak een keuze</span></li>
                     <li>De server controleert altijd zelf ook</li>
                 </ul>
             </div>
@@ -3167,7 +3167,7 @@ window.sbFvDatums = function (form) {
                 <div class="playground">
                     <textarea><p><span class="storybook__strong">Standaard tekstinvoer</span></p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libPrompt('Wat is uw naam?', {title:'Naam', placeholder:'Typ uw naam...'}).then(v => v !== null ? libAlert('Hallo, ' + v + '!', {type:'success'}) : libAlert('Geannuleerd'))">Tekst prompt</button>
+    <button class="btn btn-primary" onclick="libPrompt('Wat is je naam?', {title:'Naam', placeholder:'Typ je naam…', confirmText:'Opslaan'}).then(v => v !== null ? libAlert('Hallo, ' + v + '!', {type:'success'}) : libAlert('Geannuleerd'))">Tekst prompt</button>
 </div>
 
 <p><span class="storybook__strong">Met standaardwaarde</span></p>
@@ -3182,7 +3182,7 @@ window.sbFvDatums = function (form) {
 
 <p><span class="storybook__strong">Multiline (textarea)</span></p>
 <div class="demo-row">
-    <button class="btn btn-primary" onclick="libPrompt('Opmerking:', {title:'Notitie toevoegen', multiline:true, placeholder:'Typ uw opmerking...', confirmText:'Toevoegen'}).then(v => v !== null ? libAlert('Opmerking opgeslagen', {type:'success'}) : libAlert('Geannuleerd'))">Multiline</button>
+    <button class="btn btn-primary" onclick="libPrompt('Opmerking:', {title:'Notitie toevoegen', multiline:true, placeholder:'Typ je opmerking…', confirmText:'Toevoegen'}).then(v => v !== null ? libAlert('Opmerking opgeslagen', {type:'success'}) : libAlert('Geannuleerd'))">Multiline</button>
 </div>
 
 <p><span class="storybook__strong">Numerieke invoer</span></p>

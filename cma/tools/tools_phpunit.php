@@ -267,7 +267,7 @@ if (!empty($testFiles)):
             <td><input type="checkbox" class="test-check" value="<?= htmlspecialchars($test['name']) ?>"></td>
             <td><span class="cma-tool__strong"><?= htmlspecialchars($test['name']) ?></span></td>
             <td><code><?= htmlspecialchars($test['file']) ?></code></td>
-            <td><?= date('d-m-Y H:i', $test['mtime']) ?></td>
+            <td><?= \App\Library\Date::displayDate($test['mtime'], true) ?></td>
             <td class="test-result"></td>
         </tr>
         <tr class="test-output-row" data-test-output="<?= htmlspecialchars($test['name']) ?>" style="display:none;">

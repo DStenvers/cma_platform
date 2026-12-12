@@ -1091,7 +1091,7 @@ $appBasePath = Application::get('base_path', '/');
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>File Browser</title>
+    <title>Bestanden</title>
     <?php
     // Combined CSS via minify.php
     $fbCss = minify_asset('../library/css/lib-variables.css,assets/css/colors.css,../library/library.css,assets/css/style.css,assets/css/form.css');
@@ -2949,7 +2949,7 @@ $appBasePath = Application::get('base_path', '/');
         window.deleteSelected = async function() {
             if (!selectedFile) return;
 
-            if (!await libConfirm('Weet je zeker dat je "' + selectedFile.name + '" wilt verwijderen?', {
+            if (!await libConfirm('"' + selectedFile.name + '" verwijderen?', {
                 title: 'Bestand verwijderen',
                 confirmText: 'Verwijderen',
                 cancelText: 'Annuleren',

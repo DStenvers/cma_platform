@@ -714,13 +714,13 @@ function formatDuration($ms): string
 }
 
 // Output HTML
-cma_html_header('Cypress Tests');
+cma_html_header('Cypress browsertests');
 echo '<BODY class="contentbody tools tool-testrunner">';
 
 // Toolbar with buttons
 $canRun = $cypressInstalled && $testsAvailable;
 ToolbarHelper::start(true);
-ToolbarHelper::title('Cypress Tests');
+ToolbarHelper::title('Cypress browsertests');
 ToolbarHelper::separator();
 ToolbarHelper::button('javascript:runAllTests()', 'lnr-rocket', $canRun, 'Alle tests', 'Command voor alle tests genereren', 'btnRunAll');
 ToolbarHelper::button('javascript:runSelectedTests()', 'lnr-chevron-right-circle', $canRun, 'Selectie', 'Command voor selectie genereren', 'btnRunSelected');
@@ -782,7 +782,7 @@ function displayResults($data, $isPrevious = false): void
 
     // Timestamp
     if ($timestamp) {
-        echo '<p class="timestamp">Uitgevoerd: ' . date('d-m-Y H:i:s', strtotime($timestamp)) . '</p>';
+        echo '<p class="timestamp">Uitgevoerd op ' . \App\Library\Date::displayDate($timestamp, true) . '</p>';
     }
 
     // Failures detail
@@ -886,7 +886,7 @@ if (!empty($specs)) {
                     <td><input type="checkbox" class="spec-check" value="<?= htmlspecialchars($spec['relativePath']) ?>" data-category="<?= htmlspecialchars($categoryId) ?>"></td>
                     <td><span class="cma-tool__strong"><?= htmlspecialchars($spec['name']) ?></span></td>
                     <td><code><?= htmlspecialchars($spec['relativePath']) ?>.cy.js</code></td>
-                    <td><?= date('d-m-Y H:i', $spec['mtime']) ?></td>
+                    <td><?= \App\Library\Date::displayDate($spec['mtime'], true) ?></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -1067,7 +1067,7 @@ if (!empty($specs)) {
         var resultsPanel = document.getElementById('resultsPanel');
         if (!resultsPanel) return;
 
-        var html = '<h3>Cypress Test Command</h3>';
+        var html = '<h3>Cypress-testopdracht</h3>';
         html += '<lib-message type="info" style="margin-bottom:15px;">Kopieer en voer uit in een terminal (Cypress kan niet vanuit IIS draaien)</lib-message>';
 
         html += '<p><span class="cma-tool__strong">1. Open een terminal en ga naar:</span></p>';
@@ -1245,7 +1245,7 @@ function runTimeoutTest() {
                 runningIndicator.style.display = 'none';
             }
 
-            var html = '<h3>Timeout Test Resultaat</h3>';
+            var html = '<h3>Resultaat van de timeouttest</h3>';
 
             try {
                 var data = JSON.parse(result.text);
@@ -1280,7 +1280,7 @@ function runTimeoutTest() {
             }
 
             if (resultsPanel) {
-                resultsPanel.innerHTML = '<h3>Timeout Test Resultaat</h3>' +
+                resultsPanel.innerHTML = '<h3>Resultaat van de timeouttest</h3>' +
                     '<lib-message type="error">Test gefaald na ' + elapsed + 's</lib-message>' +
                     '<p>Netwerk fout: ' + err.message + '</p>' +
                     '<p>Dit kan betekenen dat IIS/FastCGI de connectie verbreekt.</p>';

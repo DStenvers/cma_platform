@@ -1107,7 +1107,7 @@ if ($isAdmin) {
             404-log laten analyseren
         </div>
         <div class="dashboard-card-body">
-            De hack-URL's zijn <?= $laatsteAnalyse ? 'voor het laatst op ' . date('d-m-Y', $laatsteAnalyse) . ' met de 404-analyse bijgewerkt' : 'nog nooit met de 404-analyse bijgewerkt' ?>. Draai hem opnieuw om nieuwe scanpatronen te vinden.
+            De hack-URL's zijn <?= $laatsteAnalyse ? 'voor het laatst op ' . \App\Library\Date::displayDate($laatsteAnalyse) . ' met de 404-analyse bijgewerkt' : 'nog nooit met de 404-analyse bijgewerkt' ?>. Draai hem opnieuw om nieuwe scanpatronen te vinden.
             <br>
             <a href="tools.php?tool=hackurls" class="migration-link">Naar Hack-URL's</a>
         </div>

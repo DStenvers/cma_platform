@@ -326,7 +326,7 @@ $walSize = 0;
 
 if (file_exists($dbPath)) {
     echo '<tr><td>Pad</td><td><code>' . htmlspecialchars($dbPath) . '</code></td></tr>';
-    echo '<tr><td>Hoofdbestand</td><td>' . formatSize(filesize($dbPath)) . ' (laatst gewijzigd: ' . date('d-m-Y H:i:s', filemtime($dbPath)) . ')</td></tr>';
+    echo '<tr><td>Hoofdbestand</td><td>' . formatSize(filesize($dbPath)) . ' (laatst gewijzigd: ' . \App\Library\Date::displayDate(filemtime($dbPath), true) . ')</td></tr>';
 
     $walPath = $dbPath . '-wal';
     $shmPath = $dbPath . '-shm';
@@ -334,7 +334,7 @@ if (file_exists($dbPath)) {
     if (file_exists($walPath)) {
         $walExists = true;
         $walSize = filesize($walPath);
-        $walMod = date('d-m-Y H:i:s', filemtime($walPath));
+        $walMod = \App\Library\Date::displayDate(filemtime($walPath), true);
         $walClass = $walSize > 100000 ? 'style="color: var(--warning-color, orange);"' : '';
         echo '<tr><td>WAL bestand</td><td ' . $walClass . '>' . formatSize($walSize) . ' (laatst gewijzigd: ' . $walMod . ')';
         if ($walSize > 100000) {

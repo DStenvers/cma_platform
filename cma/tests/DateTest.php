@@ -51,6 +51,19 @@ class DateTest extends TestCase
     // shortDate
     // ========================================================================
 
+    public function testDisplayDate(): void
+    {
+        $this->assertEquals('12 november 2026', Date::displayDate('2026-11-12'));
+        $this->assertEquals('1 januari 2027', Date::displayDate('2027-01-01 09:30:00'), 'dag zonder voorloopnul, geen tijd');
+        $this->assertEquals('1 januari 2027 09:30', Date::displayDate('2027-01-01 09:30:00', true));
+        $this->assertEquals('12 november 2026', Date::displayDate(mktime(12, 0, 0, 11, 12, 2026)), 'timestamp');
+        $this->assertEquals('', Date::displayDate(''));
+        $this->assertEquals('', Date::displayDate(null));
+        $vandaag = Date::displayDate(date('Y-m-d'));
+        $this->assertTrue(strpos($vandaag, (string) date('Y')) !== false, 'vandaag is ook gewoon een datum: ' . $vandaag);
+        $this->assertTrue(strpos($vandaag, "\u{00A0}") === false, 'gewone spaties, geen harde');
+    }
+
     public function testShortDate(): void
     {
         $this->assertEquals('15-03-2024', Date::shortDate('2024-03-15'));

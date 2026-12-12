@@ -52,8 +52,8 @@ if ($blokkades === []) {
     foreach ($blokkades as $ip => $b) {
         echo '<tr>';
         echo '<td><code>' . Server::htmlEncode((string) $ip) . '</code></td>';
-        echo '<td data-sort-value="' . (int) $b['sinds'] . '">' . date('d-m-Y H:i', (int) $b['sinds']) . '</td>';
-        echo '<td data-sort-value="' . (int) $b['tot'] . '">' . date('d-m-Y H:i', (int) $b['tot']) . '</td>';
+        echo '<td data-sort-value="' . (int) $b['sinds'] . '">' . \App\Library\Date::displayDate((int) $b['sinds'], true) . '</td>';
+        echo '<td data-sort-value="' . (int) $b['tot'] . '">' . \App\Library\Date::displayDate((int) $b['tot'], true) . '</td>';
         echo '<td>' . (int) $b['pogingen'] . '</td>';
         echo '<td><code>' . Server::htmlEncode((string) ($b['laatste'] ?? '')) . '</code></td>';
         echo '<td><button type="button" class="btn ip-opheffen" data-ip="' . Server::htmlEncode((string) $ip) . '">Opheffen</button></td>';

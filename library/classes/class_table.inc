@@ -636,8 +636,8 @@ class LibTable
                     continue;
                 }
                 echo '<TR class="libTableDetail"><TD ' . $this->TableTDAttrib . '1 colspan=' . $breedte . '>'
-                    . ($titel != '' ? '<strong>' . Server::htmlEncode($titel) . '</strong> ' : '')
-                    . '<em>' . Server::htmlEncode($leeg) . '</em></TD></TR>' . PHP_EOL;
+                    . ($titel != '' ? '<span class="libjs__strong">' . Server::htmlEncode($titel) . '</span> ' : '')
+                    . '<span class="libjs__em">' . Server::htmlEncode($leeg) . '</span></TD></TR>' . PHP_EOL;
                 continue;
             }
             if (isset($kind['object'])) {

@@ -20,7 +20,7 @@ $isCli = php_sapi_name() === 'cli';
 $nl = $isCli ? "\n" : "<br>\n";
 
 if (!$isCli) {
-    echo "<!DOCTYPE html><html><head><title>Config Validation</title></head><body><pre>";
+    echo "<!DOCTYPE html><html><head><title>Configuratie controleren</title></head><body><pre>";
 }
 
 echo "=== JSON Configuration Validator ==={$nl}{$nl}";

@@ -676,7 +676,7 @@ class FormDataProvider
             if ($stampLastModified) {
                 $lastModified = [
                     'lastModifiedUser' => (string)(SecurityHelper::getCurrentUserData()['userFullName'] ?? '') ?: ('gebruiker ' . $stampUser),
-                    'lastModifiedDate' => date('d-m-Y'),
+                    'lastModifiedDate' => \App\Library\Date::displayDate(time()),
                 ];
             }
 
@@ -2374,7 +2374,7 @@ class FormDataProvider
         $dateText = '';
         if ($date !== null && $date !== '') {
             $norm = \App\Library\Date::normalize($date);
-            $dateText = $norm ? date('d-m-Y', strtotime($norm)) : (string)$date;
+            $dateText = $norm ? \App\Library\Date::displayDate($norm) : (string)$date;
         }
         return ['lastModifiedUser' => $name !== '' ? $name : ('gebruiker ' . $user), 'lastModifiedDate' => $dateText];
     }

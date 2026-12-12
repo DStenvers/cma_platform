@@ -341,7 +341,7 @@ if ($selectedLog === 'jserrors') {
             $dsTime = $rawDs !== '' ? strtotime($rawDs) : false;
             $jsErrorsData[] = [
                 'id' => $rs->fields['ID'] ?? '',
-                'datestamp' => $dsTime !== false ? date('d-m-Y H:i:s', $dsTime) : $rawDs,
+                'datestamp' => $dsTime !== false ? \App\Library\Date::displayDate($dsTime, true) : $rawDs,
                 'level' => 'error',  // All entries in this table are errors
                 'source' => $rs->fields['page_url'] ?? '',
                 'message' => $rs->fields['error_message'] ?? '',
@@ -617,7 +617,7 @@ $deleteUrl = 'logreader.php?log=' . urlencode($selectedLog) . '&action=delete';
 if ($selectedLog === 'perf' || $selectedLog === 'debug') {
     $deleteUrl .= '&date=' . urlencode($selectedDate);
 }
-$deleteConfirm = 'Weet je zeker dat je deze log wilt leegmaken?';
+$deleteConfirm = 'Deze log leegmaken?';
 
 ToolbarHelper::button('javascript:confirmDelete()', 'lnr-trash', true, 'Log leegmaken');
 ToolbarHelper::button('javascript:toggleLogSettingsInfo()', 'lnr-cog', true, 'Instellingen');
@@ -767,7 +767,7 @@ document.addEventListener('click', function(e) {
         <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
-                    <th data-type="string" data-field="datestamp" style="width: 140px;">Datum/tijd</th>
+                    <th data-type="datetime" data-field="datestamp" style="width: 140px;">Datum/tijd</th>
                     <th data-type="string" data-field="message">Foutmelding</th>
                     <th data-type="string" data-field="source" style="width: 200px;">Pagina</th>
                 </tr>
@@ -982,8 +982,8 @@ document.addEventListener('click', function(e) {
             <?php foreach ($notFoundBlokkades as $ip => $blokkade): ?>
                 <tr>
                     <td><code><?= Server::htmlEncode($ip) ?></code></td>
-                    <td><?= date('d-m-Y H:i', (int) $blokkade['sinds']) ?></td>
-                    <td><?= date('d-m-Y H:i', (int) $blokkade['tot']) ?></td>
+                    <td><?= \App\Library\Date::displayDate((int) $blokkade['sinds'], true) ?></td>
+                    <td><?= \App\Library\Date::displayDate((int) $blokkade['tot'], true) ?></td>
                     <td><?= (int) $blokkade['pogingen'] ?></td>
                     <td><code><?= Server::htmlEncode((string) $blokkade['laatste']) ?></code></td>
                     <td class="notfound-patronen__actie">

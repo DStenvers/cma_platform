@@ -1,6 +1,6 @@
 <?php
 /**
- * OPcache Reset Utility
+ * OPcache en caches leegmaken (alleen developers, zie page_levels)
  *
  * Access this file via browser to reset OPcache and reload all PHP files.
  * This is needed when helper class files are updated but PHP is caching
@@ -11,9 +11,9 @@
 header('Content-Type: text/html; charset=utf-8');
 ?>
 <!DOCTYPE html>
-<html>
+<html lang="nl">
 <head>
-    <title>OPcache Reset</title>
+    <title>OPcache leegmaken</title>
     <style>
         body { font-family: Arial, sans-serif; margin: 40px; }
         .success { color: green; font-weight: bold; }
@@ -24,10 +24,10 @@ header('Content-Type: text/html; charset=utf-8');
     </style>
 </head>
 <body>
-    <h1>OPcache Reset Utility</h1>
+    <h1>OPcache en caches leegmaken</h1>
 
     <?php if (isset($_POST['reset']) || isset($_GET['clearforms'])): ?>
-        <h2>Reset Results:</h2>
+        <h2>Resultaat</h2>
         <?php
         // Clear forms cache (file-based)
         $formsDir = __DIR__ . '/../.cache/cma/forms';
@@ -40,7 +40,7 @@ header('Content-Type: text/html; charset=utf-8');
                 }
             }
         }
-        echo "<p class='success'>Forms cache cleared ({$filesCleared} files removed)</p>";
+        echo "<p class='success'>Formuliercache leeggemaakt ({$filesCleared} bestanden verwijderd)</p>";
 
         // Clear APCu forms cache group
         if (function_exists('apcu_cache_info') && function_exists('apcu_delete')) {
@@ -55,74 +55,55 @@ header('Content-Type: text/html; charset=utf-8');
                     }
                 }
             }
-            echo "<p class='success'>APCu forms cache cleared ({$keysDeleted} keys deleted)</p>";
+            echo "<p class='success'>APCu-formuliercache leeggemaakt ({$keysDeleted} sleutels verwijderd)</p>";
         }
 
         if (isset($_POST['reset'])) {
             if (function_exists('opcache_reset')) {
                 $result = opcache_reset();
                 if ($result) {
-                    echo '<p class="success">OPcache successfully reset!</p>';
+                    echo '<p class="success">OPcache leeggemaakt.</p>';
                 } else {
-                    echo '<p class="error">OPcache reset returned false (may already be empty)</p>';
+                    echo '<p class="error">OPcache gaf false terug (mogelijk was hij al leeg).</p>';
                 }
             } else {
-                echo '<p class="error">OPcache is not available on this server.</p>';
+                echo '<p class="error">OPcache is op deze server niet beschikbaar.</p>';
             }
 
             // Also try APCu if available
             if (function_exists('apcu_clear_cache')) {
                 apcu_clear_cache();
-                echo '<p class="success">APCu cache fully cleared!</p>';
+                echo '<p class="success">APCu-cache helemaal leeggemaakt.</p>';
             }
         }
         ?>
-        <p><a href="opcache_reset.php">Back to status</a></p>
+        <p><a href="opcache_reset.php">Terug naar de status</a></p>
     <?php else: ?>
-        <h2>OPcache Status:</h2>
+        <h2>Status van OPcache</h2>
         <?php if (function_exists('opcache_get_status')): ?>
             <?php $status = opcache_get_status(false); ?>
             <?php if ($status): ?>
                 <ul>
-                    <li>Enabled: <?= $status['opcache_enabled'] ? 'Yes' : 'No' ?></li>
-                    <li>Cached scripts: <?= $status['opcache_statistics']['num_cached_scripts'] ?? 'N/A' ?></li>
-                    <li>Cache hits: <?= $status['opcache_statistics']['hits'] ?? 'N/A' ?></li>
-                    <li>Memory used: <?= round(($status['memory_usage']['used_memory'] ?? 0) / 1024 / 1024, 2) ?> MB</li>
+                    <li>Aan: <?= $status['opcache_enabled'] ? 'ja' : 'nee' ?></li>
+                    <li>Scripts in de cache: <?= $status['opcache_statistics']['num_cached_scripts'] ?? 'onbekend' ?></li>
+                    <li>Treffers: <?= $status['opcache_statistics']['hits'] ?? 'onbekend' ?></li>
+                    <li>Geheugen in gebruik: <?= round(($status['memory_usage']['used_memory'] ?? 0) / 1024 / 1024, 2) ?> MB</li>
                 </ul>
             <?php else: ?>
-                <lib-message type="info">OPcache is not enabled or no status available.</lib-message>
+                <lib-message type="info">OPcache staat uit of geeft geen status.</lib-message>
             <?php endif; ?>
         <?php else: ?>
-            <lib-message type="error">OPcache functions not available.</lib-message>
+            <lib-message type="error">De OPcache-functies zijn niet beschikbaar.</lib-message>
         <?php endif; ?>
 
-        <h2>Clear Forms Cache:</h2>
-        <p><a href="opcache_reset.php?clearforms=1" style="padding: 10px 20px; background: #204496; color: white; text-decoration: none; border-radius: 4px;">Clear Forms Cache</a></p>
-        <p class="info">Use this after updating form definitions or FormRenderer code.</p>
+        <h2>Formuliercache leegmaken</h2>
+        <p><a href="opcache_reset.php?clearforms=1" style="padding: 10px 20px; background: #204496; color: white; text-decoration: none; border-radius: 4px;">Formuliercache leegmaken</a></p>
+        <p class="info">Na een wijziging in formulierdefinities of in FormRenderer.</p>
 
-        <h2>Reset OPcache:</h2>
+        <h2>Alle caches leegmaken</h2>
         <form method="post">
-            <button type="submit" name="reset" value="1" class="btn btn-primary">Reset All Cache (OPcache + APCu + Forms)</button>
+            <button type="submit" name="reset" value="1" class="btn btn-primary">Alles leegmaken (OPcache, APCu en formulieren)</button>
         </form>
-
-        <h2>Database.php Check:</h2>
-        <?php
-        $dbFile = __DIR__ . '/app/library/Database.php';
-        if (file_exists($dbFile)) {
-            $content = file_get_contents($dbFile);
-            $hasFetchOne = strpos($content, 'function fetchOne') !== false;
-            $hasFetchAll = strpos($content, 'function fetchAll') !== false;
-
-            echo '<ul>';
-            echo '<li>File exists: <span class="success">Yes</span></li>';
-            echo '<li>fetchOne() method: ' . ($hasFetchOne ? '<span class="success">Found</span>' : '<span class="error">Missing</span>') . '</li>';
-            echo '<li>fetchAll() method: ' . ($hasFetchAll ? '<span class="success">Found</span>' : '<span class="error">Missing</span>') . '</li>';
-            echo '<li>File modified: ' . date('Y-m-d H:i:s', filemtime($dbFile)) . '</li>';
-            echo '</ul>';
-        } else {
-            echo '<lib-message type="error">Database.php not found at: ' . $dbFile . '</lib-message>';
-        }
-        ?>
     <?php endif; ?>
 </body>
 </html>

@@ -453,7 +453,7 @@ if ($intDatabase === '') {
             link.textContent = "verberg records";
             if (cel.dataset.geladen) { return false; }
             cel.dataset.geladen = "1";
-            cel.innerHTML = "<em>Laden&hellip;</em>";
+            cel.innerHTML = '<span class="cma-tool__em">Laden&hellip;</span>';
             fetch("tools_dbsummary.php?ajax=1&Database=' . urlencode($intDatabase) . '&sample="
                     + encodeURIComponent(link.dataset.table))
                 .then(function(r) { return r.text(); })

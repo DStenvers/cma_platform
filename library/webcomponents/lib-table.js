@@ -2024,7 +2024,7 @@ class LibTable extends HTMLElement {
             eye.className = 'lib-table-col-eye';
             eye.setAttribute('role', 'button');
             eye.title = 'Kolom verbergen';
-            eye.innerHTML = '<i class="lnr lnr-eye"></i>';
+            eye.innerHTML = '<span class="lnr lnr-eye"></span>';
             eye.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this._closeAllFilterMenus();
@@ -3640,8 +3640,8 @@ class LibTable extends HTMLElement {
             + (c.th.querySelector('.menutrigger, .export-menu') ? ' disabled' : '') + '> <span class="lt-chooser-name">' + esc(c.caption || c.id) + '</span></label></div>';
         dialog.innerHTML = '<div class="lt-chooser-toolbar"><label><input type="checkbox" class="lt-chooser-allcb"> Alles</label>'
             + '<span class="lt-chooser-spacer"></span>'
-            + '<a href="javascript:void(0)" class="lt-chooser-up" title="Omhoog"><i class="lnr lnr-chevron-up"></i></a>'
-            + '<a href="javascript:void(0)" class="lt-chooser-down" title="Omlaag"><i class="lnr lnr-chevron-down"></i></a></div>'
+            + '<a href="javascript:void(0)" class="lt-chooser-up" title="Omhoog"><span class="lnr lnr-chevron-up"></span></a>'
+            + '<a href="javascript:void(0)" class="lt-chooser-down" title="Omlaag"><span class="lnr lnr-chevron-down"></span></a></div>'
             + '<div class="lt-chooser-list" tabindex="0">' + kolommen.map(rij).join('') + '</div>'
             + '<div slot="footer" style="display:flex;gap:8px;justify-content:flex-end;width:100%">'
             + '<button type="button" class="btn-cancel lt-chooser-reset">Standaard</button>'

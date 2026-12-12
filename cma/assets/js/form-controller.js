@@ -1659,10 +1659,10 @@ class CmaFormController {
         // Build header with collapse/expand (no close button - use Voorkeuren to disable)
         let html = `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#222;border-bottom:${isCollapsed ? 'none' : '1px solid #ffff00'};cursor:pointer;border-radius:${isCollapsed ? '2px' : '2px 2px 0 0'};" onclick="window._debugOverlayCollapsed=!window._debugOverlayCollapsed;document.getElementById('debugOverlayContent').style.display=window._debugOverlayCollapsed?'none':'block';this.style.borderBottom=window._debugOverlayCollapsed?'none':'1px solid #ffff00';this.style.borderRadius=window._debugOverlayCollapsed?'2px':'2px 2px 0 0';this.querySelector('.collapse-icon').textContent=window._debugOverlayCollapsed?'+':'-';">
-                <b style="display:flex;align-items:center;gap:8px;">
+                <span class="cma-js__strong" style="display:flex;align-items:center;gap:8px;">
                     <span class="collapse-icon" style="font-size:var(--font-size-md);width:14px;">${isCollapsed ? '+' : '-'}</span>
                     DEBUG
-                </b>
+                </span>
             </div>
             <div id="debugOverlayContent" style="padding:12px;max-width:400px;max-height:70vh;overflow:auto;display:${isCollapsed ? 'none' : 'block'};color:white;">
         `;
@@ -4001,7 +4001,7 @@ class CmaFormController {
         this.addTrackedListener(window, 'beforeunload', (e) => {
             if (cmaGetIsDirty(this.formLayout)) {
                 e.preventDefault();
-                e.returnValue = 'Je hebt niet-opgeslagen wijzigingen. Weet je zeker dat je wilt verlaten?';
+                e.returnValue = 'Je hebt niet-opgeslagen wijzigingen. De pagina verlaten?';
                 return e.returnValue;
             }
         });

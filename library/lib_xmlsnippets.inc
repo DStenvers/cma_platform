@@ -261,7 +261,7 @@ function GetSnippetContent($cXMLStore)
                 $imported = ($objXSL->documentElement !== null) && @$xslt->importStyleSheet($objXSL);
                 if (!$imported) {
                     $error = libxml_get_last_error();
-                    Error::show("Error: XSLT-stylesheet '" . $cXMLStore . ".xslt' kon niet worden geladen of is ongeldig.<BR>" .
+                    Error::show("XSLT-stylesheet '" . $cXMLStore . ".xslt' kon niet worden geladen of is ongeldig.<BR>" .
                         'Description: ' . ($error ? $error->message : 'leeg/ongeldig stylesheet') . '.<BR>');
                 } else {
                     $sPage = $xslt->transformToXML($libObjXMLDOM);
@@ -434,7 +434,7 @@ function XMLStore_LoadDataSources()
 function XMLStore_GetStoreData($strParamStoreName)
 {
     if ($strParamStoreName == "") {
-        Error::show("Vereiste parameter '<b>Store</b>' ontbreekt!");
+        Error::show("Vereiste parameter '<span class=\"libjs__strong\">Store</span>' ontbreekt.");
         exit();
     }
     // Find data source by name (case-insensitive)
@@ -454,7 +454,7 @@ function XMLStore_GetStoreData($strParamStoreName)
         $found = $default;
     }
     if ($found === null) {
-        Error::show("Store '<b>" . $strParamStoreName . "</b>' niet gevonden in data-sources.json en er is geen store met de naam DEFAULT gevonden.<BR>NB: Deze parameter is niet hoofdletter-gevoelig!");
+        Error::show("Store '<span class=\"libjs__strong\">" . $strParamStoreName . "</span>' niet gevonden in data-sources.json en er is geen store met de naam DEFAULT gevonden.<BR>NB: Deze parameter is niet hoofdletter-gevoelig!");
         return null;
     }
     // Map to STORE_* indexed array (matches old tblXMLStore query column order)

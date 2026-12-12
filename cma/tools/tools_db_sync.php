@@ -220,7 +220,7 @@ if (!empty($updatedForms)) {
         echo '<td><code>' . htmlspecialchars($fname) . '</code></td>';
         echo '<td>' . $badge . '</td>';
         echo '<td><code>' . htmlspecialchars($info['path']) . '</code></td>';
-        echo '<td><button type="button" class="btn btn-small" onclick="cmaSyncDownload(' . htmlspecialchars(json_encode($fname), ENT_QUOTES) . ')"><span class="lnr lnr-download"></span> Download</button></td>';
+        echo '<td><button type="button" class="btn btn-small" onclick="cmaSyncDownload(' . htmlspecialchars(json_encode($fname), ENT_QUOTES) . ')"><span class="lnr lnr-download"></span> Downloaden</button></td>';
         echo '</tr>';
     }
     echo '</tbody></table></lib-table>';
@@ -506,11 +506,11 @@ foreach ($formsWithTables as $formName => $formInfo) {
     echo '<th style="width:30px;"><input type="checkbox" onclick="toggleAll(this, \'' . $safeFormName . '\')" title="Selecteer alles"></th>';
     echo '<th>Actie</th>';
     echo '<th>Veldnaam</th>';
-    echo '<th>DB Type</th>';
-    echo '<th>DB Len</th>';
-    echo '<th>Form Len</th>';
-    echo '<th>DB Default</th>';
-    echo '<th>Form Default</th>';
+    echo '<th>Type in de database</th>';
+    echo '<th>Lengte in de database</th>';
+    echo '<th>Lengte in het formulier</th>';
+    echo '<th>Standaardwaarde in de database</th>';
+    echo '<th>Standaardwaarde in het formulier</th>';
     echo '</tr></thead><tbody>';
 
     $fieldIndex = 0;

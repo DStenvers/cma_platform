@@ -7,7 +7,7 @@ function LayoutPicker( ) {
    var sName = arguments[0];
    var sDefault = arguments[1];
 
-   if (sName==null || sDefault==null){ alert("Layoutpicker: parameter error, at least specify name and default value");}
+   if (sName==null || sDefault==null){ throw new Error('layoutpicker: geef minstens een naam en een standaardwaarde mee');}
      
    document.write ("<input type=hidden id=\"" + sName + "\" name=\"" + sName + "\">");
    document.write ("<table cellpadding=0 cellspacing=0 style=\"border:1px solid #7F9DB9\"><tr valign=top>" );

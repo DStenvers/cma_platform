@@ -133,7 +133,7 @@ include dirname(__DIR__) . '/include/header.inc';
 </style>
 
 <div class="test-container">
-    <h2>Process Runner Test</h2>
+    <h2>Test van de process runner</h2>
     <p>Test running long-duration processes from PHP.</p>
 
     <form method="post" id="testForm">
@@ -150,7 +150,7 @@ include dirname(__DIR__) . '/include/header.inc';
             </select>
         </div>
 
-        <button type="submit" class="btn btn-primary">Start Test</button>
+        <button type="submit" class="btn btn-primary">Test starten</button>
     </form>
 
     <?php if ($jobStarted): ?>

@@ -438,10 +438,10 @@ $subformCount = count(array_filter($endpoints, fn($e) => $e['category'] === 'Sub
 $formCount = count($formDefs);
 
 // HTML output with proper tools template
-cma_html_header('Endpoint Tester');
+cma_html_header('Endpoint interactief testen');
 echo '<BODY class="contentbody tools tool-endpoint-tester">';
 ToolbarHelper::start(true);
-ToolbarHelper::title('Endpoint Tester');
+ToolbarHelper::title('Endpoint interactief testen');
 ToolbarHelper::separator();
 ToolbarHelper::button('javascript:testAllEndpoints()', 'lnr-rocket', true, 'Alle testen', 'Test alle endpoints op fouten', 'testAllBtn');
 ToolbarHelper::button('javascript:testVisibleEndpoints()', 'lnr-checkmark-circle', true, 'Zichtbare', 'Test alleen zichtbare endpoints', 'testVisibleBtn');

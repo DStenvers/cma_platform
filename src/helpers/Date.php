@@ -361,6 +361,25 @@ class Date
     }
 
     /**
+     * Een datum zoals hij op een scherm staat: dag, voluit geschreven maand en jaar, in kleine letters met een gewone spatie
+     * ("12 november 2026", "1 januari 2027"), met $withTime de tijd erachter ("12 november 2026 14:05"). Nooit een woord
+     * als "vandaag" in plaats van de datum. Voor invoervelden en data (SQL, JSON, URL's) blijft het technische formaat.
+     *
+     * @param mixed $date Datum (string, timestamp of DateTime)
+     * @param bool $withTime De tijd (uu:mm) erachter zetten
+     * @return string De datum, of een lege string als er geen geldige datum is
+     */
+    public static function displayDate(mixed $date, bool $withTime = false): string
+    {
+        $ts = self::toTimestamp($date);
+        if ($ts === false) {
+            return '';
+        }
+        $text = date('j', $ts) . ' ' . strtolower(self::longMonth((int) date('n', $ts))) . ' ' . date('Y', $ts);
+        return $withTime ? $text . ' ' . date('H:i', $ts) : $text;
+    }
+
+    /**
      * Format as full date: Weekday dd mmmm yyyy (e.g., Vrijdag 15 Maart 2024)
      * Returns relative name if within range and enabled
      *

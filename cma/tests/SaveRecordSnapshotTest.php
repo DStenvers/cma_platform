@@ -70,7 +70,7 @@ class SaveRecordSnapshotTest extends TestCase
         $json = json_encode(['result' => $result, 'sql' => $sql], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) . "\n";
         $json = preg_replace('/\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/', 'DATUMTIJD', $json);
         // de datum van vandaag (laatst gewijzigd) in alle schrijfwijzen die de SQL gebruikt
-        $json = str_replace([date('Y-m-d'), date('m/d/Y'), date('d-m-Y')], 'VANDAAG', $json);
+        $json = str_replace([date('Y-m-d'), date('m/d/Y'), date('d-m-Y'), \App\Library\Date::displayDate(time())], 'VANDAAG', $json);
         $pad = __DIR__ . '/fixtures/save_record/' . $naam . '.json';
         if (getenv('UPDATE_SNAPSHOTS') === '1' || !is_file($pad)) {
             file_put_contents($pad, $json);

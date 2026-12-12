@@ -165,7 +165,21 @@ function form_valid_report( strValidErrors, strSubmitButton, form) {
 	if (form && form_errors_render( form )) {
 		return;
 	}
-	lib_alertbox('De volgende velden behoeven nog aandacht:<br><br>'+strValidErrors+'<br>Graag aanpassen en opnieuw op <b>'+strSubmitButton+'</b> drukken.', "Het formulier is niet compleet", "form");
+	// Elke fout is een regel die eindigt op <br/> (form_valid_add_error); de kop telt ze voor enkel- of meervoud.
+	var aantal = String(strValidErrors || '').split(/<br\s*\/?>/i).filter(function (r) { return r.replace(/<[^>]+>/g, '').trim() !== ''; }).length;
+	var kop = form_errors_kop( aantal );
+	if (typeof libAlert === 'function') {
+		libAlert(kop+'<br><br>'+strValidErrors, { title: 'Het formulier is niet compleet', type: 'warning', html: true });
+	} else {
+		(window.modal_alert || window.alert)(kop+'\n\n'+String(strValidErrors).replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''));
+	}
+}
+
+//
+//	De kop boven de opsomming, in het meldingsvlak en in de terugval-melding: enkelvoud bij één fout.
+//
+function form_errors_kop( aantal ) {
+	return aantal === 1 ? 'Het volgende veld behoeft nog aandacht:' : 'De volgende velden behoeven nog aandacht:';
 }
 
 //
@@ -399,7 +413,16 @@ function form_errors_render( form, bijwerken ) {
 
 	var kop = document.createElement('p');
 	kop.className = form_errors_classname + '__intro';
-	kop.appendChild( document.createTextNode('De volgende velden behoeven nog aandacht:') );
+	// Enkel- of meervoud naar het aantal velden: een veld met twee meldingen is één veld; een fout zonder veld telt los.
+	var gezien = [], aantalVelden = 0;
+	for (var g=0; g<regels.length; g++) {
+		if (regels[g].fld) {
+			if (gezien.indexOf( regels[g].fld ) > -1) continue;
+			gezien.push( regels[g].fld );
+		}
+		aantalVelden++;
+	}
+	kop.appendChild( document.createTextNode( form_errors_kop( aantalVelden ) ) );
 	box.appendChild( kop );
 
 	var lijst = document.createElement('ul');

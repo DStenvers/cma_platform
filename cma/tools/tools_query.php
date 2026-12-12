@@ -416,7 +416,7 @@ function checkDangerousQuery(query) {
         if (!sql.includes(" where ")) {
             return {
                 dangerous: true,
-                message: "De query maakt de hele tabel [" + tableName + "] leeg. Weet je het zeker?",
+                message: "De query maakt de hele tabel [" + tableName + "] leeg.",
                 tableName: tableName
             };
         }
@@ -429,7 +429,7 @@ function checkDangerousQuery(query) {
         if (!sql.includes(" where ")) {
             return {
                 dangerous: true,
-                message: "Deze query werkt alle records in tabel [" + tableName + "] bij. Weet je het zeker?",
+                message: "Deze query werkt alle records in tabel [" + tableName + "] bij.",
                 tableName: tableName
             };
         }
@@ -441,7 +441,7 @@ function checkDangerousQuery(query) {
         if (tableMatch) tableName = tableMatch[1];
         return {
             dangerous: true,
-            message: "Deze query verwijdert de tabel [" + tableName + "] permanent. Weet je het zeker?",
+            message: "Deze query verwijdert de tabel [" + tableName + "] permanent.",
             tableName: tableName
         };
     }
@@ -452,7 +452,7 @@ function checkDangerousQuery(query) {
         if (tableMatch) tableName = tableMatch[1];
         return {
             dangerous: true,
-            message: "Deze query leegt de tabel [" + tableName + "] volledig. Weet je het zeker?",
+            message: "Deze query leegt de tabel [" + tableName + "] volledig.",
             tableName: tableName
         };
     }
@@ -617,7 +617,7 @@ if (Str::trim($CustomSQL) != '' && Request::post('_execute', '') === '1') {
         }
         $nQueryMs = floor((microtime(true) - $nTussenStand) * 1000);
         $nTotalMs = floor(Profiler::getElapsed());
-        echo '<br><i>Query : ' . $nQueryMs . 'ms' . ($nTotalMs > $nQueryMs ? ', totaal ' . $nTotalMs . 'ms' : '') . '</i>';
+        echo '<br><span class="cma-tool__em">Query : ' . $nQueryMs . 'ms' . ($nTotalMs > $nQueryMs ? ', totaal ' . $nTotalMs . 'ms' : '') . '</span>';
     } catch (\Throwable $e) {
         echo '<lib-message type="error"><span class="cma-tool__strong">Verbindingsfout</span><br>' . htmlspecialchars(Database::cleanErrorMessage($e->getMessage())) . '</lib-message>';
     }

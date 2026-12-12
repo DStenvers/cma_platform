@@ -221,7 +221,7 @@ function main(): void
     $AppVal = null;
     $strKey = "";
     echo '<table>';
-    echo '<TR><TD colspan=2><h2><i>Applicatie settings</TD></TR>';
+    echo '<TR><TD colspan=2><h2>Applicatie-instellingen</h2></TD></TR>';
     echo '<TR><TD colspan=2><span class="cma-tool__em">Waarden met een slot (<span class="lnr lnr-lock"></span>) zijn gevoelig (API-keys, wachtwoorden, tokens) en worden gedeeltelijk verborgen — alleen de eerste 3 tekens zijn zichtbaar. Instellingen zonder waarde worden weggelaten om ruis te vermijden.</span></TD></TR>';
     foreach (Application::getAll() as $AppVal => $__value) {
         if (substr($AppVal, 0, max(0, min(5, strlen($AppVal)))) === 'conn_') {
@@ -237,7 +237,7 @@ function main(): void
            . cma_serverinfo_render_value((string)$AppVal, $raw) . '</TD></TR>';
     }
     echo '<TR><TD colspan=2>&nbsp;</TD></TR>';
-    echo '<TR><TD colspan=2><h2><i>Server instellingen</TD></TR>';
+    echo '<TR><TD colspan=2><h2>Serverinstellingen</h2></TD></TR>';
     // Intentionally iterates $_SERVER to display all server variables for diagnostics
     foreach ($_SERVER as $strKey => $value) {
         echo '<TR><TD>' . htmlspecialchars($strKey) . '</TD><TD>' . cma_serverinfo_render_value((string)$strKey, $value) . '</TD></TR>';

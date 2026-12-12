@@ -1093,9 +1093,9 @@ echo <<<'CSS'
 .tool-llm .llm-bubble pre { margin:6px 0 0; padding:8px 10px; background:#1e1e1e; color:#d4d4d4; border-radius:8px; overflow-x:auto; white-space:pre; font-family:Menlo,Consolas,monospace; font-size:12px; }
 .tool-llm .llm-meta { margin:3px 6px 0; font-size:11px; color:var(--text-muted,#6c757d); }
 .tool-llm .llm-typing { display:inline-flex; gap:4px; align-items:center; height:14px; }
-.tool-llm .llm-typing i { width:7px; height:7px; border-radius:50%; background:var(--text-muted,#9aa3ad); animation:llm-dot 1.2s infinite ease-in-out; }
-.tool-llm .llm-typing i:nth-child(2) { animation-delay:.15s; }
-.tool-llm .llm-typing i:nth-child(3) { animation-delay:.3s; }
+.tool-llm .llm-typing span { width:7px; height:7px; border-radius:50%; background:var(--text-muted,#9aa3ad); animation:llm-dot 1.2s infinite ease-in-out; }
+.tool-llm .llm-typing span:nth-child(2) { animation-delay:.15s; }
+.tool-llm .llm-typing span:nth-child(3) { animation-delay:.3s; }
 @keyframes llm-dot { 0%,60%,100% { transform:translateY(0); opacity:.4; } 30% { transform:translateY(-4px); opacity:1; } }
 .tool-llm .llm-chat__system { padding:0 12px 8px; font-size:12px; color:var(--text-muted,#6c757d); }
 .tool-llm .llm-chat__system summary { cursor:pointer; padding:4px 0; }
@@ -1192,7 +1192,7 @@ echo <<<'JS'
         addMsg(log, "user", format(tekst), tijd());
         input.value = ""; grow(input);
         send.disabled = true;
-        var typing = addMsg(log, "bot", '<span class="llm-typing"><i></i><i></i><i></i></span>', "");
+        var typing = addMsg(log, "bot", '<span class="llm-typing"><span></span><span></span><span></span></span>', "");
         var modelEl = chat.querySelector(".llm-chat__model");
         fetch("tools_llm.php?action=chat", {
             method: "POST", credentials: "same-origin", cache: "no-store",
@@ -1212,7 +1212,7 @@ echo <<<'JS'
             }
             hist.push({ role: "assistant", content: d.reply });
             var meta = tijd() + " · " + esc(d.model || "") + " · " + (d.ms / 1000).toFixed(1).replace(".", ",") + " s" + (d.tokens ? " · " + d.tokens + " tokens" : "");
-            addMsg(log, "bot", d.reply ? format(d.reply) : "<i>(leeg antwoord)</i>", meta);
+            addMsg(log, "bot", d.reply ? format(d.reply) : '<span class="cma-tool__em">(leeg antwoord)</span>', meta);
         }).catch(function (e) {
             typing.remove(); hist.pop();
             addMsg(log, "bot", esc("Geen antwoord: " + (e && e.message ? e.message : "onbekende fout")), "", "llm-msg--err");

@@ -1387,8 +1387,8 @@ if (\App\Library\Settings::get('cma_language') == 'UK') {
     $lang_copy = 'Copy';
     $lang_save_and_close = 'Save and close';
     $lang_menu_startpage = 'Startpage';
-    $lang_access_menu = '<b>Menu</b> access rights';
-    $lang_access_reports = '<b>Report</b> access rights';
+    $lang_access_menu = '<span class="cma-page__strong">Menu</span> access rights';
+    $lang_access_reports = '<span class="cma-page__strong">Report</span> access rights';
     $lang_change = 'Change';
     $lang_closewindow = 'Close window';
     $lang_geen = '[Not set]';
@@ -1456,8 +1456,8 @@ if (\App\Library\Settings::get('cma_language') == 'UK') {
     $lang_copy = 'Kopieer';
     $lang_save_and_close = 'Bewaar (en sluit)';
     $lang_menu_startpage = 'Startpagina';
-    $lang_access_menu = '<b>Menu</b> rechten';
-    $lang_access_reports = '<b>Rapportage</b> rechten';
+    $lang_access_menu = 'Rechten op het <span class="cma-page__strong">menu</span>';
+    $lang_access_reports = 'Rechten op de <span class="cma-page__strong">rapportages</span>';
     $lang_change = 'Wijzigen';
     $lang_closewindow = 'Sluit venster';
     $lang_geen = '[Geen]';

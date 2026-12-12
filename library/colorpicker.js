@@ -73,20 +73,11 @@ function img_onoff(id, blnActivate) {
 
 function RGBconvert(form)
 {
-    while ((form.red.value > 255) || (form.red.value < 0)) {
-        alert("RGB waarden moeten tussen 0 en 255 liggen.")
-        form.red.value = 0;
-    }
-
-    while ((form.green.value > 255) || (form.green.value < 0)) {
-        alert("RGB waarden moeten tussen 0 en 255 liggen.")
-        form.green.value = 0;
-    }       
-
-    while ((form.blue.value > 255) || (form.blue.value < 0)) {
-        alert("RGB waarden moeten tussen 0 en 255 liggen.")
-        form.blue.value = 0;
-    }
+    // Een waarde buiten 0-255 wordt stil de dichtstbijzijnde grens: daar hoeft niemand een melding voor te zien.
+    ['red', 'green', 'blue'].forEach(function (kanaal) {
+        var v = parseInt(form[kanaal].value, 10);
+        if (!isNaN(v)) form[kanaal].value = Math.max(0, Math.min(255, v));
+    });
 
     form.red.value   = lib_dropLeadingZeros(form.red.value);
     form.green.value = lib_dropLeadingZeros(form.green.value);
@@ -376,4 +367,4 @@ function relateColor(id, color) {
 function ColorPicker(name, def_value ) {
 	if (def_value==null) def_value="";
 	document.write('<table cellpadding=0 cellspacing=0 style="height:17px;border:1px solid #7F9DB9;padding-right:1px"><tr><td style=height:15px;padding:1px><a href=\"javascript:pickColor(\'' + name + '\')\" id=' + name + 'preview style=\"height:15px;width:15px;border:1px '+(def_value==""?'dotted':'solid')+' #7F9DB9;margin-left:1px;background-color:'+def_value+'\"><img src=/library/images/filler.gif style=width:15px;height:15px;border:0px></a></td><td style=height:15px><input name=' + name + ' id=' + name + ' value=\"'+def_value+'\" size=7 style=border:0px;width:68px;font-size:var(--font-size-xs) maxlength=7 onChange=\"relateColor(\''+name+'preview\',this.value)\"></td><td><img onclick=\"pickColor(\'' + name + '\')\" id='+name+'_listimg onmouseout=img_onoff("'+name+'_listimg",false) onmouseover=img_onoff("'+name+'_listimg",true) src=/library/images/list_down_off.gif style=height:15px;width:15px;border:0px></td></tr></table>');
-}
+}

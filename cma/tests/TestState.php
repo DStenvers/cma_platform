@@ -31,7 +31,7 @@ final class TestState
         \Cma\Services\BaseFormService::class, \Cma\Services\DatabasesService::class, \Cma\Services\EmailLogService::class,
         \Cma\Services\FormMetadataService::class, \Cma\Services\IndexAdvisor::class, \Cma\Services\Logger::class, \Cma\Services\MenuService::class,
         \Cma\Services\MigrationService::class, \Cma\Services\ModuleParameters::class, \Cma\Services\OptionsService::class,
-        \Cma\Services\PerformanceLogger::class, \Cma\Services\RecordService::class, \Cma\Services\ReportsService::class,
+        \Cma\Services\PerformanceLogger::class, \Cma\Services\RecordService::class, \Cma\Services\RelatieLezer::class, \Cma\Services\ReportsService::class,
         \Cma\Services\SystemSettings::class,
     ];
 

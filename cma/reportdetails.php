@@ -153,7 +153,7 @@ function Lib_dbNiceFieldValue($value, string $width = '', bool $vertical = false
 
     // Handle DateTime objects
     if ($value instanceof \DateTime) {
-        $display = $value->format('d-m-Y H:i');
+        $display = \App\Library\Date::displayDate($value, true);
         return '<TD' . ($width ? ' width="' . $width . '"' : '') . ' nowrap>' . $display . '</TD>';
     }
 
@@ -163,9 +163,9 @@ function Lib_dbNiceFieldValue($value, string $width = '', bool $vertical = false
         if ($ts !== false) {
             // Check if it's a date-only or datetime
             if (strpos($value, ' ') !== false || strpos($value, 'T') !== false) {
-                $display = date('d-m-Y H:i', $ts);
+                $display = \App\Library\Date::displayDate($ts, true);
             } else {
-                $display = date('d-m-Y', $ts);
+                $display = \App\Library\Date::displayDate($ts);
             }
             return '<TD' . ($width ? ' width="' . $width . '"' : '') . ' nowrap>' . $display . '</TD>';
         }
@@ -375,7 +375,7 @@ function main()
     } else {
         if ($rsRep->fields['FilterIDField']!= '' && Request::query('action', '')== '') {
             echo '<br><br><br><form id=main name=main method=get><input type=hidden name=action value=start><input type=hidden name=RepID value=' . $sRepID . '>';
-            echo '<table><tr><td><b>' . Server::htmlEncode($rsRep->fields['filterCaption'] . '') . '</td><td>';
+            echo '<table><tr><td><span class="cma-page__strong">' . Server::htmlEncode($rsRep->fields['filterCaption'] . '') . '</span></td><td>';
             echo '<select name=filterID><OPTION>';
             $sOldFilterItem = '';
             while (!$rs->EOF) {
@@ -390,7 +390,7 @@ function main()
             echo '</select></td></tr>';
             // Geen keuzerondjes plus Ok meer: elke knop doet meteen wat er staat. Een export is een bijlage (Content-Disposition), dus
             // de pagina blijft staan en de browser start de download; de melding laat dat meteen zien.
-            echo '<tr valign=top><td style=padding-top:6px><b>Aktie</td><td>';
+            echo '<tr valign=top><td style=padding-top:6px><span class="cma-page__strong">Actie</span></td><td>';
             echo '<button type="submit" name="export" value="" class="btn btn-primary" id="go">Toon op het scherm</button> ';
             foreach (['word' => ['Word', 'rapport.doc'], 'excel' => ['Excel', 'rapport.xls'], 'csv' => ['CSV', 'rapport.csv']] as $waarde => [$naam, $bestand]) {
                 echo '<button type="submit" name="export" value="' . $waarde . '" class="btn btn-primary" onclick="if (window.libToast) libToast.success(\'Download gestart: ' . $bestand . '\')">Exporteer naar ' . $naam . '</button> ';

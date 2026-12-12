@@ -2048,7 +2048,7 @@ class CmaSchemaCanvas extends HTMLElement {
         const deleteBtn = dialog.querySelector('[data-action="delete"]');
         if (deleteBtn && editRel) {
             deleteBtn.addEventListener('click', async () => {
-                const confirmed = await libConfirm('Weet je zeker dat je deze relatie wilt verwijderen?', {
+                const confirmed = await libConfirm('Deze relatie verwijderen?', {
                     title: 'Relatie verwijderen',
                     confirmText: 'Verwijderen',
                     cancelText: 'Annuleren',

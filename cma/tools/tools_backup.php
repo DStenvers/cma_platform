@@ -188,7 +188,7 @@ if ($action === 'release') {
             . 'Herstart de app-pool of php-cgi zelf; pas daarna komen de databases vrij.'];
     } else {
         $releaseNotice = ['success', 'De site staat in onderhoud en de app-pool wordt hersteld. Binnen enkele seconden sluiten de processen hun verbindingen: '
-            . 'ververs de lijst hieronder (Opnieuw controleren) tot de database <strong>Vrij</strong> is. Daarna kun je kopiëren of comprimeren.'];
+            . 'ververs de lijst hieronder (Opnieuw controleren) tot de database <span class="cma-tool__strong">Vrij</span> is. Daarna kun je kopiëren of comprimeren.'];
     }
 } elseif ($action === 'release_off') {
     $releaseNotice = (!is_file($maintFlag) || @unlink($maintFlag))
@@ -548,7 +548,7 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
         if ($releaseOn) {
             echo '<form method="post" style="margin:0"><input type="hidden" name="action" value="release_off"><button type="submit" class="btn"><span class="lnr lnr-checkmark-circle"></span> Weer starten</button></form>';
             echo ($dataLocked === 0
-                ? '<span class="tool-status-ok"><strong>Alle databases buiten de CMA zelf zijn vrij.</strong></span>'
+                ? '<span class="tool-status-ok"><span class="cma-tool__strong">Alle databases buiten de CMA zelf zijn vrij.</span></span>'
                 : '<span class="tool-status-waarsch">' . $dataLocked . ' database(s) nog in gebruik: wacht enkele seconden en controleer opnieuw.</span>');
         }
         echo '</div>';
@@ -606,9 +606,9 @@ echo '<div id="tabCreate" style="' . $createTabStyle . '">';
             } elseif (!$st['exists']) {
                 echo '<td data-sort-value="2"><span class="tool-status-waarsch">bestand niet gevonden</span></td><td></td>';
             } elseif (!$st['locked']) {
-                echo '<td data-sort-value="0"><span class="tool-status-ok"><strong>Vrij</strong></span></td><td></td>';
+                echo '<td data-sort-value="0"><span class="tool-status-ok"><span class="cma-tool__strong">Vrij</span></span></td><td></td>';
             } else {
-                echo '<td data-sort-value="1"><span class="tool-status-waarsch"><strong>In gebruik</strong></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
+                echo '<td data-sort-value="1"><span class="tool-status-waarsch"><span class="cma-tool__strong">In gebruik</span></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
                 echo $own
                     ? '<td><span class="text-muted" title="De CMA gebruikt deze database zelf, ook voor deze pagina.">Niet mogelijk</span></td>'
                     : '<td><button type="submit" form="releaseForm" class="btn btn-primary btn-rij" title="De site in onderhoud zetten en de app-pool herstarten"><span class="lnr lnr-lock"></span> Vrijgeven</button></td>';
@@ -680,12 +680,12 @@ echo '<div id="tabManage" style="' . $manageTabStyle . '">';
             }
             echo '<tr><td>Type:</td><td>' . getBackupTypeLabel($fileInfo['ext']) . '</td></tr>';
             echo '<tr><td>Grootte:</td><td>' . formatSize($fileInfo['size']) . '</td></tr>';
-            echo '<tr><td>Datum:</td><td>' . date('d-m-Y H:i:s', $fileInfo['modified']) . '</td></tr>';
+            echo '<tr><td>Datum:</td><td>' . \App\Library\Date::displayDate($fileInfo['modified'], true) . '</td></tr>';
             echo '</table>';
             echo '</div>';
 
             // Generate default description for pre-restore backup
-            $preRestoreDesc = 'Automatische backup vóór herstel naar ' . date('d-m-Y H:i');
+            $preRestoreDesc = 'Automatische backup vóór herstel op ' . \App\Library\Date::displayDate(time(), true);
 
             echo '<form method="post" action="" id="restoreForm" class="restore-form">';
             echo '<input type="hidden" name="action" value="restore">';
@@ -722,7 +722,7 @@ echo '<div id="tabManage" style="' . $manageTabStyle . '">';
                 echo '<td><span class="backup-description">' . htmlspecialchars($file['description'] ?? '') . '</span></td>';
                 echo '<td>' . getBackupTypeLabel($file['ext']) . '</td>';
                 echo '<td data-sort-value="' . $file['size'] . '">' . formatSize($file['size']) . '</td>';
-                echo '<td data-sort-value="' . $file['modified'] . '">' . date('d-m-Y H:i', $file['modified']) . '</td>';
+                echo '<td data-sort-value="' . $file['modified'] . '">' . \App\Library\Date::displayDate($file['modified'], true) . '</td>';
                 echo '<td class="col-actions">';
                 echo '<button type="button" class="btn btn-sm btn-primary btn-edit-description" data-file="' . htmlspecialchars($file['name']) . '" data-description="' . htmlspecialchars($file['description'] ?? '') . '" title="Omschrijving bewerken"><span class="lnr lnr-pencil"></span></button> ';
                 echo '<a href="?tab=manage&file=' . urlencode($file['name']) . '" class="btn btn-sm btn-primary" title="Herstellen"><span class="lnr lnr-undo"></span></a> ';
@@ -789,10 +789,11 @@ document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('.btn-delete-backup').forEach(function(btn) {
         btn.addEventListener('click', async function(e) {
             e.preventDefault();
-            var confirmed = await libConfirm("Weet je zeker dat je deze backup wilt verwijderen?", {
+            var confirmed = await libConfirm("Deze backup verwijderen?", {
                 title: "Backup verwijderen",
                 confirmText: "Verwijderen",
-                cancelText: "Annuleren"
+                cancelText: "Annuleren",
+                type: "danger"
             });
             if (confirmed) {
                 window.location.href = this.href;
@@ -805,10 +806,11 @@ document.addEventListener('DOMContentLoaded', function() {
     if (restoreForm) {
         restoreForm.addEventListener('submit', async function(e) {
             e.preventDefault();
-            var confirmed = await libConfirm("Weet je zeker dat je deze backup wilt herstellen? Dit overschrijft de huidige database!", {
+            var confirmed = await libConfirm("Deze backup herstellen? Dit overschrijft de huidige database.", {
                 title: "Backup herstellen",
                 confirmText: "Herstellen",
-                cancelText: "Annuleren"
+                cancelText: "Annuleren",
+                type: "danger"
             });
             if (confirmed) {
                 this.submit();

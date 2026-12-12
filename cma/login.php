@@ -491,7 +491,7 @@ function main()
         if (SecurityHelper::getCurrentUserId() != '') {
             // Welcome message with profile links
             echo '<div class="kader welkomkader">';
-            echo    $lang_welcome . ' <b>' . SecurityHelper::getCurrentUserName() . '</b>!';
+            echo    $lang_welcome . ' <span class="cma-page__strong">' . SecurityHelper::getCurrentUserName() . '</span>!';
             echo    '<div class="profile-links">';
             echo      '<a href="preferences.php" target="C">' . (\App\Library\Settings::get('cma_language') === 'UK' ? 'Preferences' : 'Voorkeuren') . '</a>';
             echo      '<a href="password.php" target="C">' . $lang_password_change . '</a>';
