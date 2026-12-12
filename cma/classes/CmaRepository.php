@@ -348,7 +348,8 @@ class CmaRepository
             $effectiveDefault = $firstOptionId;
         }
 
-        $html = '<SELECT style="width:150px" id="database" name="' . $name . '"' . $disabledAttr . $onChangeAttr . '>';
+        // Breedte uit style.css (select.cma-database-keuze), geen inline stijl: in een toolformulier vult hij zijn veld
+        $html = '<SELECT class="cma-database-keuze" id="database" name="' . $name . '"' . $disabledAttr . $onChangeAttr . '>';
 
         // Render data databases first
         foreach ($options as $opt) {

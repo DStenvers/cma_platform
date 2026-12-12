@@ -188,15 +188,22 @@ document.addEventListener("DOMContentLoaded", function() {
     const formNameInput = document.getElementById("form-name");
     const formTitleInput = document.getElementById("form-title");
 
+    // De tabelkeuze is een lib-combo: zonder opties, met de stand in de placeholder, zolang er geen tabellen zijn
+    function tabelKeuze(tekst, opties) {
+        tableSelect.setOptions(opties || []);
+        tableSelect.value = "";
+        tableSelect.setAttribute("placeholder", tekst);
+        tableSelect.toggleAttribute("disabled", !opties || opties.length === 0);
+    }
+
     // Database change - load tables
     databaseSelect.addEventListener("change", async function() {
-        tableSelect.innerHTML = "<option value=\"\">Laden...</option>";
-        tableSelect.disabled = true;
+        tabelKeuze("Laden…");
         columnsContainer.innerHTML = "";
         previewContainer.innerHTML = "";
 
         if (!this.value) {
-            tableSelect.innerHTML = "<option value=\"\">-- Selecteer eerst een database --</option>";
+            tabelKeuze("Selecteer eerst een database");
             return;
         }
 
@@ -206,29 +213,27 @@ document.addEventListener("DOMContentLoaded", function() {
 
             // Check for error response
             if (tables.error) {
-                tableSelect.innerHTML = `<option value="">Fout: ${tables.error}</option>`;
+                tabelKeuze("Fout: " + tables.error);
                 top.console.error("Table load error:", tables.error);
                 return;
             }
 
-            tableSelect.innerHTML = "<option value=\"\">-- Selecteer een tabel --</option>";
             if (Array.isArray(tables)) {
                 // Store for combobox configuration
                 availableTables = tables;
-                tables.forEach(table => {
-                    tableSelect.innerHTML += `<option value="${table}">${table}</option>`;
-                });
+                tabelKeuze("Selecteer een tabel", tables.map(t => ({ value: t, label: t })));
+            } else {
+                tabelKeuze("Geen tabellen gevonden");
             }
-            tableSelect.disabled = false;
         } catch (e) {
-            tableSelect.innerHTML = "<option value=\"\">Fout bij laden tabellen</option>";
+            tabelKeuze("Fout bij laden tabellen");
             top.console.error(e);
         }
     });
 
     // Table change - load columns
     tableSelect.addEventListener("change", async function() {
-        columnsContainer.innerHTML = "<div class=\"loading\">Kolommen laden...</div>";
+        columnsContainer.innerHTML = "<lib-loader active size=\"small\" text=\"Kolommen laden…\"></lib-loader>";
         previewContainer.innerHTML = "";
 
         if (!this.value) {
@@ -415,7 +420,7 @@ document.addEventListener("DOMContentLoaded", function() {
     generateBtn.addEventListener("click", async function() {
         const formData = collectFormData();
 
-        previewContainer.innerHTML = "<div class=\"loading\">Formulier genereren...</div>";
+        previewContainer.innerHTML = "<lib-loader active size=\"small\" text=\"Formulier genereren…\"></lib-loader>";
 
         try {
             const response = await fetch("tools_formwiz.php", {
@@ -563,9 +568,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
     // Load tables for the pre-selected database
     if (databaseSelect.value) {
-        // Trigger the change handler to load tables
-        tableSelect.innerHTML = "<option value=\"\">Laden...</option>";
-        databaseSelect.dispatchEvent(new Event("change", { bubbles: true }));
+        // Trigger the change handler to load tables (de lib-combo moet dan al opgebouwd zijn)
+        customElements.whenDefined("lib-combo").then(() => databaseSelect.dispatchEvent(new Event("change", { bubbles: true })));
     }
 });
 </script>
@@ -579,44 +583,46 @@ echo '<div id="c" class="tools">';
 
 // Database selection - default to 'data' database
 $defaultDbId = CmaRepository::getDefaultDatabaseId() ?? 6;
-echo '<div class="form-row">';
-echo '<div>';
+// Standaardopbouw van een toolformulier (tools.css, "Standaardonderdelen"): velden met het label erboven, vinkjes in een rij
+echo '<div class="cma-tool__formulier">';
+echo '<div class="cma-tool__velden">';
+echo '<div class="cma-tool__veld cma-tool__veld--smal">';
 echo '<label for="database">Database</label>';
 echo ToolsDatabaseSelect($defaultDbId, true, false, false);
 echo '</div>';
-echo '<div>';
+echo '<div class="cma-tool__veld cma-tool__veld--breed">';
 echo '<label for="table">Tabel</label>';
-echo '<select id="table" name="table" disabled>';
-echo '<option value="">-- Selecteer eerst een database --</option>';
-echo '</select>';
+// Een doorzoekbare keuzelijst: een database heeft al gauw honderd tabellen en queries
+echo '<lib-combo id="table" aria-label="Tabel" placeholder="Selecteer eerst een database" disabled></lib-combo>';
 echo '</div>';
 echo '</div>';
 
 // Form settings
-echo '<div class="form-row">';
-echo '<div>';
+echo '<div class="cma-tool__velden">';
+echo '<div class="cma-tool__veld">';
 echo '<label for="form-name">Naam formulier</label>';
 echo '<input type="text" id="form-name" name="form_name">';
 echo '</div>';
-echo '<div>';
+echo '<div class="cma-tool__veld">';
 echo '<label for="form-title">Titel</label>';
 echo '<input type="text" id="form-title" name="form_title">';
 echo '</div>';
 echo '</div>';
 
 // Form options
-echo '<div class="form-row formwiz-opties">';
+echo '<div class="cma-tool__opties">';
 echo '<label><input type="checkbox" id="opt-allowAdd" checked> Toevoegen toegestaan</label>';
 echo '<label><input type="checkbox" id="opt-allowDelete" checked> Verwijderen toegestaan</label>';
 echo '<label><input type="checkbox" id="opt-allowCopy"> Kopiëren toegestaan</label>';
 echo '<label><input type="checkbox" id="opt-storeLastModified"> Laatste wijziging opslaan</label>';
+echo '</div>';
 echo '</div>';
 
 // Columns editor
 echo '<div id="columns-container"></div>';
 
 // Generate button
-echo '<div class="formwiz-genereer">';
+echo '<div class="cma-tool__acties">';
 echo '<button id="generate-btn" class="btn btn-primary" disabled>Genereer formulier</button>';
 echo '</div>';
 

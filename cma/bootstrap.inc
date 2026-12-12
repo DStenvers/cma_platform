@@ -423,7 +423,11 @@ function cma_html_header($title = '', $extraHead = '', $closeHead = true) {
     $themeClass = ($currentTheme === 'dark') ? ' class="dark-mode"' : '';
     $useSystemTheme = ($currentTheme === 'system');
 
-    header('Content-Type: text/html;charset=' . STRCHARSET);
+    // Een tool die vroeg een bezig-melding wegschrijft (tools_clearcache) heeft de headers dan al verstuurd: de
+    // Content-Type staat dan al goed (de standaard van PHP) en header() zou alleen een "headers already sent" geven.
+    if (!headers_sent()) {
+        header('Content-Type: text/html;charset=' . STRCHARSET);
+    }
     echo '<!DOCTYPE html>' . PHP_EOL;
     echo '<html lang="nl"' . $themeClass . '>' . PHP_EOL;
     echo '<head>' . PHP_EOL;

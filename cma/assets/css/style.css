@@ -219,7 +219,10 @@ body.contentbody #c.tools {padding:20px}
 #contentArea {height:100%}
 /* Tools pages with lib-table need no padding - table fills the space */
 #c.tools:has(lib-table) {padding:0; overflow:visible}
-body.contentbody #c.tools:has(lib-table) {padding:0; overflow:visible}
+/* Een toolpagina (body.contentbody) houdt zijn bovenmarge, ook met een lib-table erop: alleen een pagina die met een tabstrip of
+   een tabel over de volle breedte begint (een verborgen paneel of een script ervoor telt niet), sluit direct aan op de toolbar. Zie "Een CMA-tool toevoegen" in de documentatie. */
+body.contentbody #c.tools:has(lib-table) {overflow:visible}
+body.contentbody #c.tools:has(> :is(lib-table, cma-tabs, div[id^="tab"]):not(:not([hidden], script, template) ~ *), > form:first-child > cma-tabs:first-child) {padding-top:0}
 #c.tools:has(lib-table) p, body.contentbody #c.tools:has(lib-table) p {
     padding-left: 12px;
     padding-top: 12px;
@@ -229,11 +232,13 @@ body.contentbody #c.tools:has(lib-table) {padding:0; overflow:visible}
 :root {--tool-inhoud-links: 14px}
 body.contentbody #c.tools,
 body.contentbody #c.tools:has(lib-table) {padding-left:var(--tool-inhoud-links); padding-right:var(--tool-inhoud-links)}
-body.contentbody #c.tools:has(lib-table) p {padding-left:0}
+body.contentbody #c.tools:has(lib-table) p {padding-left:0; padding-top:0}
 /* Tabstrips en tabellen (lib-table) lopen wel over de volle breedte: dat toont beter. Kop, tekst, formulieren en knoppen blijven op 14px. */
 body.contentbody #c.tools > lib-table,
 body.contentbody #c.tools > cma-tabs,
 body.contentbody #c.tools > div[id^="tab"] {display:block; width:auto; margin-left:calc(-1 * var(--tool-inhoud-links)); margin-right:calc(-1 * var(--tool-inhoud-links))}
+/* De databasekeuze van een tool (CmaRepository::renderDatabaseSelect) */
+select.cma-database-keuze {width:150px}
 /* Tool-specific overrides */
 body.tool-serverinfo.contentbody #c.tools {padding-top:0; padding-bottom:0}
 /* Tool-page section titles: space above each heading + a roomy line-box so

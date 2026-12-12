@@ -3909,19 +3909,32 @@ if (Request::post('action') === 'do_something') {
     // doe iets; sla resultaat op in een var voor de render
 }
 
-cma_html_header('CMA - &lt;Titel&gt;');
+cma_html_header('&lt;Titel&gt;');
 echo '&lt;body class="contentbody tools tool-&lt;naam&gt;"&gt;';
-ToolbarHelper::start(true);
-ToolbarHelper::title('&lt;Titel&gt;');
-ToolbarHelper::separator();
-ToolbarHelper::status('&lt;Korte beschrijving&gt;');
-ToolbarHelper::end();
+ob_start();                              // de acties van de pagina, achter Print
+ToolbarHelper::button('javascript:doeIets()', 'lnr-play', true, 'Uitvoeren', 'Uitvoeren');
+$acties = ob_get_clean();
+ToolbarHelper::report('&lt;Titel&gt;', false, false, false, false, '&lt;Korte beschrijving&gt;', '', '', $acties);
 echo '&lt;div id="c" class="tools"&gt;';
 
 // content rendering hier
 
 echo '&lt;/div&gt;&lt;/body&gt;';
 </code></pre>
+
+    <h2>Opbouw: elke tool hetzelfde</h2>
+    <p>Een toolpagina is opgebouwd uit de standaardonderdelen, zodat alle tools er hetzelfde uitzien en een tool zelf weinig of geen opmaak heeft. Het voorbeeld met alle onderdelen staat in de storybook onder <span class="cma-tool__em">Ontwerpsysteem → Toolpagina</span>.</p>
+    <ul>
+        <li><span class="cma-tool__strong">Toolbar</span>: <code>ToolbarHelper::report()</code> met titel en ondertitel; de acties van de hele pagina (<code>ToolbarHelper::button()</code>, opgevangen met <code>ob_start()</code>) als laatste argument, achter Print. Geen eigen toolbar en geen rij actieknoppen bovenaan de inhoud.</li>
+        <li><span class="cma-tool__strong">Marges</span>: komen uit <code>style.css</code>. De inhoud staat 14px van de rand en 20px onder de toolbar; een tabstrip (<code>cma-tabs</code>) of tabel (<code>lib-table</code>) als eerste element van <code>#c</code> loopt over de volle breedte en sluit direct aan op de toolbar. Zet zelf geen padding op <code>#c</code>.</li>
+        <li><span class="cma-tool__strong">Koppen</span>: <code>&lt;h2&gt;</code> per sectie, met een <code>lnr</code>-icoon ervoor en eventueel een teller erachter (<code>&lt;span class="cma-tool__teller"&gt;(279)&lt;/span&gt;</code>); <code>&lt;h3&gt;</code> alleen binnen een sectie.</li>
+        <li><span class="cma-tool__strong">Formulier</span>: <code>.cma-tool__formulier</code> met rijen <code>.cma-tool__velden</code>, velden <code>.cma-tool__veld</code> (label erboven, hint <code>.cma-tool__hint</code> eronder; breedte <code>--smal</code>, standaard, <code>--breed</code> of <code>--vol</code>), vinkjes in <code>.cma-tool__opties</code> en knoppen in <code>.cma-tool__acties</code>. Een lange lijst om uit te kiezen (tabellen, velden) is een <code>lib-combo</code>, een schakelaar een <code>lib-switch</code>, een datum een <code>lib-datepicker</code>. Let op: <code>lib-combo</code> verstuurt zijn waarde niet met een gewoon formulier; lees <code>.value</code> uit in JavaScript.</li>
+        <li><span class="cma-tool__strong">Lijsten</span>: <code>&lt;lib-table&gt;</code> om <code>table.listtable</code>, met <code>lib-label</code> voor een status in een cel. Heeft een rij een bijbehorende rij eronder (uitvoer, details), zet dan <code>data-no-sort data-no-filter</code> op de koppen, zodat ze bij elkaar blijven.</li>
+        <li><span class="cma-tool__strong">Meldingen en vragen</span>: <code>lib-message</code> op de pagina, <code>libToast()</code> voor een korte bevestiging, <code>libConfirm()</code>/<code>libChoice()</code> voor een vraag.</li>
+        <li><span class="cma-tool__strong">Laden</span>: <code>lib-loader</code>; in een tabelcel <code>&lt;lib-loader active size="small" delay="0"&gt;</code>. Geen eigen spinner.</li>
+        <li><span class="cma-tool__strong">Groepen</span>: <code>cma-groupbox</code> voor een inklapbare groep met een teller.</li>
+    </ul>
+    <p>De algemene klassen (<code>cma-tool__formulier</code> en verder) staan bovenaan <code>tools.css</code>, in de sectie <span class="cma-tool__em">Standaardonderdelen van een toolpagina</span>. Wat een tool daarnaast echt zelf nodig heeft, komt in zijn eigen sectie (zie <span class="cma-tool__em">Opmaak</span> hieronder).</p>
 
     <h2>Klassen voor de chrome</h2>
     <ul>

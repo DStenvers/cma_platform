@@ -179,9 +179,9 @@ function insertSelectedTable() {
     }
 }
 function selectTable(selectEl) {
-    // Called when table is selected (without inserting)
+    // Called when table is selected (without inserting); selectEl is de lib-combo met de tabellen
     var insertBtn = document.getElementById('insertTableBtn');
-    if (selectEl.selectedIndex > 0) {
+    if (selectEl.value) {
         _selectedTable = selectEl.value;
         loadFieldNames(selectEl.value);
         if (insertBtn) insertBtn.disabled = false;
@@ -198,41 +198,40 @@ function loadFieldNames(tableName) {
     var toolbarDbSelect = document.getElementById('toolbarDatabase');
     var hiddenDb = document.getElementById('hiddenDatabase');
     var dbId = toolbarDbSelect ? toolbarDbSelect.value : (hiddenDb ? hiddenDb.value : '');
-    var fieldSelect = document.querySelector('select[name="fieldNames"]');
+    var fieldSelect = document.getElementById('fieldNames');
     if (!fieldSelect) return;
 
     // Show loading
-    fieldSelect.innerHTML = '<option value="">[Laden...]</option>';
-    fieldSelect.disabled = true;
+    veldKeuze('Laden…');
 
     // Use centralized report-schema API for getting columns
     fetch('../api/report-schema.php?action=getColumns&database=' + encodeURIComponent(dbId) + '&table=' + encodeURIComponent(tableName))
         .then(function(response) { return response.json(); })
         .then(function(data) {
-            fieldSelect.innerHTML = '<option value="">[Veld]</option>';
             if (data.success && data.columns && data.columns.length > 0) {
-                data.columns.forEach(function(col) {
-                    var opt = document.createElement('option');
-                    opt.value = col.name;
-                    opt.textContent = col.name + (col.typeName ? ' (' + col.typeName + ')' : '');
-                    fieldSelect.appendChild(opt);
-                });
-            } else if (data.error) {
-                fieldSelect.innerHTML = '<option value="">[' + data.error + ']</option>';
+                veldKeuze('Veld', data.columns.map(function(col) {
+                    return { value: col.name, label: col.name + (col.typeName ? ' (' + col.typeName + ')' : '') };
+                }));
+            } else {
+                veldKeuze(data.error ? data.error : 'Geen velden');
             }
-            fieldSelect.disabled = false;
         })
         .catch(function(err) {
             console.error('[loadFieldNames]', err);
-            fieldSelect.innerHTML = '<option value="">[Fout bij laden]</option>';
-            fieldSelect.disabled = false;
+            veldKeuze('Fout bij laden');
         });
 }
+// De veldkeuze is een lib-combo: de stand (laden, fout) staat in de placeholder, uit zolang er geen velden zijn
+function veldKeuze(tekst, opties) {
+    var fieldSelect = document.getElementById('fieldNames');
+    if (!fieldSelect || typeof fieldSelect.setOptions !== 'function') return;
+    fieldSelect.setOptions(opties || []);
+    fieldSelect.value = '';
+    fieldSelect.setAttribute('placeholder', tekst);
+    fieldSelect.toggleAttribute('disabled', !opties || opties.length === 0);
+}
 function clearFieldNames() {
-    var fieldSelect = document.querySelector('select[name="fieldNames"]');
-    if (fieldSelect) {
-        fieldSelect.innerHTML = '<option value="">[Veld]</option>';
-    }
+    veldKeuze('Veld');
     _selectedField = '';
     var insertBtn = document.getElementById('insertFieldBtn');
     if (insertBtn) insertBtn.disabled = true;
@@ -245,7 +244,7 @@ function insertSelectedField() {
 }
 function selectField(selectEl) {
     var insertBtn = document.getElementById('insertFieldBtn');
-    if (selectEl.selectedIndex > 0) {
+    if (selectEl.value) {
         _selectedField = selectEl.value;
         if (insertBtn) insertBtn.disabled = false;
         // Een gekozen veld vult het eerste openstaande [veld], daarna [veld2], [veld3], enzovoort.
@@ -502,7 +501,7 @@ if (Str::trim($CustomSQL) != '' && Request::post('_execute', '') === '1') {
             if ($isAccess && $scheiding !== ';;') {
                 $tempSQL = SQL::accessDoubleQuotesToSingle($tempSQL);
             }
-            echo '<h3>Resultaat:</h3>';
+            echo '<h2>Resultaat</h2>';
             try {
                 // WITH ... SELECT (PostgreSQL, SQL Server) is een leesquery net als SELECT
                 $sqlStart = preg_match('/^\s*with\b/i', $tempSQL) === 1 ? 'select' : strtolower(substr($tempSQL, 0, 6));
@@ -527,7 +526,7 @@ if (Str::trim($CustomSQL) != '' && Request::post('_execute', '') === '1') {
                         $stmt = $conn->prepare($isAccess ? Database::encodeForOdbc($tempSQL) : $tempSQL);
                         $stmt->execute();
                         $iAffected = $stmt->rowCount();
-                        echo $iAffected . ' record' . ($iAffected != 1 ? 's' : '') . ' aangepast<br><br>';
+                        echo '<lib-message type="success" compact>' . $iAffected . ' record' . ($iAffected != 1 ? 's' : '') . ' aangepast</lib-message>';
                         break;
                 }
             } catch (\Throwable $e) {
@@ -536,7 +535,7 @@ if (Str::trim($CustomSQL) != '' && Request::post('_execute', '') === '1') {
         }
         $nQueryMs = floor((microtime(true) - $nTussenStand) * 1000);
         $nTotalMs = floor(Profiler::getElapsed());
-        echo '<br><span class="cma-tool__em">Query : ' . $nQueryMs . 'ms' . ($nTotalMs > $nQueryMs ? ', totaal ' . $nTotalMs . 'ms' : '') . '</span>';
+        echo '<p class="cma-tool__hint">Query: ' . $nQueryMs . ' ms' . ($nTotalMs > $nQueryMs ? ', totaal ' . $nTotalMs . ' ms' : '') . '</p>';
     } catch (\Throwable $e) {
         echo '<lib-message type="error"><span class="cma-tool__strong">Verbindingsfout</span><br>' . htmlspecialchars(Database::cleanErrorMessage($e->getMessage())) . '</lib-message>';
     }
@@ -619,8 +618,8 @@ function DisplayForm()
             </select>
             <span class="tb-sep tb-wrap-point"></span>
             <span class="tb-group">
-                <select name="tableNames" onchange="selectTable(this)">
-                    <option value="">[Tabel]</option>
+<?php // Doorzoekbare keuzelijsten (lib-combo): een database heeft al gauw honderd tabellen ?>
+                <lib-combo id="tableNames" aria-label="Tabel" placeholder="Tabel" onchange="selectTable(this)">
 <?php
     if (!empty($tableNames)) {
         foreach ($tableNames as $tbl) {
@@ -628,11 +627,9 @@ function DisplayForm()
         }
     }
 ?>
-                </select>
+                </lib-combo>
                 <button type="button" class="btn-icon" id="insertTableBtn" onclick="insertSelectedTable()" title="Tabel invoegen" disabled><span class="lnr lnr-arrow-left"></span></button>
-                <select name="fieldNames" onchange="selectField(this)">
-                    <option value="">[Veld]</option>
-                </select>
+                <lib-combo id="fieldNames" aria-label="Veld" placeholder="Veld" disabled onchange="selectField(this)"></lib-combo>
                 <button type="button" class="btn-icon" id="insertFieldBtn" onclick="insertSelectedField()" title="Veld invoegen" disabled><span class="lnr lnr-arrow-left"></span></button>
             </span>
 <?php

@@ -8,6 +8,33 @@
 /* Verbergen met het attribuut hidden (el.hidden = true), ook waar een regel van de tool display zet */
 body.tools [hidden], body.tool-formedit [hidden] { display: none !important; }
 
+/* ==========================================================================
+   Standaardonderdelen van een toolpagina (alle tools)
+   Opbouw: documentatie "Een CMA-tool toevoegen", voorbeeld: storybook "Toolpagina". Lijsten zijn lib-table met
+   table.listtable, meldingen lib-message, status lib-label, inklapbare groepen cma-groupbox, laden lib-loader:
+   daarvoor staat hier niets. Hieronder alleen wat er nog niet was: de indeling van een formulier en een kop met teller.
+   ========================================================================== */
+
+/* Formulier: velden met het label erboven en een hint eronder, naast elkaar zolang ze passen; knoppen eronder. */
+body.tools .cma-tool__formulier { display: flex; flex-direction: column; gap: 14px; margin: 0 0 20px; }
+body.tools .cma-tool__velden { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 20px; }
+body.tools .cma-tool__veld { display: flex; flex-direction: column; gap: 4px; width: 260px; max-width: 100%; }
+body.tools .cma-tool__veld--smal { width: 120px; }
+body.tools .cma-tool__veld--breed { width: 420px; }
+body.tools .cma-tool__veld--vol { width: 100%; }
+body.tools .cma-tool__veld > label { font-weight: 600; }
+body.tools .cma-tool__veld > :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, lib-combo) { width: 100%; box-sizing: border-box; margin: 0; }
+body.tools .cma-tool__veld > .cma-tool__hint { margin-top: 0; }
+/* Een rij vinkjes of schakelaars */
+body.tools .cma-tool__opties { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+body.tools .cma-tool__opties > label { display: inline-flex; align-items: center; gap: 6px; margin: 0; }
+body.tools .cma-tool__opties input { margin: 0; }
+/* Knoppen onder een formulier of boven een lijst */
+body.tools .cma-tool__acties { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+/* Een sectiekop met een teller of toelichting erachter: <h2>Tests <span class="cma-tool__teller">(279)</span></h2> */
+body.tools .cma-tool__teller { font-weight: normal; color: var(--text-muted); }
+
 /* SQL uitvoeren: /cma/tools/tools_query.php */
 /* Query tool specific padding */
 body.tool-query.query #c.tools {
@@ -52,7 +79,7 @@ body.tool-query select[name="history"] {
 }
 /* Results area */
 body.tool-query .query-results-area {
-    padding: 10px var(--tool-inhoud-links, 14px);
+    padding: 20px var(--tool-inhoud-links, 14px);
 }
 body.tool-query .query-results-area table#resultaat {
     margin-left: -10px;
@@ -61,7 +88,7 @@ body.tool-query .query-results-area table#resultaat {
 body.tool-query .query-results-area:empty {
     display: none;
 }
-body.tool-query .query-results-area h3 { margin-top: 0; }
+body.tool-query .query-results-area h2:first-child { margin-top: 0; }
 body.tool-query .query-results-area .table-footer {
     margin-top: 8px;
     font-size: var(--font-size-sm);
@@ -89,6 +116,9 @@ body.tool-query #toolbar .btn-icon:disabled {
     cursor: default;
 }
 body.tool-query #toolbarDatabase { min-width: 150px; }
+/* De doorzoekbare tabel- en veldkeuze in de toolbar boven de query */
+body.tool-query lib-combo#tableNames { width: 300px; }
+body.tool-query lib-combo#fieldNames { width: 220px; }
 body.tool-query .query-laadfout { margin-bottom: 8px; }
 
 /* Database synchroniseren: /cma/tools/tools_db_sync.php */
@@ -296,29 +326,6 @@ body.tool-dbsummary td.db-geen-kolommen { color: #999; }
 body.tool-dbsummary p.db-fout { color: red; }
 
 /* PHPUnit-tests: /cma/tools/tools_phpunit.php */
-body.tool-phpunit .tests-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 15px;
-}
-body.tool-phpunit .tests-table th, body.tool-phpunit .tests-table td {
-    padding: 10px 12px;
-    text-align: left;
-    border-bottom: 1px solid var(--border-color);
-}
-body.tool-phpunit .tests-table th {
-    background: var(--bg-header);
-    font-weight: 600;
-}
-body.tool-phpunit .tests-table tr:hover td {
-    background: var(--bg-hover);
-}
-body.tool-phpunit .tests-table code {
-    font-size: var(--font-size-sm);
-    background: var(--bg-code, #f0f0f0);
-    padding: 2px 6px;
-    border-radius: 3px;
-}
 
 body.tool-phpunit #resultsPanel:not(:empty) {
     margin-bottom: 20px;
@@ -358,12 +365,8 @@ body.tool-phpunit .test-detail-list .lnr { margin-right: 4px; }
 body.tool-phpunit .test-output-row td { background: #1e1e1e; }
 
 /* Formulier wizard: /cma/tools/tools_formwiz.php */
-body.tool-formwiz .loading { padding: 20px; text-align: center; color: #666; }
 body.tool-formwiz #columns-container { margin: 20px 0; }
 body.tool-formwiz #preview-container { margin: 20px 0; }
-body.tool-formwiz .form-row { display: flex; gap: 20px; margin-bottom: 15px; }
-body.tool-formwiz .form-row label { display: block; margin-bottom: 5px; font-weight: bold; }
-body.tool-formwiz .form-row input[type="text"] { width: 250px; padding: 6px 10px; }
 body.tool-formwiz .combo-config-row { background-color: var(--bg-input); }
 body.tool-formwiz .combo-config-row td { border-top: none !important; padding: 8px 12px; }
 body.tool-formwiz .combo-config-fields { display: flex; gap: 15px; align-items: center; flex-wrap: wrap; }
@@ -397,7 +400,6 @@ body.tool-migrations .badge-error {
     border-radius: 3px;
     font-size: var(--font-size-xs);
 }
-body.tool-phpunit .phpunit-aantal { font-weight: normal; color: var(--text-muted); }
 body.tool-phpunit th.phpunit-kies { width: 5%; }
 body.tool-phpunit th.phpunit-test { width: 30%; }
 body.tool-phpunit th.phpunit-bestand { width: 25%; }
@@ -407,16 +409,11 @@ body.tool-phpunit td.phpunit-uitvoer { padding: 0; }
 body.tool-phpunit .phpunit-ok { color: var(--color-success); }
 body.tool-phpunit .phpunit-fout { color: var(--color-error); }
 body.tool-phpunit tr.phpunit-klikbaar { cursor: pointer; }
-body.tool-phpunit .phpunit-bezig { animation: spin 1s linear infinite; display: inline-block; }
 body.tool-formwiz select.formwiz-type { width: 120px; }
 body.tool-formwiz td.formwiz-midden { text-align: center; }
 body.tool-formwiz input.formwiz-kop { width: 150px; }
 body.tool-formwiz #json-editor { width: 100%; height: 400px; font-family: Consolas,Monaco,monospace; font-size: var(--font-size-sm); padding: 10px; border: 1px solid #ddd; background: var(--bg-primary); color: var(--text-primary); }
 body.tool-formwiz .formwiz-knoppen { margin-top: 10px; }
-body.tool-formwiz #table { width: 250px; }
-body.tool-formwiz .form-row.formwiz-opties { flex-wrap: wrap; gap: 10px 30px; }
-body.tool-formwiz .formwiz-opties > label { display: inline-flex; align-items: center; gap: 6px; font-weight: normal; }
-body.tool-formwiz .formwiz-genereer { margin: 20px 0; }
 body.tool-formwiz th.formwiz-kies { width: 30px; }
 body.tool-migrations .migratie-bron { opacity: .65; font-weight: normal; }
 body.tool-migrations .migratie-teken { font-size: var(--font-size-xl); }

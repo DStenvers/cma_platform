@@ -230,12 +230,12 @@ echo '<BODY class="contentbody tools tool-phpunit">';
 
 // Toolbar
 $canRun = !empty($testFiles);
-ToolbarHelper::start(true);
-ToolbarHelper::title('PHP Unit Tests');
-ToolbarHelper::separator();
+// Standaardtoolbar: titel en ondertitel, de acties van de pagina achter Print
+ob_start();
 ToolbarHelper::button('javascript:runAllTests()', 'lnr-rocket', $canRun, 'Alle tests', 'Alle tests uitvoeren', 'btnRunAll');
 ToolbarHelper::button('javascript:runSelectedTests()', 'lnr-play', $canRun, 'Selectie', 'Geselecteerde tests uitvoeren', 'btnRunSelected');
-ToolbarHelper::end();
+$acties = ob_get_clean();
+ToolbarHelper::report('PHP Unit Tests', false, false, false, false, 'Voer de PHP-tests van het platform uit', '', '', $acties);
 
 echo '<div id="c" class="tools">';
 
@@ -249,16 +249,18 @@ echo '<div id="resultsPanel"></div>';
 // Test files list
 if (!empty($testFiles)):
 ?>
-<h3>Beschikbare tests <span class="phpunit-aantal">(<?= count($testFiles) ?> bestanden)</span></h3>
+<h2><span class="lnr lnr-list"></span> Beschikbare tests <span class="cma-tool__teller">(<?= count($testFiles) ?> bestanden)</span></h2>
 
-<table class="tests-table">
+<?php // De standaardlijst, zonder sorteren en filteren: elke test heeft een uitvoerrij eronder, die daarbij zou loskomen ?>
+<lib-table export="n">
+<table class="listtable phpunit-tests">
     <thead>
         <tr>
-            <th class="phpunit-kies"><input type="checkbox" id="selectAll" title="Alles selecteren"></th>
-            <th class="phpunit-test">Test</th>
-            <th class="phpunit-bestand">Bestand</th>
-            <th class="phpunit-datum">Laatst gewijzigd</th>
-            <th class="phpunit-resultaat">Resultaat</th>
+            <th class="phpunit-kies" data-no-sort data-no-filter><input type="checkbox" id="selectAll" title="Alles selecteren"></th>
+            <th class="phpunit-test" data-no-sort data-no-filter>Test</th>
+            <th class="phpunit-bestand" data-no-sort data-no-filter>Bestand</th>
+            <th class="phpunit-datum" data-no-sort data-no-filter>Laatst gewijzigd</th>
+            <th class="phpunit-resultaat" data-no-sort data-no-filter>Resultaat</th>
         </tr>
     </thead>
     <tbody>
@@ -276,6 +278,7 @@ if (!empty($testFiles)):
     <?php endforeach; ?>
     </tbody>
 </table>
+</lib-table>
 <?php endif; ?>
 
 
@@ -341,12 +344,12 @@ if (!empty($testFiles)):
 
         var html = '';
         if (data.success) {
-            html = '<span class="badge badge-success">' + data.passed + ' geslaagd</span>';
+            html = '<lib-label type="success" size="small">' + data.passed + ' geslaagd</lib-label>';
             row.classList.add('test-passed');
             row.classList.remove('test-failed');
         } else {
-            html = '<span class="badge badge-error">' + data.failed + ' gefaald</span> ';
-            if (data.passed > 0) html += '<span class="badge badge-success">' + data.passed + ' geslaagd</span>';
+            html = '<lib-label type="error" size="small">' + data.failed + ' gefaald</lib-label> ';
+            if (data.passed > 0) html += '<lib-label type="success" size="small">' + data.passed + ' geslaagd</lib-label>';
             row.classList.add('test-failed');
             row.classList.remove('test-passed');
         }
@@ -380,7 +383,7 @@ if (!empty($testFiles)):
         if (!row) return;
         var cell = row.querySelector('.test-result');
         if (cell) {
-            cell.innerHTML = '<span class="lnr lnr-sync phpunit-bezig"></span>';
+            cell.innerHTML = '<lib-loader active size="small" delay="0"></lib-loader>';
         }
         // Hide output row
         var outputRow = document.querySelector('tr[data-test-output="' + testName + '"]');

@@ -83,3 +83,64 @@ test('elke regel in tools.css is gescoped (body.tool-…, .tool-docs, #c.documen
     }
     assert.gelijk(JSON.stringify(fout, null, 1), '[]');
 });
+
+suite('Toolpagina\'s: één opbouw met de standaardonderdelen');
+
+const TOOLS_CSS = fs.readFileSync(CSS, 'utf8');
+const STYLE_CSS = fs.readFileSync(path.join(__dirname, '..', '..', 'assets', 'css', 'style.css'), 'utf8');
+const bron = (f) => fs.readFileSync(path.join(TOOLS, f), 'utf8');
+
+// De pagina's die al naar de standaardopbouw zijn omgezet; in stap 2 komen de andere tools erbij.
+const OMGEZET = ['tools_formwiz.php', 'tools_phpunit.php', 'tools_query.php'];
+
+test('tools.css heeft de standaardonderdelen bovenaan, vóór de eerste tool', () => {
+    const begin = TOOLS_CSS.indexOf('Standaardonderdelen van een toolpagina');
+    const eersteTool = TOOLS_CSS.search(/^body\.tool-[a-z]/m);
+    assert.waar(Boolean(begin > 0 && begin < eersteTool), 'de sectie staat vóór de secties per tool');
+    for (const klasse of ['cma-tool__formulier', 'cma-tool__velden', 'cma-tool__veld', 'cma-tool__veld--smal', 'cma-tool__veld--breed',
+        'cma-tool__opties', 'cma-tool__acties', 'cma-tool__teller']) {
+        assert.waar(Boolean(new RegExp('body\\.tools \\.' + klasse.replace(/-/g, '\\-') + '[\\s{>]').test(TOOLS_CSS)), klasse + ' ontbreekt');
+    }
+});
+
+test('de bovenmarge van #c valt niet meer weg door een lib-table, alleen bij een tabstrip of tabel als eerste element', () => {
+    assert.waar(Boolean(!/body\.contentbody #c\.tools:has\(lib-table\) \{padding:0/.test(STYLE_CSS)), 'de oude regel zette alle padding op 0');
+    assert.waar(Boolean(/body\.contentbody #c\.tools:has\(> :is\(lib-table, cma-tabs, div\[id\^="tab"\]\):not\(:not\(\[hidden\], script, template\) ~ \*\), > form:first-child > cma-tabs:first-child\) \{padding-top:0\}/.test(STYLE_CSS)),
+        'padding-top 0 alleen als de pagina met een tabel of tabstrip begint');
+});
+
+test('de storybook heeft het voorbeeld "Toolpagina" en de documentatie beschrijft de opbouw', () => {
+    const sb = bron('storybook.php');
+    assert.waar(Boolean(sb.includes('<section class="component-section" id="toolpagina">')), 'sectie #toolpagina');
+    assert.waar(Boolean(sb.includes("{ label: 'Toolpagina', href: '#toolpagina'")), 'in de navigatie');
+    for (const k of ['cma-tool__formulier', 'cma-tool__veld', 'cma-tool__acties', '<lib-table', 'lib-label', 'ToolbarHelper::report(']) {
+        assert.waar(Boolean(sb.slice(sb.indexOf('id="toolpagina"')).includes(k)), 'het voorbeeld toont ' + k);
+    }
+    const doc = bron('documentation.php');
+    assert.waar(Boolean(doc.includes('<h2>Opbouw: elke tool hetzelfde</h2>')), 'documentatie: Opbouw');
+});
+
+for (const f of OMGEZET) {
+    test(f + ': standaardtoolbar, geen eigen badges, spinners of formulierrijen', () => {
+        const s = bron(f);
+        assert.waar(Boolean(s.includes('ToolbarHelper::report(')), 'ToolbarHelper::report()');
+        assert.waar(Boolean(!/ToolbarHelper::start\(true\)/.test(s)), 'geen eigen toolbar met start(true)');
+        assert.waar(Boolean(!/class=\\?["'][^"']*\bbadge\b/.test(s) && !/'badge badge-/.test(s)), 'status met lib-label, niet met .badge');
+        assert.waar(Boolean(!/class=\\*["']loading\\*["']/.test(s)), 'laden met lib-loader, niet met een eigen .loading');
+        assert.waar(Boolean(!/class=\\*["']form-row/.test(s)), 'formulier met cma-tool__velden, niet met een eigen .form-row');
+        assert.waar(Boolean(!/<h3>Resultaat:|<h3>Beschikbare/.test(s)), 'sectiekoppen zijn h2');
+    });
+}
+
+test('lange keuzelijsten op de omgezette pagina\'s zijn een lib-combo', () => {
+    assert.waar(Boolean(/<lib-combo id="table"/.test(bron('tools_formwiz.php'))), 'wizard: tabel');
+    const q = bron('tools_query.php');
+    assert.waar(Boolean(/<lib-combo id="tableNames"/.test(q) && /<lib-combo id="fieldNames"/.test(q)), 'SQL: tabel en veld');
+    assert.waar(Boolean(!/<select name="(tableNames|fieldNames)"/.test(q)), 'geen select meer voor tabel en veld');
+});
+
+test('de databasekeuze van een tool heeft geen inline breedte', () => {
+    const repo = fs.readFileSync(path.join(__dirname, '..', '..', 'classes', 'CmaRepository.php'), 'utf8');
+    assert.waar(Boolean(!repo.includes('<SELECT style="width:150px"')), 'geen style op de select');
+    assert.waar(Boolean(repo.includes('class="cma-database-keuze"') && /select\.cma-database-keuze \{width:150px\}/.test(STYLE_CSS)), 'klasse + regel in style.css');
+});

@@ -148,6 +148,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'Linearicons', href: '#linearicons', icon: 'lnr-palette' },
                 { label: 'Tabelstijlen', href: '#table-styling', icon: 'lnr-table' },
                 { label: 'Tooltips', href: '#tooltips', icon: 'lnr-pointer-up' },
+                { label: 'Toolpagina', href: '#toolpagina', icon: 'lnr-construction' },
                 { label: 'Typografie', href: '#typography', icon: 'lnr-text-format' }
             ]
         },
@@ -4954,6 +4955,106 @@ box-shadow: var(--shadow-md);</div>
                     <dd>Inset schaduw + donkerste achtergrond</dd>
                     <dt>:disabled</dt>
                     <dd>Verlaagde opacity, geen hover/active</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="toolpagina">
+        <div class="component-header">
+            <h2>Toolpagina</h2>
+            <span class="tag">Ontwerp</span>
+            <p class="component-description">De vaste opbouw van een pagina in <code>cma/tools/</code>: dezelfde toolbar, dezelfde marges en de standaardcontrols, zodat elke tool er hetzelfde uitziet en geen eigen opmaak nodig heeft. Uitleg: documentatie, <span class="storybook__em">Een CMA-tool toevoegen</span>.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <h4>Opbouw in PHP</h4>
+                <pre class="storybook__code"><code>cma_html_header('Titel');
+echo '&lt;body class="contentbody tools tool-&lt;naam&gt;"&gt;';
+ob_start();                                   // acties van de hele pagina: achter Print
+ToolbarHelper::button('javascript:doeIets()', 'lnr-play', true, 'Uitvoeren', 'Uitvoeren');
+$acties = ob_get_clean();
+ToolbarHelper::report('Titel', false, false, false, false, 'Ondertitel: wat deze tool doet', '', '', $acties);
+echo '&lt;div id="c" class="tools"&gt;';
+// eventueel &lt;cma-tabs tabs='["Eerste", "Tweede"]'&gt; als eerste element: sluit aan op de toolbar
+// ... inhoud, zie hieronder ...
+echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
+
+                <h4>Inhoud</h4>
+                <div>
+                    <lib-message type="info" compact>Een melding of status bovenaan: <code>lib-message</code> (info, success, warning, error).</lib-message>
+
+                    <h2><span class="lnr lnr-cog"></span> Instellingen <span class="cma-tool__teller">(3)</span></h2>
+                    <div class="cma-tool__formulier">
+                        <div class="cma-tool__velden">
+                            <div class="cma-tool__veld cma-tool__veld--smal">
+                                <label for="sbToolDb">Database</label>
+                                <select id="sbToolDb"><option>data</option><option>users</option></select>
+                            </div>
+                            <div class="cma-tool__veld cma-tool__veld--breed">
+                                <label for="sbToolTabel">Tabel</label>
+                                <lib-combo id="sbToolTabel" aria-label="Tabel" placeholder="Selecteer een tabel">
+                                    <option value="tblOpleidingen">tblOpleidingen</option>
+                                    <option value="tblDeelname">tblDeelname</option>
+                                    <option value="tblLogins">tblLogins</option>
+                                </lib-combo>
+                            </div>
+                        </div>
+                        <div class="cma-tool__velden">
+                            <div class="cma-tool__veld">
+                                <label for="sbToolNaam">Naam</label>
+                                <input type="text" id="sbToolNaam" value="opleidingen">
+                                <div class="cma-tool__hint">Een hint onder het veld: <code>cma-tool__hint</code>.</div>
+                            </div>
+                            <div class="cma-tool__veld cma-tool__veld--smal">
+                                <label for="sbToolAantal">Aantal</label>
+                                <input type="number" id="sbToolAantal" value="25">
+                            </div>
+                        </div>
+                        <div class="cma-tool__opties">
+                            <label><input type="checkbox" checked> Toevoegen toegestaan</label>
+                            <label><input type="checkbox"> Kopiëren toegestaan</label>
+                        </div>
+                        <div class="cma-tool__acties">
+                            <button type="button" class="btn btn-primary"><span class="lnr lnr-checkmark-circle"></span> Opslaan</button>
+                            <button type="button" class="btn btn-cancel">Annuleren</button>
+                        </div>
+                    </div>
+
+                    <h2><span class="lnr lnr-list"></span> Resultaat</h2>
+                    <lib-table export="n"><table class="listtable">
+                            <thead><tr><th>Naam</th><th>Status</th><th>Laatst gewijzigd</th></tr></thead>
+                            <tbody>
+                                <tr><td>tblOpleidingen</td><td><lib-label type="success" size="small">OK</lib-label></td><td>12 november 2026</td></tr>
+                                <tr><td>tblDeelname</td><td><lib-label type="warning" size="small">Index ontbreekt</lib-label></td><td>1 december 2026</td></tr>
+                                <tr><td>tblLogins</td><td><lib-label type="error" size="small">Fout</lib-label></td><td>3 december 2026</td></tr>
+                            </tbody>
+                        </table></lib-table>
+                    <p class="cma-tool__hint">Een toelichting onder een lijst: <code>p.cma-tool__hint</code>.</p>
+                </div>
+            </div>
+
+            <div class="component-options">
+                <h4>Onderdelen</h4>
+                <dl>
+                    <dt>Toolbar</dt>
+                    <dd><code>ToolbarHelper::report()</code>: titel, ondertitel, Print en de datum; de acties van de pagina achter Print. Geen eigen toolbar en geen rij actieknoppen bovenaan de inhoud.</dd>
+                    <dt>Marges</dt>
+                    <dd>Komen uit <code>style.css</code>: de inhoud op 14px van de rand en 20px onder de toolbar. Een tabstrip (<code>cma-tabs</code>) of een tabel (<code>lib-table</code>) als eerste element loopt over de volle breedte en sluit aan op de toolbar.</dd>
+                    <dt>Koppen</dt>
+                    <dd><code>&lt;h2&gt;</code> per sectie, met een <code>lnr</code>-icoon ervoor en eventueel <code>span.cma-tool__teller</code> erachter; <code>&lt;h3&gt;</code> alleen binnen een sectie.</dd>
+                    <dt>Formulier</dt>
+                    <dd><code>.cma-tool__formulier</code> met <code>.cma-tool__velden</code> (een rij), <code>.cma-tool__veld</code> (label erboven, <code>--smal</code>, <code>--breed</code>, <code>--vol</code>), <code>.cma-tool__opties</code> (vinkjes) en <code>.cma-tool__acties</code> (knoppen). Een lange lijst om uit te kiezen is een <code>lib-combo</code>; een schakelaar een <code>lib-switch</code>; een datum een <code>lib-datepicker</code>.</dd>
+                    <dt>Lijsten</dt>
+                    <dd><code>&lt;lib-table&gt;</code> om <code>table.listtable</code>; status in een cel met <code>lib-label</code>. Hoort een rij bij de rij erboven (uitvoer, details), zet dan <code>data-no-sort data-no-filter</code> op de koppen.</dd>
+                    <dt>Meldingen en vragen</dt>
+                    <dd><code>lib-message</code> op de pagina, <code>libToast()</code> voor een korte bevestiging, <code>libConfirm()</code>/<code>libChoice()</code> voor een vraag (de knop zegt wat er gebeurt).</dd>
+                    <dt>Laden</dt>
+                    <dd><code>lib-loader</code> (<code>active</code>, <code>size="small"</code>, <code>delay="0"</code> in een tabelcel); geen eigen spinner.</dd>
+                    <dt>Groepen</dt>
+                    <dd><code>cma-groupbox</code> voor een inklapbare groep met een teller.</dd>
+                    <dt>Opmaak per tool</dt>
+                    <dd>Alleen wat de standaard niet heeft, in <code>cma/assets/css/tools.css</code> onder <code>body.tool-&lt;naam&gt;</code>.</dd>
                 </dl>
             </div>
         </div>
