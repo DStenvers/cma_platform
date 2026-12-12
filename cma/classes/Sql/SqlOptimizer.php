@@ -89,12 +89,15 @@ final class SqlOptimizer
         if ($padded) {
             return null; // trailing spaces are ignored by the comparison in Access and SQL Server
         }
-        if (!$hasLetters) {
-            return SqlExpr::paren(SqlExpr::any(SqlExpr::binary('<>', $c, $val), $isNull));
-        }
+        // Access: always StrComp, also without letters. A text value may go into a number or date column (`SET id = '91'`, which Access
+        // converts in the SET), but `[id] <> '91'` in the WHERE is a type error (-3030, "Gegevenstypen komen niet overeen in
+        // criteriumexpressie") and the whole UPDATE fails. StrComp turns the column into text first; at worst a row is written for nothing.
         if ($dialect === SqlDialect::ACCESS) {
             $cmp = SqlExpr::binary('<>', SqlExpr::func('StrComp', [$c, $val, SqlExpr::number('0')]), SqlExpr::number('0'));
             return SqlExpr::paren(SqlExpr::any($cmp, $isNull));
+        }
+        if (!$hasLetters) {
+            return SqlExpr::paren(SqlExpr::any(SqlExpr::binary('<>', $c, $val), $isNull)); // SQL Server converts '91' to the column's type itself
         }
         return null; // SQL Server: depends on the collation of the column
     }

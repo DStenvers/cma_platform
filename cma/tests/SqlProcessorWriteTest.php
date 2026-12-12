@@ -306,7 +306,21 @@ class SqlProcessorWriteTest extends TestCase
         $this->assertStringNotContainsString('AND', explode('WHERE', $this->guard("UPDATE t SET b = 'ABC' WHERE id = 5", 'sqlserver'))[1], 'SQL Server: collatie bepaalt het, dus niet aanraken');
         $this->assertStringContainsString("([b] <> '123' OR [b] IS NULL)", $this->guard("UPDATE t SET b = '123' WHERE id = 5", 'sqlserver'), 'zonder letters speelt hoofdlettergevoeligheid niet');
         $this->assertSame(SqlProcessor::render(SqlProcessor::parseStatement("UPDATE t SET b = 'ab ' WHERE id = 5"), 'access'), $this->guard("UPDATE t SET b = 'ab ' WHERE id = 5"), 'spaties aan het eind worden genegeerd: niet aanraken');
-        $this->assertStringContainsString("([b] <> '' OR [b] IS NULL)", $this->guard("UPDATE t SET b = '' WHERE id = 5"), 'een lege tekst is een waarde, geen NULL');
+        $this->assertStringContainsString("(StrComp([b], '', 0) <> 0 OR [b] IS NULL)", $this->guard("UPDATE t SET b = '' WHERE id = 5"), 'een lege tekst is een waarde, geen NULL');
+        $this->assertStringContainsString("([b] <> '' OR [b] IS NULL)", $this->guard("UPDATE t SET b = '' WHERE id = 5", 'sqlite'), 'een lege tekst is een waarde, geen NULL');
+    }
+
+    /**
+     * Tekst zonder letters op een getalkolom: `SET id = '91'` zet Access in de SET zelf om, maar `[id] <> '91'` in de WHERE is een
+     * typefout (-3030 "Gegevenstypen komen niet overeen in criteriumexpressie") en de hele UPDATE mislukte (mijnRINO, voordracht
+     * opslaan: praktijkinstelling_id). In Access gaat elke tekstwaarde daarom via StrComp, dat de kolom eerst tekst maakt.
+     */
+    public function testTekstZonderLettersInAccessViaStrComp(): void
+    {
+        $sql = $this->guard("UPDATE t SET id_num = '91' WHERE code LIKE '%abc%'", 'access');
+        $this->assertStringContainsString("(StrComp([id_num], '91', 0) <> 0 OR [id_num] IS NULL)", $sql, 'Access: geen kale <> tussen een kolom en tekst');
+        $this->assertStringNotContainsString("[id_num] <> '91'", $sql);
+        $this->assertStringContainsString("([b] <> '123' OR [b] IS NULL)", $this->guard("UPDATE t SET b = '123' WHERE id = 5", 'sqlite'), 'andere dialecten ongewijzigd');
     }
 
     public function testTweeKeerToepassenVoegtNietsToe(): void
