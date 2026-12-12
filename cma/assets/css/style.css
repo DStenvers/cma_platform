@@ -964,14 +964,11 @@ div.blockedit_elt table.frm div.form_elt {padding:2px}
 div.blockedit_elt table.frm tr {vertical-align:top}
 div.blockedit_elt table.frm td.label { width:3% ;min-width:120px;color:var(--text-primary);line-height:24px}
 div.blockedit_elt table.frm td.label.required::after { display:none }
-div.blockedit_elt table.frm td.field input.required,
-div.blockedit_elt table.frm td.field textarea.required,
-div.blockedit_elt table.frm td.field select.required,
-div.blockedit_elt table.frm td.field [data-required="true"] { border-left: 3px solid var(--color-error) !important }
-div.blockedit_elt table.frm td.field input.required:valid,
-div.blockedit_elt table.frm td.field textarea.required:valid,
-div.blockedit_elt table.frm td.field select.required:valid,
-div.blockedit_elt table.frm td.field [data-required="true"]:valid { border-left: 3px solid var(--border-color) !important }
+/* Leeg verplicht: rode streep van 3px = de rand van 1px in rood + 2px inset-schaduw, zodat maat en tekst gelijk blijven aan een gewoon veld (zie form.css) */
+div.blockedit_elt table.frm td.field input.required:not(:valid),
+div.blockedit_elt table.frm td.field textarea.required:not(:valid),
+div.blockedit_elt table.frm td.field select.required:not(:valid),
+div.blockedit_elt table.frm td.field [data-required="true"]:not(:valid) { border-left-color: var(--color-error) !important; box-shadow: inset 2px 0 0 var(--color-error) }
 div.blockedit_elt table.frm td.field,
 div.blockedit_elt table.subfrm td.field  { width:97%;min-width:300px;color:var(--text-primary)}
 div.blockedit_elt table.frm td.field input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="hidden"]),

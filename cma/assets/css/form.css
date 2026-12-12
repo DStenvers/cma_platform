@@ -16,144 +16,73 @@ lib-table { display: block; }
 
 /* ============================================
    REQUIRED FIELD INDICATORS
-   Red left border when empty, standard when filled
-   Using 3px border consistently to prevent layout shift
+   Een leeg verplicht veld krijgt links een rode streep van 3px. De maat van het
+   veld en de plek van de tekst veranderen daarbij niet: de rand blijft 1px (alleen
+   rood) en de andere 2px zijn een box-shadow (inset) binnen die rand. Een rand van
+   3px maakte de tekst 2px verschoven ten opzichte van een gewoon veld eronder, en
+   velden die hun rand niet meetellen (content-box) werden er breder van.
+   Gevuld, alleen lezen of uitgeschakeld: precies een gewoon veld.
+   Wat zelf geen rand heeft (groepen keuzerondjes en selectievakjes, lib-switch) of
+   waar de kinderen de binnenkant afdekken (CKEditor), krijgt de streep als ::before:
+   buiten de opbouw, dus ook daar schuift er niets op.
    ============================================ */
 
-/* Base required indicator - red left border when empty */
-input[data-required="true"],
-select[data-required="true"],
-textarea[data-required="true"],
-.c2 [data-required="true"] input,
-.c2 [data-required="true"] select,
-.c2 [data-required="true"] textarea {
-    border-left: 3px solid var(--color-error) !important;
+input[data-required="true"]:not(:valid):not([readonly]):not([disabled]):not([type="checkbox"]):not([type="radio"]),
+select[data-required="true"]:not(:valid):not([readonly]):not([disabled]),
+textarea[data-required="true"]:not(:valid):not([readonly]):not([disabled]),
+.c2 [data-required="true"] input:not(:valid):not([readonly]):not([disabled]):not([type="checkbox"]):not([type="radio"]),
+.c2 [data-required="true"] select:not(:valid):not([readonly]):not([disabled]),
+.c2 [data-required="true"] textarea:not(:valid):not([readonly]):not([disabled]),
+select[data-required="true"]:not(:valid) + .select2-container .select2-selection,
+.c2 select[data-required="true"]:not(:valid) + .select2-container .select2-selection,
+lib-combo[data-required="true"]:not(.has-value):not(:has(select:valid)) .select2-selection,
+cma-combo[data-required="true"]:not(.has-value):not(:has(select:valid)) .select2-selection {
+    border-left-color: var(--color-error) !important;
+    box-shadow: inset 2px 0 0 var(--color-error);
 }
 
-/* Required field with value - standard border color (same width to prevent shift) */
-input[data-required="true"]:valid,
-select[data-required="true"]:valid,
-textarea[data-required="true"]:valid,
-.c2 [data-required="true"] input:valid,
-.c2 [data-required="true"] select:valid,
-.c2 [data-required="true"] textarea:valid {
-    border-left: 3px solid var(--border-color) !important;
-}
-
-/* Readonly/disabled required field - no red border (user can't change it).
-   Disabled fields don't match :valid, so we override unconditionally. */
-input[data-required="true"][readonly],
-textarea[data-required="true"][readonly],
-select[data-required="true"][readonly],
-.c2 [data-required="true"] input[readonly],
-.c2 [data-required="true"] textarea[readonly],
-.c2 [data-required="true"] select[readonly],
-input[data-required="true"][disabled],
-textarea[data-required="true"][disabled],
-select[data-required="true"][disabled],
-.c2 [data-required="true"] input[disabled],
-.c2 [data-required="true"] textarea[disabled],
-.c2 [data-required="true"] select[disabled] {
-    border-left: 3px solid var(--border-color) !important;
-    padding-left: 5px;
-}
-
-/* Required field focus states - preserve left border color */
-input[data-required="true"]:focus,
-select[data-required="true"]:focus,
-textarea[data-required="true"]:focus,
-.c2 [data-required="true"] input:focus,
-.c2 [data-required="true"] select:focus,
-.c2 [data-required="true"] textarea:focus {
-    border-left: 3px solid var(--color-error) !important;
-}
-
-input[data-required="true"]:valid:focus,
-select[data-required="true"]:valid:focus,
-textarea[data-required="true"]:valid:focus,
-.c2 [data-required="true"] input:valid:focus,
-.c2 [data-required="true"] select:valid:focus,
-.c2 [data-required="true"] textarea:valid:focus {
-    border-left: 3px solid var(--border-color) !important;
-}
-
-/* Select2 wrapped elements - required indicator */
-select[data-required="true"] + .select2-container .select2-selection,
-.c2 select[data-required="true"] + .select2-container .select2-selection {
-    border-left: 3px solid var(--color-error) !important;
-}
-
-/* Select2 with value selected - standard border */
-select[data-required="true"]:valid + .select2-container .select2-selection,
-.c2 select[data-required="true"]:valid + .select2-container .select2-selection {
-    border-left: 3px solid var(--border-color) !important;
-}
-
-/* lib-combo / cma-combo (uses Select2) - required indicator */
-lib-combo[data-required="true"] .select2-selection,
-cma-combo[data-required="true"] .select2-selection {
-    border-left: 3px solid var(--color-error) !important;
-}
-lib-combo[data-required="true"].has-value .select2-selection,
-lib-combo[data-required="true"]:has(select:valid) .select2-selection,
-cma-combo[data-required="true"].has-value .select2-selection,
-cma-combo[data-required="true"]:has(select:valid) .select2-selection {
-    border-left: 3px solid var(--border-color) !important;
-}
-
-/* Radiobutton group - red left border on container when nothing selected */
+/* Groepen en lib-switch: de streep in de ruimte links ervan (de cel heeft 4px), niet als rand met binnenruimte. */
 .radiocontrolgroup[data-required="true"],
-div[data-type="radiogroup"][data-required="true"] {
-    border-left: 3px solid var(--color-error);
-    padding-left: 8px;
+div[data-type="radiogroup"][data-required="true"],
+.checkboxcontrolgroup[data-required="true"],
+lib-switch[data-required="true"] {
+    position: relative;
 }
-/* Radiobutton group with selection - standard border */
-.radiocontrolgroup[data-required="true"]:has(input:checked),
-div[data-type="radiogroup"][data-required="true"]:has(input:checked) {
-    border-left: 3px solid var(--border-color);
-}
-
-/* Checkbox group - red left border on container when nothing checked */
-.checkboxcontrolgroup[data-required="true"] {
-    border-left: 3px solid var(--color-error);
-    padding-left: 8px;
-}
-/* Checkbox group with at least one checked - standard border */
-.checkboxcontrolgroup[data-required="true"]:has(input:checked) {
-    border-left: 3px solid var(--border-color);
+.radiocontrolgroup[data-required="true"]:not(:has(input:checked))::before,
+div[data-type="radiogroup"][data-required="true"]:not(:has(input:checked))::before,
+.checkboxcontrolgroup[data-required="true"]:not(:has(input:checked))::before,
+lib-switch[data-required="true"]:not([checked]):not(.is-checked):not([readonly]):not([disabled])::before {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--color-error);
+    pointer-events: none;
 }
 
 /* lib-datepicker and lib-timepicker required indicators are handled
    inside the component shadow DOM via :host([data-required]) rules */
 
-/* lib-switch (checkbox replacement) - required indicator */
-lib-switch[data-required="true"] {
-    border-left: 3px solid var(--color-error);
-    padding-left: 8px;
-}
-lib-switch[data-required="true"][checked],
-lib-switch[data-required="true"].is-checked {
-    border-left: 3px solid var(--border-color);
-}
-
-/* CKEditor (rich text editor) - required indicator */
-/* CKEditor replaces textarea and creates a .cke container */
-/* Default: red border for required CKEditor without content */
-.cke:not(.has-content) {
-    /* Only apply if parent cell contains required textarea */
-}
-.c2:has(textarea[data-required="true"]) .cke {
-    border-left: 3px solid var(--color-error) !important;
-}
-.c2:has(textarea[data-required="true"]) .cke.has-content {
-    border-left: 3px solid var(--border-color) !important;
-}
-/* Also target via adjacent sibling if CKEditor places container right after textarea */
+/* CKEditor: de werkbalk en het tekstvlak dekken een inset-schaduw af, dus een
+   ::before over de linkerrand (3px, waarvan 1px de rand zelf). */
+.c2:has(textarea[data-required="true"]) .cke,
 textarea[data-required="true"] + .cke {
-    border-left: 3px solid var(--color-error) !important;
+    position: relative;
 }
-textarea[data-required="true"] + .cke.has-content {
-    border-left: 3px solid var(--border-color) !important;
+.c2:has(textarea[data-required="true"]) .cke:not(.has-content)::before,
+textarea[data-required="true"] + .cke:not(.has-content)::before {
+    content: '';
+    position: absolute;
+    left: -1px;
+    top: -1px;
+    bottom: -1px;
+    width: 3px;
+    background: var(--color-error);
+    z-index: 2;
+    pointer-events: none;
 }
 
 /* ============================================
@@ -164,9 +93,9 @@ textarea[data-required="true"] + .cke.has-content {
    paints the left border red. That red is a validation signal about what the
    user must still do; during load it says nothing (the value is on its way),
    so it reads as a false alarm that flips to neutral the moment data lands.
-   Neutralise the left border for the whole load window. Only the colour is
-   overridden, never the 3px width, so nothing shifts when the real state
-   takes over. Add mode (body.is-creating) never carries data-loading, so a
+   Neutralise the stripe for the whole load window: the border colour and the
+   inset shadow of the fields, the ::before of groups, lib-switch and CKEditor.
+   None of these take space, so nothing shifts when the real state takes over. Add mode (body.is-creating) never carries data-loading, so a
    genuinely new empty form keeps its required indicators from the first paint.
    ============================================ */
 body.data-loading input[data-required="true"],
@@ -178,14 +107,17 @@ body.data-loading .c2 [data-required="true"] textarea,
 body.data-loading select[data-required="true"] + .select2-container .select2-selection,
 body.data-loading .c2 select[data-required="true"] + .select2-container .select2-selection,
 body.data-loading lib-combo[data-required="true"] .select2-selection,
-body.data-loading cma-combo[data-required="true"] .select2-selection,
-body.data-loading .radiocontrolgroup[data-required="true"],
-body.data-loading div[data-type="radiogroup"][data-required="true"],
-body.data-loading .checkboxcontrolgroup[data-required="true"],
-body.data-loading lib-switch[data-required="true"],
-body.data-loading .c2:has(textarea[data-required="true"]) .cke,
-body.data-loading textarea[data-required="true"] + .cke {
+body.data-loading cma-combo[data-required="true"] .select2-selection {
     border-left-color: var(--border-color) !important;
+    box-shadow: none !important;
+}
+body.data-loading .radiocontrolgroup[data-required="true"]::before,
+body.data-loading div[data-type="radiogroup"][data-required="true"]::before,
+body.data-loading .checkboxcontrolgroup[data-required="true"]::before,
+body.data-loading lib-switch[data-required="true"]::before,
+body.data-loading .c2:has(textarea[data-required="true"]) .cke::before,
+body.data-loading textarea[data-required="true"] + .cke::before {
+    display: none;
 }
 
 /* ...and the fields do not take input during that window. Whatever is picked or

@@ -93,18 +93,15 @@ const LIB_COMBO_CSS = /* css */ `
         opacity: 0.7;
     }
 
-    /* Required indicator - red left border when empty */
-    :host([required]) .combo-display {
-        border-left: 3px solid var(--color-error, #dc3545);
+    /* Verplicht en leeg: rode streep van 3px = de rand van 1px in rood + 2px inset-schaduw. Een rand van 3px verschoof de
+       tekst 2px ten opzichte van een gewone combo; zo blijven maat en tekst gelijk. Gevuld of alleen lezen: gewone rand. */
+    :host([required]:not([readonly])) .combo-display:not(.has-value) {
+        border-left-color: var(--color-error, #dc3545);
+        box-shadow: inset 2px 0 0 var(--color-error, #dc3545);
     }
 
     :host([required]) .combo-display.has-value {
-        border-left: 3px solid var(--border-color, #ccc);
         padding-right: 40px;
-    }
-
-    :host([required][readonly]) .combo-display {
-        border-left: none;
     }
 
     /* form_valid() marks a wrong field with aria-invalid */

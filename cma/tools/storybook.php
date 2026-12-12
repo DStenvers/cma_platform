@@ -4533,7 +4533,7 @@ editor.addEventListener('execute', e =&gt; console.log(e.detail.sql));
         <div class="component-header">
             <h2>Formuliervelden</h2>
             <span class="tag">Ontwerp</span>
-            <p class="component-description">Standaard stijlen voor formulierinvoer. Verplichte velden tonen een rode linkerborder (3px) die verandert naar standaard kleur wanneer gevuld.</p>
+            <p class="component-description">Standaard stijlen voor formulierinvoer. Een leeg verplicht veld toont links een rode streep van 3px; gevuld is het een gewoon veld. De streep verandert niets aan de maat of de plek van de tekst: bij een veld is het de rand van 1px in rood plus 2px schaduw erbinnen, bij groepen, lib-switch en de html-editor een streep ernaast (in de ruimte van de cel).</p>
         </div>
         <div class="component-body">
             <cma-tabs tabs='["Standaard elementen", "Webcomponenten"]'>
