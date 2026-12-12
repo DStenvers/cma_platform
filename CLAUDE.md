@@ -53,6 +53,12 @@ Other per-site files (also untouched by the Installer once they exist):
 - `global.asa.php` — Secrets / credentials. Template; never overwritten.
 - `.env` / `.env.*` — Environment variables. Same template treatment.
 
+**`.env` changes go through a migration, never by hand.** Adding, removing or changing a key in a site's `.env` is done by a
+migration (`cma/migrations/<versie>_<naam>.php` + `cma/config/migrations.json`; example: `9.30.0_db_persistent_weg.php` with
+`EnvFile::withoutKey()`), not as a one-off edit. Better still: a default in the code (`Settings` definition), so `.env` needs
+nothing. Also not temporarily for a measurement (e.g. `PERF_LOG_ENABLED`); if it really has to, back up the file first, restore
+it right after, and say so.
+
 ## Commands
 
 ### PHP Unit Tests (custom lightweight runner, no PHPUnit dependency)
