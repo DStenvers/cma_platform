@@ -126,6 +126,12 @@ class Database
      */
     private static array $openedDsns = [];
 
+    /** Is holdAccessEngine() in dit request al aan de beurt geweest? */
+    private static bool $engineHoldTried = false;
+
+    /** De blijvende verbinding met het lege hulpbestand (zie holdAccessEngine()). */
+    private static ?PDO $engineHold = null;
+
     /**
      * Last database error message
      * @var string
@@ -477,6 +483,70 @@ class Database
     }
 
     /**
+     * Houdt de Access-engine (ACE/Jet) geladen in dit php-cgi-proces, met één blijvende verbinding
+     * met een eigen, leeg bestand in de tijdelijke map (engineHoldFile(): buiten de siteroot, dus niet via het web op te vragen).
+     *
+     * Zonder geopende Access-verbinding in het proces start de engine bij het eerste openen
+     * (~200 ms) en stopt hij bij het sluiten van de laatste verbinding (~600 ms). Een niet-persistente
+     * verbinding (db_persistent auto/off) betaalde dat bij elk request: ~800 ms per bestand. Met de
+     * engine geladen kost openen ~75 ms en sluiten enkele ms. De echte databases blijven per request
+     * vers geopend en weer gesloten, dus elke request leest wat een ander proces schreef, en het
+     * databasebestand zelf blijft niet open (back-up, comprimeren, Database vrijgeven).
+     * Uit met db_engine_hold (DB_ENGINE_HOLD=false) en tijdens onderhoud (maintenance.flag).
+     */
+    private static function holdAccessEngine(string $dsn): void
+    {
+        if (self::$engineHoldTried) {
+            return;
+        }
+        self::$engineHoldTried = true;
+        if (!Settings::get('db_engine_hold') || DatabaseRelease::maintenanceActive()
+            || !preg_match('/Driver=\{([^}]+)\}/i', $dsn, $m)) {
+            return;
+        }
+        $file = self::engineHoldFile();
+        if (!is_file($file)) {
+            @mkdir(dirname($file), 0775, true);
+            if (!@copy(dirname(__DIR__) . '/resources/access-engine.mdb', $file)) {
+                return;
+            }
+        }
+        $path = DIRECTORY_SEPARATOR === '\\' ? str_replace('/', '\\', $file) : $file;
+        try {
+            self::$engineHold = new PDO('odbc:Driver={' . $m[1] . '};Dbq=' . $path, null, null, [
+                PDO::ATTR_PERSISTENT => true,
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ]);
+        } catch (\Throwable $e) {
+            // Zonder hulpverbinding werkt alles, alleen trager.
+            self::$engineHold = null;
+        }
+    }
+
+    /**
+     * Het lege hulpbestand dat de Access-engine geladen houdt (zie holdAccessEngine()): in de tijdelijke map,
+     * niet in de siteroot, want een .mdb daar is via het web op te vragen. Per site een eigen naam.
+     */
+    public static function engineHoldFile(): string
+    {
+        return sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_access_engine_'
+            . substr(md5(DatabaseRelease::root()), 0, 10) . '.mdb';
+    }
+
+    /** Houdt een verbinding de Access-engine in dit proces geladen? Voor de tests en de documentatie. */
+    public static function engineHeld(): bool
+    {
+        return self::$engineHold !== null;
+    }
+
+    /** Alleen voor de tests: holdAccessEngine() mag in dit proces opnieuw. */
+    public static function resetEngineHold(): void
+    {
+        self::$engineHoldTried = false;
+        self::$engineHold = null;
+    }
+
+    /**
      * Resolve the DSN string for a logical connection name (data/rep/users),
      * as registered from databases.json by Bootstrap::initDatabaseConnections().
      * Returns '' if unknown. 'rep' falls back to 'data'. Used by components that
@@ -704,6 +774,9 @@ class Database
         // request blijft de pool in getConnection() één handle per naam geven.
         // newConnection() vraagt altijd een eigen, niet-persistente verbinding.
         $persistent = $pooled && self::usePersistentConnection($dsn);
+        if (!$persistent && $driver === 'odbc' && self::isAccessDsn($dsn)) {
+            self::holdAccessEngine($dsn);
+        }
 
         try {
             // Een vergrendelde Access-database (compact, back-up, exclusief open door een

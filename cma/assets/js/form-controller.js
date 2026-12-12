@@ -1481,6 +1481,10 @@ class CmaFormController {
                 this.loadToolbarFilter();
                 // Capture record ID before async operation (in case it gets modified)
                 const recordIdToLoad = this.directRecordId;
+                // In tabelweergave opent het record in een zijpaneel met een eigen document,
+                // dat het record zelf laadt. Het init-verzoek van deze pagina hoeft het dan
+                // niet ook op te halen (met zijn deelformulieren) voor een verborgen detailpaneel.
+                this._initZonderRecord = recordViewMode === 'table';
                 // Hide form until data is loaded (PHP already sets this, ensure present for JS nav)
                 document.body.classList.add('data-loading');
                 // Use IIFE for clean async/await handling
@@ -1951,9 +1955,10 @@ class CmaFormController {
 
             // Add current record if set
             const recordIdForParams = cmaGetRecordId(this.formLayout);
-            if (recordIdForParams) {
+            if (recordIdForParams && !this._initZonderRecord) {
                 params.set('ID', recordIdForParams);
             }
+            this._initZonderRecord = false;
 
             // Add parent context (for filtering list by parent record)
             if (this.parentID) {
@@ -2106,7 +2111,13 @@ class CmaFormController {
             // Use requestAnimationFrame to batch the visibility change with browser's next paint
             requestAnimationFrame(() => {
                 detailContent.style.visibility = '';
+                // De velden staan erin: het formulier mag in beeld (form.css verbergt #mainForm
+                // tijdens data-loading). Deelformulieren, checklists en het opslaan wachten
+                // niet hierop: isRecordLoading() kijkt ook naar _loadingRecordPromise.
+                document.body.classList.remove('data-loading');
             });
+        } else {
+            document.body.classList.remove('data-loading');
         }
 
         // Update status text and sidepanel title. The classic "(beheer)" suffix is
@@ -8059,6 +8070,7 @@ class CmaFormController {
         }
 
         this.showLoading('loadRecord');
+        this._subformsVooraf(recordId);
         // Note: We intentionally do NOT add 'data-loading' here for record switches.
         // The old record stays visible during the ~200ms fetch, then gets swapped atomically
         // in applyRecordData() using visibility:hidden + requestAnimationFrame.
@@ -11038,6 +11050,40 @@ class CmaFormController {
      * 1. Load visible (first) tab immediately
      * 2. Batch load all remaining tabs in a single request
      */
+    /**
+     * Start het ophalen van de deelformulieren (tab 1 en verder) tegelijk met het record.
+     * Tab 0 komt met het record mee (firstSubform); de rest vroeg loadSubforms() pas op als het
+     * record binnen en ingevuld was: een extra rondgang van een paar honderd ms. loadSubformsBatch()
+     * neemt dit antwoord over als het om hetzelfde record en dezelfde tabbladen gaat.
+     */
+    _subformsVooraf(recordId) {
+        this._vroegeSubforms = null;
+        if (recordId === null || recordId === undefined || recordId === '' || this.isCopyMode) return;
+        const aantal = document.querySelectorAll('#subformTabs tab-item').length;
+        if (aantal < 2) return;
+        const indices = [];
+        for (let i = 1; i < aantal; i++) indices.push(i);
+        const url = `/cma/form_api.php?action=subforms&${this.getFormParam()}&ParentID=${recordId}&indices=${indices.join(',')}`;
+        const antwoord = fetch(url).then(async (response) => {
+            if (!response.ok) {
+                throw new Error(`[loadSubformsBatch] HTTP ${response.status} ${response.statusText}`);
+            }
+            return { status: response.status, data: await response.json() };
+        });
+        antwoord.catch(() => {}); // wie het antwoord gebruikt, krijgt de fout; ongebruikt geen melding
+        this._vroegeSubforms = { parentId: String(recordId), indices, url, antwoord };
+    }
+
+    /** Het vooraf gestarte antwoord voor deze deelformulieren, of null (eenmalig te gebruiken). */
+    _neemVroegeSubforms(parentId, indices) {
+        const vroeg = this._vroegeSubforms;
+        if (!vroeg || vroeg.parentId !== String(parentId) || !indices.every(i => vroeg.indices.includes(i))) {
+            return null;
+        }
+        this._vroegeSubforms = null;
+        return vroeg;
+    }
+
     async loadSubforms(parentId) {
         const subformSection = document.getElementById('subformSection');
         if (!subformSection) {
@@ -11170,15 +11216,18 @@ class CmaFormController {
             }
         }
 
-        // Load the active start tab's data first (unless it's tab 0 already rendered above).
-        if (!(startIdx === 0 && tab0Rendered)) {
+        // Load the active start tab's data first (unless it's tab 0 already rendered above,
+        // or it is part of the batch that _subformsVooraf() already started with the record).
+        const vroeg = this._vroegeSubforms;
+        const startInBatch = startIdx !== 0 && !!vroeg && vroeg.parentId === String(parentId) && vroeg.indices.includes(startIdx);
+        if (!(startIdx === 0 && tab0Rendered) && !startInBatch) {
             await this.loadSubformData(startIdx, parentId);
         }
 
         // Batch load the remaining tabs (exclude the start tab and tab 0 when prefetched).
         const remainingIndices = [];
         tabs.forEach((tab, index) => {
-            if (index === startIdx) return;
+            if (index === startIdx && !startInBatch) return;
             if (index === 0 && tab0Rendered) return;
             remainingIndices.push(index);
             // Create pane on demand and show loading state
@@ -11210,17 +11259,27 @@ class CmaFormController {
             }
         }
 
-        const url = `/cma/form_api.php?action=subforms&${this.getFormParam()}&ParentID=${parentId}&indices=${indices.join(',')}`;
+        const vroeg = this._neemVroegeSubforms(parentId, indices);
+        const url = vroeg ? vroeg.url : `/cma/form_api.php?action=subforms&${this.getFormParam()}&ParentID=${parentId}&indices=${indices.join(',')}`;
         const requestId = window.CMA?.requestTracker?.start(url, 'GET', 'loadSubformsBatch') || null;
 
         try {
-            const response = await fetch(url);
-            if (!response.ok) {
-                const error = `HTTP ${response.status} ${response.statusText}`;
-                if (requestId) window.CMA.requestTracker.end(requestId, false, { httpStatus: response.status, error: error });
-                throw new Error(`[loadSubformsBatch] ${error}`);
+            let data;
+            let response;
+            if (vroeg) {
+                // Al onderweg sinds het record gevraagd werd (zie _subformsVooraf)
+                const antwoord = await vroeg.antwoord;
+                response = { status: antwoord.status };
+                data = antwoord.data;
+            } else {
+                response = await fetch(url);
+                if (!response.ok) {
+                    const error = `HTTP ${response.status} ${response.statusText}`;
+                    if (requestId) window.CMA.requestTracker.end(requestId, false, { httpStatus: response.status, error: error });
+                    throw new Error(`[loadSubformsBatch] ${error}`);
+                }
+                data = await response.json();
             }
-            const data = await response.json();
 
             // Check for login required
             if (this.checkRequireLogin(data)) {
@@ -11239,6 +11298,7 @@ class CmaFormController {
                 // Process each subform result
                 for (const [indexStr, result] of Object.entries(data.subforms)) {
                     const index = parseInt(indexStr);
+                    if (!indices.includes(index)) continue; // vooraf opgehaald, maar hier niet gevraagd
                     const pane = document.getElementById('subform' + index);
                     if (!pane) continue;
 

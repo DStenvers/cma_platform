@@ -2,6 +2,7 @@
 /cma/cypress/screenshots/
 /cma/cypress/videos/
 *.mdb
+!src/resources/access-engine.mdb
 *.sqlite
 .env
 .env.*

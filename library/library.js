@@ -2709,6 +2709,67 @@ function lib_sidepanel_syncUrl(topWindow) {
 	}
 }
 
+/**
+ * Toont het iframe van een zijpaneel (opacity 0 -> 1) zodra de pagina erin klaar is.
+ *
+ * Klaar = het document is geparsed en heeft inhoud; niet pas bij 'load', want dat wacht op
+ * elke subresource (ckeditor.js ~500KB + skin + plugins), terwijl het formulier allang te tonen
+ * is. Een CMA-recordformulier haalt daarna nog zijn record op (body.data-loading tot de velden
+ * gevuld zijn): daarop wacht het paneel ook, zodat het record in één keer verschijnt in plaats
+ * van eerst lege velden. Hoogstens lib_sidepanel_wachtOpGegevens ms, dan toch tonen. De spinner
+ * (loadingEl) komt pas na een seconde, alleen als het echt lang duurt. 'load' blijft het vangnet
+ * (en dekt een url van een ander domein, waar contentDocument null is).
+ *
+ * @param {HTMLIFrameElement} iframe
+ * @param {HTMLElement|null} loadingEl
+ */
+function lib_sidepanel_toonAlsKlaar(iframe, loadingEl) {
+	if (!iframe) return;
+	var revealed = false;
+	var loadingTimer = null;
+	var pollStart = Date.now();
+
+	var reveal = function() {
+		if (revealed) return;
+		revealed = true;
+		if (loadingTimer) clearTimeout(loadingTimer);
+		if (loadingEl) loadingEl.style.display = 'none';
+		iframe.style.opacity = '1';
+	};
+	var klaar = function(doc) {
+		return doc.readyState !== 'loading' && !!doc.body && doc.body.childElementCount > 0
+			&& (!doc.body.classList.contains('data-loading')
+				|| Date.now() - pollStart > lib_sidepanel_wachtOpGegevens);
+	};
+
+	if (loadingEl) {
+		loadingTimer = setTimeout(function() {
+			if (!revealed) loadingEl.style.display = 'flex';
+		}, 1000);
+	}
+
+	var readyPoll = setInterval(function() {
+		if (revealed || !iframe.isConnected) { clearInterval(readyPoll); return; }
+		try {
+			var doc = iframe.contentDocument;
+			if (doc && klaar(doc)) {
+				clearInterval(readyPoll);
+				reveal();
+			}
+		} catch (e) { clearInterval(readyPoll); /* ander domein: wacht op load */ }
+	}, 30);
+	iframe.onload = function() {
+		try {
+			var doc = iframe.contentDocument;
+			if (doc && !klaar(doc)) return; // de poll toont hem
+		} catch (e) { /* ander domein */ }
+		reveal();
+	};
+}
+
+/** Hoe lang (ms) een zijpaneel met een CMA-formulier hoogstens wacht op de gegevens (body.data-loading) voor het verschijnt. */
+var lib_sidepanel_wachtOpGegevens = 3000;
+
 function lib_OpenSidePanel(url, name, width, title, htmlContent) {
 	// libLog.log('[lib_OpenSidePanel] Called with url:', url, 'name:', name, 'title:', title);
 	var mObj = null;
@@ -2829,7 +2890,7 @@ function lib_OpenSidePanel(url, name, width, title, htmlContent) {
 			if (htmlContent) {
 				content = '<div class="lib_sidepanel_content">' + htmlContent + '</div>';
 			} else {
-				// Add loading spinner that shows while iframe loads (hidden initially, shown after 500ms delay)
+				// Add loading spinner that shows while iframe loads (hidden initially, shown after a 1s delay, see lib_sidepanel_toonAlsKlaar)
 				content = '<div class="lib_sidepanel_loading" id="' + panelId + '_loading" style="position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:' + loadingBg + ';">' +
 					'<div style="text-align:center;color:' + loadingColor + ';"><div class="spinner" style="width:40px;height:40px;border:3px solid ' + spinnerBorder + ';border-top-color:#204496;border-radius:50%;animation:cma-spin 1s linear infinite;margin:0 auto 10px;"></div>Laden...</div></div>' +
 					'<iframe id="' + iframeId + '" class="lib_sidepanel_content" src="' + url + '" style="opacity:0;transition:opacity 0.2s ease;"></iframe>';
@@ -2855,47 +2916,9 @@ function lib_OpenSidePanel(url, name, width, title, htmlContent) {
 
 			mObj.innerHTML = header + content;
 
-			// Reveal the iframe as soon as its DOCUMENT is parsed, not at the
-			// full 'load' event: load waits for every subresource (ckeditor.js
-			// ~500KB + skin CSS + plugin files), which kept the panel blank for
-			// a second-plus while the form HTML was long since renderable.
+			// Show the iframe once the page in it is ready (see lib_sidepanel_toonAlsKlaar).
 			if (!htmlContent) {
-				var iframe = mObj.querySelector('#' + iframeId);
-				var loadingEl = mObj.querySelector('#' + panelId + '_loading');
-				var loadingTimer = null;
-				var revealed = false;
-
-				var reveal = function() {
-					if (revealed) return;
-					revealed = true;
-					if (loadingTimer) clearTimeout(loadingTimer);
-					if (loadingEl) loadingEl.style.display = 'none';
-					iframe.style.opacity = '1';
-				};
-
-				// Show spinner after 500ms delay (only if still loading)
-				if (loadingEl) {
-					loadingTimer = setTimeout(function() {
-						loadingEl.style.display = 'flex';
-					}, 500);
-				}
-
-				if (iframe) {
-					// Same-origin poll: body with content = document parsed enough
-					// to paint. 'load' below stays as the fallback (and handles a
-					// cross-origin url, where contentDocument access throws).
-					var readyPoll = setInterval(function() {
-						if (revealed || !iframe.isConnected) { clearInterval(readyPoll); return; }
-						try {
-							var doc = iframe.contentDocument;
-							if (doc && doc.readyState !== 'loading' && doc.body && doc.body.childElementCount > 0) {
-								clearInterval(readyPoll);
-								reveal();
-							}
-						} catch (e) { clearInterval(readyPoll); /* cross-origin: wait for load */ }
-					}, 50);
-					iframe.onload = reveal;
-				}
+				lib_sidepanel_toonAlsKlaar(mObj.querySelector('#' + iframeId), mObj.querySelector('#' + panelId + '_loading'));
 			}
 
 			// Reflect the opened panel in the address bar. lib_CloseSidePanel

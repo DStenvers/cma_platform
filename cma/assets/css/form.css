@@ -130,6 +130,16 @@ body.data-loading:not(.is-creating) #mainForm {
     pointer-events: none;
 }
 
+/* ...and they are not shown yet. An empty form that fills itself a moment later
+   reads as two screens: empty fields, then the record. The form appears once, with
+   its values: applyRecordData() removes data-loading in the frame that shows the
+   populated fields. A record in a sidepanel stays out of view until then as well
+   (lib_OpenSidePanel waits for data-loading to go). visibility keeps the layout,
+   so nothing moves when the form appears. */
+body.data-loading:not(.is-creating) #mainForm {
+    visibility: hidden;
+}
+
 /* The date/time pickers draw their required stripe INSIDE their shadow DOM,
    where none of the selectors above can reach — a document rule stops at the
    shadow boundary, so these two kept flashing red during the load window
