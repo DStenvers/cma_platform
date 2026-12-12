@@ -826,6 +826,11 @@ class Email
      */
     private function showPreview(array $toAddresses = [], array $ccAddresses = [], array $bccAddresses = []): void
     {
+        // Not in a JSON response (an AJAX route that mails): the table would land behind the
+        // JSON and the client could not parse the answer. The mail log still has the mail.
+        if (Response::isJson()) {
+            return;
+        }
         echo '<table cellpadding="8" cellspacing="0" border="2" bordercolor="blue" style="margin:4px"><tr bgcolor="#CCCCCC"><td>';
         echo '<table cellpadding="4" cellspacing="0">';
         echo '<tr><td>From</td><td><b>' . htmlspecialchars($this->fromName . ' (' . $this->fromEmail . ')') . '</b></td></tr>';

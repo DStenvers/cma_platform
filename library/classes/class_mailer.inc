@@ -294,6 +294,11 @@ class LibMailer
      */
     public function ShowPreview($subject = null, $body = null, $from = null, $fromName = null)
     {
+        // Not in a JSON response (an AJAX route that mails): the table would land behind the
+        // JSON and the client could not parse the answer. The mail log still has the mail.
+        if (\App\Library\Response::isJson()) {
+            return;
+        }
         if ($subject === null) $subject = (string)($this->subject ?? '');
         if ($body === null)    $body    = (string)($this->body ?? '');
         if ($from === null || $fromName === null) {

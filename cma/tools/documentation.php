@@ -5636,6 +5636,7 @@ $ok = Email::create()
         <li>De rendered HTML (inclusief test-wrap als <code>test</code> ook aan staat) wordt in een pop-up venster geserveerd.</li>
         <li>SMTP wordt niet geraakt — handig voor lokale dev zonder mail-server.</li>
         <li>De Omgeving-tab's test-mail formulier surface't dit als "E-mail gesimuleerd (local-mode actief)".</li>
+        <li>In een JSON-antwoord (een AJAX-route die mailt; <code>Ajax::run()</code> en <code>Response::json()</code> zetten <code>Content-Type: application/json</code>) tonen <code>Email::showPreview()</code> en <code>LibMailer::ShowPreview()</code> niets: de tabel kwam anders achter de JSON en de browser kon het antwoord niet lezen. <code>Response::isJson()</code> beslist dat; de mail staat wel in de e-mail log.</li>
     </ul>
 
     <h2>EmailLogService afterSend hook</h2>

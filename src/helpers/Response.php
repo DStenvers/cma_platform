@@ -116,6 +116,26 @@ class Response
     }
 
     /**
+     * Is the response that is being built a JSON response?
+     *
+     * True when a Content-Type header with application/json has been set (Ajax::run() and
+     * Response::json() do that before any handler output). Code that echoes HTML on the
+     * side, such as the mail preview in the local or test environment, checks this so it
+     * does not end up behind the JSON: the client could no longer parse the answer.
+     *
+     * @param array|null $headers the headers to look at; default headers_list() (always empty on the CLI)
+     */
+    public static function isJson(?array $headers = null): bool
+    {
+        foreach ($headers ?? headers_list() as $h) {
+            if (stripos((string) $h, 'content-type:') === 0 && stripos((string) $h, 'json') !== false) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Set HTTP status code
      *
      * @param int $code HTTP status code (e.g., 200, 404, 500)
