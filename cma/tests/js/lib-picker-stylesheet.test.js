@@ -7,6 +7,7 @@
  *   uiterlijk blijft gelijk. In de browser nagemeten: de storybook (dicht, open, donker) is pixelgelijk.
  * - Verplaatsen geeft geen dubbele bladen (de datepicker had er na een verplaatsing 6, waarvan 3 dubbel).
  * - Zonder constructable stylesheets: een eigen <style> per exemplaar, zoals vroeger.
+ * - Verplicht (data-required): de rode streep ligt over de linkerrand, het veld blijft even groot als een gewoon veld.
  * - De CSS staat binnen de guard (twee keer laden geeft geen fout) en heeft de css-markering (de build verkleint hem).
  *
  * jsdom kent geen adoptedStyleSheets: CSSStyleSheet en adoptedStyleSheets worden hier nagebootst.
@@ -108,6 +109,17 @@ for (const { naam, klasse, constante } of SOORTEN) {
         vm.runInContext(bron, ctx);
         vm.runInContext(bron, ctx);
         assert.onwaar(/this\.shadowRoot\.innerHTML = `\s*<style>/.test(bron), 'render() zet niet meer altijd een <style>');
+    });
+
+    test('verplicht: de rode streep ligt over de rand, het veld wordt er niet breder van', () => {
+        // Een border-left van 3px op de wrapper kwam naast de rand van 1px van :host: een verplicht veld was 3px breder
+        // dan een gewoon veld (gemeten 116 tegen 119 px), ook gevuld. Nu een ::before over de rand heen.
+        const bron = fs.readFileSync(path.join(WC, naam + '.js'), 'utf8');
+        const wrapper = klasse.replace('-input', '-wrapper');
+        assert.onwaar(new RegExp(':host\\(\\[data-required="true"\\]\\)\\s*\\' + wrapper + '[^{]*\\{\\s*border-left').test(bron), 'geen border-left op de wrapper');
+        const regel = new RegExp(':host\\(\\[data-required="true"\\]:not\\(\\[readonly\\]\\)\\)\\s*\\' + wrapper + ':not\\(:has\\(\\' + klasse + ':not\\(:placeholder-shown\\)\\)\\)::before\\s*\\{([^}]*)\\}').exec(bron);
+        assert.waar(Boolean(regel), 'streep als ::before, alleen leeg en niet alleen-lezen');
+        assert.waar(/position:\s*absolute/.test(regel[1]) && /left:\s*-1px/.test(regel[1]) && /width:\s*3px/.test(regel[1]), 'absoluut, over de rand: ' + regel[1].replace(/\s+/g, ' '));
     });
 
     test('de build verkleint de CSS (minifyJs)', async () => {

@@ -82,19 +82,20 @@ const LIB_TIMEPICKER_CSS = /* css */ `
                     background: transparent;
                 }
 
-                /* Required indicator - red left border when empty */
-                :host([data-required="true"]) .timepicker-wrapper {
-                    border-left: 3px solid var(--color-error, #dc3545);
-                }
-
-                /* Required with value - standard border */
-                :host([data-required="true"]) .timepicker-wrapper:has(.timepicker-input:not(:placeholder-shown)) {
-                    border-left: 3px solid var(--border-color, #ddd);
-                }
-
-                /* Readonly required - no border */
-                :host([data-required="true"][readonly]) .timepicker-wrapper {
-                    border-left: none;
+                /* Verplicht en leeg: een rode streep van 3px op de linkerrand, over de rand van :host heen. Getekend
+                   met ::before in plaats van een border-left op de wrapper: die kwam naast de rand van 1px en maakte
+                   een verplicht veld 3px breder dan een gewoon veld (ook gevuld, dan met een grijze streep). Gevuld of
+                   alleen lezen: geen streep, het veld is gelijk aan een gewoon veld. */
+                :host([data-required="true"]:not([readonly])) .timepicker-wrapper:not(:has(.timepicker-input:not(:placeholder-shown)))::before {
+                    content: '';
+                    position: absolute;
+                    left: -1px;
+                    top: -1px;
+                    bottom: -1px;
+                    width: 3px;
+                    background: var(--color-error, #dc3545);
+                    border-radius: 4px 0 0 4px;
+                    pointer-events: none;
                 }
 
                 /* Same rule as lib-datepicker: the wrapper is the indicator,

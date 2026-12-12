@@ -549,6 +549,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Alleen lezen modus (default: <code>false</code>)</dd>
                     <dt>required</dt>
                     <dd>Verplicht veld (default: <code>false</code>)</dd>
+                    <dt>data-required="true"</dt>
+                    <dd>Verplicht met de rode streep links zolang het veld leeg is, zoals bij een gewone input. De streep ligt over de linkerrand: een verplicht veld is even groot als een gewoon veld.</dd>
                 </dl>
                 <h4>Verkorte invoer</h4>
                 <dl>
@@ -2391,6 +2393,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Alleen lezen modus (default: <code>false</code>)</dd>
                     <dt>required</dt>
                     <dd>Verplicht veld (default: <code>false</code>)</dd>
+                    <dt>data-required="true"</dt>
+                    <dd>Verplicht met de rode streep links zolang het veld leeg is, zoals bij een gewone input. De streep ligt over de linkerrand: een verplicht veld is even groot als een gewoon veld.</dd>
                     <dt>small</dt>
                     <dd>Compacte variant (default: <code>false</code>)</dd>
                 </dl>
