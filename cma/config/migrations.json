@@ -1327,6 +1327,17 @@
                     "note": "9.5.0 maakte idx_CMAMonitoring_datestamp/_Username naast de oudere tblCMAMonitoring_dat/_user op dezelfde velden; ook mon_desc op ID naast de primaire sleutel. Verwijdert per groep met exact dezelfde velden alles behalve de index die blijft (IndexAdvisor::dubbeleIndexen: primaire sleutel, uniek, idx_-naam). Idempotent; zonder leesbare indexen (geen Access/PowerShell) overgeslagen. addIndex slaat sindsdien een index over als er al een op dezelfde velden staat."
                 }
             ]
+        },
+        {
+            "version": "9.30.0",
+            "description": "Instelling DB_PERSISTENT weghalen uit de .env-bestanden",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.30.0_db_persistent_weg.php",
+                    "note": "Persistent is geen instelling meer: Database::usePersistentConnection() is altijd persistent, behalve Access vlak na een schrijfactie (DB_PERSISTENT_WRITE_PAUSE) en tijdens onderhoud. Haalt alleen de regel DB_PERSISTENT=… weg (EnvFile::withoutKey); idempotent."
+                }
+            ]
         }
     ]
 }

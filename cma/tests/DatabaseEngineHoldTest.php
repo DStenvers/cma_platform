@@ -40,7 +40,7 @@ class DatabaseEngineHoldTest extends TestCase
         @mkdir($this->root, 0775, true);
         DatabaseRelease::useRoot($this->root);
         Database::resetEngineHold();
-        $this->zet('DB_PERSISTENT', 'off'); // niet persistent: dan houdt de engine-verbinding de engine geladen
+        $this->zet('DB_PERSISTENT_WRITE_PAUSE', null);
         $this->zet('DB_ENGINE_HOLD', null);
     }
 
@@ -54,8 +54,9 @@ class DatabaseEngineHoldTest extends TestCase
         $hulp = Database::engineHoldFile();
         Database::resetEngineHold(); // laat de verbinding los, voor zover PHP hem niet persistent vasthoudt
         DatabaseRelease::useRoot(null);
-        $this->zet('DB_PERSISTENT', null);
+        $this->zet('DB_PERSISTENT_WRITE_PAUSE', null);
         $this->zet('DB_ENGINE_HOLD', null);
+        @unlink(Database::writeStampFile($this->dsn()));
         // Het hulpbestand blijft vergrendeld zolang dit proces leeft (persistente verbinding): opruimen mag mislukken.
         @unlink($this->root . '/data.mdb');
         @unlink($this->root . '/maintenance.flag');
@@ -115,7 +116,13 @@ class DatabaseEngineHoldTest extends TestCase
             $this->markTestSkipped('Access-driver alleen op Windows');
         }
         copy(self::BRON, $this->root . DIRECTORY_SEPARATOR . 'data.mdb');
-        Database::initConnections(['data' => 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $this->root . DIRECTORY_SEPARATOR . 'data.mdb']);
+        Database::initConnections(['data' => $this->dsn()]);
+        Database::noteWrite($this->dsn()); // net geschreven: niet persistent, dan houdt de engine-verbinding de engine geladen
+    }
+
+    private function dsn(): string
+    {
+        return 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $this->root . DIRECTORY_SEPARATOR . 'data.mdb';
     }
 
     public function testNietPersistenteAccessVerbindingHoudtDeEngineGeladen(): void
@@ -144,7 +151,7 @@ class DatabaseEngineHoldTest extends TestCase
     public function testPersistenteAccessVerbindingHeeftGeenHulpverbindingNodig(): void
     {
         $this->access();
-        $this->zet('DB_PERSISTENT', 'on');
+        @unlink(Database::writeStampFile($this->dsn())); // niet net geschreven: persistent
         Database::getConnection('data');
         $this->assertFalse(Database::engineHeld(), 'persistent: de verbinding zelf houdt de engine al geladen');
     }

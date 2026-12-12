@@ -455,11 +455,9 @@ class Database
 
     /**
      * Whether the shared (pooled) connection for this DSN is opened persistent
-     * (PDO::ATTR_PERSISTENT). Setting db_persistent (DB_PERSISTENT):
-     *   auto (default) - persistent; MS Access only when nothing was written to that file in the
-     *                    last db_persistent_write_pause seconds (see below)
-     *   on             - always persistent, also for Access right after a write
-     *   off            - never persistent
+     * (PDO::ATTR_PERSISTENT). Always persistent, except MS Access when something was written to that
+     * file in the last db_persistent_write_pause seconds (see below) or the site is in maintenance.
+     * Not a setting: always persistent read stale values, never persistent cost ~150 ms per request.
      *
      * Access caches reads per connection and refreshes that cache only after ~5 s (measured 4.5 to
      * 7.7 s): a persistent handle in another php-cgi process missed a write for that long.
@@ -475,14 +473,7 @@ class Database
         if (self::isAccessDsn($dsn) && DatabaseRelease::maintenanceActive()) {
             return false;
         }
-        $mode = (string) Settings::get('db_persistent');
-        if ($mode === 'on') {
-            return true;
-        }
-        if ($mode === 'off') {
-            return false;
-        }
-        if ($mode === 'on' || !self::isAccessDsn($dsn)) {
+        if (!self::isAccessDsn($dsn)) {
             return true;
         }
         $sinds = self::secondsSinceWrite($dsn);
@@ -529,7 +520,7 @@ class Database
      *
      * Zonder geopende Access-verbinding in het proces start de engine bij het eerste openen
      * (~200 ms) en stopt hij bij het sluiten van de laatste verbinding (~600 ms). Een niet-persistente
-     * verbinding (db_persistent off, of auto vlak na een schrijfactie) betaalde dat bij elk request:
+     * verbinding (vlak na een schrijfactie, of tijdens onderhoud) betaalde dat bij elk request:
      * ~800 ms per bestand. Met de engine geladen kost openen ~75 ms en sluiten enkele ms. De leescache
      * hoort bij de verbinding, niet bij de engine: een verse verbinding leest wat een ander proces schreef.
      * Uit met db_engine_hold (DB_ENGINE_HOLD=false) en tijdens onderhoud (maintenance.flag).

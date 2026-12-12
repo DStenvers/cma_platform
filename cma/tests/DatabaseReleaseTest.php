@@ -3,7 +3,7 @@
  * DatabaseReleaseTest — de site stilzetten en de Access-databases vrijgeven (App\Library\DatabaseRelease):
  *  - het pad uit een ODBC-DSN, het .ldb/.laccdb dat erbij hoort, en of het vergrendeld is;
  *  - release() zet de handmatige onderhoudsvlag en raakt web.config aan (de app-pool-recycle);
- *  - zolang de vlag staat is een Access-verbinding NIET persistent, ook bij DB_PERSISTENT=on; zonder vlag volgt ze de instelling.
+ *  - zolang de vlag staat is een Access-verbinding NIET persistent; zonder vlag weer wel (behalve vlak na een schrijfactie).
  *
  * Run with: php cma/tests/TestRunner.php DatabaseReleaseTest
  */
@@ -16,7 +16,6 @@ use App\Library\DatabaseRelease;
 class DatabaseReleaseTest extends TestCase
 {
     private string $dir;
-    private ?string $oudeWaarde = null;
     private const ACCESS = 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=';
 
     public function setUp(): void
@@ -24,13 +23,11 @@ class DatabaseReleaseTest extends TestCase
         $this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'dbrelease_' . bin2hex(random_bytes(4));
         mkdir($this->dir);
         DatabaseRelease::useRoot($this->dir);
-        $this->oudeWaarde = getenv('DB_PERSISTENT') === false ? null : (string) getenv('DB_PERSISTENT');
     }
 
     public function tearDown(): void
     {
         DatabaseRelease::useRoot(null);
-        $this->oudeWaarde === null ? putenv('DB_PERSISTENT') : putenv('DB_PERSISTENT=' . $this->oudeWaarde);
         foreach (glob($this->dir . '/*') ?: [] as $f) {
             @unlink($f);
         }
@@ -115,24 +112,19 @@ class DatabaseReleaseTest extends TestCase
         $this->assertFalse(DatabaseRelease::maintenanceActive());
     }
 
-    public function testBijOnderhoudIsEenAccessVerbindingNietPersistentOokBijOn(): void
+    public function testBijOnderhoudIsEenAccessVerbindingNietPersistent(): void
     {
-        putenv('DB_PERSISTENT=on');
         $dsn = self::ACCESS . 'C:\\x\\data.mdb';
-        $this->assertTrue(Database::usePersistentConnection($dsn), 'on: persistent');
-        putenv('DB_PERSISTENT');
-        $this->assertTrue(Database::usePersistentConnection($dsn), 'zonder instelling: de standaard is on');
-        putenv('DB_PERSISTENT=on');
+        $this->assertTrue(Database::usePersistentConnection($dsn), 'niet net geschreven: persistent');
         file_put_contents($this->dir . '/maintenance.flag', '{"manual":true}');
         $this->assertFalse(Database::usePersistentConnection($dsn), 'in onderhoud: de database wordt na het request vrijgegeven');
         $this->assertTrue(Database::usePersistentConnection('pgsql:host=x;dbname=y'), 'andere drivers blijven zoals ze staan');
         unlink($this->dir . '/maintenance.flag');
-        $this->assertTrue(Database::usePersistentConnection($dsn), 'onderhoud uit: weer zoals de instelling');
+        $this->assertTrue(Database::usePersistentConnection($dsn), 'onderhoud uit: weer persistent');
     }
 
-    public function testAutoIsVoorAccessNietPersistentVlakNaEenSchrijfactie(): void
+    public function testAccessIsNietPersistentVlakNaEenSchrijfactie(): void
     {
-        putenv('DB_PERSISTENT=auto');
         $dsn = self::ACCESS . 'C:\\x\\data.mdb';
         Database::noteWrite($dsn);
         $this->assertFalse(Database::usePersistentConnection($dsn));

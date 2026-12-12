@@ -87,9 +87,11 @@ class ContextTest extends TestCase
         Database::initConnections(['data' => 'sqlite:' . $pad]);
         $c = Context::fromGlobals();
         $this->assertSame(Database::getConnection('data'), $c->connection('data'), 'dezelfde pool als de statische facade');
-        putenv('DB_PERSISTENT=off');
+        putenv('DB_PERSISTENT_WRITE_PAUSE=30');
         \App\Library\Settings::reset();
-        $this->assertSame('off', $c->setting('db_persistent'));
+        $this->assertSame(30, $c->setting('db_persistent_write_pause'));
+        putenv('DB_PERSISTENT_WRITE_PAUSE');
+        \App\Library\Settings::reset();
         $this->assertTrue(abs($c->now() - time()) <= 2);
         @unlink($pad);
     }

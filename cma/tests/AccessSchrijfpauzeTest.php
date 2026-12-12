@@ -91,11 +91,13 @@ class AccessSchrijfpauzeTest extends TestCase
         $this->zet('DB_PERSISTENT_WRITE_PAUSE', '30');
         $this->assertFalse(Database::usePersistentConnection(self::DSN), 'pauze van 30 s: nog vers');
 
+        // Geen instelling meer die dit omzet: een overgebleven DB_PERSISTENT in .env doet niets
         $this->zet('DB_PERSISTENT', 'on');
         Database::noteWrite(self::DSN);
-        $this->assertTrue(Database::usePersistentConnection(self::DSN), 'on: altijd blijvend, ook net na een schrijfactie');
+        $this->assertFalse(Database::usePersistentConnection(self::DSN), 'DB_PERSISTENT=on telt niet: net geschreven blijft vers');
         $this->zet('DB_PERSISTENT', 'off');
-        $this->assertFalse(Database::usePersistentConnection(self::DSN));
+        $this->assertTrue(Database::usePersistentConnection('mysql:host=x;dbname=y'), 'DB_PERSISTENT=off telt niet');
+        $this->zet('DB_PERSISTENT', null);
     }
 
     private function sqlite(): AccessPdo

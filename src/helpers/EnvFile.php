@@ -71,6 +71,15 @@ final class EnvFile
         return $v === false ? null : (string) $v;
     }
 
+    /**
+     * The contents without the lines that set $key (`KEY=…`, also `export KEY=…`); every other line stays byte for byte,
+     * line endings included. For a migration that retires a setting.
+     */
+    public static function withoutKey(string $contents, string $key): string
+    {
+        return (string) preg_replace('/^[ \t]*(?:export[ \t]+)?' . preg_quote($key, '/') . '[ \t]*=[^\r\n]*(?:\r\n|\n|\r|$)/m', '', $contents);
+    }
+
     /** True for 1/true/on/yes (case-insensitive); false otherwise. */
     public static function flag(string $key, bool $default = false): bool
     {

@@ -538,7 +538,7 @@ echo '<div id="tabCreate"' . ($tab === 'create' ? '' : ' hidden') . '>';
         }
         echo '<p class="backup-vrijgeven-uitleg">Voor een backup, een herstel, een compact of het kopiëren van een <code>.mdb</code>-bestand mag niemand de database open hebben. '
            . 'Staat een database op <span class="cma-tool__strong">In gebruik</span>, dan zet <span class="cma-tool__strong">Vrijgeven</span> de site in onderhoud en laat IIS de werkprocessen herstarten '
-           . '(persistente verbindingen, <code>DB_PERSISTENT</code> auto of on). Ververs daarna de lijst tot de status <span class="cma-tool__strong">Vrij</span> is. '
+           . '(persistente verbindingen). Ververs daarna de lijst tot de status <span class="cma-tool__strong">Vrij</span> is. '
            . 'De users-database gebruikt de CMA zelf en kan niet worden vrijgegeven.</p>';
         echo '<form id="releaseForm" method="post"><input type="hidden" name="action" value="release">'
            . '<input type="hidden" name="message" value="' . htmlspecialchars('Wij voeren onderhoud aan de database uit. De site is zo weer beschikbaar.') . '"></form>';
