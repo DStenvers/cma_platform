@@ -67,9 +67,11 @@ class LibMessage extends HTMLElement {
 
     connectedCallback() {
         if (!this._rendered) {
-            // Static mode: server already rendered the inner HTML, skip rendering
+            // Static mode: server already rendered the inner HTML, skip rendering. A close button in that markup
+            // (.lib-message__close, as render() writes it) still closes the message.
             if (this.hasAttribute('static')) {
                 this._rendered = true;
+                this._bindClose();
                 this._setupAutoDismiss();
                 return;
             }
@@ -215,12 +217,15 @@ class LibMessage extends HTMLElement {
             }
         }
 
-        // Bind close button
         if (closable) {
-            const closeBtn = this.querySelector('.lib-message__close');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', () => this.close());
-            }
+            this._bindClose();
+        }
+    }
+
+    _bindClose() {
+        const closeBtn = this.querySelector('.lib-message__close');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', () => this.close());
         }
     }
 

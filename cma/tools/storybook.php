@@ -1403,6 +1403,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Compacte styling (default: <code>false</code>)</dd>
                     <dt>details</dt>
                     <dd>Technische details, inklapbaar (default: geen)</dd>
+                    <dt>static</dt>
+                    <dd>De server schrijft de opmaak al (<code>div.lib-message</code> met icoon, inhoud en acties), zodat er niets verspringt; het component bouwt niets. Een <code>button.lib-message__close</code> in die acties sluit het bericht</dd>
                 </dl>
                 <h4>Methodes</h4>
                 <dl>
