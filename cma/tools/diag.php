@@ -52,9 +52,8 @@ $siteRoot = dirname(__DIR__, 2);
 
 $resolveSecret = static function (string $siteRoot): string {
     foreach (['DEPLOY_SECRET'] as $key) {
-        $v = getenv($key);
-        if ($v !== false && $v !== '') return $v;
-        if (!empty($_ENV[$key])) return (string)$_ENV[$key];
+        $v = (string) \App\Library\EnvFile::value($key);
+        if ($v !== '') return $v;
     }
     // Manual .env scan — order matches the platform's auto-detect.
     $candidates = ['.env.production', '.env.acceptance', '.env.test', '.env.development', '.env.local', '.env'];

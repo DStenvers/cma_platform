@@ -476,10 +476,8 @@ function llm_format_bytes(?int $bytes): string
 
 function llm_env(string $key, string $default = ''): string
 {
-    $v = getenv($key);
-    if ($v !== false && $v !== '') return $v;
-    if (!empty($_ENV[$key])) return (string)$_ENV[$key];
-    return $default;
+    $v = (string) \App\Library\EnvFile::value($key);
+    return $v !== '' ? $v : $default;
 }
 
 /**

@@ -63,12 +63,10 @@ Response::noCache();
 $siteRoot = dirname(__DIR__, 2);
 
 // ---------------------------------------------------------------------------
-// Env probes — getenv() + $_ENV after bootstrap loaded phpdotenv.
+// Env probes — the .env values the bootstrap loaded ($_ENV), else the web server's environment.
 // ---------------------------------------------------------------------------
 $envRead = static function (string $key): string {
-    $v = getenv($key);
-    if ($v !== false && $v !== '') { return (string)$v; }
-    return (string)($_ENV[$key] ?? '');
+    return (string) \App\Library\EnvFile::value($key);
 };
 
 $llmUrl    = $envRead('LLM_URL');

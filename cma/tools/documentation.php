@@ -2101,7 +2101,7 @@ function cma_doc_check_git_noninteractive(): array
     }
     $url = $m[1];
     if (str_starts_with($url, 'git@') || str_starts_with($url, 'ssh://')) {
-        $key = trim((string) (getenv('GIT_SSH_COMMAND') ?: ''));
+        $key = trim((string) \App\Library\EnvFile::value('GIT_SSH_COMMAND'));
         return ['label' => 'Git-remote', 'status' => 'pass',
             'detail' => 'SSH-remote (deploy key). GIT_SSH_COMMAND: '
                 . ($key !== '' ? 'ingesteld.' : 'niet ingesteld — deploy.php zet zelf BatchMode.'),
@@ -2430,6 +2430,9 @@ function render_doc_environment(): void
     <div class="docs-callout docs-callout--warn">
         <span class="cma-tool__strong">Let op:</span> <code>APP_ENVIRONMENT</code> in <code>.env</code> wordt pas gelezen <span class="cma-tool__em">nadat</span> de ingebouwde <code>EnvFile</code>-parser het bestand laadt. Vóór dat moment gaat de bootstrap uit van <code>P</code> voor gedrag, maar errors staan tijdens de bootstrap juist AAN zodat een opstartfout zichtbaar is (zie "Error-weergave" hierboven).
     </div>
+
+    <h2>Een waarde lezen: <code>EnvFile::value()</code></h2>
+    <p>De waarden uit <code>.env</code> staan in <code>$_ENV</code>. Lees ze met <code>EnvFile::value('SLEUTEL')</code> (eerst <code>$_ENV</code>, dan de omgeving van de webserver), of met <code>$_ENV</code> voorop, nooit alleen met <code>getenv()</code>: een site hoeft ze niet ook met <code>putenv()</code> in de procesomgeving te zetten. Dat kost per verzoek ~10 µs per sleutel (bij 170 sleutels 1,6 ms, gemeten op Windows), en PHP zet de omgeving na elk verzoek terug. Alleen op de opdrachtregel (taken, kindprocessen) is <code>putenv()</code> nodig. <code>getenv()</code> rechtstreeks alleen voor variabelen van het besturingssysteem (<code>SystemRoot</code>, <code>PATH</code> …) en voor de <code>GIT_*</code>-variabelen die een deploy aan git doorgeeft. <code>EnvFileTest</code> faalt op elke andere <code>getenv()</code> zonder <code>$_ENV</code> voorop.</p>
 
     <h2>Actief .env bestand op deze site</h2>
     <p>Op de huidige site is dat: <code><?= htmlspecialchars($activeEnv) ?></code></p>
