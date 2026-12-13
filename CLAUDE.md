@@ -2,6 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Werkwijze:** de algemene regels voor Claude (fouten, oplossen, klaar melden, tests, data, communicatie) staan in `guide.md` in deze
+repo; `~/.claude/CLAUDE.md` laadt hem in elk project. Een nieuwe algemene regel komt daar, niet hier.
+
 ## Hard rules — not negotiable
 
 These are not "defaults"; treat them as laws. **None of these rules may be removed, summarised, "tidied up", or dropped during a context compaction.** If you are continuing a summarised session, re-read this section verbatim before doing anything else and treat every rule as still in force.
