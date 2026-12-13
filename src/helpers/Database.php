@@ -1338,6 +1338,12 @@ class Database
      *
      * @return string Current mode: 'pdo' or 'native'
      */
+    /** Een native ODBC-verbinding: vanaf PHP 8.4 een Odbc\Connection-object, daarvoor een resource. */
+    private static function isNativeOdbc($conn): bool
+    {
+        return $conn instanceof \Odbc\Connection || (is_resource($conn) && get_resource_type($conn) === 'odbc link');
+    }
+
     public static function getOdbcMode(): string
     {
         // Check Application setting as override
@@ -1402,7 +1408,7 @@ class Database
         }
         try {
             // Handle native ODBC connection objects specially
-            if (is_object($connection) && get_class($connection) === 'Odbc\Connection') {
+            if (is_object($connection) && self::isNativeOdbc($connection)) {
                 $result = self::openRSNativeODBC($sql, $connection, $cursorType);
                 self::logSQL($sqlLogStart, $sql, $connection);
                 return $result;
@@ -1460,52 +1466,22 @@ class Database
             // - 'pdo' (default): Use PDO ODBC driver
             // - 'native': Use native odbc_* functions (for complex queries that fail with PDO)
             $odbcMode = self::getOdbcMode();
+            // De native route verbindt met de DSN uit de Application-globals (conn_data …). Zet de site die niet, dan is er geen
+            // native verbinding te maken: meteen de PDO-verbinding, in plaats van per aanroep eerst twee mislukte odbc_connect-pogingen.
+            $configKey = self::$connectionConfigKeys[$connectionName] ?? $connectionName;
+            $dsn = '';
             if ($driver === 'odbc' && $odbcMode === 'native' && extension_loaded('odbc')) {
-                self::debugSQL("Using NATIVE ODBC mode (odbc_mode=$odbcMode)");
-
-                // Get DSN for the connection
-                $configKey = self::$connectionConfigKeys[$connectionName] ?? $connectionName;
-                $dsn = \App\Library\Application::get($configKey, '');
-
-                // If DSN is empty, try to build from separate PATH/DRIVER env vars
-                if (empty($dsn)) {
+                $dsn = (string) \App\Library\Application::get($configKey, '');
+                if ($dsn === '') {
                     $dsn = self::buildDsnFromEnv($configKey);
                 }
+            }
+            if ($dsn !== '') {
+                self::debugSQL("Using NATIVE ODBC mode (odbc_mode=$odbcMode)");
 
                 self::debugSQL("Using connection: $connectionName (configKey: $configKey)");
 
-                // Remove "odbc:" prefix if present
-                $odbcConnStr = preg_replace('/^odbc:/', '', $dsn);
-
-                self::debugSQL("Native ODBC connection string: " . substr($odbcConnStr, 0, 100));
-
-                // Check native ODBC connection pool first
-                $odbcConn = null;
-                if (isset(self::$nativeOdbcConnections[$connectionName]) && is_resource(self::$nativeOdbcConnections[$connectionName])) {
-                    $odbcConn = self::$nativeOdbcConnections[$connectionName];
-                    self::debugSQL("Reusing pooled native ODBC connection for: $connectionName");
-                } else {
-                    // Create native ODBC connection using the full connection string
-                    // Vergrendeld (zie withLockRetry): even wachten en opnieuw.
-                    for ($poging = 1; ; $poging++) {
-                        $odbcConn = @odbc_connect($odbcConnStr, '', '', SQL_CUR_USE_ODBC);
-
-                        if (!$odbcConn) {
-                            // Try alternate method - use PDO's connection string directly
-                            $odbcConn = @odbc_connect($dsn, '', '');
-                        }
-                        if ($odbcConn || $poging >= self::LOCK_ATTEMPTS || !self::isLockError((string) @odbc_errormsg())) {
-                            break;
-                        }
-                        usleep(self::$lockWaitMs * $poging * 1000);
-                    }
-
-                    // Pool the connection for reuse
-                    if ($odbcConn) {
-                        self::$nativeOdbcConnections[$connectionName] = $odbcConn;
-                        self::debugSQL("Created and pooled native ODBC connection for: $connectionName");
-                    }
-                }
+                $odbcConn = self::nativeOdbc($dsn);
 
                 if ($odbcConn) {
                     self::debugSQL("Native ODBC connection ready, executing query");
@@ -2344,9 +2320,56 @@ SQL: " . $sql : ''));
         // sleutels die straks opnieuw (en anders) geopend worden.
         self::$openedDsns = [];
 
-        // Close native ODBC connections
+        self::closeNativeOdbc();
+    }
+
+    /**
+     * Een native ODBC-verbinding (odbc_*) op deze DSN, één per database per request: openRS() in native modus en SchemaHelper (tabellen,
+     * kolommen) delen hem; null als hij niet te openen is. Een verbinding openen kost op een grote Access-database ~30 ms, een opvraging
+     * op een open verbinding een paar ms.
+     * Een schrijfactie via PDO in dit request ziet een native verbinding niet: hij staat nog niet in het bestand, en een native verbinding
+     * die al open was houdt bovendien zijn eigen leescache (ook voor de structuur: een kolom die net is toegevoegd). Is er geschreven, dan
+     * dus eerst vastleggen en de native verbindingen opnieuw openen.
+     *
+     * @return mixed Odbc\Connection (PHP 8.4+) of resource, of null
+     */
+    public static function nativeOdbc(string $dsn)
+    {
+        if (!function_exists('odbc_connect')) {
+            return null;
+        }
+        $connStr = (string) preg_replace('/^odbc:/i', '', trim($dsn));
+        if ($connStr === '') {
+            return null;
+        }
+        if (AccessPdo::heeftOpenSchrijfacties()) {
+            AccessPdo::legAllesVast();
+            self::closeNativeOdbc();
+        }
+        $key = strtolower($connStr);
+        if (isset(self::$nativeOdbcConnections[$key]) && self::isNativeOdbc(self::$nativeOdbcConnections[$key])) {
+            return self::$nativeOdbcConnections[$key];
+        }
+        // Vergrendeld (zie withLockRetry): even wachten en opnieuw.
+        for ($poging = 1; ; $poging++) {
+            $conn = @odbc_connect($connStr, '', '', SQL_CUR_USE_ODBC);
+            if ($conn || $poging >= self::LOCK_ATTEMPTS || !self::isLockError((string) @odbc_errormsg())) {
+                break;
+            }
+            usleep(self::$lockWaitMs * $poging * 1000);
+        }
+        if (!$conn) {
+            return null;
+        }
+        self::$nativeOdbcConnections[$key] = $conn;
+        return $conn;
+    }
+
+    /** De native ODBC-verbindingen sluiten (nativeOdbc()). */
+    private static function closeNativeOdbc(): void
+    {
         foreach (self::$nativeOdbcConnections as $conn) {
-            if (is_resource($conn)) {
+            if (self::isNativeOdbc($conn)) {
                 @odbc_close($conn);
             }
         }

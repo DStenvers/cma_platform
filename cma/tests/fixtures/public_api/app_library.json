@@ -165,6 +165,7 @@
         "static isSQLite($connection=): bool",
         "static nameForConnection($conn): ?string",
         "static namedConnectionDsns(): array",
+        "static nativeOdbc(string $dsn)",
         "static newConnection(string $name=): PDO",
         "static noteWrite(string $dsn): void",
         "static openRS($sql, $connection=, ?int $cursorType=, ?int $lockType=): ?App\\Library\\RecordSet",
@@ -194,6 +195,7 @@
         "static toUnicodeCodes(string $utf8): string",
         "static unicodeCodesEnabled(): bool",
         "static usePersistentConnection(string $dsn): bool",
+        "static useSapi(?string $sapi): void",
         "static writeStampFile(string $dsn): string"
     ],
     "App\\Library\\Date": [

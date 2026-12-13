@@ -83,8 +83,7 @@ class SchemaHelper
         $dsn = Database::dsnForConnection($connection);
         if ($dsn === '') return null;
 
-        $nativeDsn = preg_replace('/^odbc:/i', '', $dsn);
-        return @odbc_connect((string) $nativeDsn, '', '', SQL_CUR_USE_ODBC) ?: null;
+        return Database::nativeOdbc($dsn); // gedeeld per request: niet zelf sluiten
     }
 
 
@@ -131,7 +130,6 @@ class SchemaHelper
                         }
                         @odbc_free_result($result);
                     }
-                    @odbc_close($odbc);
                 } else {
                     // Fallback: scan form definitions for table names
                     $formsDir = dirname(__DIR__) . '/../assets/forms';
@@ -398,7 +396,6 @@ class SchemaHelper
                         }
                         @odbc_free_result($colResult);
                     }
-                    @odbc_close($odbc);
                 }
 
                 // Terugval op PDO zodra de ODBC-weg NIETS heeft opgeleverd, niet alleen

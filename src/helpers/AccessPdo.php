@@ -144,6 +144,12 @@ class AccessPdo extends PDO
         }
     }
 
+    /** Heeft dit request schrijfacties die nog niet vastgelegd zijn? */
+    public static function heeftOpenSchrijfacties(): bool
+    {
+        return self::$open !== [];
+    }
+
     /** Aan het eind van het request (en bij Database::closeAll()): de schrijfacties van elke open verbinding vastleggen. */
     public static function legAllesVast(): void
     {

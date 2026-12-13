@@ -141,7 +141,7 @@ class DatabaseLockRetryTest extends TestCase
             'geen kale prepare+execute meer buiten prepareAndExecute'
         );
         $this->assertTrue(substr_count($bron, 'self::prepareAndExecute($conn, $sql, $params)') >= 9, 'de query-methodes gebruiken prepareAndExecute');
-        $this->assertTrue((bool) preg_match('/odbc_connect\(\$odbcConnStr.*?self::isLockError\(\(string\) @odbc_errormsg\(\)\)/s', $bron), 'native odbc_connect probeert ook opnieuw');
+        $this->assertTrue((bool) preg_match('/odbc_connect\(\$connStr.*?self::isLockError\(\(string\) @odbc_errormsg\(\)\)/s', $bron), 'native odbc_connect probeert ook opnieuw');
         $this->assertTrue(str_contains($bron, '$isLockError = self::isLockError($errorMsg);'), 'executeWithRetry gebruikt dezelfde herkenning');
         $this->assertFalse(str_contains($bron, '$odbcResult = @odbc_exec('), 'native odbc_exec loopt via odbcExecWithLockRetry');
         $this->assertEquals(2, substr_count($bron, '$odbcResult = self::odbcExecWithLockRetry($odbcConn, $sql);'), 'beide native odbc_exec-plekken in openRS');
