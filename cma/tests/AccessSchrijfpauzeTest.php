@@ -39,6 +39,9 @@ class AccessSchrijfpauzeTest extends TestCase
         \App\Library\Database::useSapi(null);
         $stempel = Database::writeStampFile(self::DSN);
         @unlink($stempel);
+        foreach (glob(Database::writeMomentsFile(self::DSN, '*')) ?: [] as $dag) {
+            @unlink($dag);
+        }
         @rmdir(dirname($stempel));
         @rmdir(dirname($stempel, 2));
         @rmdir($this->root);
@@ -178,5 +181,49 @@ class AccessSchrijfpauzeTest extends TestCase
         $src = (string) file_get_contents(dirname(__DIR__, 2) . '/src/helpers/Database.php');
         $this->assertStringContainsString('? new AccessPdo($dsn, null, null, [PDO::ATTR_PERSISTENT => $persistent])', $src);
         $this->assertStringContainsString('$conn->volgSchrijfacties($dsn);', $src);
+    }
+    /** Elk schrijfmoment staat ook in het dagbestand, hooguit één regel per seconde (een import schrijft er geen duizenden). */
+    public function testSchrijfmomentenInHetDagbestand(): void
+    {
+        Database::noteWrite(self::DSN);
+        Database::noteWrite(self::DSN);
+        $dag = Database::writeMomentsFile(self::DSN, date('Y-m-d'));
+        $this->assertTrue(is_file($dag), 'het dagbestand bestaat na een schrijfactie');
+        $this->assertCount(1, file($dag, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 'twee schrijfacties binnen een seconde: één regel');
+        file_put_contents(Database::writeStampFile(self::DSN), sprintf('%.6F', microtime(true) - 2));
+        Database::noteWrite(self::DSN);
+        $this->assertCount(2, file($dag, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES), 'na meer dan een seconde: een tweede regel');
+    }
+
+    /** Dagbestanden ouder dan 14 dagen gaan weg zodra er een nieuw dagbestand komt. */
+    public function testOudeDagbestandenGaanWeg(): void
+    {
+        $oud = Database::writeMomentsFile(self::DSN, date('Y-m-d', strtotime('-20 days')));
+        $recent = Database::writeMomentsFile(self::DSN, date('Y-m-d', strtotime('-3 days')));
+        @mkdir(dirname($oud), 0775, true);
+        file_put_contents($oud, "1\n");
+        file_put_contents($recent, "1\n");
+        Database::noteWrite(self::DSN);
+        $this->assertFalse(is_file($oud), 'ouder dan 14 dagen: weg');
+        $this->assertTrue(is_file($recent), 'drie dagen oud: blijft');
+    }
+
+    /** Het aandeel van de werktijd zonder vaste verbinding: elk moment telt de pauze, overlappende pauzes één keer. */
+    public function testAandeelZonderVasteVerbinding(): void
+    {
+        $this->zet('DB_PERSISTENT_WRITE_PAUSE', '15');
+        $dag = '2026-01-05';
+        $acht = (float) strtotime($dag . ' 08:00:00');
+        $bestand = Database::writeMomentsFile(self::DSN, $dag);
+        @mkdir(dirname($bestand), 0775, true);
+        // 07:59:50 (loopt 5 s door in de werktijd), 09:00:00 en 09:00:10 (overlappen: 25 s), 18:00:05 (buiten de werktijd)
+        file_put_contents($bestand, implode("\n", [$acht - 10, $acht + 3600, $acht + 3610, $acht + 36005]) . "\n");
+        $r = Database::persistentPauseShare(self::DSN, $dag);
+        $this->assertSame(2, $r['schrijfmomenten'], 'twee momenten binnen 8-18 uur');
+        $this->assertSame(30, $r['seconden_uit'], '5 s + 25 s: overlap één keer');
+        $this->assertSame(round(100 * 30 / 36000, 1), $r['aandeel_uit']);
+        $leeg = Database::persistentPauseShare(self::DSN, '2026-01-06');
+        $this->assertSame(0, $leeg['schrijfmomenten'], 'zonder dagbestand: geen momenten');
+        $this->assertSame(0.0, $leeg['aandeel_uit']);
     }
 }

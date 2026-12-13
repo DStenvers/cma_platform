@@ -508,7 +508,77 @@ class Database
         if (!is_dir(dirname($bestand))) {
             @mkdir(dirname($bestand), 0755, true);
         }
-        @file_put_contents($bestand, sprintf('%.6F', microtime(true)), LOCK_EX);
+        $nu = microtime(true);
+        $vorige = @file_get_contents($bestand);
+        @file_put_contents($bestand, sprintf('%.6F', $nu), LOCK_EX);
+        // Het moment ook in het dagbestand (writeMomentsFile()), hooguit één regel per seconde: een import met duizenden rijen
+        // schrijft er dan geen duizenden. Daaruit rekent persistentPauseShare() hoe vaak de vaste verbinding uitstond.
+        if ($vorige === false || !is_numeric(trim($vorige)) || $nu - (float) trim($vorige) >= 1.0) {
+            $dag = self::writeMomentsFile($dsn, date('Y-m-d'));
+            if (!is_file($dag)) {
+                self::pruneWriteMoments($dsn);
+            }
+            @file_put_contents($dag, sprintf('%.3F', $nu) . "\n", FILE_APPEND | LOCK_EX);
+        }
+    }
+
+    /** Het dagbestand met de schrijfmomenten van dit Access-bestand (een tijdstip per regel), naast de schrijfstempel. */
+    public static function writeMomentsFile(string $dsn, string $dag): string
+    {
+        return preg_replace('/\.stamp$/', '', self::writeStampFile($dsn)) . '_' . $dag . '.log';
+    }
+
+    /** Dagbestanden met schrijfmomenten ouder dan 14 dagen weghalen. */
+    private static function pruneWriteMoments(string $dsn): void
+    {
+        $grens = date('Y-m-d', strtotime('-14 days'));
+        foreach (glob(self::writeMomentsFile($dsn, '*')) ?: [] as $bestand) {
+            if (preg_match('/_(\d{4}-\d{2}-\d{2})\.log$/', $bestand, $m) && $m[1] < $grens) {
+                @unlink($bestand);
+            }
+        }
+    }
+
+    /**
+     * Hoe vaak stond de vaste (persistente) verbinding met dit Access-bestand op $dag uit door een schrijfactie? Na elk schrijfmoment
+     * opent elk request $pauze seconden lang (db_persistent_write_pause) een verse verbinding. Geteld binnen de uren $vanUur tot $totUur.
+     *
+     * @return array{dag:string,uren:string,schrijfmomenten:int,seconden_uit:int,aandeel_uit:float}
+     */
+    public static function persistentPauseShare(string $dsn, string $dag, int $vanUur = 8, int $totUur = 18): array
+    {
+        $pauze = (float) Settings::get('db_persistent_write_pause');
+        $begin = (float) strtotime($dag . ' ' . sprintf('%02d:00:00', $vanUur));
+        $eind = min((float) strtotime($dag . ' ' . sprintf('%02d:00:00', $totUur)), microtime(true));
+        $momenten = [];
+        foreach (@file(self::writeMomentsFile($dsn, $dag), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $regel) {
+            if (is_numeric(trim($regel))) {
+                $momenten[] = (float) trim($regel);
+            }
+        }
+        sort($momenten);
+        $uit = 0.0;
+        $totHier = $begin;   // tot hier is de tijd al geteld
+        $aantal = 0;
+        foreach ($momenten as $t) {
+            $van = max($t, $totHier);
+            $tot = min($t + $pauze, $eind);
+            if ($t >= $begin && $t < $eind) {
+                $aantal++;
+            }
+            if ($tot > $van) {
+                $uit += $tot - $van;
+                $totHier = $tot;
+            }
+        }
+        $duur = max(0.0, $eind - $begin);
+        return [
+            'dag' => $dag,
+            'uren' => sprintf('%d-%d', $vanUur, $totUur),
+            'schrijfmomenten' => $aantal,
+            'seconden_uit' => (int) round($uit),
+            'aandeel_uit' => $duur > 0 ? round(100 * $uit / $duur, 1) : 0.0,
+        ];
     }
 
     /** Seconden sinds de laatste schrijfactie op dit Access-bestand, of null als die niet bekend is. */
