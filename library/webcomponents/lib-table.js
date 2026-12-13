@@ -2763,8 +2763,12 @@ class LibTable extends HTMLElement {
         const firstTh = this._table.querySelector('thead th');
         if (!firstTh) return;
 
-        // Skip if export menu already exists (e.g., from PHP-generated table)
-        if (firstTh.querySelector('.menutrigger, .export-menu, .cma-context-menu')) return;
+        // Skip if export menu already exists (e.g., from PHP-generated table). It may sit in another column than the
+        // first: it moves to the first visible column when its own column is hidden (_placeExportMenu).
+        if (this._table.querySelector(':scope > thead .menutrigger, :scope > thead .export-menu, :scope > thead .cma-context-menu')) {
+            this._placeExportMenu();
+            return;
+        }
 
         const tableName = this.getAttribute('name') || this._table.dataset.name || this._table.id;
 
@@ -2865,6 +2869,24 @@ class LibTable extends HTMLElement {
         } else {
             firstTh.insertBefore(trigger, firstTh.firstChild);
         }
+        this._placeExportMenu();
+    }
+
+    /**
+     * Het exportmenu staat in de eerste zichtbare kolom. Elke kolom kan verborgen worden, ook die van het menu: dan schuift
+     * het menu naar de eerstvolgende zichtbare kolom, en terug zodra de eerdere kolom weer zichtbaar is.
+     */
+    _placeExportMenu() {
+        if (!this._table) return;
+        const trigger = this._table.querySelector(':scope > thead .menutrigger');
+        if (!trigger) return;
+        // Alle kopcellen, ook een zonder naam (die kan niet verborgen worden): de eerste die niet verborgen is.
+        const hidden = this._hiddenCols || [];
+        const verborgen = new Set(this._columnInfo().filter(c => hidden.includes(c.id)).map(c => c.th));
+        const doel = Array.from(this._table.querySelectorAll(':scope > thead th')).find(th => !verborgen.has(th));
+        if (!doel || doel.contains(trigger)) return;
+        const wrapper = doel.querySelector('.th-header-wrapper');
+        (wrapper || doel).insertBefore(trigger, (wrapper || doel).firstChild);
     }
 
     _export(format, tableName) {
@@ -3071,8 +3093,8 @@ class LibTable extends HTMLElement {
     // Hidden columns are remembered per list (same key scheme as the column filters, prefix
     // cma_tableCols_) and hidden with one generated <style> rule per column index, so rows that
     // load later (scrolling, refresh) are hidden too and the column indexes the filters work
-    // on do not shift. The column holding the export menu cannot be hidden: the menu lives in
-    // its header.
+    // on do not shift. Every column can be hidden, also the one holding the export menu: the menu
+    // then moves to the first visible column (_placeExportMenu).
 
     _colsStorageKey() {
         const key = this._filterStorageKey();
@@ -3143,6 +3165,7 @@ class LibTable extends HTMLElement {
         style.textContent = rules.length ? rules.join(',\n') + ' { display: none !important; }' : '';
         // The last visible column cannot be hidden: with one left, the eyes go away.
         this._table.classList.toggle('lib-table-one-col', kolommen.length - verborgen <= 1);
+        this._placeExportMenu();
         this._updateHiddenColumnsNotice(verborgen);
     }
 
@@ -3205,8 +3228,8 @@ class LibTable extends HTMLElement {
 
     async _hideColumn(menu) {
         const info = this._columnInfo().find(c => c.th === menu.th);
-        if (!info || info.th.querySelector('.menutrigger, .export-menu')) return;
-        // Never hide the last visible column.
+        if (!info) return;
+        // Never hide the last visible column (the export menu moves to the next visible one: _placeExportMenu).
         const zichtbaar = this._columnInfo().filter(c => !(this._hiddenCols || []).includes(c.id)).length;
         if (zichtbaar <= 1) return;
         if (!(await this._confirmHideFiltered([info.id]))) return;
@@ -3312,8 +3335,7 @@ class LibTable extends HTMLElement {
         const vast = (c) => c.column === 0;
         const rij = (c, i) => '<div class="lt-chooser-item' + (vast(c) ? ' fixed' : '') + '" data-i="' + i + '"' + (vast(c) ? '' : ' draggable="true"') + '>'
             + '<span class="lt-chooser-handle">' + (vast(c) ? '&nbsp;' : '&#9776;') + '</span>'
-            + '<label><input type="checkbox"' + (hidden.includes(c.id) ? '' : ' checked')
-            + (c.th.querySelector('.menutrigger, .export-menu') ? ' disabled' : '') + '> <span class="lt-chooser-name">' + esc(c.caption || c.id) + '</span></label></div>';
+            + '<label><input type="checkbox"' + (hidden.includes(c.id) ? '' : ' checked') + '> <span class="lt-chooser-name">' + esc(c.caption || c.id) + '</span></label></div>';
         dialog.innerHTML = '<div class="lt-chooser-toolbar"><label><input type="checkbox" class="lt-chooser-allcb"> Alles</label>'
             + '<span class="lt-chooser-spacer"></span>'
             + '<a href="javascript:void(0)" class="lt-chooser-up" title="Omhoog"><span class="lnr lnr-chevron-up"></span></a>'

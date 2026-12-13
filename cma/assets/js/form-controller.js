@@ -5599,7 +5599,7 @@ class CmaFormController {
         if (!firstTh) return;
 
         // Skip if export menu already exists
-        if (firstTh.querySelector('.menutrigger')) return;
+        if (table.querySelector(":scope > thead .menutrigger")) return;   // ook als lib-table hem naar een andere kolom schoof
 
         const tableName = table.dataset.name || table.id;
 
