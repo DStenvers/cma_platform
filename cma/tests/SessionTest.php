@@ -288,4 +288,62 @@ class SessionTest extends TestCase
         $this->assertTrue(is_bool($result));
         $this->assertCount(0, Session::all());
     }
+
+    // ========================================================================
+    // Alleen-lezen gestart (read_and_close): schrijven moet toch bewaard worden
+    // ========================================================================
+
+    /**
+     * Draai $code in een eigen PHP-proces met een sessie in $map en id $id, en geef de uitvoer terug. In een eigen proces, omdat
+     * een echte sessie (openen, sluiten, opnieuw openen) de rest van deze tests niet mag raken.
+     */
+    private function inEigenProces(string $map, string $id, string $code): string
+    {
+        $session = realpath(__DIR__ . '/../../src/helpers/Session.php');
+        $script = $map . '/proef.php';
+        file_put_contents($script, '<?php' . "\n"
+            . 'require ' . var_export($session, true) . ";\n"
+            . 'session_save_path(' . var_export($map, true) . '); session_id(' . var_export($id, true) . ");\n"
+            . "session_start(['read_and_close' => true]);\n"
+            . $code);
+        return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
+    }
+
+    public function testSchrijvenNaReadAndCloseWordtBewaard(): void
+    {
+        $map = sys_get_temp_dir() . '/sessietest_' . getmypid() . '_' . mt_rand();
+        mkdir($map);
+        $id = 'proef' . mt_rand(100000, 999999);
+        try {
+            // 1. Alleen-lezen gestart, dan set/flash: na het verzoek moet het in het sessiebestand staan.
+            $uit = $this->inEigenProces($map, $id, 'use App\Library\Session;'
+                . "Session::set('a', 1); Session::set('b', 'twee'); Session::flash('melding', 'ok');"
+                . "echo session_status() === PHP_SESSION_ACTIVE ? 'open' : 'dicht';");
+            $this->assertEquals('dicht', trim($uit), 'na set() hoort de sessie weer dicht te zijn: ' . $uit);
+
+            // 2. Een volgend verzoek leest het terug, haalt 'a' weg en leest de flash (eenmalig).
+            $uit = $this->inEigenProces($map, $id, 'use App\Library\Session;'
+                . "\$w = [Session::get('a'), Session::get('b'), Session::getFlash('melding')]; Session::remove('a'); echo json_encode(\$w);");
+            $this->assertEquals('[1,"twee","ok"]', trim($uit), 'wat set() en flash() bewaarden, is niet terug te lezen: ' . $uit);
+
+            // 3. Na remove() en het lezen van de flash zijn ze weg.
+            $uit = $this->inEigenProces($map, $id, 'use App\Library\Session;'
+                . "echo json_encode([Session::has('a'), Session::getFlash('melding', 'weg')]);");
+            $this->assertEquals('[false,"weg"]', trim($uit), 'remove() of getFlash() is niet bewaard: ' . $uit);
+
+            // 4. Na verstuurde uitvoer kan PHP de sessie niet meer openen: dan een fout, niet stil kwijt.
+            $uit = $this->inEigenProces($map, $id, 'use App\Library\Session;'
+                . "echo 'x'; flush(); try { Session::set('na_uitvoer', 'ja'); echo '|stil'; }"
+                . " catch (\\RuntimeException \$e) { echo '|' . (strpos(\$e->getMessage(), 'al uitvoer verstuurd') !== false ? 'fout' : \$e->getMessage()); }");
+            $this->assertEquals('x|fout', trim($uit), 'schrijven na verstuurde uitvoer meldt zich niet: ' . $uit);
+
+            // 5. clear() bewaart een lege sessie.
+            $this->inEigenProces($map, $id, 'use App\Library\Session;' . 'Session::clear();');
+            $uit = $this->inEigenProces($map, $id, 'use App\Library\Session;' . 'echo json_encode(Session::all());');
+            $this->assertEquals('[]', trim($uit), 'clear() is niet bewaard: ' . $uit);
+        } finally {
+            foreach (glob($map . '/*') ?: [] as $f) { @unlink($f); }
+            @rmdir($map);
+        }
+    }
 }

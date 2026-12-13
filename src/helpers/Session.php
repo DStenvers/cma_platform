@@ -16,6 +16,11 @@ namespace App\Library;
  * - Type-safe getters (int, bool, string, float)
  * - Session lifecycle management
  *
+ * Schrijven werkt ook als de sessie alleen-lezen is gestart (read_and_close, zie Bootstrap::init() optie
+ * 'session_alleen_lezen'): set(), remove(), clear(), flash(), getFlash(), destroy() en regenerate() openen de sessie dan even,
+ * doen hun wijziging en sluiten hem weer. Zo houdt een verzoek het slot op het sessiebestand niet vast en wachten andere
+ * verzoeken van dezelfde browser niet. Een rechtstreekse toewijzing aan $_SESSION blijft in die stand alleen binnen het verzoek.
+ *
  * Usage:
  *   Session::set('user_id', 123);
  *   $userId = Session::int('user_id', 0);
@@ -83,10 +88,10 @@ class Session
      */
     public static function set(string $key, $value): bool
     {
-        self::init();
-
-        $_SESSION[$key] = $value;
-        return true;
+        return self::schrijf(static function () use ($key, $value): bool {
+            $_SESSION[$key] = $value;
+            return true;
+        });
     }
 
     /**
@@ -116,12 +121,14 @@ class Session
 
         // array_key_exists (not isset) so a key explicitly stored as null can
         // still be removed — isset() would skip it, matching has()'s contract.
-        if (array_key_exists($key, $_SESSION)) {
-            unset($_SESSION[$key]);
-            return true;
+        if (!array_key_exists($key, $_SESSION ?? [])) {
+            return false;
         }
 
-        return false;
+        return self::schrijf(static function () use ($key): bool {
+            unset($_SESSION[$key]);
+            return true;
+        });
     }
 
     /**
@@ -143,10 +150,10 @@ class Session
      */
     public static function clear(): bool
     {
-        self::init();
-
-        $_SESSION = [];
-        return true;
+        return self::schrijf(static function (): bool {
+            $_SESSION = [];
+            return true;
+        });
     }
 
     /**
@@ -156,12 +163,18 @@ class Session
      */
     public static function destroy(): bool
     {
-        self::init();
+        return self::schrijf(static function (): bool {
+            return self::vernietig();
+        });
+    }
 
+    /** destroy() op een open sessie. */
+    private static function vernietig(): bool
+    {
         $_SESSION = [];
 
         // Delete session cookie
-        if (ini_get('session.use_cookies')) {
+        if (ini_get('session.use_cookies') && !headers_sent()) {
             $params = session_get_cookie_params();
             setcookie(
                 session_name(),
@@ -174,8 +187,8 @@ class Session
             );
         }
 
-        // Destroy session
-        return session_destroy();
+        // Destroy session (alleen een open sessie; op de opdrachtregel zonder sessie is er niets te vernietigen)
+        return session_status() === PHP_SESSION_ACTIVE ? session_destroy() : true;
     }
 
     /**
@@ -186,9 +199,9 @@ class Session
      */
     public static function regenerate(bool $deleteOldSession = true): bool
     {
-        self::init();
-
-        return session_regenerate_id($deleteOldSession);
+        return self::schrijf(static function () use ($deleteOldSession): bool {
+            return session_status() === PHP_SESSION_ACTIVE ? session_regenerate_id($deleteOldSession) : false;
+        });
     }
 
     /**
@@ -278,14 +291,13 @@ class Session
      */
     public static function flash(string $key, $value): bool
     {
-        self::init();
-
-        if (!isset($_SESSION['__flash'])) {
-            $_SESSION['__flash'] = [];
-        }
-
-        $_SESSION['__flash'][$key] = $value;
-        return true;
+        return self::schrijf(static function () use ($key, $value): bool {
+            if (!isset($_SESSION['__flash'])) {
+                $_SESSION['__flash'] = [];
+            }
+            $_SESSION['__flash'][$key] = $value;
+            return true;
+        });
     }
 
     /**
@@ -299,13 +311,50 @@ class Session
     {
         self::init();
 
-        if (isset($_SESSION['__flash'][$key])) {
-            $value = $_SESSION['__flash'][$key];
-            unset($_SESSION['__flash'][$key]);
-            return $value;
+        if (!isset($_SESSION['__flash'][$key])) {
+            return $default;
         }
+        $value = $_SESSION['__flash'][$key];
+        self::schrijf(static function () use ($key): bool {
+            unset($_SESSION['__flash'][$key]);
+            return true;
+        });
+        return $value;
+    }
 
-        return $default;
+    /**
+     * Voer een wijziging aan de sessie uit zodat hij bewaard wordt, ook als de sessie alleen-lezen is gestart.
+     *
+     * Open sessie: gewoon uitvoeren. Dicht maar met een id (read_and_close, of eerder gesloten): even openen (dat leest ook wat
+     * een ander verzoek intussen bewaarde), uitvoeren en weer sluiten. Is er al uitvoer verstuurd, dan weigert PHP de sessie
+     * te openen (ook zonder cookie): dan een fout met de plek van die uitvoer, want de wijziging zou anders stil verloren gaan.
+     * Geen sessie-id (de opdrachtregel zonder sessie): alleen in $_SESSION van dit proces.
+     *
+     * @param callable $wijzig function(): bool
+     */
+    private static function schrijf(callable $wijzig): bool
+    {
+        self::init();
+        if (session_status() === PHP_SESSION_ACTIVE || session_id() === '') {
+            if (!isset($_SESSION)) {
+                $_SESSION = [];
+            }
+            return (bool) $wijzig();
+        }
+        if (headers_sent($bestand, $regel)) {
+            throw new \RuntimeException("De sessie kan niet meer worden bijgewerkt: er is al uitvoer verstuurd (vanaf $bestand:$regel). "
+                . 'Bewaar in de sessie vóór de eerste uitvoer.');
+        }
+        if (!session_start(['cache_limiter' => ''])) {
+            throw new \RuntimeException('De sessie kon niet worden geopend om iets te bewaren.');
+        }
+        try {
+            return (bool) $wijzig();
+        } finally {
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+        }
     }
 
     /**

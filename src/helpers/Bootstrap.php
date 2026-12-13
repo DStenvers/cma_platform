@@ -68,6 +68,8 @@ class Bootstrap
             'log_dir'        => $rootDir . '/.logs',
             'db_dir'         => $rootDir . '/db',
             'env_file'       => null, // auto-detect
+            'session_alleen_lezen' => false, // zie sessieStartOpties()
+            'session_open_paden'   => [],
         ], $config);
 
         self::initEncoding();
@@ -177,8 +179,8 @@ class Bootstrap
 
         if (function_exists('apcu_store')) {
             apcu_store($cacheKey, $memo, 86400);
-        } elseif (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION[$cacheKey] = $memo;
+        } elseif (session_id() !== '' && !headers_sent()) {
+            Session::set($cacheKey, $memo);
         }
 
         return $memo;
@@ -322,7 +324,11 @@ class Bootstrap
         session_cache_limiter('');
 
         try {
-            session_start();
+            session_start(self::sessieStartOpties(
+                (bool) self::$config['session_alleen_lezen'],
+                (array) self::$config['session_open_paden'],
+                (string) ($_SERVER['REQUEST_URI'] ?? '')
+            ));
         } catch (\Exception $e) {
             self::bootstrapError("Failed to start session: " . $e->getMessage(), 'BOOTSTRAP_SESSION_START');
         }
@@ -901,10 +907,41 @@ class Bootstrap
 
     private static function initSessionData(): void
     {
-        if (!isset($_SESSION['_session_initialized'])) {
-            $_SESSION['_session_initialized'] = true;
-            $_SESSION['_session_start_time'] = time();
+        if (session_id() !== '' && !isset($_SESSION['_session_initialized'])) {
+            Session::set('_session_initialized', true);
+            Session::set('_session_start_time', time());
         }
+    }
+
+    /**
+     * De opties voor session_start(): alleen lezen (read_and_close) of open tot het einde van het verzoek.
+     *
+     * Een open sessie houdt het sessiebestand op slot tot het verzoek klaar is; elk ander verzoek van dezelfde browser wacht
+     * daarop (tabs, lijsten en andere onderdelen die een pagina tegelijk ophaalt, lopen dan achter elkaar). Alleen lezen laat
+     * het slot meteen los. Schrijven gaat dan via Session::set()/remove()/flash()/clear(), die de sessie zelf even openen; een
+     * rechtstreekse toewijzing aan $_SESSION blijft alleen binnen het verzoek. Daarom staat het standaard uit: zet
+     * 'session_alleen_lezen' => true in Bootstrap::init() pas als de site (buiten de CMA, die alleen Session gebruikt) niet
+     * rechtstreeks in $_SESSION schrijft, en zet paden die dat wel doen in 'session_open_paden' (bv. ['/profiel/']).
+     * Een site met een eigen bootstrap roept deze functie zelf aan, zodat de regel op één plek staat.
+     *
+     * @param bool          $alleenLezen Alleen lezen aanzetten
+     * @param array<string> $openPaden   Padvoorvoegsels (bv. '/profiel/') die de sessie open houden
+     * @param string        $uri         REQUEST_URI van dit verzoek
+     * @param string        $sapi        PHP_SAPI (de opdrachtregel houdt de sessie open: daar wacht niemand)
+     */
+    public static function sessieStartOpties(bool $alleenLezen, array $openPaden, string $uri, string $sapi = PHP_SAPI): array
+    {
+        if (!$alleenLezen || $sapi === 'cli') {
+            return [];
+        }
+        $pad = '/' . ltrim((string) parse_url($uri, PHP_URL_PATH), '/');
+        foreach ($openPaden as $open) {
+            $open = '/' . trim((string) $open, '/') . '/';
+            if (stripos($pad . '/', $open) === 0) {
+                return [];
+            }
+        }
+        return ['read_and_close' => true];
     }
 
     private static function checkMigrations(): void
@@ -920,7 +957,7 @@ class Bootstrap
             return;
         }
 
-        $_SESSION['_migration_check_done'] = true;
+        Session::set('_migration_check_done', true);
 
         $migrationsFile = self::$rootDir . '/cma/config/migrations.json';
         if (!file_exists($migrationsFile)) {
@@ -951,9 +988,9 @@ class Bootstrap
         }
 
         if (!empty($pending)) {
-            $_SESSION['_migration_needed'] = true;
-            $_SESSION['_migration_current'] = $currentVersion;
-            $_SESSION['_migration_target'] = $targetVersion;
+            Session::set('_migration_needed', true);
+            Session::set('_migration_current', $currentVersion);
+            Session::set('_migration_target', $targetVersion);
         }
 
         // Show migration warning on CMA pages

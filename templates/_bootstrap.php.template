@@ -104,4 +104,8 @@ require_once __DIR__ . '/vendor/autoload.php';
     'constants_file' => __DIR__ . '/_bootstrap_constants.inc',
     'log_dir'        => __DIR__ . '/.logs',
     'db_dir'         => __DIR__ . '/db',
+    // Sessie alleen lezen, zodat verzoeken van één browser niet op elkaar wachten (Bootstrap::sessieStartOpties()). Pas aanzetten
+    // als de site niet rechtstreeks in $_SESSION schrijft (Session::set() gebruiken); paden die dat wel doen in session_open_paden.
+    'session_alleen_lezen' => false,
+    'session_open_paden'   => [],
 ]);
