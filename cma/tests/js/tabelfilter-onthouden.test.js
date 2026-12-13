@@ -90,7 +90,7 @@ test('zoeken in het filtermenu wordt niet bewaard', async () => {
     const w = await laad();
     const zoek = w.document.querySelectorAll('thead th')[1].querySelector('.dropdown-filter-menu-search');
     zoek.value = 'zwol';
-    zoek.dispatchEvent(new w.Event('keyup'));
+    zoek.dispatchEvent(new w.Event('input'));   // typen (en plakken) geeft input
     assert.gelijk(zichtbareNamen(w).join(','), 'Anna', 'zoeken filtert wel');
     assert.gelijk(Object.keys(opslag(w)).filter(k => k.indexOf('cma_tableFilter_') === 0).length, 0,
         'maar er is niets opgeslagen');

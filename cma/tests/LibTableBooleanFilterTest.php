@@ -19,7 +19,9 @@ class LibTableBooleanFilterTest extends TestCase
     {
         $js = $this->lees('library/webcomponents/lib-table.js');
         $this->assertStringContainsString("radio.setAttribute('options', ':Alles|Ja:✓|Nee:✗');", $js);
-        $this->assertStringContainsString('content.appendChild(this._createBooleanFilter(menu));', $js);
+        // De radiogroep komt uit het gedeelde kolommenu (LibTable.kolomMenu, soort 'janee'); gedrag: cma/tests/js/kolommenu.test.js.
+        $this->assertStringContainsString("isBooleanColumn ? 'janee'", $js);
+        $this->assertStringContainsString("} else if (o.soort === 'janee') {", $js);
         $this->assertStringContainsString("'lib-timepicker', 'lib-radio-group'", $js);
     }
 

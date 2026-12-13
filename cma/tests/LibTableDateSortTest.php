@@ -32,7 +32,9 @@ class LibTableDateSortTest extends TestCase
         $this->assertStringContainsString('if (datumKolom) {', $js);
         $this->assertStringContainsString('a.k === null ? 1 : -1', $js);   // zonder datum altijd achteraan
         $this->assertStringContainsString('LibTable._maanden = {', $js);
-        $this->assertStringContainsString("isDateColumn || this._isDateSortColumn(column) ? ['Oud - Nieuw', 'Nieuw - Oud']", $js);
+        // De sorteerlabels komen uit het gedeelde kolommenu (LibTable.kolomMenu); een datumkolom en een kolom met datums sorteren als datum.
+        $this->assertStringContainsString("(isDateColumn || this._isDateSortColumn(column)) ? 'datum'", $js);
+        $this->assertStringContainsString("o.sorteren === 'datum' ? ['Oud - Nieuw', 'Nieuw - Oud']", $js);
     }
 
     public function testMinBestandIsBijgewerkt(): void

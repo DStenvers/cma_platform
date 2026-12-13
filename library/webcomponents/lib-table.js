@@ -2003,29 +2003,23 @@ class LibTable extends HTMLElement {
         icon.innerHTML = '<span class="lnr lnr-chevron-down"></span>';
         dropdown.appendChild(icon);
 
-        // Create content
-        const content = document.createElement('div');
-        content.className = 'dropdown-filter-content';
-
-        // Add sort options
-        if (!noSort) {
-            // De knoppen zeggen wat er gebeurt: bij een datum oud-nieuw / nieuw-oud, bij een getal
-            // laag-hoog / hoog-laag, en alleen bij tekst A-Z / Z-A. De volgorde en de interne
-            // sleutels (a---z = oplopend, z---a = aflopend) blijven gelijk.
-            const [labelOplopend, labelAflopend] = isDateColumn || this._isDateSortColumn(column) ? ['Oud - Nieuw', 'Nieuw - Oud']
-                : isNumberColumn ? ['Laag - Hoog', 'Hoog - Laag']
-                : ['A - Z', 'Z - A'];
-            const sortAZ = this._createSortOption(labelOplopend, 'a---z', column, index);
-            const sortZA = this._createSortOption(labelAflopend, 'z---a', column, index);
-            content.appendChild(sortAZ);
-            content.appendChild(sortZA);
+        // Het menu zelf (sorteren, het oog, het filter) komt uit LibTable.kolomMenu(): dezelfde bouwer als het rooster van een
+        // site gebruikt. Hier alleen wat dat menu voor deze tabel betekent: welke soort filter, de waarden uit de cellen, en
+        // wat sorteren, filteren en sluiten doen.
+        const isContinuousMode = this._table.hasAttribute('data-continuous') || this._table.dataset.continuous === 'true';
+        let filterSoort = null;
+        if (!noFilter) {
+            filterSoort = isDateColumn ? 'datum' : isTimeColumn ? 'tijd' : isNumberColumn ? 'getal' : isBooleanColumn ? 'janee'
+                // Continue modus: de server bepaalt welke rijen er zijn. Wat hier in de DOM staat is een venster op de lijst,
+                // dus een keuzelijst uit die rijen zou liegen: geen filter.
+                : isContinuousMode ? null : 'lijst';
         }
-
+        let oog = null;
         // The eye, next to the sort options: hide this column (kept per list; the "Kolommen kiezen" entry of
         // the export menu brings it back).
         if (!th.hasAttribute('data-no-hide')) {
-            const eyeItem = document.createElement('div');
-            eyeItem.className = 'dropdown-filter-sort lib-table-col-eye-item';
+            oog = document.createElement('div');
+            oog.className = 'dropdown-filter-sort lib-table-col-eye-item';
             const eye = document.createElement('span');
             eye.className = 'lib-table-col-eye';
             eye.setAttribute('role', 'button');
@@ -2036,93 +2030,38 @@ class LibTable extends HTMLElement {
                 this._closeAllFilterMenus();
                 this._hideColumn(menu);
             });
-            eyeItem.appendChild(eye);
-            content.appendChild(eyeItem);
+            oog.appendChild(eye);
         }
-
-        // Add filter content
-        if (!noFilter) {
-            if (isDateColumn) {
-                const dateRange = this._createDateRangeFilter(column, index, menu);
-                content.appendChild(dateRange);
-            } else if (isTimeColumn) {
-                const timeRange = this._createTimeRangeFilter(column, index, menu);
-                content.appendChild(timeRange);
-            } else if (isNumberColumn) {
-                const numberRange = this._createNumberRangeFilter(column, index, menu);
-                content.appendChild(numberRange);
-            } else if (isBooleanColumn) {
-                content.appendChild(this._createBooleanFilter(menu));
-            } else {
-                // Continue modus: de server bepaalt welke rijen er zijn. Wat hier in de DOM
-                // staat is een venster op de lijst, dus een keuzelijst uit die rijen zou
-                // liegen. Daar hoort (nog) geen client-side filter.
-                //
-                // Anders beslist per kolom het aantal VERSCHILLENDE waarden, niet het aantal
-                // rijen: een lange lijst met een ja/nee-kolom houdt zijn vinkjes, een kolom
-                // met veel verschillende waarden krijgt een zoekveld. De unieke waarden
-                // verzamelen is een Set over de cellen van één kolom, ook bij duizenden rijen
-                // goedkoop.
-                const isContinuousMode = this._table.hasAttribute('data-continuous') ||
-                                        this._table.dataset.continuous === 'true';
-
-                if (!isContinuousMode) {
-                    // Get unique values (trimmed for consistency)
-                    const values = [...new Set(tds.map(td => this._getCellValue(td).trim()))].sort((a, b) => {
-                        const A = a.toLowerCase();
-                        const B = b.toLowerCase();
-                        if (!isNaN(Number(A)) && !isNaN(Number(B))) {
-                            return Number(A) - Number(B);
-                        }
-                        return LibTable._collator.compare(A, B);
-                    });
-
-                    // Skip checkbox filter if too many unique values (> 30)
-                    // This prevents performance issues and unusable UI
-                    const MAX_CHECKBOX_VALUES = (window.CMA && window.CMA.settings && parseInt(window.CMA.settings.tableFilterMaxCheckboxes, 10)) || 30;
-                    if (values.length > MAX_CHECKBOX_VALUES) {
-                        // Use direct text filtering mode (no checkboxes)
-                        menu.isTextFilterMode = true;
-                        if (!noSearch) {
-                            const search = this._createTextFilterInput(column, index, menu);
-                            content.appendChild(search);
-                        }
-                    } else {
-                        if (!noSearch) {
-                            const search = this._createSearchInput(column, index, menu);
-                            content.appendChild(search);
-                        }
-
-                        const container = document.createElement('div');
-                        container.className = 'checkbox-container';
-
-                        // Select all
-                        const selectAll = this._createCheckbox('Alles', 'select-all', column, index, true);
-                        menu.selectAllCheckbox = selectAll.querySelector('input');
-                        container.appendChild(selectAll);
-
-                        // Individual items
-                        values.forEach(value => {
-                            const item = this._createCheckbox(value, 'item', column, index, true);
-                            menu.inputs.push(item.querySelector('input'));
-                            container.appendChild(item);
-                        });
-
-                        content.appendChild(container);
-                    }
-                }
-                // In continue modus blijft het menu leeg: de server gaat over de rijen.
-            }
-        }
-
-        // Add close button
-        const close = document.createElement('div');
-        close.className = 'close';
-        close.addEventListener('click', (e) => {
-            e.stopPropagation();
-            content.style.display = 'none';
+        const gebouwd = LibTable.kolomMenu({
+            sorteren: noSort ? null : (isDateColumn || this._isDateSortColumn(column)) ? 'datum' : isNumberColumn ? 'getal' : 'tekst',
+            soort: filterSoort,
+            // De verschillende waarden van de kolom: een Set over de cellen van één kolom, ook bij duizenden rijen goedkoop.
+            waarden: filterSoort === 'lijst' ? [...new Set(tds.map(td => this._getCellValue(td).trim()))] : [],
+            zoeken: !noSearch,
+            naam: menu.caption,
+            extra: oog ? [oog] : [],
+            kolom: column,
+            index: index,
+            opSorteer: (richting) => this._sort(column, richting),
+            // Zoeken in de lijst filtert de rijen, maar wordt niet onthouden.
+            opFilter: (stand, info) => {
+                if (info.zoeken) { this._restoringFilters = true; }
+                this._updateRowVisibility();
+                if (info.zoeken) { this._restoringFilters = false; }
+            },
+            opSluit: () => { content.style.display = 'none'; }
         });
-        content.appendChild(close);
+        const content = gebouwd.content;
+        const v = gebouwd.velden;
+        menu.inputs = v.inputs;
+        menu.selectAllCheckbox = v.selectAllCheckbox;
+        menu.searchFilter = v.searchFilter;
+        menu.textFilter = v.textFilter;
+        menu.isTextFilterMode = v.isTextFilterMode;
+        menu.booleanRadio = v.booleanRadio;
+        if (isDateColumn) { menu.dateFromInput = v.van; menu.dateToInput = v.tot; }
+        if (isTimeColumn) { menu.timeFromInput = v.van; menu.timeToInput = v.tot; }
+        if (isNumberColumn) { menu.numberFromInput = v.van; menu.numberToInput = v.tot; }
 
         dropdown.appendChild(content);
 
@@ -2160,213 +2099,12 @@ class LibTable extends HTMLElement {
 
             if (isVisible) return; // Was open, now closed — done
 
-            // Open this menu
+            // Open this menu, under the header (or above it when there is no room below)
             content.style.display = 'block';
-            {
-                // Position the content using fixed positioning aligned to the th
-                const thRect = th.getBoundingClientRect();
-                const spaceBelow = window.innerHeight - thRect.bottom;
-                const spaceAbove = thRect.top;
-                const minHeight = 200; // Minimum useful dropdown height
-                const contentWidth = 220; // Approximate dropdown width
-
-                // Align left edge to th left edge
-                let left = thRect.left;
-                if (left + contentWidth > window.innerWidth - 10) {
-                    left = window.innerWidth - contentWidth - 10;
-                }
-                content.style.left = left + 'px';
-
-                // Flip upward if not enough space below but enough above
-                if (spaceBelow < minHeight && spaceAbove > spaceBelow) {
-                    content.classList.add('flip-up');
-                    content.style.top = 'auto';
-                    content.style.bottom = (window.innerHeight - thRect.top + 4) + 'px';
-                    content.style.maxHeight = Math.max(150, spaceAbove - 20) + 'px';
-                } else {
-                    content.classList.remove('flip-up');
-                    content.style.top = (thRect.bottom + 2) + 'px';
-                    content.style.bottom = 'auto';
-                    content.style.maxHeight = Math.max(150, spaceBelow - 20) + 'px';
-                }
-            }
+            LibTable.plaatsKolomMenu(content, th);
         });
-
-        // Bind filter events
-        this._bindFilterEvents(menu, content);
 
         return menu;
-    }
-
-    _createSortOption(label, className, column, index) {
-        const div = document.createElement('div');
-        div.className = 'dropdown-filter-sort';
-        const span = document.createElement('span');
-        span.className = className;
-        span.dataset.column = column;
-        span.dataset.index = index;
-        span.textContent = label;
-        span.addEventListener('click', () => this._sort(column, className));
-        div.appendChild(span);
-        return div;
-    }
-
-    _createSearchInput(column, index, menu) {
-        const div = document.createElement('div');
-        div.className = 'dropdown-filter-search';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'dropdown-filter-menu-search form-control';
-        input.placeholder = 'Zoek';
-        input.dataset.column = column;
-        input.dataset.index = index;
-        menu.searchFilter = input;
-
-        input.addEventListener('keyup', () => {
-            this._searchToggle(menu, input.value);
-        });
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
-                div.closest('.dropdown-filter-content').style.display = 'none';
-            }
-        });
-
-        div.appendChild(input);
-        return div;
-    }
-
-    /**
-     * Create a text filter input for columns with too many unique values (> 30)
-     * This directly filters the table by text content instead of using checkboxes
-     */
-    _createTextFilterInput(column, index, menu) {
-        const div = document.createElement('div');
-        div.className = 'dropdown-filter-search';
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'dropdown-filter-menu-search form-control';
-        input.placeholder = 'Filter tekst...';
-        input.dataset.column = column;
-        input.dataset.index = index;
-        menu.textFilter = input;
-
-        // Filter on input change
-        input.addEventListener('input', () => {
-            this._updateRowVisibility();
-        });
-
-        // Close on Enter/Escape
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
-                div.closest('.dropdown-filter-content').style.display = 'none';
-            }
-        });
-
-        div.appendChild(input);
-        return div;
-    }
-
-    _createDateRangeFilter(column, index, menu) {
-        const container = document.createElement('div');
-        container.className = 'date-range-filter';
-
-        const vanLabel = document.createElement('label');
-        vanLabel.textContent = 'Van:';
-        const vanInput = document.createElement('lib-datepicker');
-        vanInput.setAttribute('placeholder', 'dd-mm-jjjj');
-        vanInput.setAttribute('format', 'dd-mm-yyyy');
-        vanInput.setAttribute('locale', 'nl');
-        menu.dateFromInput = vanInput;
-
-        const totLabel = document.createElement('label');
-        totLabel.textContent = 'Tot:';
-        const totInput = document.createElement('lib-datepicker');
-        totInput.setAttribute('placeholder', 'dd-mm-jjjj');
-        totInput.setAttribute('format', 'dd-mm-yyyy');
-        totInput.setAttribute('locale', 'nl');
-        menu.dateToInput = totInput;
-
-        container.appendChild(vanLabel);
-        container.appendChild(vanInput);
-        container.appendChild(totLabel);
-        container.appendChild(totInput);
-
-        // Bind change events
-        vanInput.addEventListener('change', () => this._updateRowVisibility());
-        totInput.addEventListener('change', () => this._updateRowVisibility());
-
-        return container;
-    }
-
-    _createTimeRangeFilter(column, index, menu) {
-        const container = document.createElement('div');
-        container.className = 'time-range-filter';
-
-        const vanLabel = document.createElement('label');
-        vanLabel.textContent = 'Van:';
-        const vanInput = document.createElement('lib-timepicker');
-        vanInput.setAttribute('placeholder', 'uu:mm');
-        menu.timeFromInput = vanInput;
-
-        const totLabel = document.createElement('label');
-        totLabel.textContent = 'Tot:';
-        const totInput = document.createElement('lib-timepicker');
-        totInput.setAttribute('placeholder', 'uu:mm');
-        menu.timeToInput = totInput;
-
-        container.appendChild(vanLabel);
-        container.appendChild(vanInput);
-        container.appendChild(totLabel);
-        container.appendChild(totInput);
-
-        vanInput.addEventListener('change', () => this._updateRowVisibility());
-        totInput.addEventListener('change', () => this._updateRowVisibility());
-
-        return container;
-    }
-
-    _createNumberRangeFilter(column, index, menu) {
-        const container = document.createElement('div');
-        container.className = 'number-range-filter';
-
-        const vanLabel = document.createElement('label');
-        vanLabel.textContent = 'Van:';
-        const vanInput = document.createElement('input');
-        vanInput.type = 'number';
-        vanInput.className = 'number-range-input';
-        vanInput.placeholder = 'min';
-        vanInput.step = 'any';
-        menu.numberFromInput = vanInput;
-
-        const totLabel = document.createElement('label');
-        totLabel.textContent = 'Tot:';
-        const totInput = document.createElement('input');
-        totInput.type = 'number';
-        totInput.className = 'number-range-input';
-        totInput.placeholder = 'max';
-        totInput.step = 'any';
-        menu.numberToInput = totInput;
-
-        container.appendChild(vanLabel);
-        container.appendChild(vanInput);
-        container.appendChild(totLabel);
-        container.appendChild(totInput);
-
-        // Bind change events
-        vanInput.addEventListener('input', () => this._updateRowVisibility());
-        totInput.addEventListener('input', () => this._updateRowVisibility());
-        vanInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
-                container.closest('.dropdown-filter-content').style.display = 'none';
-            }
-        });
-        totInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' || e.key === 'Escape') {
-                container.closest('.dropdown-filter-content').style.display = 'none';
-            }
-        });
-
-        return container;
     }
 
     // A yes/no column: the <th> says so (data-type boolean/checkbox), every cell says so, or (a complete list, no
@@ -2416,22 +2154,6 @@ class LibTable extends HTMLElement {
 
     // Alles / Ja / Nee as a segmented radio group. The value goes through the attribute, so it also holds while
     // lib-radio-group is still loading.
-    _createBooleanFilter(menu) {
-        const container = document.createElement('div');
-        container.className = 'lib-table-boolean-filter';
-        const radio = document.createElement('lib-radio-group');
-        // Waarden blijven Ja/Nee (filter en opgeslagen filters); de knoppen tonen een vinkje en een kruisje, net als de cellen.
-        radio.setAttribute('options', ':Alles|Ja:✓|Nee:✗');
-        radio.setAttribute('aria-label', menu.caption);
-        radio.addEventListener('change', (e) => {
-            e.stopPropagation();
-            this._updateRowVisibility();
-        });
-        menu.booleanRadio = radio;
-        container.appendChild(radio);
-        return container;
-    }
-
     _booleanFilterValue(menu) {
         return (menu.booleanRadio && menu.booleanRadio.getAttribute('value')) || '';
     }
@@ -2443,76 +2165,6 @@ class LibTable extends HTMLElement {
         } else {
             menu.booleanRadio.removeAttribute('value');
         }
-    }
-
-    _createCheckbox(value, type, column, index, checked) {
-        const div = document.createElement('div');
-        div.className = 'dropdown-filter-item';
-
-        const id = 'filter_' + Math.round(Math.random() * 65000);
-        const input = document.createElement('input');
-        input.type = 'checkbox';
-        input.id = id;
-        input.value = value.trim().replace(/ +(?= )/g, '');
-        input.checked = checked;
-        input.className = 'dropdown-filter-menu-item ' + type;
-        input.dataset.column = column;
-        input.dataset.index = index;
-
-        const label = document.createElement('label');
-        label.htmlFor = id;
-        label.textContent = value;
-
-        div.appendChild(input);
-        div.appendChild(label);
-
-        return div;
-    }
-
-    _bindFilterEvents(menu, content) {
-        // Checkbox change
-        content.querySelectorAll('.dropdown-filter-menu-item.item').forEach(input => {
-            input.addEventListener('change', () => {
-                this._updateSelectAll(menu);
-                this._updateRowVisibility();
-            });
-        });
-
-        // Select all change
-        const selectAll = content.querySelector('.dropdown-filter-menu-item.select-all');
-        if (selectAll) {
-            selectAll.addEventListener('change', () => {
-                this._toggleAll(menu, selectAll.checked);
-                this._updateRowVisibility();
-            });
-        }
-    }
-
-    _searchToggle(menu, value) {
-        if (menu.selectAllCheckbox) {
-            menu.selectAllCheckbox.checked = false;
-        }
-
-        if (!value) {
-            this._toggleAll(menu, true);
-            if (menu.selectAllCheckbox) {
-                menu.selectAllCheckbox.checked = true;
-            }
-            this._updateRowVisibility();
-            return;
-        }
-
-        this._toggleAll(menu, false);
-        menu.inputs.filter(input =>
-            input.value.toLowerCase().includes(value.toLowerCase())
-        ).forEach(input => {
-            input.checked = true;
-        });
-
-        // Searching is temporary: it filters the rows but is not remembered.
-        this._restoringFilters = true;
-        this._updateRowVisibility();
-        this._restoringFilters = false;
     }
 
     _toggleAll(menu, checked) {
@@ -3902,6 +3554,248 @@ class LibTable extends HTMLElement {
 // Eén vergelijker voor tekst: hetzelfde als String.prototype.localeCompare() zonder argumenten, maar zonder per aanroep
 // de taalregels opnieuw op te zoeken (sorteren vergelijkt n log n keer).
 LibTable._collator = new Intl.Collator();
+
+/**
+ * Het kolommenu: sorteren en het filter van één kolom, met dezelfde opbouw, klassen en bediening overal. lib-table gebruikt het
+ * voor elke kolomkop; een site met een eigen blad gebruikt het ook (het rooster van mijnRINO, assets/js/rooster.js), zodat er
+ * één menu is in plaats van een nabouwsel. Alleen het filteren zelf verschilt: lib-table leest de cellen in de DOM, het
+ * rooster zijn eigen document. Daarom maakt deze functie het menu en meldt hij een filterstand; wat die stand met de rijen doet,
+ * beslist de aanroeper.
+ *
+ *   const { content, velden, stand } = LibTable.kolomMenu({
+ *       sorteren: 'tekst' | 'datum' | 'getal' | null,   // de labels: A - Z, Oud - Nieuw, Laag - Hoog; null: geen sorteren
+ *       soort: 'lijst' | 'datum' | 'tijd' | 'getal' | 'janee' | null,   // het filter; null: geen filter
+ *       waarden: [...],        // bij 'lijst': de verschillende waarden ('' = leeg); meer dan max: een tekstfilter
+ *       zoeken: true,          // bij 'lijst': een zoekveld boven de vinkjes (of het tekstfilter)
+ *       max: 30,               // standaard CMA.settings.tableFilterMaxCheckboxes, anders 30
+ *       naam: 'Kolomnaam',     // voor de schermlezer (Ja/Nee)
+ *       stand: { weg } | { tekst } | { janee } | { van, tot },   // het filter waarmee het menu opent
+ *       extra: [element],      // na de sorteerknoppen (lib-table: het oog)
+ *       klasse: 'eigen-klasse',
+ *       opSorteer(richting),   // 'a---z' of 'z---a'
+ *       opFilter(stand, { zoeken }),   // stand: zie hierboven, of null; zoeken: tijdelijk (zoeken in de lijst)
+ *       opSluit()              // het kruisje, Esc, of Enter in een veld
+ *   });
+ *
+ * De stand: { weg: { waarde: true } } (de uitgevinkte waarden van de lijst), { tekst } (het tekstfilter, zoals getypt),
+ * { janee: 'Ja' | 'Nee' }, of { van, tot } (de tekst van de velden, zoals getypt). velden geeft de invoervelden (lib-table
+ * leest en zet ze zelf: filteren, bewaarde filters). LibTable.plaatsKolomMenu(content, kop) zet het menu onder de kop.
+ */
+LibTable._kolomMenuTeller = 0;
+// Volgorde van de waarden in de lijst: getallen als getal, anders tekst (Nederlands), leeg onderaan.
+LibTable._waardeVolgorde = new Intl.Collator('nl');
+LibTable.waardeVolgorde = function (a, b) {
+    const A = String(a).toLowerCase(), B = String(b).toLowerCase();
+    if (A === '' || B === '') { return A === B ? 0 : A === '' ? 1 : -1; }
+    if (!isNaN(Number(A)) && !isNaN(Number(B))) { return Number(A) - Number(B); }
+    return LibTable._waardeVolgorde.compare(A, B);
+};
+LibTable.kolomMenu = function (o) {
+    const stand = o.stand || {};
+    const content = document.createElement('div');
+    content.className = 'dropdown-filter-content' + (o.klasse ? ' ' + o.klasse : '');
+    const velden = { inputs: [], selectAllCheckbox: null, searchFilter: null, textFilter: null, isTextFilterMode: false, booleanRadio: null, van: null, tot: null };
+    const metKolom = (el) => {
+        if (o.kolom !== undefined) { el.dataset.column = o.kolom; el.dataset.index = o.index; }
+        return el;
+    };
+    const tekstVeld = (placeholder, waarde) => {
+        const div = document.createElement('div');
+        div.className = 'dropdown-filter-search';
+        const input = metKolom(document.createElement('input'));
+        input.type = 'text';
+        input.className = 'dropdown-filter-menu-search form-control';
+        input.placeholder = placeholder;
+        if (waarde) { input.value = waarde; }
+        div.appendChild(input);
+        content.appendChild(div);
+        return input;
+    };
+
+    // Een getypte datum of tijd telt pas als het veld wordt losgelaten (change van lib-datepicker/lib-timepicker): eerst loslaten.
+    const sluit = () => {
+        const a = document.activeElement;
+        if (a && content.contains(a)) { const binnen = a.shadowRoot && a.shadowRoot.activeElement; (binnen || a).blur(); }
+        if (o.opSluit) { o.opSluit(); }
+    };
+    const meld = (zoeken) => { if (o.opFilter) { o.opFilter(huidigeStand(), { zoeken: !!zoeken }); } };
+
+    // Sorteren: de knoppen zeggen wat er gebeurt (oud-nieuw, laag-hoog, A-Z); de sleutels a---z (oplopend) en z---a (aflopend).
+    if (o.sorteren) {
+        const labels = o.sorteren === 'datum' ? ['Oud - Nieuw', 'Nieuw - Oud'] : o.sorteren === 'getal' ? ['Laag - Hoog', 'Hoog - Laag'] : ['A - Z', 'Z - A'];
+        [['a---z', labels[0]], ['z---a', labels[1]]].forEach(([richting, label]) => {
+            const div = document.createElement('div');
+            div.className = 'dropdown-filter-sort';
+            const span = metKolom(document.createElement('span'));
+            span.className = richting;
+            span.textContent = label;
+            span.addEventListener('click', () => { if (o.opSorteer) { o.opSorteer(richting); } });
+            div.appendChild(span);
+            content.appendChild(div);
+        });
+    }
+    (o.extra || []).forEach((el) => content.appendChild(el));
+
+    if (o.soort === 'datum' || o.soort === 'tijd' || o.soort === 'getal') {
+        // Van/tot: lib-datepicker, lib-timepicker of een getalveld.
+        const div = document.createElement('div');
+        div.className = o.soort === 'datum' ? 'date-range-filter' : o.soort === 'tijd' ? 'time-range-filter' : 'number-range-filter';
+        ['van', 'tot'].forEach((rand) => {
+            const label = document.createElement('label');
+            label.textContent = rand === 'van' ? 'Van:' : 'Tot:';
+            let veld;
+            if (o.soort === 'datum') {
+                veld = document.createElement('lib-datepicker');
+                veld.setAttribute('placeholder', 'dd-mm-jjjj');
+                veld.setAttribute('format', 'dd-mm-yyyy');
+                veld.setAttribute('locale', 'nl');
+            } else if (o.soort === 'tijd') {
+                veld = document.createElement('lib-timepicker');
+                veld.setAttribute('placeholder', 'uu:mm');
+            } else {
+                veld = document.createElement('input');
+                veld.type = 'number';
+                veld.className = 'number-range-input';
+                veld.placeholder = rand === 'van' ? 'min' : 'max';
+                veld.step = 'any';
+            }
+            veld.setAttribute('data-rand', rand);
+            if (stand[rand]) {
+                if (veld.tagName === 'INPUT') { veld.value = stand[rand]; } else { veld.setAttribute('value', stand[rand]); }
+            }
+            veld.addEventListener(veld.tagName === 'INPUT' ? 'input' : 'change', () => meld(false));
+            velden[rand] = veld;
+            div.appendChild(label);
+            div.appendChild(veld);
+        });
+        content.appendChild(div);
+    } else if (o.soort === 'janee') {
+        // Alles / Ja / Nee als radiogroep. De waarden blijven Ja/Nee; de knoppen tonen een vinkje en een kruisje, net als de
+        // cellen. De waarde gaat via het attribuut, zodat hij ook geldt terwijl lib-radio-group nog laadt.
+        const div = document.createElement('div');
+        div.className = 'lib-table-boolean-filter';
+        const radio = document.createElement('lib-radio-group');
+        radio.setAttribute('options', ':Alles|Ja:✓|Nee:✗');
+        radio.setAttribute('aria-label', o.naam || '');
+        if (stand.janee) { radio.setAttribute('value', stand.janee); }
+        radio.addEventListener('change', (e) => { e.stopPropagation(); meld(false); });
+        velden.booleanRadio = radio;
+        div.appendChild(radio);
+        content.appendChild(div);
+    } else if (o.soort === 'lijst') {
+        const waarden = (o.waarden || []).slice().sort(LibTable.waardeVolgorde);
+        const max = o.max || (window.CMA && window.CMA.settings && parseInt(window.CMA.settings.tableFilterMaxCheckboxes, 10)) || 30;
+        if (waarden.length > max) {
+            // Te veel verschillende waarden voor vinkjes: een tekstfilter op de inhoud.
+            velden.isTextFilterMode = true;
+            if (o.zoeken !== false) {
+                velden.textFilter = metKolom(tekstVeld('Filter tekst...', stand.tekst));
+                velden.textFilter.addEventListener('input', () => meld(false));
+            }
+        } else {
+            if (o.zoeken !== false) { velden.searchFilter = metKolom(tekstVeld('Zoek', '')); }
+            const weg = stand.weg || {};
+            const container = document.createElement('div');
+            container.className = 'checkbox-container';
+            const vinkje = (waarde, soortVink, aan) => {
+                const div = document.createElement('div');
+                div.className = 'dropdown-filter-item';
+                const id = 'lib_kolommenu_' + (++LibTable._kolomMenuTeller);
+                const input = metKolom(document.createElement('input'));
+                input.type = 'checkbox';
+                input.id = id;
+                // De waarde met enkele spaties (zoals lib-table de cellen vergelijkt); de stand houdt de waarde zoals hij is.
+                input.value = waarde.trim().replace(/ +(?= )/g, '');
+                input._kolomWaarde = waarde;
+                input.checked = aan;
+                input.className = 'dropdown-filter-menu-item ' + soortVink;
+                const label = document.createElement('label');
+                label.htmlFor = id;
+                label.textContent = soortVink === 'select-all' ? 'Alles' : waarde === '' ? '(Leeg)' : waarde;
+                div.appendChild(input);
+                div.appendChild(label);
+                container.appendChild(div);
+                return input;
+            };
+            velden.selectAllCheckbox = vinkje('', 'select-all', !waarden.some((w) => weg[w]));
+            waarden.forEach((w) => velden.inputs.push(vinkje(w, 'item', !weg[w])));
+            content.appendChild(container);
+            const items = velden.inputs, alles = velden.selectAllCheckbox, zoek = velden.searchFilter;
+            items.forEach((i) => i.addEventListener('change', () => {
+                if (zoek) { zoek.value = ''; }
+                alles.checked = items.every((x) => x.checked);
+                meld(false);
+            }));
+            alles.addEventListener('change', () => {
+                items.forEach((i) => { i.checked = alles.checked; });
+                meld(false);
+            });
+            // Zoeken: alleen de waarden waar de zoektekst in staat, aangevinkt; leeg = weer alles. Tijdelijk (zoeken: true).
+            if (zoek) {
+                zoek.addEventListener('input', () => {
+                    const z = zoek.value.trim().toLowerCase();
+                    items.forEach((i) => { i.checked = !z || i.value.toLowerCase().includes(z); });
+                    alles.checked = items.every((x) => x.checked);
+                    meld(z !== '');
+                });
+            }
+        }
+    }
+
+    const sluitKnop = document.createElement('div');
+    sluitKnop.className = 'close';
+    sluitKnop.title = 'Sluiten';
+    sluitKnop.addEventListener('click', (e) => { e.stopPropagation(); sluit(); });
+    content.appendChild(sluitKnop);
+
+    // Wat in het menu getypt wordt, is niet voor de pagina eromheen (een blad of sneltoetsen luisteren op het document).
+    content.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' || (e.key === 'Enter' && e.target.matches('input, lib-datepicker, lib-timepicker'))) {
+            e.preventDefault();
+            sluit();
+        }
+        e.stopPropagation();
+    });
+
+    function huidigeStand() {
+        if (o.soort === 'lijst') {
+            if (velden.isTextFilterMode) {
+                const t = velden.textFilter ? velden.textFilter.value.trim() : '';
+                return t ? { tekst: t } : null;
+            }
+            const weg = {};
+            let iets = false;
+            velden.inputs.forEach((i) => { if (!i.checked) { weg[i._kolomWaarde] = true; iets = true; } });
+            return iets ? { weg: weg } : null;
+        }
+        if (o.soort === 'janee') {
+            const w = velden.booleanRadio.getAttribute('value') || '';
+            return w ? { janee: w } : null;
+        }
+        if (velden.van) {
+            const van = String(velden.van.value || '').trim(), tot = String(velden.tot.value || '').trim();
+            return van || tot ? { van: van, tot: tot } : null;
+        }
+        return null;
+    }
+    return { content: content, velden: velden, stand: huidigeStand };
+};
+/** Het kolommenu onder zijn kop, links gelijk met de kop; past het er niet onder, dan erboven. Vaste positie (een zwevend menu). */
+LibTable.plaatsKolomMenu = function (content, kop) {
+    const r = kop.getBoundingClientRect(), breed = 220, onder = window.innerHeight - r.bottom, boven = r.top;
+    content.style.left = Math.max(10, Math.min(r.left, window.innerWidth - breed - 10)) + 'px';
+    if (onder < 200 && boven > onder) {
+        content.classList.add('flip-up');
+        content.style.top = 'auto';
+        content.style.bottom = (window.innerHeight - r.top + 4) + 'px';
+        content.style.maxHeight = Math.max(150, boven - 20) + 'px';
+    } else {
+        content.classList.remove('flip-up');
+        content.style.top = (r.bottom + 2) + 'px';
+        content.style.bottom = 'auto';
+        content.style.maxHeight = Math.max(150, onder - 20) + 'px';
+    }
+};
 // Datumpatronen voor _dateSortKey(): 24-11-2026 (ook / of .), 2026-11-24 en 24 november 2026, elk met een eventuele tijd erachter.
 (() => {
     const tijd = '(?:[ t,]+(?:om\\s+)?(\\d{1,2})[:.](\\d{2})(?::(\\d{2}))?(?:\\s*u(?:ur)?)?)?';
@@ -3917,6 +3811,7 @@ LibTable._maanden = {
     november: 11, nov: 11, december: 12, dec: 12
 };
 
+window.LibTable = LibTable;   // LibTable.kolomMenu() voor andere scripts (een eigen blad)
 customElements.define('lib-table', LibTable);
 
 } // end guard
