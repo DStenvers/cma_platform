@@ -161,6 +161,10 @@ Ask yourself: "Would a senior engineer say this is overcomplicated?" If yes, sim
 
 Touch only what you must. Clean up only your own mess.
 
+This is about unrelated code, not about the bug itself. A bug is fixed at its root cause, at the lowest shared place (the
+function, the converter, the architecture), and the same pattern is repaired wherever else it occurs (other screens, the other
+version of the app, the platform) — that all traces back to the request (`guide.md`, *Grondoorzaak, overal*).
+
 When editing existing code:
 
 - Don't "improve" adjacent code, comments, or formatting.
@@ -173,7 +177,7 @@ When your changes create orphans:
 - Remove imports/variables/functions that YOUR changes made unused.
 - Don't remove pre-existing dead code unless asked.
 
-The test: Every changed line should trace directly to the user's request.
+The test: Every changed line should trace directly to the user's request, or to the same defect elsewhere.
 
 ### 4. Goal-Driven Execution
 
