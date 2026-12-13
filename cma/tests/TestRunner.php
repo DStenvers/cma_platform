@@ -100,12 +100,11 @@ class TestRunner
 
             $instance = new $className();
 
-            // Call setUp if exists
-            if ($ref->hasMethod('setUp')) {
-                $instance->setUp();
-            }
-
             try {
+                // setUp hoort bij de test: overslaan of een fout daarin geldt voor deze test, niet voor de hele run
+                if ($ref->hasMethod('setUp')) {
+                    $instance->setUp();
+                }
                 $instance->$name();
                 $this->passed++;
                 echo "  \033[32m✓\033[0m {$name}\n";

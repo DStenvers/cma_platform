@@ -1341,7 +1341,8 @@ class Database
     /** Een native ODBC-verbinding: vanaf PHP 8.4 een Odbc\Connection-object, daarvoor een resource. */
     private static function isNativeOdbc($conn): bool
     {
-        return $conn instanceof \Odbc\Connection || (is_resource($conn) && get_resource_type($conn) === 'odbc link');
+        return (is_object($conn) && get_class($conn) === 'Odbc\Connection') // de klasse bestaat pas vanaf PHP 8.4
+            || (is_resource($conn) && get_resource_type($conn) === 'odbc link');
     }
 
     public static function getOdbcMode(): string

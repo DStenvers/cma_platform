@@ -16,7 +16,7 @@ use Cma\SchemaHelper;
  */
 final class IndexAdvisor
 {
-    /** @var array<string, array<string, list<array{name:string, columns:list<string>, primary:bool}>>|null> per database, voor deze aanvraag */
+    /** @var array<string, array<string, list<array{name:string, columns:list<string>, primary:bool, unique:bool}>>|null> per database, voor deze aanvraag */
     private static array $indexCache = [];
 
     /** Kolomtypes waarop Access een bruikbare index toelaat (geen memo, OLE of autonummer; BIT heeft te weinig waarden). */
