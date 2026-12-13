@@ -26,6 +26,7 @@ class AccessSchrijfpauzeTest extends TestCase
 
     public function setUp(): void
     {
+        \App\Library\Database::useSapi('cgi-fcgi'); // een webverzoek: onder CLI is een verbinding nooit persistent
         $this->root = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_schrijfpauze_' . getmypid() . '_' . mt_rand();
         @mkdir($this->root, 0775, true);
         DatabaseRelease::useRoot($this->root);
@@ -35,6 +36,7 @@ class AccessSchrijfpauzeTest extends TestCase
 
     public function tearDown(): void
     {
+        \App\Library\Database::useSapi(null);
         $stempel = Database::writeStampFile(self::DSN);
         @unlink($stempel);
         @rmdir(dirname($stempel));

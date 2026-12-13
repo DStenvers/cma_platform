@@ -20,6 +20,7 @@ class DatabaseReleaseTest extends TestCase
 
     public function setUp(): void
     {
+        \App\Library\Database::useSapi('cgi-fcgi'); // een webverzoek: onder CLI is een verbinding nooit persistent
         $this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'dbrelease_' . bin2hex(random_bytes(4));
         mkdir($this->dir);
         DatabaseRelease::useRoot($this->dir);
@@ -27,6 +28,7 @@ class DatabaseReleaseTest extends TestCase
 
     public function tearDown(): void
     {
+        \App\Library\Database::useSapi(null);
         DatabaseRelease::useRoot(null);
         foreach (glob($this->dir . '/*') ?: [] as $f) {
             @unlink($f);

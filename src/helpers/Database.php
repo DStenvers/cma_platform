@@ -131,6 +131,8 @@ class Database
 
     /** De blijvende verbinding met het lege hulpbestand (zie holdAccessEngine()). */
     private static ?PDO $engineHold = null;
+    /** Alleen voor de tests: de SAPI waarvoor usePersistentConnection() beslist (null = PHP_SAPI). */
+    private static ?string $sapi = null;
 
     /**
      * Last database error message
@@ -455,7 +457,7 @@ class Database
 
     /**
      * Whether the shared (pooled) connection for this DSN is opened persistent
-     * (PDO::ATTR_PERSISTENT). Always persistent, except MS Access when something was written to that
+     * (PDO::ATTR_PERSISTENT). Always persistent, except under CLI (tasks, tests), and MS Access when something was written to that
      * file in the last db_persistent_write_pause seconds (see below) or the site is in maintenance.
      * Not a setting: always persistent read stale values, never persistent cost ~150 ms per request.
      *
@@ -468,6 +470,11 @@ class Database
      */
     public static function usePersistentConnection(string $dsn): bool
     {
+        // Onder CLI (taken, tests) nooit: één proces heeft er niets aan, en een persistente handle laat zijn bestand pas los als het
+        // proces eindigt, dus closeAll() + unlink van een databasekopie mislukte.
+        if (self::isCli()) {
+            return false;
+        }
         // Zolang de site in onderhoud staat (ook: stilgezet om de database vrij te geven, zie DatabaseRelease) houdt een Access-database
         // niet vast: dan is de verbinding na elk request weer dicht.
         if (self::isAccessDsn($dsn) && DatabaseRelease::maintenanceActive()) {
@@ -545,7 +552,7 @@ class Database
         $path = DIRECTORY_SEPARATOR === '\\' ? str_replace('/', '\\', $file) : $file;
         try {
             self::$engineHold = new PDO('odbc:Driver={' . $m[1] . '};Dbq=' . $path, null, null, [
-                PDO::ATTR_PERSISTENT => true,
+                PDO::ATTR_PERSISTENT => !self::isCli(), // onder CLI laat closeAll() hem echt los
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             ]);
         } catch (\Throwable $e) {
@@ -570,7 +577,19 @@ class Database
         return self::$engineHold !== null;
     }
 
-    /** Alleen voor de tests: holdAccessEngine() mag in dit proces opnieuw. */
+    /** Draait dit als CLI (taak, test)? Tests zetten met useSapi() een webverzoek na. */
+    private static function isCli(): bool
+    {
+        return (self::$sapi ?? PHP_SAPI) === 'cli';
+    }
+
+    /** Alleen voor de tests: doen alsof PHP_SAPI deze waarde heeft (null = de echte). */
+    public static function useSapi(?string $sapi): void
+    {
+        self::$sapi = $sapi;
+    }
+
+    /** De engine-hulpverbinding loslaten (closeAll(), tests); holdAccessEngine() mag in dit proces opnieuw. */
     public static function resetEngineHold(): void
     {
         self::$engineHoldTried = false;
@@ -2315,6 +2334,9 @@ SQL: " . $sql : ''));
      */
     public static function closeAll(): void
     {
+        // Wat nog niet vastgelegd is eerst naar het bestand (AccessPdo), en de engine-hulpverbinding los
+        AccessPdo::legAllesVast();
+        self::resetEngineHold();
         self::$connData = null;
         self::$connRep = null;
         self::$namedConnections = [];

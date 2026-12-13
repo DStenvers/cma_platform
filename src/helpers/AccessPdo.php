@@ -26,7 +26,11 @@ class AccessPdo extends PDO
 {
     private string $stempelDsn = '';
     private bool $veranderd = false;
-    private bool $afsluiterGezet = false;
+    /** Staat deze verbinding in $open (vastleggen aan het eind van het request)? */
+    private bool $ingeschreven = false;
+    /** @var array<int,\WeakReference> verbindingen met schrijfacties die nog vastgelegd moeten worden; zwak, zodat closeAll() ze echt loslaat */
+    private static array $open = [];
+    private static bool $afsluiterGezet = false;
     /** @var \WeakMap<\PDOStatement,bool> voorbereide schrijfacties => al gemeld */
     private \WeakMap $voorbereid;
     private int $aantalVoorbereid = 0;
@@ -130,16 +134,41 @@ class AccessPdo extends PDO
 
     private function zetAfsluiter(): void
     {
-        if (!$this->afsluiterGezet) {
-            $this->afsluiterGezet = true;
-            register_shutdown_function([$this, 'legVast']);
+        if (!$this->ingeschreven) {
+            $this->ingeschreven = true;
+            self::$open[spl_object_id($this)] = \WeakReference::create($this);
+        }
+        if (!self::$afsluiterGezet) {
+            self::$afsluiterGezet = true;
+            register_shutdown_function([self::class, 'legAllesVast']);
+        }
+    }
+
+    /** Aan het eind van het request (en bij Database::closeAll()): de schrijfacties van elke open verbinding vastleggen. */
+    public static function legAllesVast(): void
+    {
+        foreach (self::$open as $id => $ref) {
+            unset(self::$open[$id]);
+            $conn = $ref->get();
+            if ($conn instanceof self) {
+                $conn->legVast();
+            }
+        }
+    }
+
+    /** Losgelaten (Database::closeAll(), einde van een niet-persistente verbinding): eerst vastleggen. */
+    public function __destruct()
+    {
+        if ($this->ingeschreven) {
+            unset(self::$open[spl_object_id($this)]);
+            $this->legVast();
         }
     }
 
     /** Aan het eind van het request: als er iets veranderd is, de schrijfacties naar het bestand en de stempel zetten. */
     public function legVast(): void
     {
-        $this->afsluiterGezet = false;
+        $this->ingeschreven = false;
         if (!$this->volgt() || !$this->isVeranderd()) {
             return;
         }

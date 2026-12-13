@@ -21,7 +21,7 @@ final class TestState
 {
     /** @var string[] klassen waarvan alle statische eigenschappen worden bewaard */
     public const CLASSES = [
-        \App\Library\Application::class, \App\Library\Bootstrap::class, \App\Library\Cache::class, \App\Library\Database::class,
+        \App\Library\Application::class, \App\Library\Bootstrap::class, \App\Library\Cache::class, \App\Library\Database::class, \App\Library\AccessPdo::class,
         \App\Library\DatabaseRelease::class, \App\Library\Debug::class, \App\Library\Email::class, \App\Library\Error::class,
         \App\Library\ErrorHandler::class, \App\Library\GoogleOAuth::class, \App\Library\Image::class, \App\Library\ImageProfiles::class, \App\Library\Llm::class,
         \App\Library\Log::class, \App\Library\Profiler::class, \App\Library\Server::class, \App\Library\Session::class,

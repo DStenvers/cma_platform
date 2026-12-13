@@ -30,6 +30,7 @@ class DatabaseEngineHoldTest extends TestCase
 
     public function setUp(): void
     {
+        \App\Library\Database::useSapi('cgi-fcgi'); // een webverzoek: onder CLI is een verbinding nooit persistent
         foreach (self::VELDEN as $veld) {
             $p = new \ReflectionProperty(Database::class, $veld);
             $p->setAccessible(true);
@@ -46,6 +47,7 @@ class DatabaseEngineHoldTest extends TestCase
 
     public function tearDown(): void
     {
+        \App\Library\Database::useSapi(null);
         foreach (self::VELDEN as $veld) {
             $p = new \ReflectionProperty(Database::class, $veld);
             $p->setAccessible(true);
