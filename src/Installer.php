@@ -1600,9 +1600,16 @@ class Installer
 
     /**
      * Copy a single file, creating parent directories as needed.
+     *
+     * Een bestand dat al met dezelfde inhoud op zijn plek staat, wordt niet opnieuw geschreven: copy() geeft het anders een nieuwe
+     * wijzigingstijd, en die is de ?v= van een asset (header van de site, lib_AssetUrl(), cma_asset_version()). Dan brak elke
+     * composer update (bij elke deploy) de browsercache van álle platformbestanden, ook als er niets aan veranderd was.
      */
     private static function copyFile(string $src, string $dest): void
     {
+        if (is_file($dest) && filesize($src) === filesize($dest) && hash_file('md5', $src) === hash_file('md5', $dest)) {
+            return;
+        }
         $dir = dirname($dest);
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new \RuntimeException("Installer::copyFile could not create parent dir $dir");

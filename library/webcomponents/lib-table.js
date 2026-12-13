@@ -1591,7 +1591,9 @@ class LibTable extends HTMLElement {
             if (customElements.get(name)) return;
             if (document.querySelector('script[src*="' + name + '"]')) return;
             const s = document.createElement('script');
-            s.src = basePath + name + (isMin ? '.min' : '') + '.js';
+            // Met de platformversie erachter (lib_AssetUrl, library.js): anders bleef een oude versie tot een jaar in de browsercache.
+            const pad = basePath + name + (isMin ? '.min' : '') + '.js';
+            s.src = typeof window.lib_AssetUrl === 'function' ? window.lib_AssetUrl(pad) : pad;
             document.head.appendChild(s);
         });
     }
@@ -1616,12 +1618,12 @@ class LibTable extends HTMLElement {
         const scriptTag = document.querySelector('script[src$="lib-table.js"], script[src$="lib-table.min.js"]');
         const isMin = scriptTag && scriptTag.src.includes('.min.');
         const basePath = scriptTag ? scriptTag.src.replace(/lib-table[^/]*\.js.*$/, '') : '/library/webcomponents/';
-        const version = (typeof Application !== 'undefined' && Application.asset_version) ? '?v=' + Application.asset_version : '';
+        const pad = basePath + 'lib-table' + (isMin ? '.min' : '') + '.css';
 
         const link = document.createElement('link');
         link.id = id;
         link.rel = 'stylesheet';
-        link.href = basePath + 'lib-table' + (isMin ? '.min' : '') + '.css' + version;
+        link.href = typeof window.lib_AssetUrl === 'function' ? window.lib_AssetUrl(pad) : pad;
         document.head.appendChild(link);
     }
 

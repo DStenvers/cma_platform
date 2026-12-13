@@ -232,4 +232,34 @@ class InstallerSyncJunkTest extends TestCase
         $this->assertTrue(file_exists($dest . '/tests/SomeTest.php'));
         $this->assertTrue(file_exists($dest . '/tools/build-minify.js'));
     }
+
+    /**
+     * Een bestand met dezelfde inhoud wordt niet opnieuw geschreven: zijn wijzigingstijd is de ?v= van een asset, en elke
+     * composer update (elke deploy) brak anders de browsercache van alle platformbestanden. Een gewijzigd bestand wel.
+     */
+    public function testOngewijzigdBestandHoudtZijnWijzigingstijd(): void
+    {
+        $src = $this->tmpRoot . '/src';
+        $dest = $this->tmpRoot . '/dest';
+        $this->write('src/zelfde.js', 'var a = 1;');
+        $this->write('src/anders.js', 'var b = 2;');
+        $this->write('dest/zelfde.js', 'var a = 1;');
+        $this->write('dest/anders.js', 'var b = 1;');
+        $oud = time() - 86400;
+        touch($dest . '/zelfde.js', $oud);
+        touch($dest . '/anders.js', $oud);
+        clearstatcache();
+
+        $this->syncDirectory($src, $dest);
+        clearstatcache();
+
+        $this->assertEquals($oud, filemtime($dest . '/zelfde.js'), 'zelfde inhoud: niet herschreven, de wijzigingstijd blijft');
+        $this->assertEquals('var b = 2;', file_get_contents($dest . '/anders.js'), 'andere inhoud: overgenomen');
+        $this->assertTrue(filemtime($dest . '/anders.js') > $oud, 'andere inhoud: nieuwe wijzigingstijd');
+
+        // Even groot maar een andere inhoud telt ook als gewijzigd.
+        $this->write('src/zelfde.js', 'var a = 2;');
+        $this->syncDirectory($src, $dest);
+        $this->assertEquals('var a = 2;', file_get_contents($dest . '/zelfde.js'));
+    }
 }

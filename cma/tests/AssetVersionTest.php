@@ -178,4 +178,24 @@ class AssetVersionTest extends TestCase
         $this->assertStringContainsString('table.inline-editable', $net);
         $this->assertStringContainsString('select.select2', $net);
     }
+
+    /**
+     * AssetVersie: de versie voor wat JS zelf laadt (lib_AssetUrl in library.js). Kort, stabiel binnen een request, en als inline
+     * script window.libAssetVersie; de bundel van minify.php en cma_asset_version() nemen hem mee.
+     */
+    public function testAssetVersieVoorWatJsZelfLaadt(): void
+    {
+        \App\Library\AssetVersie::forget();
+        $v = \App\Library\AssetVersie::platform();
+        $this->assertTrue($v !== '', 'er is een versie (commit van het platform, of de wijzigingstijd van library.js)');
+        $this->assertTrue(strlen($v) <= 10 || ctype_digit($v), 'kort: 10 tekens van de commit, of een wijzigingstijd');
+        $this->assertEquals($v, \App\Library\AssetVersie::platform(), 'gelijk binnen een request');
+        $this->assertEquals('<script>window.libAssetVersie=' . json_encode($v) . ';</script>', \App\Library\AssetVersie::script());
+
+        $root = dirname(__DIR__, 2);
+        $minify = (string) file_get_contents($root . '/cma/minify.php');
+        $this->assertStringContainsString("'window.libAssetVersie=window.libAssetVersie||' . json_encode(\$assetVersie)", $minify);
+        $this->assertStringContainsString("'|' . \$assetVersie);", $minify, 'de versie telt mee in de cachesleutel van de bundel');
+        $this->assertStringContainsString("\\App\\Library\\AssetVersie::platform()", (string) file_get_contents($root . '/cma/bootstrap.inc'), 'cma_asset_version() neemt hem mee');
+    }
 }

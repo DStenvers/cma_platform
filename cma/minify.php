@@ -327,7 +327,10 @@ foreach ($files as $file) {
 }
 
 // Generate cache key based on files and their modification times
-$cacheKey = md5(implode('|', $files) . '|' . $latestMtime);
+// De platformversie (AssetVersie) staat bovenaan elke JS-bundel als window.libAssetVersie: lib_AssetUrl() in library.js zet hem
+// achter wat JS later zelf laadt. Hij telt mee in de sleutel, zodat een nieuwe platformversie ook een nieuwe bundel geeft.
+$assetVersie = \App\Library\AssetVersie::platform();
+$cacheKey = md5(implode('|', $files) . '|' . $latestMtime . '|' . $assetVersie);
 $etag = '"' . $cacheKey . '"';
 
 // Content type — computed BEFORE the 304 too. A 304 that falls back to PHP's
@@ -380,7 +383,7 @@ try {
         // JS: terser (via the cache-clear tool) is the SINGLE JS minifier. Prefer the
         // pre-built .min.js when current; otherwise serve the raw source (no on-the-fly
         // JS minifier). $MINIFY_ACTIVE only decides whether pre-built .min.js are used.
-        $content = '';
+        $content = $assetVersie !== '' ? 'window.libAssetVersie=window.libAssetVersie||' . json_encode($assetVersie) . ";\n" : '';
         foreach ($fileData as $file) {
             $minFile = $MINIFY_ACTIVE ? getPrebuiltMinFile($file['resolved']) : null;
             if ($minFile !== null) {

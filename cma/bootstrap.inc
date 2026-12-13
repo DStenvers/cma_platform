@@ -825,7 +825,10 @@ function cma_asset_version(): string {
         foreach (array_merge(cma_js_bundle(), cma_form_js_bundle(), cma_css_bundle()) as $rel) {
             $files[$rel] = __DIR__ . '/' . $rel;
         }
-        $version = \Cma\AssetVersion::current(array_values($files), __DIR__, $bump) . ($bump !== '' ? '-' . $bump : '');
+        // De platformversie telt mee (AssetVersie): de bundel van minify.php draagt hem als window.libAssetVersie, dus een nieuwe
+        // platformversie moet ook een nieuwe bundel-URL geven, ook als de bundelbestanden zelf niet veranderden.
+        $salt = $bump . '|' . \App\Library\AssetVersie::platform();
+        $version = \Cma\AssetVersion::current(array_values($files), __DIR__, $salt) . ($bump !== '' ? '-' . $bump : '');
     }
     return $version;
 }

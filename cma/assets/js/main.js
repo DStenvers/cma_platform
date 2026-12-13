@@ -271,7 +271,8 @@
         }
         formControllerLoading = new Promise((resolve, reject) => {
             const script = document.createElement('script');
-            script.src = 'assets/js/form-controller.js';
+            // Met de platformversie (lib_AssetUrl, library.js), anders blijft een oude form-controller in de browsercache.
+            script.src = typeof window.lib_AssetUrl === 'function' ? window.lib_AssetUrl('assets/js/form-controller.js') : 'assets/js/form-controller.js';
             script.onload = () => {
                 formControllerLoaded = true;
                 formControllerLoading = null;

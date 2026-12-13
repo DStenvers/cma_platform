@@ -2,6 +2,24 @@
 //
 //
 // =========================================================================
+// lib_AssetUrl(pad): een platformbestand dat JavaScript zelf laadt (een webcomponent, lib-toaster, lib-dialog, ckeditor) met de
+// versie erachter (?v=), zodat de browser een nieuwe versie ophaalt. Zonder versie bleef zo'n bestand tot een jaar in de
+// browsercache (web.config: max-age van een jaar). De versie is window.libAssetVersie (de commit van het platform, gezet door de
+// pagina: AssetVersie::script() in de site, bovenaan de bundel van cma/minify.php); zonder die waarde de ?v= van library.js zelf.
+// Een pad dat al een v= heeft, blijft zoals het is.
+// =========================================================================
+var lib_AssetUrl_eigenVersie = (function () {
+    var m = /[?&]v=([^&#]+)/.exec((document.currentScript && document.currentScript.src) || '');
+    return m ? decodeURIComponent(m[1]) : '';
+})();
+function lib_AssetUrl(pad) {
+    pad = String(pad || '');
+    var versie = window.libAssetVersie || lib_AssetUrl_eigenVersie;
+    if (!pad || !versie || /[?&]v=/.test(pad)) { return pad; }
+    return pad + (pad.indexOf('?') < 0 ? '?' : '&') + 'v=' + encodeURIComponent(versie);
+}
+
+// =========================================================================
 // libAlert / libConfirm / libPrompt — lui-ladende stubs
 // -------------------------------------------------------------------------
 // Deze drie wonen in webcomponents/lib-dialog.js. Pagina's die dat bestand niet
@@ -39,7 +57,7 @@
         if (bezig) { return bezig; }
         bezig = new Promise(function (klaar, mislukt) {
             var el = document.createElement('script');
-            el.src = url;
+            el.src = lib_AssetUrl(url);
             el.onload = function () { klaar(); };
             el.onerror = function () {
                 bezig = null;   // volgende poging mag het opnieuw proberen
@@ -93,7 +111,7 @@
             if (toastBezig) { return toastBezig; }
             toastBezig = new Promise(function (klaar, mislukt) {
                 var el = document.createElement('script');
-                el.src = toastUrl;
+                el.src = lib_AssetUrl(toastUrl);
                 el.onload = function () { klaar(); };
                 el.onerror = function () { toastBezig = null; mislukt(new Error('lib-toaster kon niet geladen worden: ' + toastUrl)); };
                 (document.head || document.documentElement).appendChild(el);
@@ -3615,12 +3633,12 @@ function lib_LoadTableFunctions(callback) {
     lib_LoadTableFunctions._loading = true;
 
     // Path resolution mirrors LibTable._ensureDependencies: derive the library
-    // folder from our own script tag (carrying over any ?v= cache buster) when
-    // the page loads assets unbundled, otherwise fall back to the site-root
-    // convention that the rest of the platform assumes.
+    // folder from our own script tag when the page loads assets unbundled, otherwise
+    // fall back to the site-root convention that the rest of the platform assumes.
+    // The version is the platform's (lib_AssetUrl), not the ?v= of library.js.
     var tag = document.querySelector('script[src*="/library/library.js"], script[src*="/library/library.min.js"]');
-    var src = tag ? tag.src.replace(/\/library\/library(\.min)?\.js/, '/library/table_functions.min.js')
-                  : '/library/table_functions.min.js';
+    var src = lib_AssetUrl(tag ? tag.src.replace(/\/library\/library(\.min)?\.js.*$/, '/library/table_functions.min.js')
+                  : '/library/table_functions.min.js');
 
     var script = document.createElement('script');
     script.src = src;
