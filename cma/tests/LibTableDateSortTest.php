@@ -28,7 +28,8 @@ class LibTableDateSortTest extends TestCase
     public function testSorterenGebeurtOpDeDatum(): void
     {
         $js = $this->lees('lib-table.js');
-        $this->assertStringContainsString('if (this._isDateSortColumn(column)) {', $js);
+        $this->assertStringContainsString('const datumKolom = this._isDateSortColumn(column);', $js);
+        $this->assertStringContainsString('if (datumKolom) {', $js);
         $this->assertStringContainsString('a.k === null ? 1 : -1', $js);   // zonder datum altijd achteraan
         $this->assertStringContainsString('LibTable._maanden = {', $js);
         $this->assertStringContainsString("isDateColumn || this._isDateSortColumn(column) ? ['Oud - Nieuw', 'Nieuw - Oud']", $js);

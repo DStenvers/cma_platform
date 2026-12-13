@@ -573,6 +573,7 @@ body.tool-serverinfo code.si-code { display: block; margin-top: 10px; padding: 1
 body.tool-serverinfo form.si-omgeving-form { display: inline-block; margin-left: 12px; }
 body.tool-serverinfo th.si-instelling { width: 260px; }
 body.tool-serverinfo lib-message.si-boven { margin-top: 10px; }
+body.tool-serverinfo th.si-getal, body.tool-serverinfo td.si-getal { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Test van de process runner: /cma/tools/tools_process_test.php */
 body.tool-process-test .test-container {

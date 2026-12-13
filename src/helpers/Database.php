@@ -528,12 +528,29 @@ class Database
         return preg_replace('/\.stamp$/', '', self::writeStampFile($dsn)) . '_' . $dag . '.log';
     }
 
+    /**
+     * De dagen (jjjj-mm-dd, nieuwste eerst) waarvan dit Access-bestand een dagbestand met schrijfmomenten heeft.
+     *
+     * @return array<string,string> dag => pad van het dagbestand
+     */
+    public static function writeMomentDays(string $dsn): array
+    {
+        $dagen = [];
+        foreach (glob(self::writeMomentsFile($dsn, '*')) ?: [] as $bestand) {
+            if (preg_match('/_(\d{4}-\d{2}-\d{2})\.log$/', $bestand, $m)) {
+                $dagen[$m[1]] = $bestand;
+            }
+        }
+        krsort($dagen);
+        return $dagen;
+    }
+
     /** Dagbestanden met schrijfmomenten ouder dan 14 dagen weghalen. */
     private static function pruneWriteMoments(string $dsn): void
     {
         $grens = date('Y-m-d', strtotime('-14 days'));
-        foreach (glob(self::writeMomentsFile($dsn, '*')) ?: [] as $bestand) {
-            if (preg_match('/_(\d{4}-\d{2}-\d{2})\.log$/', $bestand, $m) && $m[1] < $grens) {
+        foreach (self::writeMomentDays($dsn) as $dag => $bestand) {
+            if ($dag < $grens) {
                 @unlink($bestand);
             }
         }

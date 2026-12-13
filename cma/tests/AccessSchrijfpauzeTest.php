@@ -206,6 +206,8 @@ class AccessSchrijfpauzeTest extends TestCase
         Database::noteWrite(self::DSN);
         $this->assertFalse(is_file($oud), 'ouder dan 14 dagen: weg');
         $this->assertTrue(is_file($recent), 'drie dagen oud: blijft');
+        $this->assertSame([date('Y-m-d'), date('Y-m-d', strtotime('-3 days'))], array_keys(Database::writeMomentDays(self::DSN)),
+            'writeMomentDays(): de dagen met een dagbestand, nieuwste eerst');
     }
 
     /** Het aandeel van de werktijd zonder vaste verbinding: elk moment telt de pauze, overlappende pauzes één keer. */

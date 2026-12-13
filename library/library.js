@@ -1423,27 +1423,32 @@ function lib_OpenPopupCentered(adres, naam, win_width, win_height, title) {
 }
 
 
-// Gestapelde vensters: een venster dat boven een ander venster opent, komt per venster eronder een halve titelbalk
-// lager te staan (het tweede een halve titelbalk, het derde een hele …). Vensters van hetzelfde formaat lagen anders
-// precies op elkaar en je zag niet dat er nog een venster onder zat. De verschuiving is een CSS-variabele op de container
-// (--lib-window-stapel, library.css: translate van het venster); slepen (top/left) en maximaliseren werken los daarvan.
-// Uit voor een hele site: lib_window_stapelen = false.
+// Gestapelde vensters: een venster dat boven een ander venster opent, staat met zijn bovenkant een halve titelbalk onder
+// de bovenkant van het venster eronder, wat de maat van beide vensters ook is (het tweede een halve titelbalk lager dan
+// het eerste, het derde weer een halve titelbalk lager dan het tweede). Gecentreerd plus een vaste verschuiving lukte
+// dat niet: een lager of hoger venster kwam dan hoger of lager te staan dan het venster eronder. Het onderste venster
+// blijft gecentreerd. Een gestapeld venster krijgt de klasse gestapeld (library.css: bovenaan uitgelijnd, en niet
+// verder dan de onderkant van het scherm) en zijn afstand tot de bovenkant in --lib-window-stapel; het groeit daarna
+// alleen naar beneden. Slepen (top/left) en maximaliseren werken los daarvan. Uit voor een hele site:
+// lib_window_stapelen = false.
 var lib_window_stapelen = true;
 
 function lib_window_stapel(container, doc) {
 	if (!lib_window_stapelen || !container || !doc) { return 0; }
-	var onder = 0;
+	// Het venster direct eronder: het laatst geopende andere venster.
+	var onder = null;
 	var vensters = doc.querySelectorAll('div.lib_window_container[id^="__lib_win"]');
 	for (var i = 0; i < vensters.length; i++) {
-		if (vensters[i] !== container) { onder++; }
+		if (vensters[i] !== container) { onder = vensters[i]; }
 	}
+	var dialoog = onder && onder.querySelector('.lib_window_dialog');
+	if (!dialoog) { return 0; }
 	var titel = container.querySelector('.lib_window_caption');
 	var hoogte = (titel && titel.offsetHeight) || lib_caption_height;
-	var verschuiving = onder * Math.round(hoogte / 2);
-	if (verschuiving > 0) {
-		container.style.setProperty('--lib-window-stapel', verschuiving + 'px');
-	}
-	return verschuiving;
+	var boven = Math.max(0, Math.round(dialoog.getBoundingClientRect().top + hoogte / 2));
+	container.classList.add('gestapeld');
+	container.style.setProperty('--lib-window-stapel', boven + 'px');
+	return boven;
 }
 
 // 	Open a centered DIV

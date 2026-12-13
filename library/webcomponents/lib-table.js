@@ -1645,7 +1645,9 @@ class LibTable extends HTMLElement {
             }
         };
         document.addEventListener('scroll', this._stickyScrollHandler, { capture: true, passive: true });
-        update();
+        // De eerste meting in het volgende frame, niet meteen: getBoundingClientRect() midden in het opbouwen dwingt een volledige
+        // layout van de tabel af (bij 2000 rijen ~100 ms), terwijl de rest van de opbouw daarna de layout weer ongeldig maakt.
+        this._stickyScrollHandler();
     }
 
     disconnectedCallback() {
@@ -1934,7 +1936,9 @@ class LibTable extends HTMLElement {
     }
 
     _createFilterMenu(th, column, index) {
-        const tds = Array.from(this._table.querySelectorAll(`tbody tr td:nth-child(${column + 1})`));
+        // De cellen van deze kolom uit de rijen die _initializeFilters() al verzamelde (dezelfde rijen en volgorde als
+        // 'tbody tr td:nth-child(n)'), zonder per kolom de hele tabel opnieuw met een selector af te zoeken.
+        const tds = this._rows.map(tr => tr.children[column]).filter(td => td && td.tagName === 'TD');
         const isDateColumn = th.dataset.type === 'date' || th.dataset.type === 'datetime';
         const isTimeColumn = th.dataset.type === 'time';
         const isNumberColumn = th.dataset.type === 'number' || th.dataset.type === 'decimal' || th.dataset.type === 'currency' || th.dataset.type === 'integer';
@@ -2068,7 +2072,7 @@ class LibTable extends HTMLElement {
                         if (!isNaN(Number(A)) && !isNaN(Number(B))) {
                             return Number(A) - Number(B);
                         }
-                        return A.localeCompare(B);
+                        return LibTable._collator.compare(A, B);
                     });
 
                     // Skip checkbox filter if too many unique values (> 30)
@@ -2372,8 +2376,15 @@ class LibTable extends HTMLElement {
         if (!tds.length) return false;
         if (tds.every(td => td.dataset.type === 'boolean')) return true;
         if (this._table.hasAttribute('data-continuous') || this._table.dataset.continuous === 'true') return false;
-        const filled = tds.map(td => this._getCellValue(td).trim()).filter(v => v !== '');
-        return filled.length > 0 && filled.every(v => /^(ja|nee)$/i.test(v));
+        // Stopt bij de eerste gevulde cel die geen Ja/Nee is: een gewone tekstkolom hoeft niet helemaal uitgelezen te worden.
+        let gevuld = false;
+        for (const td of tds) {
+            const v = this._getCellValue(td).trim();
+            if (v === '') continue;
+            if (!/^(ja|nee)$/i.test(v)) return false;
+            gevuld = true;
+        }
+        return gevuld;
     }
 
     // Plain-text Ja/Nee cells of a yes/no column become a check mark or a cross. The value stays Ja/Nee in data-filter
@@ -2526,7 +2537,8 @@ class LibTable extends HTMLElement {
 
         // A date column sorts on the date itself, whatever way it is written (24-11-2026, 2026-11-24,
         // 24 november 2026, with or without a time); rows without a date always go last.
-        if (this._isDateSortColumn(column)) {
+        const datumKolom = this._isDateSortColumn(column);
+        if (datumKolom) {
             const key = (row) => {
                 const cell = row.children[column];
                 if (!cell) return null;
@@ -2538,35 +2550,34 @@ class LibTable extends HTMLElement {
                 return (a.k - b.k) * flip || a.i - b.i;
             });
             keyed.forEach(x => tbody.appendChild(x.row));
-        } else rows.sort((a, b) => {
-            const aCell = a.children[column];
-            const bCell = b.children[column];
-            let A = aCell ? this._getCellValue(aCell).toUpperCase().replace(/[%€£$]/g, '') : '';
-            let B = bCell ? this._getCellValue(bCell).toUpperCase().replace(/[%€£$]/g, '') : '';
-
-            // Use data-sort attribute if available
-            if (aCell?.dataset?.sort) A = aCell.dataset.sort;
-            if (bCell?.dataset?.sort) B = bCell.dataset.sort;
-
-            // Numeric comparison
-            if (!isNaN(Number(A)) && !isNaN(Number(B))) {
-                return (Number(A) - Number(B)) * flip;
-            }
-
-            // Date comparison (DD-MM-YYYY format)
-            if (A.match(/(\d{1,2})-(\d{1,2})-(\d{2,4})/) && B.match(/(\d{1,2})-(\d{1,2})-(\d{2,4})/)) {
-                const dateA = this._sortableDate(A);
-                const dateB = this._sortableDate(B);
-                if (dateA < dateB) return -1 * flip;
-                if (dateA > dateB) return 1 * flip;
-                return 0;
-            }
-
-            // String comparison
-            return A.localeCompare(B) * flip;
-        });
-
-        if (!this._isDateSortColumn(column)) rows.forEach(row => tbody.appendChild(row));
+        } else {
+            // De sleutel per rij één keer uitrekenen in plaats van bij elke vergelijking (n log n keer) de cel opnieuw te lezen.
+            const sleutel = (row) => {
+                const cell = row.children[column];
+                const s = cell?.dataset?.sort
+                    ? cell.dataset.sort
+                    : (cell ? this._getCellValue(cell).toUpperCase().replace(/[%€£$]/g, '') : '');
+                const getal = Number(s);
+                const datum = /(\d{1,2})-(\d{1,2})-(\d{2,4})/.test(s);
+                return { row, s, getal, isGetal: !isNaN(getal), datum, datumSleutel: datum ? this._sortableDate(s) : '' };
+            };
+            const keyed = rows.map(sleutel);
+            keyed.sort((a, b) => {
+                // Numeric comparison
+                if (a.isGetal && b.isGetal) {
+                    return (a.getal - b.getal) * flip;
+                }
+                // Date comparison (DD-MM-YYYY format)
+                if (a.datum && b.datum) {
+                    if (a.datumSleutel < b.datumSleutel) return -1 * flip;
+                    if (a.datumSleutel > b.datumSleutel) return 1 * flip;
+                    return 0;
+                }
+                // String comparison
+                return LibTable._collator.compare(a.s, b.s) * flip;
+            });
+            keyed.forEach(x => tbody.appendChild(x.row));
+        }
 
         // Update active state
         this._table.querySelectorAll('.dropdown-filter-sort span.active').forEach(el => {
@@ -2623,14 +2634,15 @@ class LibTable extends HTMLElement {
         if (tekst === null || tekst === undefined) return null;
         const t = String(tekst).replace(/\u00a0/g, ' ').trim().toLowerCase();
         if (t === '') return null;
-        const tijd = '(?:[ t,]+(?:om\\s+)?(\\d{1,2})[:.](\\d{2})(?::(\\d{2}))?(?:\\s*u(?:ur)?)?)?';
+        // De drie patronen één keer gemaakt (LibTable._datumPatronen), niet bij elke cel opnieuw.
+        const [numeriek, iso, voluit] = LibTable._datumPatronen;
         let d, m, y, uu, mm, ss;
-        let r = new RegExp('^(?:[a-z]+\\.?\\s+)?(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4}|\\d{2})' + tijd + '$').exec(t);
+        let r = numeriek.exec(t);
         if (r) {
             [, d, m, y, uu, mm, ss] = r;
-        } else if ((r = new RegExp('^(\\d{4})-(\\d{2})-(\\d{2})' + tijd + '$').exec(t))) {
+        } else if ((r = iso.exec(t))) {
             [, y, m, d, uu, mm, ss] = r;
-        } else if ((r = new RegExp('^(?:[a-z]+\\.?\\s+)?(\\d{1,2})\\s+([a-z]+)\\.?\\s+(\\d{4})' + tijd + '$').exec(t))) {
+        } else if ((r = voluit.exec(t))) {
             let maand;
             [, d, maand, y, uu, mm, ss] = r;
             m = LibTable._maanden[maand];
@@ -2704,7 +2716,9 @@ class LibTable extends HTMLElement {
             to: fm.numberToInput?.value !== '' ? parseFloat(fm.numberToInput.value) : null
         }));
 
-        this._rows.forEach(row => {
+        // Eerst voor elke rij uitrekenen of hij zichtbaar blijft, daarna pas verbergen: innerText (datum-, tijd- en getalfilter) na
+        // een gewijzigde display dwingt per rij een nieuwe layout af.
+        const zichtbaar = this._rows.map(row => {
             const tds = row.children;
             let visible = true;
 
@@ -2812,7 +2826,10 @@ class LibTable extends HTMLElement {
                 }
             }
 
-            row.style.display = visible ? '' : 'none';
+            return visible;
+        });
+        this._rows.forEach((row, i) => {
+            row.style.display = zichtbaar[i] ? '' : 'none';
         });
 
         this._updateView();
@@ -3022,6 +3039,11 @@ class LibTable extends HTMLElement {
     _updateSumRow() {
         if (!this._table) return;
         let rij = this._table.querySelector(':scope > tfoot > tr.lt-sum-row');
+        // Zonder totalenrij hoeven de rijen niet langsgelopen te worden (dat gebeurt na elke sortering en elk filter).
+        if (!this._sumEnabled()) {
+            if (rij) rij.remove();
+            return;
+        }
         const koppen = Array.from(this._table.querySelectorAll(':scope > thead > tr:first-child > th'));
         // alleen echte gegevensrijen: geen groepskoppen, detailrijen of eigen totaalregels
         const rijen = Array.from(this._table.querySelectorAll(':scope > tbody > tr')).filter(tr => tr.children.length === koppen.length
@@ -3875,6 +3897,18 @@ class LibTable extends HTMLElement {
 
 // Register the HTML table wrapper component
 // Month names for _dateSortKey (Dutch, with the usual abbreviations, and the English ones that differ).
+// Eén vergelijker voor tekst: hetzelfde als String.prototype.localeCompare() zonder argumenten, maar zonder per aanroep
+// de taalregels opnieuw op te zoeken (sorteren vergelijkt n log n keer).
+LibTable._collator = new Intl.Collator();
+// Datumpatronen voor _dateSortKey(): 24-11-2026 (ook / of .), 2026-11-24 en 24 november 2026, elk met een eventuele tijd erachter.
+(() => {
+    const tijd = '(?:[ t,]+(?:om\\s+)?(\\d{1,2})[:.](\\d{2})(?::(\\d{2}))?(?:\\s*u(?:ur)?)?)?';
+    LibTable._datumPatronen = [
+        new RegExp('^(?:[a-z]+\\.?\\s+)?(\\d{1,2})[-/.](\\d{1,2})[-/.](\\d{4}|\\d{2})' + tijd + '$'),
+        new RegExp('^(\\d{4})-(\\d{2})-(\\d{2})' + tijd + '$'),
+        new RegExp('^(?:[a-z]+\\.?\\s+)?(\\d{1,2})\\s+([a-z]+)\\.?\\s+(\\d{4})' + tijd + '$'),
+    ];
+})();
 LibTable._maanden = {
     januari: 1, jan: 1, februari: 2, feb: 2, maart: 3, mrt: 3, mar: 3, maa: 3, march: 3, april: 4, apr: 4, mei: 5, may: 5,
     juni: 6, jun: 6, juli: 7, jul: 7, augustus: 8, aug: 8, september: 9, sep: 9, sept: 9, oktober: 10, okt: 10, oct: 10,

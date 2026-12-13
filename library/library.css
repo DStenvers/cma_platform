@@ -466,8 +466,11 @@ div.lib_window_container.maximized div.lib_window_caption div.lib_window_max::af
    cma/assets/css/form.css. */
 div.lib_window_container.maximized { position:fixed !important; inset:0 !important; width:auto !important; height:auto !important }
 div.lib_window_container.maximized div.lib_window_dialog { width:calc(100% - 20px) !important; height:calc(100vh - 20px) !important; max-width:100% !important; max-height:100vh !important }
-/* Gestapeld (lib_window_stapel in library.js): een halve titelbalk lager per venster eronder; de onderkant blijft in beeld. Gemaximaliseerd: niet. */
-div.lib_window_container div.lib_window_dialog { translate:0 var(--lib-window-stapel, 0px); max-height:calc(100vh - 20px - 2 * var(--lib-window-stapel, 0px)) }
+/* Gestapeld venster (lib_window_stapel in library.js): bovenaan uitgelijnd, --lib-window-stapel onder de bovenkant van het scherm, tot 10px boven de onderkant. */
+div.lib_window_container.gestapeld { align-items:flex-start }
+div.lib_window_container.gestapeld div.lib_window_dialog { translate:0 var(--lib-window-stapel, 0px); max-height:calc(100vh - 10px - var(--lib-window-stapel, 0px)) }
+/* Gemaximaliseerd: niet verschoven, gewoon gecentreerd. */
+div.lib_window_container.maximized { align-items:center }
 div.lib_window_container.maximized div.lib_window_dialog { translate:none }
 
 div.lib_window_caption div.lib_window_close::before,

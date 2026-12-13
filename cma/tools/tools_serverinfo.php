@@ -494,6 +494,39 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
         ['Platformversie nu geïnstalleerd', $code($platformVersie())],
     ]);
 
+    // Hoe vaak stond de vaste (persistente) verbinding met een Access-bestand uit? Na elke schrijfactie opent elk request
+    // db_persistent_write_pause seconden lang een verse verbinding (Database::persistentPauseShare()).
+    $accessDsns = [];
+    foreach (\App\Library\Database::namedConnectionDsns() as $naam => $dsn) {
+        $pad = \App\Library\DatabaseRelease::accessPath($dsn);
+        if ($pad !== '') {
+            $sleutel = strtolower($pad);
+            $accessDsns[$sleutel]['dsn'] = $dsn;
+            $accessDsns[$sleutel]['namen'][] = $naam;
+        }
+    }
+    if ($accessDsns !== []) {
+        echo '<h2><span class="lnr lnr-database"></span> Vaste databaseverbinding</h2>';
+        $regels = [];
+        foreach ($accessDsns as $db) {
+            foreach (\App\Library\Database::writeMomentDays($db['dsn']) as $dag => $bestand) {
+                $r = \App\Library\Database::persistentPauseShare($db['dsn'], $dag);
+                $regels[] = '<tr><td>' . htmlspecialchars(\App\Library\Date::displayDate($dag)) . '</td>'
+                    . '<td>' . htmlspecialchars(implode(', ', $db['namen'])) . '</td>'
+                    . '<td class="si-getal">' . $r['schrijfmomenten'] . '</td>'
+                    . '<td class="si-getal">' . number_format($r['aandeel_uit'], 1, ',', '.') . '%</td></tr>';
+            }
+        }
+        if ($regels === []) {
+            echo '<p class="cma-tool__em">Nog geen schrijfmomenten vastgelegd (gezocht in <code>.cache/db</code>).</p>';
+        } else {
+            echo '<lib-table><table class="listtable">'
+                . '<thead><tr class="listheader"><th>Dag</th><th>Database</th><th class="si-getal">Schrijfmomenten (8-18 uur)</th>'
+                . '<th class="si-getal">Werktijd zonder vaste verbinding</th></tr></thead><tbody>'
+                . implode('', $regels) . '</tbody></table></lib-table>';
+        }
+    }
+
     $renderTable('lnr-lock', 'Beveiliging', [
         ['Display errors',                  $boolLabel((bool)ini_get('display_errors'), 'Aan', 'Uit')],
         ['Cookie secure flag (HTTPS-only)', $boolLabel((bool)ini_get('session.cookie_secure'), 'Aan', 'Uit')],
