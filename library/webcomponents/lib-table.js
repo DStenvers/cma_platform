@@ -1578,13 +1578,24 @@ class LibTable extends HTMLElement {
      * Auto-load web component dependencies (lib-datepicker, lib-switch) if not already registered.
      * These are used by date range filters and checkbox column rendering.
      */
+    /**
+     * The folder of the web components and whether to load .min files, from lib-table's own LOOSE script tag. In a bundle
+     * (minify.php?f=…lib-table.js,…) the script tag is the bundle: deriving a path from it would load the whole bundle again
+     * for each dependency. Then the fixed folder (base_path + library/webcomponents/) and the source files.
+     */
+    static _ownFolder() {
+        const own = Array.from(document.querySelectorAll('script[src]')).find(s => /\/lib-table(\.min)?\.js(\?|$)/.test(s.src));
+        if (own) {
+            return { basePath: own.src.replace(/lib-table[^/]*\.js.*$/, ''), isMin: /\.min\.js(\?|$)/.test(own.src) };
+        }
+        return { basePath: (typeof window.base_path === 'string' && window.base_path ? window.base_path : '/') + 'library/webcomponents/', isMin: false };
+    }
+
     static _ensureDependencies() {
         if (LibTable._depsLoaded) return;
         LibTable._depsLoaded = true;
 
-        const scriptTag = document.querySelector('script[src*="lib-table"]');
-        const isMin = scriptTag && scriptTag.src.includes('.min.');
-        const basePath = scriptTag ? scriptTag.src.replace(/lib-table[^/]*\.js.*$/, '') : '/library/webcomponents/';
+        const { basePath, isMin } = LibTable._ownFolder();
 
         const deps = ['lib-datepicker', 'lib-switch', 'lib-timepicker', 'lib-radio-group'];
         deps.forEach(name => {
@@ -1614,10 +1625,7 @@ class LibTable extends HTMLElement {
             if (link.href && link.href.includes('lib-table')) return;
         }
 
-        // Find the standalone lib-table.js script tag (not a bundled/minified URL)
-        const scriptTag = document.querySelector('script[src$="lib-table.js"], script[src$="lib-table.min.js"]');
-        const isMin = scriptTag && scriptTag.src.includes('.min.');
-        const basePath = scriptTag ? scriptTag.src.replace(/lib-table[^/]*\.js.*$/, '') : '/library/webcomponents/';
+        const { basePath, isMin } = LibTable._ownFolder();
         const pad = basePath + 'lib-table' + (isMin ? '.min' : '') + '.css';
 
         const link = document.createElement('link');
