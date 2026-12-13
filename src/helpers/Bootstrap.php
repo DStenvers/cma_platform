@@ -630,18 +630,17 @@ class Bootstrap
 
     private static function defineAdoConstants(): void
     {
-        if (defined('adOpenForwardOnly')) {
-            return;
+        // Each one separately: a site constants file (or library/config/constants.php) may already have defined only some
+        // of them, and converted code uses all of them (an undefined one is a fatal error at the call).
+        $constants = [
+            'adOpenForwardOnly' => 0, 'adOpenKeyset' => 1, 'adOpenDynamic' => 2, 'adOpenStatic' => 3,
+            'adLockReadOnly' => 1, 'adLockPessimistic' => 2, 'adLockOptimistic' => 3, 'adLockBatchOptimistic' => 4,
+        ];
+        foreach ($constants as $name => $value) {
+            if (!defined($name)) {
+                define($name, $value);
+            }
         }
-
-        define('adOpenForwardOnly', 0);
-        define('adOpenKeyset', 1);
-        define('adOpenDynamic', 2);
-        define('adOpenStatic', 3);
-        define('adLockReadOnly', 1);
-        define('adLockPessimistic', 2);
-        define('adLockOptimistic', 3);
-        define('adLockBatchOptimistic', 4);
     }
 
     private static function createClassAliases(): void

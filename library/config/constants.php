@@ -32,9 +32,14 @@ define('constFileAttrReadOnly', 1);
 // Note: These are kept for backward compatibility with converted ASP code
 // In PHP/PDO, most of these are not needed, but they're defined to prevent errors
 define('adOpenForwardOnly', 0);  // Used as bootstrap check marker
+define('adOpenKeyset', 1);
+define('adOpenDynamic', 2);
+define('adOpenStatic', 3);
 define('adOpenReadOnly', 3);
 define('adLockReadOnly', 1);
+define('adLockPessimistic', 2);
 define('adLockOptimistic', 3);
+define('adLockBatchOptimistic', 4);
 
 // ============================================================
 // CMA Field Type Constants (from cma_fldtypes.inc)

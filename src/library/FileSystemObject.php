@@ -200,6 +200,11 @@ class FsoFile
     {
         return is_file($this->path) ? date('Y-m-d H:i:s', filemtime($this->path)) : '';
     }
+    /** DateCreated — creation time (on Windows; inode change time elsewhere), same "Y-m-d H:i:s" form; '' without the file. */
+    public function dateCreated()
+    {
+        return is_file($this->path) ? date('Y-m-d H:i:s', filectime($this->path)) : '';
+    }
     public function Delete($force = false) { return @unlink($this->path); }
 
     public function __get($name)
@@ -209,6 +214,7 @@ class FsoFile
             case 'PATH': return $this->path;
             case 'SIZE': return $this->size();
             case 'DATELASTMODIFIED': return $this->dateLastModified();
+            case 'DATECREATED': return $this->dateCreated();
             default: return null;
         }
     }
@@ -220,6 +226,7 @@ class FsoFile
             case 'path': return $this->path;
             case 'size': return $this->size();
             case 'datelastmodified': return $this->dateLastModified();
+            case 'datecreated': return $this->dateCreated();
             case 'delete': return $this->Delete(...$args);
         }
         throw new \BadMethodCallException('FsoFile::' . $name . '() is not defined');

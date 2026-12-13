@@ -39,7 +39,9 @@ define('adOpenDynamic', 2);      // Dynamic cursor
 define('adOpenStatic', 3);       // Static cursor
 define('adOpenReadOnly', 3);     // Alias for static (legacy)
 define('adLockReadOnly', 1);
+define('adLockPessimistic', 2);
 define('adLockOptimistic', 3);
+define('adLockBatchOptimistic', 4);
 
 // ============================================================
 // CMA Field Type Constants (from cma_fldtypes.inc)
