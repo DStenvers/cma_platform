@@ -1506,9 +1506,10 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 
 	var mObj = null;
 	try {
-		// Fix relative URLs when using clean URLs
+		// Fix relative URLs when using clean URLs in the CMA
 		// form.php?... should resolve to /cma/form.php?... not /cma/form/xxx/form.php?...
-		if (adres && !adres.startsWith('/') && !adres.startsWith('http')) {
+		// Alleen op een CMA-pagina: op de front-end van een site is een relatief adres relatief aan de pagina zelf.
+		if (adres && !adres.startsWith('/') && !/^[a-z][a-z0-9+.-]*:/i.test(adres) && /\/cma\//.test(window.location.pathname)) {
 			adres = '/cma/' + adres;
 		}
 		var top_elt = lib_alertbox_getbody_doc_element();
@@ -1555,53 +1556,21 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 				dragElement(dialogElt, captionElt);
 			}
 			lib_window_stapel(mObj, top_elt);
+			// Te laag voor de inhoud: het venster groeit mee, ook als de inhoud later verandert.
+			lib_OpenWindowAutoGrow(mObj, win_content
+				? mObj.querySelector('.lib_window_dialog > .popup-content')
+				: top_elt.getElementById("__lib_win_iframe_" + lib_win_counter.toString()));
 
-			// Check content height and adjust dialog if content is smaller than container
-			// libLog.log('lib_OpenWindowCentered: win_content =', !!win_content, 'win_height =', win_height);
-			if (win_content) {
-				// Embedded HTML content - check immediately after DOM is ready
-				setTimeout(function() {
-					// libLog.log('lib_OpenWindowCentered: checking embedded content height');
-					var dialog = mObj.querySelector('.lib_window_dialog');
-					// libLog.log('lib_OpenWindowCentered: dialog =', dialog);
-					var contentDiv = dialog ? dialog.querySelector('div[style*="overflow:auto"]') : null;
-					// libLog.log('lib_OpenWindowCentered: contentDiv =', contentDiv);
-					if (dialog && contentDiv) {
-						var contentHeight = contentDiv.scrollHeight;
-						var containerHeight = win_height;
-						// libLog.log('lib_OpenWindowCentered: contentHeight =', contentHeight, 'containerHeight =', containerHeight);
-
-						// If content is smaller than container, adjust to auto height
-						if (contentHeight < containerHeight - 50) {
-							// libLog.log('lib_OpenWindowCentered: content is smaller, resizing');
-							dialog.style.height = 'auto';
-							contentDiv.style.height = 'auto';
-							// libLog.log('lib_OpenWindowCentered: dialog resized to auto height');
-						} else {
-							// libLog.log('lib_OpenWindowCentered: content is NOT smaller, no resize needed');
-						}
-					} else {
-						// libLog.log('lib_OpenWindowCentered: dialog or contentDiv not found');
-					}
-				}, 50);
-			} else {
-				// Iframe content - check after iframe loads
+			// Het iframe: de titel van de pagina in de titelbalk als er geen titel is, en aan het eind van de inhoud niet de pagina
+			// erachter laten scrollen. De hoogte regelt lib_OpenWindowAutoGrow.
+			if (!win_content) {
 				var iframe = top_elt.getElementById("__lib_win_iframe_" + lib_win_counter.toString());
-				// libLog.log('lib_OpenWindowCentered: iframe =', iframe);
 				if (iframe) {
-					iframe.onload = function() {
-						// libLog.log('lib_OpenWindowCentered: iframe onload fired');
+					iframe.addEventListener('load', function() {
 						try {
 							var iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
-							// Aan het eind van de inhoud scrollen geeft anders de pagina erachter een zetje.
 							iframeDoc.documentElement.style.overscrollBehavior = 'contain';
-							var contentHeight = iframeDoc.body.scrollHeight;
-							var containerHeight = win_height;
-							// libLog.log('lib_OpenWindowCentered: iframe contentHeight =', contentHeight, 'containerHeight =', containerHeight);
-
-							// Update caption title from iframe's document.title if caption is empty
-							var captionTitle = mObj.querySelector('.lib_window_caption_title');
-							if (!captionTitle && iframeDoc.title) {
+							if (!mObj.querySelector('.lib_window_caption_title') && iframeDoc.title) {
 								var caption = mObj.querySelector('.lib_window_caption');
 								if (caption) {
 									var titleDiv = document.createElement('div');
@@ -1610,22 +1579,8 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 									caption.appendChild(titleDiv);
 								}
 							}
-
-							// If content is smaller than container, adjust to auto height
-							if (contentHeight < containerHeight - 50) {
-								// libLog.log('lib_OpenWindowCentered: iframe content is smaller, resizing');
-								var dialog = mObj.querySelector('.lib_window_dialog');
-								if (dialog) {
-									dialog.style.height = 'auto';
-									// libLog.log('lib_OpenWindowCentered: iframe dialog resized to auto height');
-								}
-							} else {
-								// libLog.log('lib_OpenWindowCentered: iframe content is NOT smaller, no resize needed');
-							}
-						} catch(e) {
-							// libLog.log('lib_OpenWindowCentered: iframe error (cross-origin?)', e);
-						}
-					};
+						} catch(e) { /* ander domein */ }
+					});
 				}
 			}
 
@@ -1640,6 +1595,82 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 	}
 }
 
+
+/**
+ * Een venster dat te laag is voor zijn inhoud groeit vanzelf mee, ook als die inhoud later verandert (regels erbij, plaatjes
+ * geladen, een volgende pagina in het iframe). Nooit hoger dan het scherm (de max-height van de dialoog, ook gestapeld); daarboven
+ * scrollt de inhoud. Een iframe-pagina die ruim (meer dan 50px) korter is dan het venster, laat het één keer krimpen. Een pagina
+ * met data-venster="passend" op de body krijgt een venster dat steeds precies om de inhoud past (minimaal 240px). Een venster dat
+ * gemaximaliseerd is of data-vaste-maat heeft (een pagina die het venster als vlak gebruikt), houdt zijn maat. De dialoog staat gecentreerd in de laag (een gestapeld venster bovenaan), dus alleen de hoogte
+ * verandert. inhoud: het iframe, of bij eigen HTML de div met die HTML.
+ */
+function lib_OpenWindowAutoGrow(container, inhoud) {
+	var dialoog = container && container.querySelector('.lib_window_dialog');
+	if (!dialoog || !inhoud || !window.MutationObserver) return;
+	var win = container.ownerDocument.defaultView || window;
+	function grens() {
+		var m = parseFloat(win.getComputedStyle(dialoog).maxHeight);
+		return Math.min(isNaN(m) ? Infinity : m, win.innerHeight - 20);
+	}
+	// meet(): hoeveel pixels inhoud er onder de rand wegvalt (negatief: hoeveel ruimte er onder de inhoud over is)
+	function groei(meet, passend) {
+		if (!dialoog.isConnected || container.classList.contains('maximized') || container.hasAttribute('data-vaste-maat')) return;
+		var tekort = meet();
+		if (passend ? Math.abs(tekort) <= 2 : tekort <= 1) return;
+		var oud = dialoog.offsetHeight;
+		var nieuw = Math.min(oud + tekort, grens());
+		if (passend) { nieuw = Math.max(240, nieuw); }
+		if (passend ? Math.abs(nieuw - oud) <= 1 : nieuw <= oud) return;
+		dialoog.style.height = nieuw + 'px';
+	}
+	function volg(root, meet, passend) {
+		var check = function () { groei(meet, passend); };
+		new MutationObserver(check).observe(root, { childList: true, subtree: true, attributes: true, characterData: true });
+		root.addEventListener('load', check, true);	// plaatjes
+		check();
+	}
+	if (inhoud.tagName === 'IFRAME') {
+		inhoud.addEventListener('load', function () {
+			try {
+				var doc = inhoud.contentDocument;
+				if (!doc || !doc.body) return;
+				var passend = doc.body.getAttribute('data-venster') === 'passend';
+				// De natuurlijke hoogte van de inhoud (de onderkant van het laagste element plus de ruimte onder de body), min de hoogte
+				// van het iframe: negatief is ruimte over. Tegen het iframe zelf gemeten: in quirks-modus is documentElement.clientHeight
+				// de hoogte van de pagina, niet van het zichtbare deel. Een vast element (knoppenbalk onderaan, een foutkaart) telt niet
+				// mee; staat er alleen zoiets, dan is er niets te meten (0: niet groeien of krimpen).
+				var natuurlijk = function () {
+					var onder = 0, gemeten = false;
+					for (var k = doc.body.firstElementChild; k; k = k.nextElementSibling) {
+						if (k.tagName === 'SCRIPT' || k.tagName === 'STYLE') continue;
+						var st = doc.defaultView.getComputedStyle(k);
+						if (st.display === 'none' || st.position === 'fixed') continue;
+						onder = Math.max(onder, k.getBoundingClientRect().bottom + doc.defaultView.pageYOffset + (parseFloat(st.marginBottom) || 0));
+						gemeten = true;
+					}
+					if (!gemeten) return 0;
+					var bs = doc.defaultView.getComputedStyle(doc.body);
+					return Math.ceil(onder + (parseFloat(bs.paddingBottom) || 0) + (parseFloat(bs.marginBottom) || 0)) - inhoud.clientHeight;
+				};
+				if (passend) {
+					volg(doc.body, natuurlijk, true);
+					return;
+				}
+				// Is de pagina ruim (meer dan 50px) korter dan het venster, dan krimpt het venster één keer naar de inhoud; daarna
+				// groeit het alleen nog mee.
+				var over = -natuurlijk();
+				if (over > 50 && !container.classList.contains('maximized') && !container.hasAttribute('data-vaste-maat')) {
+					dialoog.style.height = Math.max(lib_caption_height + 60, dialoog.offsetHeight - over) + 'px';
+				}
+				volg(doc.body, function () {
+					return Math.max(doc.documentElement.scrollHeight, doc.body.scrollHeight) - inhoud.clientHeight;
+				}, false);
+			} catch (e) { /* ander domein: gevraagde maat houden */ }
+		});
+	} else {
+		volg(inhoud, function () { return inhoud.scrollHeight - inhoud.clientHeight; });
+	}
+}
 
 function lib_OpenWindowCount() {
 	// Count traditional popup windows - check all possible slots (windows may have gaps)
