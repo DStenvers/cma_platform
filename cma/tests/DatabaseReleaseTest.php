@@ -146,4 +146,32 @@ class DatabaseReleaseTest extends TestCase
         $this->assertStringNotContainsString('DatabaseRelease::', $onderhoud, 'het onderhoudsscherm verwijst alleen naar de backup-tool');
         $this->assertStringContainsString('tools_backup.php', $onderhoud);
     }
+    public function testInGebruikAlleenAlsEenProcesHemOpenHeeft(): void
+    {
+        $db = $this->dir . DIRECTORY_SEPARATOR . 'data.mdb';
+        $this->assertFalse(DatabaseRelease::inUse($db), 'geen vergrendelingsbestand: vrij');
+        file_put_contents(DatabaseRelease::lockFile($db), 'achtergebleven');
+        $this->assertFalse(DatabaseRelease::inUse($db), 'een achtergebleven vergrendelingsbestand telt niet');
+        $this->assertFalse(is_file(DatabaseRelease::lockFile($db)), 'en is opgeruimd');
+
+        $this->requireExtensions('pdo_odbc');
+        if (DIRECTORY_SEPARATOR !== '\\') {
+            $this->markTestSkipped('Access-driver alleen op Windows');
+        }
+        copy(dirname(__DIR__, 2) . '/src/resources/access-engine.mdb', $db);
+        $open = new \PDO('odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $db);
+        $this->assertTrue(DatabaseRelease::inUse($db), 'open: in gebruik');
+        $open = null;
+        $this->assertFalse(DatabaseRelease::inUse($db), 'weer dicht: vrij');
+    }
+
+    public function testTerugzettenWeigertEenAccessDatabaseDieInGebruikIs(): void
+    {
+        $bron = (string) file_get_contents(dirname(__DIR__) . '/tools/tools_backup.php');
+        $a = strpos($bron, 'function restoreFileDatabase(');
+        $b = strpos($bron, 'if (file_exists($targetPath)) {', $a);
+        $stuk = substr($bron, $a, $b - $a);
+        $this->assertStringContainsString('DatabaseRelease::inUse($targetPath)', $stuk, 'controle vóór de veiligheidskopie en het overschrijven');
+        $this->assertStringContainsString("return ['success' => false", $stuk);
+    }
 }

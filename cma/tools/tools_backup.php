@@ -192,7 +192,7 @@ if ($action === 'release') {
     }
 } elseif ($action === 'release_off') {
     $releaseNotice = (!is_file($maintFlag) || @unlink($maintFlag))
-        ? ['success', 'De site is weer normaal bereikbaar. Persistente databaseverbindingen werken weer zoals ze zijn ingesteld.']
+        ? ['success', 'De site is weer normaal bereikbaar. De databaseverbindingen zijn weer persistent.']
         : ['error', 'Kon het vlagbestand niet verwijderen: ' . htmlspecialchars($maintFlag) . '.'];
 }
 
@@ -315,6 +315,17 @@ function restoreFileDatabase(string $backupPath, string $dbName, array $dbPathMa
             $targetPath = $possiblePaths[0];
         } else {
             $targetPath = $dbDir . '/' . $dbName . $ext;
+        }
+    }
+
+    // Een Access-bestand dat een ander proces open heeft, wordt zonder melding overschreven; dat proces leest daarna een onbekende
+    // database-indeling of schrijft in de teruggezette database. Met blijvende verbindingen heeft elk werkproces hem open: eerst vrijgeven.
+    if (in_array(strtolower($ext), ['.mdb', '.accdb'], true) && file_exists($targetPath)) {
+        \App\Library\Database::closeAll(); // de eigen verbindingen van dit verzoek (tijdens onderhoud niet persistent)
+        if (\App\Library\DatabaseRelease::inUse($targetPath)) {
+            return ['success' => false, 'message' => 'De database ' . basename($targetPath) . ' is nog in gebruik, dus terugzetten kan niet: '
+                . 'een werkproces heeft hem open en zou daarna in de teruggezette database schrijven. Geef hem eerst vrij met Vrijgeven '
+                . '(tabblad Backup maken) en wacht tot de status Vrij is; zet daarna terug.'];
         }
     }
 

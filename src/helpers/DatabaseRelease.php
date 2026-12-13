@@ -72,6 +72,26 @@ final class DatabaseRelease
     }
 
     /**
+     * Heeft een proces deze Access-database nu open? Het vergrendelingsbestand alleen zegt dat niet: een afgebroken proces laat het
+     * achter. Zo'n achtergebleven bestand is te verwijderen (en wordt verwijderd); dat van een database die nog open is niet (Windows).
+     * Voor terugzetten: een bestand overschrijven dat een ander proces open heeft, lukt zonder melding, en dat proces leest daarna een
+     * "onbekende database-indeling" of schrijft in het nieuwe bestand.
+     */
+    public static function inUse(string $dbPath): bool
+    {
+        $lock = self::lockFile($dbPath);
+        clearstatcache(true, $lock);
+        if (!@is_file($lock)) {
+            return false;
+        }
+        if (@unlink($lock)) {
+            return false; // achtergebleven
+        }
+        clearstatcache(true, $lock);
+        return @is_file($lock);
+    }
+
+    /**
      * De Access-databases van de site en of ze in gebruik zijn.
      *
      * @param array<string,string>|null $dsns naam => DSN (standaard: die van Database)
