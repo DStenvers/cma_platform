@@ -337,6 +337,11 @@ const LIB_COMBO_CSS = /* css */ `
     }
 
     .combo-empty {
+        /* Een lange melding (empty-text) maakt de lijst niet breder dan het veld: hij telt niet mee voor de breedte
+           (width: max-content van .combo-dropdown) en loopt over de breedte die er is. */
+        width: 0;
+        min-width: 100%;
+        box-sizing: border-box;
         padding: var(--spacing-lg, 20px);
         text-align: center;
         color: var(--text-muted, #999);
@@ -966,6 +971,11 @@ class LibCombo extends HTMLElement {
         this._scrollHandler = () => this._positionDropdown();
         window.addEventListener('scroll', this._scrollHandler, true);
         window.addEventListener('resize', this._scrollHandler);
+        // De hoogte van de lijst verandert bij het zoeken: naar boven geopend moet hij dan meeschuiven.
+        if (typeof ResizeObserver !== 'undefined') {
+            this._dropdownObserver = new ResizeObserver(() => { if (this._isOpen) this._positionDropdown(); });
+            this._dropdownObserver.observe(dropdown);
+        }
     }
 
     _positionDropdown() {
@@ -994,8 +1004,11 @@ class LibCombo extends HTMLElement {
 
         // Check if dropdown would be clipped at bottom
         if (rect.bottom + 4 + dropdownHeight > viewportHeight && rect.top > dropdownHeight) {
-            // Open above
-            top = rect.top - dropdownHeight - 4 - containerOffset.top;
+            // Open above, met de onderkant tegen het veld: met de echte hoogte van de lijst, niet de maximale (een korte lijst
+            // of de melding "Geen resultaten" hing anders tot 300px boven het veld). Verandert de hoogte (zoeken), dan
+            // schuift hij mee (ResizeObserver in _open).
+            const hoogte = Math.min(dropdown.offsetHeight || dropdownHeight, dropdownHeight);
+            top = rect.top - hoogte - 2 - containerOffset.top;
             openAbove = true;
         }
 
@@ -1043,6 +1056,10 @@ class LibCombo extends HTMLElement {
     }
 
     _removeDocumentListeners() {
+        if (this._dropdownObserver) {
+            this._dropdownObserver.disconnect();
+            this._dropdownObserver = null;
+        }
         if (this._documentClickHandler) {
             document.removeEventListener('click', this._documentClickHandler);
         }

@@ -251,3 +251,24 @@ test('met <option>-kinderen: na het verplaatsen dezelfde opties en keuze', async
     assert.gelijk(combo._options.length, aantal);
     assert.gelijk(combo.shadowRoot.querySelector('.combo-display').textContent.trim(), label);
 });
+
+suite('lib-combo: naar boven geopend');
+
+// Onderaan het venster opent de lijst naar boven. Zijn onderkant hoort dan tegen het veld, met de echte hoogte van de lijst: een korte
+// lijst (of de melding "Geen resultaten") hing eerst tot 300px (de maximale hoogte) boven het veld. jsdom kent geen opmaak: de maten
+// van het veld en de lijst worden hier gezet.
+test('de onderkant van de lijst tegen het veld, met de echte hoogte; een lange melding maakt de lijst niet breder', async () => {
+    const { window, doc } = await pagina(`<lib-combo empty-text="Niemand gevonden. Een heel lange uitleg die niet de breedte van de lijst mag bepalen.">${OPTIES}</lib-combo>`);
+    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    const combo = doc.querySelector('lib-combo');
+    const display = combo.shadowRoot.querySelector('.combo-display');
+    const lijst = combo.shadowRoot.querySelector('.combo-dropdown');
+    display.getBoundingClientRect = () => ({ top: 700, bottom: 726, left: 100, right: 548, width: 448, height: 26 });
+    Object.defineProperty(lijst, 'offsetHeight', { value: 92, configurable: true });
+    display.click();
+    assert.waar(lijst.classList.contains('open-above'), 'naar boven geopend');
+    assert.gelijk(lijst.style.top, (700 - 92 - 2) + 'px', 'de onderkant 2px boven het veld');
+    assert.gelijk(lijst.style.minWidth, '448px');
+    const regel = /\n\s*\.combo-empty \{([^}]*)\}/.exec(fs.readFileSync(path.join(WC, 'lib-combo.js'), 'utf8'));
+    assert.waar(!!regel && /width:\s*0/.test(regel[1]) && /min-width:\s*100%/.test(regel[1]), 'de melding telt niet mee voor de breedte: ' + (regel && regel[1]));
+});
