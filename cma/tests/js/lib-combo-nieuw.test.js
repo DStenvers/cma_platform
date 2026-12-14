@@ -1,0 +1,90 @@
+/**
+ * lib-combo met allow-new: wat de gebruiker typt en nergens in staat, is als nieuwe waarde te kiezen.
+ *
+ * - Een zoekterm zonder exacte treffer geeft als laatste keuze "<allow-new>: <getypte tekst>"; een exacte treffer (hoofdletters
+ *   tellen niet) of een lege zoekterm geeft hem niet. Zonder allow-new nooit.
+ * - Kiezen maakt de waarde "new:" + de getypte tekst, toont alleen de getypte tekst, en gaat zo mee met het formulier.
+ * - Met ajax-url staat de keuze onder de zoekresultaten van de server.
+ *
+ * Run: node tests/js/run.js lib-combo-nieuw
+ */
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const WC = path.join(__dirname, '..', '..', '..', 'library', 'webcomponents');
+
+function pagina(html, fetchAntwoord) {
+    const dom = new JSDOM(`<!doctype html><html><body>${html}</body></html>`,
+        { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
+    const { window } = dom;
+    const doc = window.document;
+    if (fetchAntwoord) {
+        window.fetch = () => Promise.resolve({ json: () => Promise.resolve(fetchAntwoord) });
+    }
+    const s = doc.createElement('script');
+    s.textContent = 'var cmaLog = { log() {}, warn() {}, error() {} };\n'
+        + ['lib-shared-styles.js', 'lib-combo.js'].map((f) => fs.readFileSync(path.join(WC, f), 'utf8')).join('\n;\n');
+    doc.body.appendChild(s);
+    return Promise.resolve({ window, doc });
+}
+
+const wacht = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Typt in het zoekveld van de combo en wacht tot de (lokale of ajax-)lijst bijgewerkt is. */
+async function typ(window, combo, tekst, ms) {
+    if (!combo._isOpen) combo.shadowRoot.querySelector('.combo-display').click();
+    const input = combo.shadowRoot.querySelector('.combo-search input');
+    input.value = tekst;
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    await wacht(ms || 80);
+    return [...combo.shadowRoot.querySelectorAll('.combo-option')].map((o) => o.textContent.trim());
+}
+
+suite('lib-combo: allow-new');
+
+const OPTIES = '<option value="1">Jan Jansen</option><option value="2">Piet Pieters</option>';
+
+test('een nieuwe naam is als laatste keuze te kiezen; waarde new:<tekst>, getoond als de tekst, mee met het formulier', async () => {
+    const { window, doc } = await pagina(`<form><lib-combo name="wb" allow-new="Nieuwe werkbegeleider">${OPTIES}</lib-combo></form>`);
+    const combo = doc.querySelector('lib-combo');
+    const keuzes = await typ(window, combo, 'Jan de Vries');
+    assert.gelijk(keuzes.join('|'), 'Nieuwe werkbegeleider: Jan de Vries', 'alleen de nieuwe keuze');
+    let gemeld = null;
+    combo.addEventListener('change', (e) => { gemeld = e.detail.value; });
+    combo.shadowRoot.querySelector('.combo-option').click();
+    assert.gelijk(combo.value, 'new:Jan de Vries', 'waarde');
+    assert.gelijk(gemeld, 'new:Jan de Vries', 'change-event');
+    assert.waar(combo.shadowRoot.querySelector('.combo-display').textContent.includes('Jan de Vries'), 'toont de getypte naam');
+    assert.waar(!combo.shadowRoot.querySelector('.combo-display').textContent.includes('Nieuwe werkbegeleider'), 'zonder het voorvoegsel');
+});
+
+test('een deels passende naam: de treffers en daaronder de nieuwe keuze', async () => {
+    const { window, doc } = await pagina(`<lib-combo allow-new="Nieuw">${OPTIES}</lib-combo>`);
+    const keuzes = await typ(window, doc.querySelector('lib-combo'), 'jan');
+    assert.gelijk(keuzes.join('|'), 'Jan Jansen|Nieuw: jan');
+});
+
+test('een exacte treffer (hoofdletters tellen niet) of een leeg zoekveld: geen nieuwe keuze', async () => {
+    const { window, doc } = await pagina(`<lib-combo allow-new="Nieuw">${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    assert.gelijk((await typ(window, combo, 'JAN JANSEN')).join('|'), 'Jan Jansen', 'exacte treffer');
+    assert.gelijk((await typ(window, combo, '')).join('|'), 'Jan Jansen|Piet Pieters', 'leeg zoekveld');
+});
+
+test('zonder allow-new: geen nieuwe keuze, wel "Geen resultaten"', async () => {
+    const { window, doc } = await pagina(`<lib-combo>${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    assert.gelijk((await typ(window, combo, 'Klaas')).length, 0);
+    assert.waar(combo.shadowRoot.querySelector('.combo-empty') !== null, 'Geen resultaten');
+});
+
+test('met ajax-url: de nieuwe keuze onder de resultaten van de server', async () => {
+    const { window, doc } = await pagina('<lib-combo allow-new="Nieuwe supervisor" ajax-url="zoek.php"></lib-combo>',
+        { results: [{ id: 7, text: 'Klaas Klaassen' }] });
+    const combo = doc.querySelector('lib-combo');
+    const keuzes = await typ(window, combo, 'Klaas', 400);
+    assert.gelijk(keuzes.join('|'), 'Klaas Klaassen|Nieuwe supervisor: Klaas');
+    combo.shadowRoot.querySelectorAll('.combo-option')[1].click();
+    assert.gelijk(combo.value, 'new:Klaas');
+});

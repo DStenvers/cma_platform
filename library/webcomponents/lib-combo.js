@@ -23,6 +23,10 @@
  *   - ajax-id: Property name for value in AJAX response
  *   - ajax-text: Property name for label in AJAX response
  *   - min-search: Minimum characters before search (default: 0)
+ *   - allow-new: Offer what was typed as a new value. Its text is the label in front of the typed text, e.g.
+ *       allow-new="Nieuwe werkbegeleider" shows "Nieuwe werkbegeleider: Jan Jansen" as the last option whenever the search
+ *       term matches no option exactly (case ignored). Choosing it makes the value "new:" + the typed text
+ *       ("new:Jan Jansen") and shows the typed text; the server makes the new record. Works with and without ajax-url.
  *
  * Events:
  *   - change: Fired when selection changes
@@ -712,6 +716,8 @@ class LibCombo extends HTMLElement {
         const filteredOptions = source.filter(opt =>
             this._searchResults !== null || !filter || opt.label.toLowerCase().includes(filterLower)
         );
+        const newOption = this._newOption(source);
+        if (newOption) filteredOptions.push(newOption);
 
         if (filteredOptions.length === 0) {
             container.innerHTML = '<div class="combo-empty">Geen resultaten</div>';
@@ -1009,10 +1015,30 @@ class LibCombo extends HTMLElement {
         }
     }
 
+    /**
+     * allow-new: the option "<label>: <typed text>" when the search term matches no option exactly, else null. Its value is
+     * "new:" + the typed text; it is kept in _options once chosen (see _selectOption), with the typed text as its label.
+     */
+    _newOption(source) {
+        if (!this.hasAttribute('allow-new')) return null;
+        const input = this.shadowRoot.querySelector('.combo-search input');
+        const term = (input ? input.value : '').trim();
+        if (!term) return null;
+        const lower = term.toLowerCase();
+        if (source.some(o => String(o.label).trim().toLowerCase() === lower)) return null;
+        const label = this.getAttribute('allow-new') || 'Nieuw';
+        return { value: 'new:' + term, label: label + ': ' + term, disabled: false, group: null, isNew: true, text: term };
+    }
+
     _selectOption(value) {
         const isMultiple = this.hasAttribute('multiple');
         // Normalize value to string for consistent comparison
         const strValue = String(value);
+
+        // allow-new: the typed text becomes an option of its own, shown as just the text.
+        if (this.hasAttribute('allow-new') && strValue.startsWith('new:') && !this._options.some(o => String(o.value) === strValue)) {
+            this._options.push({ value: strValue, label: strValue.slice(4), disabled: false, group: null });
+        }
 
         // Picked from AJAX search results: carry the option over to the base list
         // so its label can still be shown once the search results are discarded.

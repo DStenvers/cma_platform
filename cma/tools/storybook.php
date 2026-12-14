@@ -366,6 +366,18 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <button class="btn btn-primary">Versturen</button>
 </form>
 
+<p><span class="storybook__strong">Nieuwe waarde toestaan</span> (<code>allow-new</code>: typ een naam die er niet in staat)</p>
+<form class="demo-row" onsubmit="libAlert('Verstuurd: ' + new URLSearchParams(new FormData(this)).toString()); return false;">
+    <label for="comboNieuw" class="demo-label">Werkbegeleider</label>
+    <div style="width: 250px;">
+        <lib-combo id="comboNieuw" name="werkbegeleider" placeholder="Zoek of typ een naam" allow-new="Nieuwe werkbegeleider">
+            <option value="1">Jan Jansen</option>
+            <option value="2">Piet Pieters</option>
+        </lib-combo>
+    </div>
+    <button class="btn btn-primary">Versturen</button>
+</form>
+
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
     <span class="demo-label">setOptions:</span>
@@ -406,6 +418,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Verplicht veld, rode rand zolang het leeg is. <code>form_valid()</code> (formval_nl.js) ziet de combo in <code>form.elements</code> (type <code>lib-combo</code>) en meldt <span class="storybook__em">… is niet geselecteerd</span>, met de naam uit <code>&lt;label for&gt;</code> of <code>data-label</code>; het foute veld krijgt <code>aria-invalid</code> en een rode rand.</dd>
                     <dt>multiple</dt>
                     <dd>Meerdere selectie toestaan (default: <code>false</code>)</dd>
+                    <dt>allow-new</dt>
+                    <dd>Wat getypt is en nergens precies in staat, is als nieuwe waarde te kiezen: de laatste keuze is <span class="storybook__em">&lt;allow-new&gt;: &lt;getypte tekst&gt;</span> (bv. <code>allow-new="Nieuwe werkbegeleider"</code>). De waarde wordt dan <code>new:</code> + de tekst (<code>new:Jan de Vries</code>), het veld toont alleen de tekst; de server maakt het nieuwe record. Ook met <code>ajax-url</code>, onder de zoekresultaten.</dd>
                 </dl>
                 <h4>AJAX attributen</h4>
                 <dl>
