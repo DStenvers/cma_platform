@@ -233,15 +233,24 @@ html.dark-mode {
     display: block;
 }
 
-/* Hover: icon, title and the group arrow on the right turn blue; the background change alone was too subtle. Without hover the
-   arrow is white, like the title. */
+/* Hover, and an expanded group: icon, title and the group arrow on the right turn blue; the background change alone was too
+   subtle. Otherwise all three are white. The icon's glyph sits in ::before, which .cma-sidebar-nav span.lnr::before makes white,
+   so that is named here as well. */
 .cma-menu-group-header:hover .cma-menu-group-icon,
+.cma-menu-group-header:hover .cma-menu-group-icon::before,
 .cma-menu-group-header:hover .cma-menu-group-title,
-.cma-menu-group-header:hover .cma-menu-group-arrow {
+.cma-menu-group-header:hover .cma-menu-group-arrow,
+.cma-menu-group.expanded > .cma-menu-group-header .cma-menu-group-icon,
+.cma-menu-group.expanded > .cma-menu-group-header .cma-menu-group-icon::before,
+.cma-menu-group.expanded > .cma-menu-group-header .cma-menu-group-title,
+.cma-menu-group.expanded > .cma-menu-group-header .cma-menu-group-arrow {
     color: var(--color-info, #077ab2);
 }
 
-/* Het actieve menu-item blijft bij hover wit: de blauwe hoverkleur hierboven stond op de paarse achtergrond van het actieve item. */
+/* Het actieve menu-item blijft bij hover wit (titel en icoon): de blauwe hoverkleur hierboven valt weg op de achtergrond van het
+   actieve item. */
+.cma-menu-item.active:hover .cma-menu-group-icon,
+.cma-menu-item.active:hover .cma-menu-group-icon::before,
 .cma-menu-item.active:hover .cma-menu-group-title {
     color: #ffffff;
 }
