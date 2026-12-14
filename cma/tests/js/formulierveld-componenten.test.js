@@ -6,6 +6,8 @@
  *   "select-one": buildChangelog() leest bij een select .options, die een combo niet heeft. Een formulier-reset zet het
  *   value-attribuut terug.
  * - form_valid_field() (formval_nl.js) meldt een lege verplichte lib-combo als "… is niet geselecteerd".
+ * - lib-radio-group heeft type "lib-radio-group" (zonder type sloeg form_valid_field() de verplichte controle over) en meldt
+ *   leeg ook "… is niet geselecteerd"; focus() komt op de gekozen of de eerste keuze.
  * - lib-field om een bestaande control (select, lib-combo, input, textarea): de control blijft hetzelfde element met
  *   hetzelfde id, krijgt een <label for>, en helper/error/label wijzigen zonder dat de control opnieuw gemaakt wordt.
  * - lib-switch gaat om bij een klik op zijn <label> (de tekst ernaast), één keer, ook bij een klik op de schakelaar.
@@ -39,7 +41,7 @@ function pagina(html) {
     };
     const s = doc.createElement('script');
     s.textContent = 'var cmaLog = { log() {}, warn() {}, error() {} };\n'
-        + ['lib-combo.js', 'lib-field.js', 'lib-switch.js'].map((f) => fs.readFileSync(path.join(WC, f), 'utf8')).join('\n;\n')
+        + ['lib-combo.js', 'lib-field.js', 'lib-switch.js', 'lib-radio-group.js'].map((f) => fs.readFileSync(path.join(WC, f), 'utf8')).join('\n;\n')
         + '\n;\n' + fs.readFileSync(path.join(LIB, 'formval_nl.js'), 'utf8');
     doc.body.appendChild(s);
     // lib-field bouwt pas na DOMContentLoaded als het document nog laadt (zoals bij een pagina die nog binnenkomt)
@@ -102,6 +104,29 @@ test('form_valid_field: een lege verplichte keuzelijst "is niet geselecteerd", m
     c.value = 'nl';
     window.form_valid_field(c);
     assert.gelijk(c.getAttribute('data-error'), '');
+});
+
+suite('lib-radio-group als formulierveld');
+
+test('form_valid_field: een lege verplichte keuzegroep "is niet geselecteerd"; gekozen is goed', async () => {
+    const { window, doc } = await pagina('<form><lib-radio-group name="uren" data-required="J" data-label="Uren" options="16:16|20:20"></lib-radio-group></form>');
+    const g = doc.querySelector('lib-radio-group');
+    assert.gelijk(g.type, 'lib-radio-group');
+    assert.gelijk(g.name, 'uren');
+    window.form_valid_field(g);
+    assert.waar(/Uren<\/span> is niet geselecteerd/.test(g.getAttribute('data-error')), g.getAttribute('data-error'));
+    g.value = '20';
+    window.form_valid_field(g);
+    assert.gelijk(g.getAttribute('data-error'), '');
+});
+
+test('focus() komt op de gekozen keuze, zonder keuze op de eerste', async () => {
+    const { doc } = await pagina('<form><lib-radio-group name="a" options="1:Een|2:Twee"></lib-radio-group><lib-radio-group name="b" value="2" options="1:Een|2:Twee"></lib-radio-group></form>');
+    const [a, b] = doc.querySelectorAll('lib-radio-group');
+    a.focus();
+    assert.gelijk(doc.activeElement.getAttribute('data-value'), '1');
+    b.focus();
+    assert.gelijk(doc.activeElement.getAttribute('data-value'), '2');
 });
 
 suite('lib-field om een bestaande control');

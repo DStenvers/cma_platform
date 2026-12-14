@@ -47,6 +47,18 @@ class LibRadioGroup extends HTMLElement {
     /** Het formulier waar het veld bij hoort (zoals bij een <input>); de validatie (formval_nl.js) zoekt daarmee de naam en het vlak. */
     get form() { return (this._internals && this._internals.form) || this.closest('form'); }
 
+    /** Het soort veld, zoals .type bij een <input>; form_valid_field() (formval_nl.js) controleert alleen een veld met een type ("… is niet geselecteerd"). */
+    get type() { return 'lib-radio-group'; }
+
+    /** De veldnaam, zoals .name bij een <input>: form_valid_field() slaat een veld zonder naam over. */
+    get name() { return this.getAttribute('name') || ''; }
+
+    /** Focus op de gekozen keuze, anders de eerste (form_valid zet de focus op het eerste foute veld). */
+    focus(opties) {
+        const knop = this.querySelector('[aria-checked="true"]') || this.querySelector('[data-value]');
+        if (knop) knop.focus(opties);
+    }
+
     constructor() {
         super();
         this._value = '';

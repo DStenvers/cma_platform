@@ -2155,6 +2155,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Zichtbaar maar niet selecteerbaar.</dd>
                     <dt>data-field</dt>
                     <dd>Veldnaam voor inline editing (default: <code>name</code>).</dd>
+                    <dt>data-required, data-label</dt>
+                    <dd>Verplicht kiezen: <code>form_valid()</code> meldt zonder keuze "[data-label] is niet geselecteerd" en zet de focus op de keuzegroep.</dd>
                 </dl>
                 <h4>Properties</h4>
                 <dl>
