@@ -124,3 +124,18 @@ test('opties uit code (setOptions) blijven staan als de parser daarna nog iets t
     Object.defineProperty(doc, 'readyState', { configurable: true, get: () => 'complete' });
     doc.dispatchEvent(new window.Event('DOMContentLoaded'));
 });
+
+suite('lib-combo: focus bij het kiezen');
+
+test('een optie indrukken houdt de focus in de combo (geen blur vóór de waarde er is)', async () => {
+    const { window, doc } = await pagina(`<lib-combo required>${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'Jan');
+    const optie = combo.shadowRoot.querySelector('.combo-option');
+    const ev = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    optie.dispatchEvent(ev);
+    assert.waar(ev.defaultPrevented, 'mousedown op een optie wordt tegengehouden');
+    const leeg = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    combo.shadowRoot.querySelector('.combo-options').dispatchEvent(leeg);
+    assert.waar(!leeg.defaultPrevented, 'naast een optie niet');
+});

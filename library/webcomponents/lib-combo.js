@@ -880,6 +880,12 @@ class LibCombo extends HTMLElement {
             }
         });
 
+        // Keep the focus in the combo while an option is pressed: otherwise it left the combo on mousedown, before the click
+        // set the value, and form_valid() (formval_nl.js, on blur) marked a required combo as empty and red right as it was filled.
+        optionsContainer.addEventListener('mousedown', (e) => {
+            if (e.target.closest('.combo-option')) e.preventDefault();
+        });
+
         // Option click
         optionsContainer.addEventListener('click', (e) => {
             const option = e.target.closest('.combo-option');
