@@ -2,8 +2,9 @@
 /**
  * Tests for the hover style of a CMA menu group header (cma/assets/css/main.css).
  *
- * The hover only changed the background, which was too subtle. Icon and title now
- * take the blue of the group arrow on the right (--color-info).
+ * The hover only changed the background, which was too subtle. Icon, title and the
+ * group arrow on the right turn blue on hover (--color-info); without hover the arrow
+ * is white, like the title.
  *
  * Run with: php cma/tests/TestRunner.php MenuGroupHoverTest
  */
@@ -33,18 +34,26 @@ class MenuGroupHoverTest extends TestCase
         return $color;
     }
 
-    public function testArrowIsTheInfoBlue(): void
+    private const BLAUW = 'var(--color-info, #077ab2)';
+
+    public function testArrowIsWhiteLikeTheTitle(): void
     {
-        $this->assertSame('var(--color-info, #077ab2)', $this->colorOf('.cma-menu-group-arrow'));
+        $this->assertSame('#fff', $this->colorOf('.cma-menu-group-arrow'));
+        $this->assertSame($this->colorOf('.cma-menu-group-title'), $this->colorOf('.cma-menu-group-arrow'));
     }
 
-    public function testHoveredIconTakesArrowBlue(): void
+    public function testHoveredArrowIsBlue(): void
     {
-        $this->assertSame($this->colorOf('.cma-menu-group-arrow'), $this->colorOf('.cma-menu-group-header:hover .cma-menu-group-icon'));
+        $this->assertSame(self::BLAUW, $this->colorOf('.cma-menu-group-header:hover .cma-menu-group-arrow'));
     }
 
-    public function testHoveredTitleTakesArrowBlue(): void
+    public function testHoveredIconIsBlue(): void
     {
-        $this->assertSame($this->colorOf('.cma-menu-group-arrow'), $this->colorOf('.cma-menu-group-header:hover .cma-menu-group-title'));
+        $this->assertSame(self::BLAUW, $this->colorOf('.cma-menu-group-header:hover .cma-menu-group-icon'));
+    }
+
+    public function testHoveredTitleIsBlue(): void
+    {
+        $this->assertSame(self::BLAUW, $this->colorOf('.cma-menu-group-header:hover .cma-menu-group-title'));
     }
 }

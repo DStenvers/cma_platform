@@ -233,10 +233,11 @@ html.dark-mode {
     display: block;
 }
 
-/* Hover: icon and title take the blue of the group arrow on the right;
-   the background change alone was too subtle. */
+/* Hover: icon, title and the group arrow on the right turn blue; the background change alone was too subtle. Without hover the
+   arrow is white, like the title. */
 .cma-menu-group-header:hover .cma-menu-group-icon,
-.cma-menu-group-header:hover .cma-menu-group-title {
+.cma-menu-group-header:hover .cma-menu-group-title,
+.cma-menu-group-header:hover .cma-menu-group-arrow {
     color: var(--color-info, #077ab2);
 }
 
@@ -261,7 +262,7 @@ html.dark-mode {
 
 .cma-menu-group-arrow {
     font-size: var(--font-size-sm);
-    color: var(--color-info, #077ab2);
+    color: #fff;
     transition: transform 0.2s ease;
     margin-left: auto;
     flex-shrink: 0;
