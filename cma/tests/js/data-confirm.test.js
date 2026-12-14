@@ -62,11 +62,11 @@ test('link: bij "ja" de klik alsnog, met onclick en navigatie', () => {
 
 test('knop zonder formulier en de opties uit de attributen', () => {
     const w = pagina('<button type="button" id="k" onclick="geklikt++" data-confirm="Zeker?" data-confirm-title="Let op" ' +
-        'data-confirm-ok="Verwijderen" data-confirm-cancel="Terug" data-confirm-type="danger">x</button>', true);
+        'data-confirm-ok="Verwijderen" data-confirm-cancel="Terug" data-confirm-type="danger" data-confirm-class="btn-delete">x</button>', true);
     w.document.getElementById('k').click();
     return wacht(w).then(() => {
         assert.gelijk(w.geklikt, 1);
-        assert.gelijk(JSON.stringify(w.vragen[0].opties), JSON.stringify({ title: 'Let op', confirmText: 'Verwijderen', cancelText: 'Terug', type: 'danger' }));
+        assert.gelijk(JSON.stringify(w.vragen[0].opties), JSON.stringify({ title: 'Let op', confirmText: 'Verwijderen', cancelText: 'Terug', type: 'danger', confirmClass: 'btn-delete' }));
     });
 });
 

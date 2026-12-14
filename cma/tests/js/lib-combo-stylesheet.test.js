@@ -112,3 +112,10 @@ test('de build verkleint de combo-CSS (minifyJs)', async () => {
     assert.waar(code.includes(':host{'), 'CSS zonder spaties');
     assert.onwaar(/:host \{\s*\n/.test(code), 'geen onverkleinde CSS meer');
 });
+
+test('het vak is 26px hoog inclusief rand en opvulling (border-box), net als lib-datepicker', () => {
+    const bron = fs.readFileSync(COMBO, 'utf8');
+    const regel = /\n\s*\.combo-display \{([^}]*)\}/.exec(bron);
+    assert.waar(!!regel, 'regel .combo-display');
+    assert.waar(/box-sizing:\s*border-box/.test(regel[1]) && /min-height:\s*26px/.test(regel[1]), regel && regel[1]);
+});

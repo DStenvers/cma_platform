@@ -252,7 +252,8 @@ window.libTooltip = window.libTooltip || (function () {
 //   <form … data-confirm="De aanvraag versturen?">   of   <button type="submit" data-confirm="…">
 //   <button type="button" onclick="…" data-confirm="…">
 // De vraag is een libConfirm (lib-dialog), geen window.confirm. Knoppen en titel: data-confirm-ok, data-confirm-cancel,
-// data-confirm-title, data-confirm-type (info, warning (standaard), danger).
+// data-confirm-title, data-confirm-type (info, warning (standaard), danger), data-confirm-class (extra klasse op de actieknop,
+// bv. btn-delete: de site geeft een knop per soort een icoon).
 // Een formulier valideert eerst (form_valid via onsubmit of de required-afhandeling) en vraagt pas daarna; wie het
 // versturen tegenhoudt (preventDefault, ook een onsubmit die zelf via fetch bewaart) krijgt geen vraag. Na "ja" gaat
 // het formulier via requestSubmit opnieuw door de onsubmit en wordt het verstuurd met dezelfde knop.
@@ -267,6 +268,7 @@ window.libTooltip = window.libTooltip || (function () {
         if (el.getAttribute('data-confirm-ok'))     { o.confirmText = el.getAttribute('data-confirm-ok'); }
         if (el.getAttribute('data-confirm-cancel')) { o.cancelText = el.getAttribute('data-confirm-cancel'); }
         if (el.getAttribute('data-confirm-type'))   { o.type = el.getAttribute('data-confirm-type'); }
+        if (el.getAttribute('data-confirm-class'))  { o.confirmClass = el.getAttribute('data-confirm-class'); }
         return o;
     }
     function isVerzendknop(el) {

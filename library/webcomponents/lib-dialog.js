@@ -457,7 +457,8 @@ class LibDialog extends HTMLElement {
             if (!this._isOpen) return;
             // Only the top dialog reacts: with several open, Escape/Enter must not close them all at once.
             if (!LibDialog._isTop(this)) return;
-            if (e.key === 'Escape' && this.isClosable) {
+            // An Escape a control already handled (lib-combo closing its list) only closes that control.
+            if (e.key === 'Escape' && this.isClosable && !e.defaultPrevented) {
                 e.preventDefault();
                 e.stopPropagation();
                 this.close(false);
@@ -1316,6 +1317,7 @@ class LibDialog extends HTMLElement {
      * @param {string} options.cancelText - de knop die niets doet (default: 'Annuleren'), links en grijs
      * @param {string} options.type - 'info' | 'warning' | 'danger' (default: 'warning')
      * @param {boolean} options.html - If true, message is treated as HTML (default: false)
+     * @param {string} options.confirmClass - extra klasse op de actieknop, voor de opmaak van de site (bv. 'btn-delete')
      * @returns {Promise<boolean>}
      */
     static confirm(message, options = {}) {
@@ -1350,7 +1352,7 @@ class LibDialog extends HTMLElement {
             <div>${messageHtml}</div>
             <div slot="footer">
                 <button class="btn-cancel" onclick="this.closest('lib-dialog').close(false)">${LibDialog._escapeHtml(cancelText)}</button>
-                <button class="btn-primary" onclick="this.closest('lib-dialog').close(true)">${LibDialog._escapeHtml(confirmText)}</button>
+                <button class="${LibDialog._knopKlasse('btn-primary', options.confirmClass)}" onclick="this.closest('lib-dialog').close(true)">${LibDialog._escapeHtml(confirmText)}</button>
             </div>
         `;
 
@@ -1366,7 +1368,7 @@ class LibDialog extends HTMLElement {
      * Een vraag met meer dan twee antwoorden: één knop per antwoord.
      * @param {string} message - De vraag
      * @param {Object} options
-     * @param {Array<Object|string>} options.buttons - in de volgorde van links naar rechts: { label, value, primary, cancel }.
+     * @param {Array<Object|string>} options.buttons - in de volgorde van links naar rechts: { label, value, primary, cancel, class }.
      *        primary = de knop onder Enter, cancel = de grijze annuleerknop (altijd links); de andere knoppen zijn
      *        actieknoppen (rechts, in de kleur van .btn-primary, in de opgegeven volgorde). Een tekst is
      *        { label: tekst, value: tekst }. Zonder value is de waarde het label.
@@ -1407,7 +1409,7 @@ class LibDialog extends HTMLElement {
             const knop = doc.createElement('button');
             knop.type = 'button';
             // Annuleren grijs (links), elke actie in de kleur van de hoofdknop (rechts); primary bepaalt alleen Enter.
-            knop.className = k.cancel ? 'btn-cancel' : 'btn-primary';
+            knop.className = LibDialog._knopKlasse(k.cancel ? 'btn-cancel' : 'btn-primary', k.class);
             knop.textContent = k.label;
             knop.addEventListener('click', () => { gekozen = k.value; dialog.close(true); });
             voet.appendChild(knop);
@@ -1438,6 +1440,7 @@ class LibDialog extends HTMLElement {
      * @param {string} [options.inputType='text'] - Input type (text, number, email, etc.)
      * @param {boolean} [options.required=false] - Whether input is required
      * @param {boolean} [options.multiline=false] - Use textarea instead of input
+     * @param {string} [options.confirmClass] - extra klasse op de actieknop, voor de opmaak van de site (bv. 'btn-save')
      * @returns {Promise<string|null>} The input value, or null if cancelled
      */
     static prompt(message, options = {}) {
@@ -1515,7 +1518,7 @@ class LibDialog extends HTMLElement {
             </div>
             <div slot="footer">
                 <button class="btn-cancel" data-action="cancel">${LibDialog._escapeHtml(cancelText)}</button>
-                <button class="btn-primary" data-action="confirm">${LibDialog._escapeHtml(confirmText)}</button>
+                <button class="${LibDialog._knopKlasse('btn-primary', options.confirmClass)}" data-action="confirm">${LibDialog._escapeHtml(confirmText)}</button>
             </div>
         `;
 
@@ -1577,6 +1580,16 @@ class LibDialog extends HTMLElement {
                 }
             }, 50);
         });
+    }
+
+    /**
+     * De klassen van een knop in een vraag: de vaste (btn-primary, btn-cancel) plus wat de aanroeper meegeeft (confirmClass, de
+     * class van een knop bij choice), zodat de site per soort knop een eigen opmaak of icoon kan geven. Alleen letters, cijfers,
+     * - en _ (het komt in een attribuut).
+     */
+    static _knopKlasse(vast, extra) {
+        const eigen = String(extra || '').split(/\s+/).filter(k => /^[A-Za-z][\w-]*$/.test(k));
+        return [vast].concat(eigen).join(' ');
     }
 
     static _escapeHtml(str) {

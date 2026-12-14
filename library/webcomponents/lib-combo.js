@@ -23,6 +23,7 @@
  *   - ajax-id: Property name for value in AJAX response
  *   - ajax-text: Property name for label in AJAX response
  *   - min-search: Minimum characters before search (default: 0)
+ *   - empty-text: Text when nothing matches (default: "Geen resultaten"), e.g. where was searched and what to do instead.
  *   - allow-new: Offer what was typed as a new value. Its text is the label in front of the typed text, e.g.
  *       allow-new="Nieuwe werkbegeleider" shows "Nieuwe werkbegeleider: Jan Jansen" as the last option whenever the search
  *       term matches no option exactly (case ignored). Choosing it makes the value "new:" + the typed text
@@ -65,6 +66,8 @@ const LIB_COMBO_CSS = /* css */ `
         align-items: center;
         flex-wrap: wrap;
         gap: var(--spacing-xs, 4px);
+        /* 26px inclusief rand en opvulling, net als lib-datepicker en een invoerveld; zonder border-box werd het vak 32px hoog. */
+        box-sizing: border-box;
         min-height: 26px;
         padding: var(--spacing-xs, 2px) 32px var(--spacing-xs, 2px) var(--spacing-sm, 10px);
         border: 1px solid var(--border-color, #ccc);
@@ -279,6 +282,8 @@ const LIB_COMBO_CSS = /* css */ `
         border: 1px solid var(--border-color, #ddd);
         border-radius: var(--radius-md, 4px);
         font-size: var(--font-size);
+        /* Een invoerveld erft het lettertype niet: zonder dit stonden de zoektekst en "Zoeken..." in de letter van de browser. */
+        font-family: inherit;
         outline: none;
         box-sizing: border-box;
     }
@@ -751,7 +756,8 @@ class LibCombo extends HTMLElement {
         if (newOption) filteredOptions.push(newOption);
 
         if (filteredOptions.length === 0) {
-            container.innerHTML = '<div class="combo-empty">Geen resultaten</div>';
+            // empty-text: wat de site bij niets gevonden wil zeggen (waar gezocht is, wat te doen); anders "Geen resultaten".
+            container.innerHTML = '<div class="combo-empty">' + this._escapeHtml(this.getAttribute('empty-text') || 'Geen resultaten') + '</div>';
             return;
         }
 
@@ -826,7 +832,8 @@ class LibCombo extends HTMLElement {
                     else this._highlightPrev();
                     break;
                 case 'Escape':
-                    this._close();
+                    // Open: Escape sluit alleen de lijst (preventDefault: een venster of inline formulier eromheen blijft staan).
+                    if (this._isOpen) { e.preventDefault(); this._close(); }
                     break;
             }
         });
@@ -893,6 +900,7 @@ class LibCombo extends HTMLElement {
                     this._selectHighlighted();
                     break;
                 case 'Escape':
+                    e.preventDefault();   // alleen de lijst dicht, niet een venster eromheen
                     this._close();
                     display.focus();
                     break;

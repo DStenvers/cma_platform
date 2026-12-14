@@ -147,3 +147,32 @@ test('instellingen met data-confirm vragen het met libConfirm en de knop Opslaan
     assert.onwaar(/window\.confirm\(/.test(src), 'geen window.confirm');
     assert.waar(/libConfirm\(el\.getAttribute\('data-confirm'\)[\s\S]{0,200}confirmText: 'Opslaan'/.test(src), 'libConfirm met Opslaan');
 });
+
+suite('lib-dialog: een eigen klasse op de knop van een vraag (confirmClass, class)');
+
+// De site geeft een knop per soort een icoon (prullenbak bij Verwijderen, diskette bij Opslaan); daarvoor moet de knop van een
+// vraag een klasse kunnen krijgen naast btn-primary.
+test('libConfirm: confirmClass komt naast btn-primary; Annuleren blijft btn-cancel', () => {
+    const w = pagina();
+    w.libConfirm('Dit bestand verwijderen?', { confirmText: 'Verwijderen', type: 'danger', confirmClass: 'btn-delete' });
+    assert.gelijk(knoppen(w).map((b) => b.className).join('|'), 'btn-cancel|btn-primary btn-delete');
+});
+
+test('libPrompt: confirmClass op de actieknop', () => {
+    const w = pagina();
+    w.libPrompt('Naam van de lijst', { confirmText: 'Opslaan', confirmClass: 'btn-save' });
+    assert.gelijk(knoppen(w).map((b) => b.className).join('|'), 'btn-cancel|btn-primary btn-save');
+});
+
+test('libChoice: class per knop', () => {
+    const w = pagina();
+    w.libChoice('Wat wil je doen?', { buttons: [{ label: 'Annuleren', value: null, cancel: true }, { label: 'Verwijderen', value: 'weg', class: 'btn-delete' }, 'Bewaren'] });
+    assert.gelijk(knoppen(w).map((b) => b.className).join('|'), 'btn-cancel|btn-primary btn-delete|btn-primary');
+});
+
+test('zonder klasse of met iets dat geen klassenaam is: alleen de vaste klasse', () => {
+    const w = pagina();
+    w.libConfirm('Doorgaan?', { confirmClass: '" onclick="x()' });
+    assert.gelijk(knoppen(w).map((b) => b.className).join('|'), 'btn-cancel|btn-primary');
+    assert.gelijk(knoppen(w)[1].getAttribute('onclick'), "this.closest('lib-dialog').close(true)");
+});

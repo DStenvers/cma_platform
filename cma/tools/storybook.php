@@ -432,6 +432,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Property naam voor label in response (default: "text")</dd>
                     <dt>min-search</dt>
                     <dd>Minimum tekens voor zoeken (default: 0)</dd>
+                    <dt>empty-text</dt>
+                    <dd>Tekst als niets past (default: "Geen resultaten"): waar gezocht is en wat te doen, bv. "Geen praktijkopleider gevonden. Praktijkopleiders komen uit Eudonet."</dd>
                 </dl>
                 <h4>Methodes</h4>
                 <dl>

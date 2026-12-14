@@ -121,3 +121,29 @@ test('een Enter die een control zelf afhandelde (preventDefault, bv. lib-combo k
         assert.strictEqual(p.dlg.isOpen, true);
     });
 });
+
+suite('lib-dialog: Escape');
+
+function escape(p, el) {
+    const ev = new p.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev;
+}
+
+test('Escape sluit het venster (niet bevestigd)', () => {
+    const p = pagina('<input id="naam" type="text">');
+    return open(p).then(() => {
+        escape(p, p.doc.getElementById('naam'));
+        assert.strictEqual(p.dlg.isOpen, false);
+    });
+});
+
+test('een Escape die een control zelf afhandelde (lib-combo sluit zijn lijst): het venster blijft open', () => {
+    const p = pagina('<input id="naam" type="text">');
+    const naam = p.doc.getElementById('naam');
+    naam.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); } });
+    return open(p).then(() => {
+        escape(p, naam);
+        assert.strictEqual(p.dlg.isOpen, true);
+    });
+});

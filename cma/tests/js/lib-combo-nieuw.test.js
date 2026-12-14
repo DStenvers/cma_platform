@@ -88,7 +88,12 @@ test('met ajax-url: de nieuwe keuze onder de resultaten van de server', async ()
     const { window, doc } = await pagina('<lib-combo allow-new="Nieuwe supervisor" ajax-url="zoek.php"></lib-combo>',
         { results: [{ id: 7, text: 'Klaas Klaassen' }] });
     const combo = doc.querySelector('lib-combo');
-    const keuzes = await typ(window, combo, 'Klaas', 400);
+    let keuzes = await typ(window, combo, 'Klaas', 400);
+    // Onder belasting (de hele suite, of een browserronde ernaast) duurt de nagebootste ajax langer dan 400ms: wachten tot ze er zijn.
+    for (let i = 0; i < 30 && keuzes.length < 2; i++) {
+        await wacht(100);
+        keuzes = [...combo.shadowRoot.querySelectorAll('.combo-option')].map((o) => o.textContent.trim());
+    }
     assert.gelijk(keuzes.join('|'), 'Klaas Klaassen|Nieuwe supervisor: Klaas');
     combo.shadowRoot.querySelectorAll('.combo-option')[1].click();
     assert.gelijk(combo.value, 'new:Klaas');
@@ -189,4 +194,32 @@ test('Enter onderweg en dan sluiten: er wordt later niets meer gekozen', async (
     combo._close();
     await wacht(400);
     assert.gelijk(combo.value, '');
+});
+
+suite('lib-combo: niets gevonden (empty-text)');
+
+test('zonder empty-text: "Geen resultaten"; met: de eigen tekst, als tekst (geen HTML)', async () => {
+    const { window, doc } = await pagina(`<lib-combo>${OPTIES}</lib-combo><lib-combo id="eigen" empty-text="Niet gevonden <b>hier</b>">${OPTIES}</lib-combo>`);
+    const [gewoon, eigen] = doc.querySelectorAll('lib-combo');
+    await typ(window, gewoon, 'xyzzy');
+    assert.gelijk(gewoon.shadowRoot.querySelector('.combo-empty').textContent, 'Geen resultaten');
+    await typ(window, eigen, 'xyzzy');
+    assert.gelijk(eigen.shadowRoot.querySelector('.combo-empty').textContent, 'Niet gevonden <b>hier</b>');
+});
+
+suite('lib-combo: Escape');
+
+test('Escape met een open lijst: alleen de lijst dicht (preventDefault); dicht: Escape gaat door', async () => {
+    const { window, doc } = await pagina(`<lib-combo>${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'piet');
+    const zoek = combo.shadowRoot.querySelector('.combo-search input');
+    const open = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true });
+    zoek.dispatchEvent(open);
+    assert.waar(open.defaultPrevented, 'open: afgehandeld');
+    assert.onwaar(combo._isOpen, 'de lijst is dicht');
+    const display = combo.shadowRoot.querySelector('.combo-display');
+    const dicht = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, composed: true });
+    display.dispatchEvent(dicht);
+    assert.onwaar(dicht.defaultPrevented, 'dicht: niet afgehandeld, een venster eromheen mag sluiten');
 });
