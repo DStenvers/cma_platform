@@ -521,7 +521,37 @@ class LibCombo extends HTMLElement {
                 } else {
                     this._renderOptions(); // render "no results" state
                 }
+                this._volgParser();
             });
+        }
+    }
+
+    /**
+     * While the document is still loading, the parser may hand over the child <option>s in later chunks than the microtask
+     * above (a long page, or the combo defined by a <script> before its markup): they came too late and the combo said
+     * "Geen resultaten". Until DOMContentLoaded, every child added by the parser is collected again; options set from code
+     * (setOptions, addOption, clearOptions) are left alone.
+     */
+    _volgParser() {
+        if (this._parserObserver || typeof MutationObserver === 'undefined' || document.readyState !== 'loading') return;
+        const bijwerken = () => {
+            if (this._optionsFromCode) return;
+            this._collectOptions();
+            this._renderOptions(this._isOpen ? this.shadowRoot.querySelector('.combo-search input').value : '');
+            if (this._options.length > 0) this._restoreInitialValue();
+        };
+        this._parserObserver = new MutationObserver(bijwerken);
+        this._parserObserver.observe(this, { childList: true, subtree: true });
+        document.addEventListener('DOMContentLoaded', () => {
+            this._stopParserObserver();
+            bijwerken();
+        }, { once: true });
+    }
+
+    _stopParserObserver() {
+        if (this._parserObserver) {
+            this._parserObserver.disconnect();
+            this._parserObserver = null;
         }
     }
 
@@ -541,6 +571,7 @@ class LibCombo extends HTMLElement {
 
     disconnectedCallback() {
         this._removeDocumentListeners();
+        this._stopParserObserver();
         // Clear search timeout to prevent memory leaks
         if (this._searchTimeout) {
             clearTimeout(this._searchTimeout);
@@ -1251,6 +1282,7 @@ class LibCombo extends HTMLElement {
      * @param {string} group
      */
     addOption(value, label, group = null) {
+        this._optionsFromCode = true;
         this._options.push({ value, label, disabled: false, group });
         if (this._isOpen) {
             this._renderOptions(this.shadowRoot.querySelector('.combo-search input').value);
@@ -1276,6 +1308,7 @@ class LibCombo extends HTMLElement {
      * Clear all options
      */
     clearOptions() {
+        this._optionsFromCode = true;
         this._options = [];
         this._selectedValues = [];
         this._updateDisplay();
@@ -1290,6 +1323,7 @@ class LibCombo extends HTMLElement {
      * @param {Array} options Array of {value, label} objects
      */
     setOptions(options) {
+        this._optionsFromCode = true;
         this._options = options.map(o => ({
             value: String(o.value),
             label: o.label || o.text || String(o.value),

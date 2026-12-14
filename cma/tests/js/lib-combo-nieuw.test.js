@@ -6,6 +6,8 @@
  * - Kiezen maakt de waarde "new:" + de getypte tekst, toont alleen de getypte tekst, en gaat zo mee met het formulier.
  * - Met ajax-url staat de keuze onder de zoekresultaten van de server.
  *
+ * Ook: opties die de parser pas na de eerste tik aanlevert (combo gedefinieerd vóór zijn markup), worden alsnog opgepikt.
+ *
  * Run: node tests/js/run.js lib-combo-nieuw
  */
 const fs = require('fs');
@@ -87,4 +89,38 @@ test('met ajax-url: de nieuwe keuze onder de resultaten van de server', async ()
     assert.gelijk(keuzes.join('|'), 'Klaas Klaassen|Nieuwe supervisor: Klaas');
     combo.shadowRoot.querySelectorAll('.combo-option')[1].click();
     assert.gelijk(combo.value, 'new:Klaas');
+});
+
+suite('lib-combo: opties die de parser later aanlevert');
+
+test('combo gedefinieerd vóór zijn markup: opties die pas na de eerste tik binnenkomen, worden alsnog opgepikt', async () => {
+    const { window, doc } = await pagina('');
+    // Het document laadt nog (zoals bij een <script> boven de combo in een lange pagina).
+    Object.defineProperty(doc, 'readyState', { configurable: true, get: () => 'loading' });
+    const combo = doc.createElement('lib-combo');
+    combo.setAttribute('value', '2');
+    doc.body.appendChild(combo);
+    await wacht(0);
+    assert.gelijk(combo._options.length, 0, 'nog geen opties');
+    combo.innerHTML = '<option value="1">Jan Jansen</option><option value="2">Piet Pieters</option>';
+    await wacht(0);
+    assert.gelijk(combo._options.map((o) => o.label).join('|'), 'Jan Jansen|Piet Pieters', 'opgepikt');
+    assert.gelijk(combo.value, '2', 'de waarde uit het attribuut');
+    Object.defineProperty(doc, 'readyState', { configurable: true, get: () => 'interactive' });
+    doc.dispatchEvent(new window.Event('DOMContentLoaded'));
+    assert.waar(!combo._parserObserver, 'na DOMContentLoaded kijkt hij niet meer');
+});
+
+test('opties uit code (setOptions) blijven staan als de parser daarna nog iets toevoegt', async () => {
+    const { window, doc } = await pagina('');
+    Object.defineProperty(doc, 'readyState', { configurable: true, get: () => 'loading' });
+    const combo = doc.createElement('lib-combo');
+    doc.body.appendChild(combo);
+    await wacht(0);
+    combo.setOptions([{ value: 'a', label: 'Uit code' }]);
+    combo.innerHTML = '<option value="1">Uit de markup</option>';
+    await wacht(0);
+    assert.gelijk(combo._options.map((o) => o.label).join('|'), 'Uit code');
+    Object.defineProperty(doc, 'readyState', { configurable: true, get: () => 'complete' });
+    doc.dispatchEvent(new window.Event('DOMContentLoaded'));
 });
