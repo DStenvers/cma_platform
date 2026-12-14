@@ -1141,7 +1141,9 @@ class LibDataTable extends HTMLElement {
             if (date.getFullYear() === 1899) {
                 return date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
             }
-            return date.toLocaleDateString('nl-NL');
+            // De instelling "Datums in tabellen" (window.CMA.settings.tabelDatum): "lang" = 12 november 2026, anders 12-11-2026.
+            const lang = typeof window !== 'undefined' && window.CMA && window.CMA.settings && window.CMA.settings.tabelDatum === 'lang';
+            return lang ? date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) : date.toLocaleDateString('nl-NL');
         } catch {
             return value;
         }
@@ -1155,7 +1157,10 @@ class LibDataTable extends HTMLElement {
             if (date.getFullYear() === 1899) {
                 return date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
             }
-            return date.toLocaleString('nl-NL');
+            const lang = typeof window !== 'undefined' && window.CMA && window.CMA.settings && window.CMA.settings.tabelDatum === 'lang';
+            return lang
+                ? date.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+                : date.toLocaleString('nl-NL');
         } catch {
             return value;
         }

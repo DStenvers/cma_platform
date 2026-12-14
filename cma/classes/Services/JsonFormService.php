@@ -845,8 +845,8 @@ class JsonFormService extends BaseFormService
                     $value = $lookup[$lookupKey] ?? $value;
                     $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
                 } elseif ($colType === 'date' || $colType === 'datetime') {
-                    // Format dates as dd-mm-yyyy
-                    $value = \App\Library\Date::fixValue($value);
+                    // Een datum zoals de instelling "Datums in tabellen" het wil (Date::tabelWaarde)
+                    $value = \App\Library\Date::tabelWaarde($value);
                     $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
                 } elseif ($colType === 'number') {
                     // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
@@ -877,6 +877,7 @@ class JsonFormService extends BaseFormService
                     // If value was reformatted, it's a date
                     if ($value !== $origValue && $value !== '' && preg_match('/^\d{2}-\d{2}-\d{4}/', $value)) {
                         $detectedType = 'date';
+                        $value = \App\Library\Date::tabelWaarde($origValue);
                     }
                     $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
                 }
@@ -1415,7 +1416,7 @@ class JsonFormService extends BaseFormService
                 $displayValue = $radioLookup[$fieldName][$radioValue] ?? $radioValue;
                 $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="radiogroup">' . $prefix . htmlspecialchars($displayValue) . '</td>';
             } elseif ($colType === 'date' || $colType === 'datetime') {
-                $value = \App\Library\Date::fixValue($value);
+                $value = \App\Library\Date::tabelWaarde($value);
                 $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($colType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
             } elseif ($colType === 'number') {
                 // Strip trailing-zero decimals (12.5000 -> 12.5, 12.0000 -> 12)
@@ -1424,6 +1425,9 @@ class JsonFormService extends BaseFormService
                 $origValue = $value;
                 $value = \App\Library\Date::fixValue($value);
                 $detectedType = ($value !== $origValue && preg_match('/^\d{2}-\d{2}-\d{4}/', $value)) ? 'date' : $colType;
+                if ($detectedType === 'date') {
+                    $value = \App\Library\Date::tabelWaarde($origValue);
+                }
                 $html .= '<td data-field="' . htmlspecialchars($fieldName) . '" data-type="' . htmlspecialchars($detectedType) . '">' . $prefix . htmlspecialchars((string)$value) . '</td>';
             }
         }

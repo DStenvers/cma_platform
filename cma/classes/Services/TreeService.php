@@ -359,7 +359,7 @@ class TreeService extends BaseFormService
             // Same clean-up the old list gave item labels: line breaks to spaces,
             // ISO dates to dd-mm-yyyy and Access' English month abbreviations
             // (oct, may) to Dutch (folders already had this)
-            $display = \App\Library\Date::fixMonthNames(\App\Library\Date::fixValue(str_replace(["\r\n", "\r", "\n"], ' ', (string)$display)));
+            $display = \App\Library\Date::fixMonthNames(\App\Library\Date::tabelWaarde(str_replace(["\r\n", "\r", "\n"], ' ', (string)$display)));
             $rawImg = $imageField ? (string)$getField($imageField) : '';
             $imageSrc = $buildTreeImgSrc($rawImg);       // full-size (data-full)
             $imageThumb = $buildTreeThumbSrc($rawImg);   // smallest WebP (src)
@@ -549,7 +549,7 @@ class TreeService extends BaseFormService
             // Level 1 folder
             if (!isset($folders1[$g1])) {
                 $folders1[$g1] = count($tree);
-                $tree[] = ['type' => 'folder', 'label' => \App\Library\Date::fixValue($g1), 'children' => []];
+                $tree[] = ['type' => 'folder', 'label' => \App\Library\Date::tabelWaarde($g1), 'children' => []];
             }
             $f1Idx = $folders1[$g1];
 
@@ -562,7 +562,7 @@ class TreeService extends BaseFormService
             $g2Key = $g1 . '|' . $g2;
             if (!isset($folders2[$g2Key])) {
                 $folders2[$g2Key] = count($tree[$f1Idx]['children']);
-                $tree[$f1Idx]['children'][] = ['type' => 'folder', 'label' => \App\Library\Date::fixValue($g2), 'children' => []];
+                $tree[$f1Idx]['children'][] = ['type' => 'folder', 'label' => \App\Library\Date::tabelWaarde($g2), 'children' => []];
             }
             $f2Idx = $folders2[$g2Key];
 
@@ -575,7 +575,7 @@ class TreeService extends BaseFormService
             $g3Key = $g2Key . '|' . $g3;
             if (!isset($folders3[$g3Key])) {
                 $folders3[$g3Key] = count($tree[$f1Idx]['children'][$f2Idx]['children']);
-                $tree[$f1Idx]['children'][$f2Idx]['children'][] = ['type' => 'folder', 'label' => \App\Library\Date::fixValue($g3), 'children' => []];
+                $tree[$f1Idx]['children'][$f2Idx]['children'][] = ['type' => 'folder', 'label' => \App\Library\Date::tabelWaarde($g3), 'children' => []];
             }
             $f3Idx = $folders3[$g3Key];
             $tree[$f1Idx]['children'][$f2Idx]['children'][$f3Idx]['children'][] = $node;

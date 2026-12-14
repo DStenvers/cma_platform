@@ -731,7 +731,7 @@ class SubformService extends BaseFormService
                             $html .= '<td data-field="' . Server::htmlEncode($col) . '">' . $prefix . Server::htmlEncode($displayValue) . '</td>';
                         }
                     } else {
-                        $displayValue = \App\Library\Date::fixValue($value);
+                        $displayValue = \App\Library\Date::tabelWaarde($value);
                         if (strlen($displayValue) > 50) {
                             $displayValue = substr($displayValue, 0, 47) . '...';
                         }

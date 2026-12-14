@@ -471,6 +471,36 @@ class DateTest extends TestCase
         $this->assertEquals('14:30', Date::fixValue('1899-12-30 14:30:00'));
     }
 
+    // tabelWaarde: de instelling "Datums in tabellen" (Settings tabel_datum)
+    public function testTabelWaardeKortIsFixValue(): void
+    {
+        $oud = $GLOBALS['Application']['tabel_datum'] ?? null;
+        unset($_ENV['TABEL_DATUM']); putenv('TABEL_DATUM');
+        try {
+            unset($GLOBALS['Application']['tabel_datum']);
+            $this->assertEquals('15-03-2024', Date::tabelWaarde('2024-03-15'), 'standaard kort, zoals fixValue');
+        } finally {
+            if ($oud !== null) { $GLOBALS['Application']['tabel_datum'] = $oud; }
+        }
+    }
+
+    public function testTabelWaardeLang(): void
+    {
+        $oud = $GLOBALS['Application']['tabel_datum'] ?? null;
+        unset($_ENV['TABEL_DATUM']); putenv('TABEL_DATUM');
+        $GLOBALS['Application']['tabel_datum'] = 'lang';
+        try {
+            $this->assertEquals('5 maart 2024', Date::tabelWaarde('2024-03-05'));
+            $this->assertEquals('12 november 2026 14:30', Date::tabelWaarde('2026-11-12 14:30:00'));
+            $this->assertEquals('14:30', Date::tabelWaarde('1899-12-30 14:30:00'), 'een tijd alleen blijft een tijd');
+            $this->assertEquals('hello', Date::tabelWaarde('hello'));
+            $this->assertEquals('', Date::tabelWaarde(null));
+            $this->assertEquals('15-03-2024', Date::fixValue('2024-03-15'), 'invoervelden (fixValue) blijven dd-mm-jjjj');
+        } finally {
+            if ($oud === null) { unset($GLOBALS['Application']['tabel_datum']); } else { $GLOBALS['Application']['tabel_datum'] = $oud; }
+        }
+    }
+
     public function testFixValueNonDate(): void
     {
         $this->assertEquals('hello', Date::fixValue('hello'));

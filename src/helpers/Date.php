@@ -732,6 +732,21 @@ class Date
     }
 
     /**
+     * Een waarde voor een cel in een tabel (lijsten en subformulieren van de CMA, de boomlijst): als fixValue(), maar met de
+     * instelling "Datums in tabellen" (Settings tabel_datum) op "lang" een datum voluit en in kleine letters: "12 november 2026",
+     * met de tijd erachter als die er is ("12 november 2026 14:30"). Een tijd alleen of geen datum: zoals fixValue(). Invoervelden
+     * houden dd-mm-jjjj (fixValue()).
+     */
+    public static function tabelWaarde(mixed $value): string
+    {
+        $kort = self::fixValue($value);
+        if (!preg_match('/^(\d{2})-(\d{2})-(\d{4})( \d{2}:\d{2})?$/', $kort, $m) || Settings::get('tabel_datum') !== 'lang') {
+            return $kort;
+        }
+        return (int) $m[1] . ' ' . strtolower(self::longMonth((int) $m[2])) . ' ' . $m[3] . ($m[4] ?? '');
+    }
+
+    /**
      * Calculate difference between two dates
      *
      * @param mixed $date1 First date
