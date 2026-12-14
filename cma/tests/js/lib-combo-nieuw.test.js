@@ -223,3 +223,31 @@ test('Escape met een open lijst: alleen de lijst dicht (preventDefault); dicht: 
     display.dispatchEvent(dicht);
     assert.onwaar(dicht.defaultPrevented, 'dicht: niet afgehandeld, een venster eromheen mag sluiten');
 });
+
+suite('lib-combo: verplaatsen in de pagina');
+
+// Een inline formulier (Begeleiding onder het IOP) zet de opties en de waarde en verplaatst daarna het formulier. connectedCallback
+// tekende de combo opnieuw en las de opties opnieuw uit de (lege) <option>-kinderen: de naam verdween, alleen de placeholder bleef.
+test('opties uit de code en de gekozen naam blijven na het verplaatsen', async () => {
+    const { window, doc } = await pagina('<div id="a"><lib-combo placeholder="Typ een naam" ajax-url="zoek.php"></lib-combo></div><div id="b"></div>');
+    const combo = doc.querySelector('lib-combo');
+    combo.setOptions([{ value: 20, label: 'Sanne Supervisor' }]);
+    combo.value = '20';
+    doc.getElementById('b').appendChild(combo);
+    await wacht(0);
+    assert.gelijk(combo.value, '20');
+    assert.gelijk(combo.shadowRoot.querySelector('.combo-display').textContent.trim(), 'Sanne Supervisor');
+    assert.gelijk(combo._options.length, 1, 'de opties uit de code staan er nog');
+});
+
+test('met <option>-kinderen: na het verplaatsen dezelfde opties en keuze', async () => {
+    const { window, doc } = await pagina(`<div id="a"><lib-combo>${OPTIES}</lib-combo></div><div id="b"></div>`);
+    const combo = doc.querySelector('lib-combo');
+    const aantal = combo._options.length;
+    combo.value = combo._options[1].value;
+    const label = combo._options[1].label;
+    doc.getElementById('b').appendChild(combo);
+    await wacht(0);
+    assert.gelijk(combo._options.length, aantal);
+    assert.gelijk(combo.shadowRoot.querySelector('.combo-display').textContent.trim(), label);
+});

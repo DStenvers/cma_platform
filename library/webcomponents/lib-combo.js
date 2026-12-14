@@ -504,12 +504,20 @@ class LibCombo extends HTMLElement {
             LibSharedStyles.adopt(this.shadowRoot, 'base', 'input', 'dropdown', 'animation');
         }
 
+        // Again connected (the combo was moved: an inline form, lib-field): render() rebuilds the shadow DOM, so the display must
+        // show the current value again; options set from code (setOptions, addOption) stay, there are no <option> children to
+        // read them from. Without this the chosen name vanished (only the placeholder) and the options were empty.
+        const opnieuw = this._rendered === true;
         this.render();
         this._rendered = true;
-        this._collectOptions();
+        if (!this._optionsFromCode) this._collectOptions();
         this._setupEventListeners();
 
-        if (this._options.length > 0) {
+        if (opnieuw) {
+            this._renderOptions();
+            this._updateDisplay();
+            this._updateHiddenInput();
+        } else if (this._options.length > 0) {
             // Options available immediately — render and restore value
             this._renderOptions();
             this._restoreInitialValue();
