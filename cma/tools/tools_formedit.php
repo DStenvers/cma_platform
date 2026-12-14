@@ -885,6 +885,7 @@ $extraScript = '
             document.getElementById("adv-filterDescr").value = filter.description || "";
             document.getElementById("adv-filterSql").value = filter.sql || "";
             document.getElementById("adv-previewUrl").value = def.previewUrl || "";
+            document.getElementById("adv-previewLabel").value = def.previewLabel || "";
             document.getElementById("adv-afterPostUrl").value = def.afterPostUrl || "";
             document.getElementById("adv-onLoadJs").value = def.onLoadJs || "";
 
@@ -982,6 +983,7 @@ $extraScript = '
             }
 
             def.previewUrl = document.getElementById("adv-previewUrl").value;
+            def.previewLabel = document.getElementById("adv-previewLabel").value.trim();
             def.afterPostUrl = document.getElementById("adv-afterPostUrl").value;
             def.onLoadJs = document.getElementById("adv-onLoadJs").value;
 
@@ -994,7 +996,7 @@ $extraScript = '
             if (!def.tips || def.tips.length === 0) delete def.tips;
 
             // Clean up empty strings at top level
-            var cleanKeys = ["previewUrl", "afterPostUrl", "onLoadJs", "detailField"];
+            var cleanKeys = ["previewUrl", "previewLabel", "afterPostUrl", "onLoadJs", "detailField"];
             cleanKeys.forEach(function(k) {
                 if (def[k] === "") delete def[k];
             });
@@ -2004,6 +2006,7 @@ echo '<div class="switch-item"><lib-switch id="gs-allowCopy" size="small"></lib-
 echo '</div>';
 echo '<div class="form-row">';
 echo '<div><label>Preview URL <span class="fe-toelichting">(altijd in nieuw venster)</span></label><input type="text" id="adv-previewUrl"></div>';
+echo '<div><label>Tekst van de preview-knop</label><input type="text" id="adv-previewLabel" placeholder="Voorbeeld"></div>';
 echo '</div>';
 
 // Extra buttons sub-toolbar

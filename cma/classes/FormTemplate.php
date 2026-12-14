@@ -1357,6 +1357,15 @@ class FormTemplate
     /**
      * Generate detail toolbar - add, save, cancel, copy, delete, preview, extra buttons
      */
+    /**
+     * De knop die previewUrl opent. De tekst komt uit previewLabel in de formulierdefinitie (bv. "Draaiboeken"), anders "Voorbeeld".
+     */
+    public static function previewKnop(string $label, int $order): string
+    {
+        $tekst = Server::htmlEncode(trim($label) !== '' ? trim($label) : 'Voorbeeld');
+        return '<span class="tb-btn responsive-btn requires-record" data-btn-order="' . $order . '" title="' . $tekst . '"><a href="#" data-action="preview"><span class="lnr lnr-preview"></span><span class="btn-text">' . $tekst . '</span></a></span>' . PHP_EOL;
+    }
+
     private function generateDetailToolbar(): string
     {
         $canAdd = $this->formDef->allowAdd() && SecurityHelper::canWriteAtLevel($this->accessLevel, $this->formDef->hasSecurityByUser());
@@ -1406,7 +1415,7 @@ class FormTemplate
         // Preview button (if configured) - requires record
         if (($this->arrRep[\Q_PREVIEWURL][0] ?? '') !== '') {
             $html .= '<span class="tb-sep requires-record"></span>' . PHP_EOL;
-            $html .= '<span class="tb-btn responsive-btn requires-record" data-btn-order="' . $btnIndex++ . '" title="Voorbeeld"><a href="#" data-action="preview"><span class="lnr lnr-preview"></span><span class="btn-text">Voorbeeld</span></a></span>' . PHP_EOL;
+            $html .= self::previewKnop((string) ($this->arrRep['_json']['previewLabel'] ?? ''), $btnIndex++);
         }
 
         // Extra buttons from form definition
