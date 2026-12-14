@@ -57,6 +57,10 @@
  *   Escape, Enter and a click
  *   next to the dialog always act on the top dialog only, with or without stacking.
  *
+ * Keys: Escape closes unconfirmed (unless closable="false"). Enter confirms and closes; with the focus in a <form> in the dialog it
+ *   submits that form instead (requestSubmit: validation and the submit handler run). An Enter a control handled itself
+ *   (preventDefault, e.g. lib-combo picking an option) or in a textarea or on a button leaves the dialog alone.
+ *
  * Styling from outside (::part): content (the box), header (the title bar), title (the heading text), body, footer.
  *   A site can match its other windows with e.g. lib-dialog::part(header) { padding: 4px 8px; }.
  *
@@ -444,7 +448,9 @@ class LibDialog extends HTMLElement {
         // Maximize button
         this._bindMaximize();
 
-        // Escape key closes with false (cancel), Enter confirms
+        // Escape key closes with false (cancel), Enter confirms. An Enter a control already handled itself (lib-combo picking an option,
+        // the prompt field) is left alone; an Enter in a form in the dialog submits that form, so its validation and submit handler run
+        // instead of the dialog closing as if confirmed.
         // Use ownerDocument so the listener works when dialog is rendered in top window from an iframe
         this._keydownDoc = this.ownerDocument || document;
         this._keydownHandler = (e) => {
@@ -455,9 +461,14 @@ class LibDialog extends HTMLElement {
                 e.preventDefault();
                 e.stopPropagation();
                 this.close(false);
-            } else if (e.key === 'Enter' && !e.target.matches('textarea, button')) {
+            } else if (e.key === 'Enter' && !e.defaultPrevented && !e.target.matches('textarea, button')) {
                 e.preventDefault();
-                this.close(true);
+                const form = this.contains(e.target) ? e.target.closest('form') : null;
+                if (form) {
+                    form.requestSubmit();
+                } else {
+                    this.close(true);
+                }
             }
         };
         this._keydownDoc.addEventListener('keydown', this._keydownHandler);

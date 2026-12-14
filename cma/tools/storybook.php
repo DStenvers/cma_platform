@@ -419,7 +419,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>multiple</dt>
                     <dd>Meerdere selectie toestaan (default: <code>false</code>)</dd>
                     <dt>allow-new</dt>
-                    <dd>Wat getypt is en nergens precies in staat, is als nieuwe waarde te kiezen: de laatste keuze is <span class="storybook__em">&lt;allow-new&gt;: &lt;getypte tekst&gt;</span> (bv. <code>allow-new="Nieuwe werkbegeleider"</code>). De waarde wordt dan <code>new:</code> + de tekst (<code>new:Jan de Vries</code>), het veld toont alleen de tekst; de server maakt het nieuwe record. Ook met <code>ajax-url</code>, onder de zoekresultaten.</dd>
+                    <dd>Wat getypt is en nergens precies in staat, is als nieuwe waarde te kiezen: de laatste keuze is <span class="storybook__em">&lt;allow-new&gt;: &lt;getypte tekst&gt;</span> (bv. <code>allow-new="Nieuwe werkbegeleider"</code>). De waarde wordt dan <code>new:</code> + de tekst (<code>new:Jan de Vries</code>), het veld toont alleen de tekst; de server maakt het nieuwe record. Ook met <code>ajax-url</code>, onder de zoekresultaten. Na het typen is de eerste keuze aangewezen: Enter kiest hem (de treffer, of de nieuwe waarde), ook als de zoekresultaten nog onderweg waren.</dd>
                 </dl>
                 <h4>AJAX attributen</h4>
                 <dl>
@@ -772,6 +772,13 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Bij openen</dd>
                     <dt>dialog-close</dt>
                     <dd>Bij sluiten. Detail: <code>{confirmed}</code></dd>
+                </dl>
+                <h4>Toetsen</h4>
+                <dl>
+                    <dt>Escape</dt>
+                    <dd>Sluit (niet bevestigd), behalve met <code>closable="false"</code></dd>
+                    <dt>Enter</dt>
+                    <dd>Bevestigt en sluit. Staat de focus in een <code>&lt;form&gt;</code> in het venster, dan verstuurt Enter dat formulier (validatie en submit-handler lopen, het venster blijft open tot de handler het sluit). Een Enter die een control zelf afhandelt (een keuze in <code>lib-combo</code>, een textarea, een knop) doet niets met het venster.</dd>
                 </dl>
             </div>
         </div>

@@ -6,6 +6,8 @@
  * - Kiezen maakt de waarde "new:" + de getypte tekst, toont alleen de getypte tekst, en gaat zo mee met het formulier.
  * - Met ajax-url staat de keuze onder de zoekresultaten van de server.
  *
+ * Enter na het typen kiest de eerste keuze (de treffer of de nieuwe waarde), ook als de zoekresultaten nog onderweg waren.
+ *
  * Ook: opties die de parser pas na de eerste tik aanlevert (combo gedefinieerd vóór zijn markup), worden alsnog opgepikt.
  *
  * Run: node tests/js/run.js lib-combo-nieuw
@@ -21,6 +23,7 @@ function pagina(html, fetchAntwoord) {
         { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
     const { window } = dom;
     const doc = window.document;
+    window.Element.prototype.scrollIntoView = function () {};   // jsdom kent het niet; de combo houdt de aangewezen keuze in beeld
     if (fetchAntwoord) {
         window.fetch = () => Promise.resolve({ json: () => Promise.resolve(fetchAntwoord) });
     }
@@ -138,4 +141,52 @@ test('een optie indrukken houdt de focus in de combo (geen blur vóór de waarde
     const leeg = new window.MouseEvent('mousedown', { bubbles: true, cancelable: true });
     combo.shadowRoot.querySelector('.combo-options').dispatchEvent(leeg);
     assert.waar(!leeg.defaultPrevented, 'naast een optie niet');
+});
+
+suite('lib-combo: Enter na het typen');
+
+function enter(window, combo) {
+    const ev = new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    combo.shadowRoot.querySelector('.combo-search input').dispatchEvent(ev);
+    return ev;
+}
+
+test('de eerste treffer is aangewezen en Enter kiest hem; zonder zoekterm is niets aangewezen', async () => {
+    const { window, doc } = await pagina(`<lib-combo>${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, '');
+    assert.gelijk(combo.shadowRoot.querySelectorAll('.combo-option.highlighted').length, 0, 'leeg zoekveld: niets aangewezen');
+    await typ(window, combo, 'piet');
+    assert.waar(combo.shadowRoot.querySelector('.combo-option.highlighted') !== null, 'treffer aangewezen');
+    assert.waar(enter(window, combo).defaultPrevented, 'Enter afgehandeld (een venster eromheen doet er niets mee)');
+    assert.gelijk(combo.value, '2');
+});
+
+test('een nieuwe naam typen en Enter: de nieuwe waarde', async () => {
+    const { window, doc } = await pagina(`<lib-combo allow-new="Nieuwe werkbegeleider">${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'Jan de Vries');
+    enter(window, combo);
+    assert.gelijk(combo.value, 'new:Jan de Vries');
+});
+
+test('Enter terwijl de zoekresultaten nog onderweg zijn: kiest zodra ze er zijn', async () => {
+    const { window, doc } = await pagina('<lib-combo allow-new="Nieuwe supervisor" ajax-url="zoek.php"></lib-combo>',
+        { results: [{ id: 7, text: 'Klaas Klaassen' }] });
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'Klaas', 0);
+    enter(window, combo);
+    assert.gelijk(combo.value, '', 'nog niets gekozen');
+    await wacht(400);
+    assert.gelijk(combo.value, '7', 'de eerste treffer van de server');
+});
+
+test('Enter onderweg en dan sluiten: er wordt later niets meer gekozen', async () => {
+    const { window, doc } = await pagina('<lib-combo ajax-url="zoek.php"></lib-combo>', { results: [{ id: 7, text: 'Klaas Klaassen' }] });
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'Klaas', 0);
+    enter(window, combo);
+    combo._close();
+    await wacht(400);
+    assert.gelijk(combo.value, '');
 });

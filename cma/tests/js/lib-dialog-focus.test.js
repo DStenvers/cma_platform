@@ -75,3 +75,49 @@ test('venster, titelbalk, titel, inhoud en voet zijn als part te stylen', () => 
         assert.ok(parts.includes(naam), 'part "' + naam + '" ontbreekt');
     }
 });
+
+suite('lib-dialog: Enter');
+
+/** Enter op een element in de dialoog, zoals de browser hem verstuurt (bubbelt naar het document). */
+function enter(p, el) {
+    const ev = new p.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    return ev;
+}
+
+test('zonder formulier: Enter bevestigt en sluit', () => {
+    const p = pagina('<input id="naam" type="text">');
+    let bevestigd = null;
+    p.dlg.addEventListener('dialog-close', (e) => { bevestigd = e.detail.confirmed; });
+    return open(p).then(() => {
+        enter(p, p.doc.getElementById('naam'));
+        assert.strictEqual(p.dlg.isOpen, false);
+        assert.strictEqual(bevestigd, true);
+    });
+});
+
+test('in een formulier: Enter verstuurt het formulier (submit-handler loopt) en het venster blijft open', () => {
+    const p = pagina('<form id="f" novalidate><input id="naam" type="text"></form>' +
+        '<div slot="footer"><button type="submit" form="f">Opslaan</button></div>');
+    let verstuurd = 0;
+    p.doc.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); verstuurd++; });
+    return open(p).then(() => {
+        const ev = enter(p, p.doc.getElementById('naam'));
+        assert.strictEqual(verstuurd, 1, 'een keer verstuurd');
+        assert.ok(ev.defaultPrevented, 'geen tweede, impliciete verzending door de browser');
+        assert.strictEqual(p.dlg.isOpen, true, 'de submit-handler beslist over sluiten');
+    });
+});
+
+test('een Enter die een control zelf afhandelde (preventDefault, bv. lib-combo kiest): niets met het venster of het formulier', () => {
+    const p = pagina('<form id="f"><input id="naam" type="text"></form>');
+    let verstuurd = 0;
+    p.doc.getElementById('f').addEventListener('submit', (e) => { e.preventDefault(); verstuurd++; });
+    const naam = p.doc.getElementById('naam');
+    naam.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); } });
+    return open(p).then(() => {
+        enter(p, naam);
+        assert.strictEqual(verstuurd, 0);
+        assert.strictEqual(p.dlg.isOpen, true);
+    });
+});

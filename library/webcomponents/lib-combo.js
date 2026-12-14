@@ -778,6 +778,19 @@ class LibCombo extends HTMLElement {
 
         container.innerHTML = html;
         this._highlightedIndex = -1;
+
+        // With a search term typed the first option is highlighted, so Enter picks it (the match, or "<allow-new>: <text>"). An Enter
+        // pressed while the results were still on their way is carried out now.
+        if (this._loading) return;
+        const searchInput = this.shadowRoot.querySelector('.combo-search input');
+        if (searchInput && searchInput.value.trim() !== '') {
+            this._highlightedIndex = 0;
+            this._updateHighlight();
+        }
+        if (this._enterPending && !this._searchPending) {
+            this._enterPending = false;
+            this._selectHighlighted();
+        }
     }
 
     _setupEventListeners() {
@@ -837,10 +850,13 @@ class LibCombo extends HTMLElement {
 
             // Clear previous timeout
             clearTimeout(this._searchTimeout);
+            this._searchPending = true;
+            this._enterPending = false;
 
             if (this.hasAttribute('ajax-url')) {
                 // AJAX: debounce at 300ms to prevent API spam
                 this._searchTimeout = setTimeout(() => {
+                    this._searchPending = false;
                     this._searchAjax(term);
                     this.dispatchEvent(new CustomEvent('search', {
                         detail: { term },
@@ -850,6 +866,7 @@ class LibCombo extends HTMLElement {
             } else {
                 // Local filtering: debounce at 50ms (fast but avoids excessive DOM updates)
                 this._searchTimeout = setTimeout(() => {
+                    this._searchPending = false;
                     this._renderOptions(term);
                     this.dispatchEvent(new CustomEvent('search', {
                         detail: { term },
@@ -871,6 +888,8 @@ class LibCombo extends HTMLElement {
                     break;
                 case 'Enter':
                     e.preventDefault();
+                    // Results still on their way (debounce or ajax): pick once they are there (see _renderOptions).
+                    if (this._searchPending || this._loading) { this._enterPending = true; break; }
                     this._selectHighlighted();
                     break;
                 case 'Escape':
@@ -996,6 +1015,7 @@ class LibCombo extends HTMLElement {
         if (!this._isOpen) return;
 
         this._isOpen = false;
+        this._enterPending = false;
         const display = this.shadowRoot.querySelector('.combo-display');
         const dropdown = this.shadowRoot.querySelector('.combo-dropdown');
 
