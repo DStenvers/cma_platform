@@ -83,6 +83,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-field', href: '#lib-field', icon: 'lnr-pencil' },
                 { label: 'lib-table', href: '#lib-table', icon: 'lnr-table' },
                 { label: 'lib-table: totalenrij', href: '#lib-table-sum', icon: 'lnr-table' },
+                { label: 'lib-table: onderliggende regels', href: '#lib-table-groep', icon: 'lnr-table' },
                 { label: 'lib-timepicker', href: '#lib-timepicker', icon: 'lnr-clock' },
                 { label: 'lib-tip', href: '#lib-tip', icon: 'lnr-question-circle' },
                 { label: 'lib-toaster', href: '#lib-toaster', icon: 'lnr-bubble' },
@@ -2437,6 +2438,56 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
         </div>
     </section>
 
+    <section class="component-section" id="lib-table-groep">
+        <div class="component-header">
+            <h2>lib-table: onderliggende regels</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Regels die bij een hoofdregel horen (de blokken van een opleiding) staan eronder en klappen in en uit met het pijltje of een klik op de hoofdregel. Bij sorteren en filteren blijven ze bij hun hoofdregel.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><lib-table id="storybook_groepen" export="n">
+    <table>
+        <thead>
+            <tr>
+                <th>Opleiding / groep</th>
+                <th>Code</th>
+                <th data-type="date">Start</th>
+                <th>Cursus</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr data-group="gz" data-group-open><td>Opleiding GZ-psycholoog</td><td>GZ2026-Z</td><td>8 juni 2026</td><td>Bezig</td></tr>
+            <tr data-group-parent="gz"><td>Groepsdynamica</td><td>GZ2026-Z_GRDY</td><td>14 december 2026</td><td>Bezig</td></tr>
+            <tr data-group-parent="gz"><td>Diagnostiek I</td><td>GZ2026-Z_DIA1</td><td>17 augustus 2026</td><td>Afgelopen</td></tr>
+            <tr data-group-parent="gz"><td>Introductiedag</td><td>GZ2026-Z_INTR</td><td>8 juni 2026</td><td>Afgelopen</td></tr>
+            <tr data-group="kp"><td>Opleiding Klinisch Psycholoog</td><td>KP2023</td><td>1 september 2023</td><td>Afgelopen</td></tr>
+            <tr data-group-parent="kp"><td>Neuropsychologie</td><td>KP2023_NEUR</td><td>4 maart 2024</td><td>Afgelopen</td></tr>
+            <tr><td>Schematherapie</td><td>ST-2025</td><td>4 februari 2025</td><td>Afgelopen</td></tr>
+        </tbody>
+    </table>
+</lib-table></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>data-group="sleutel" op een tr</dt>
+                    <dd>Deze regel is een hoofdregel. Zonder regels met dezelfde sleutel in <code>data-group-parent</code> krijgt hij geen pijltje.</dd>
+                    <dt>data-group-parent="sleutel" op een tr</dt>
+                    <dd>Deze regel hoort onder de hoofdregel met die sleutel; zet hem in de HTML direct onder die hoofdregel.</dd>
+                    <dt>data-group-open op de hoofdregel</dt>
+                    <dd>Uitgeklapt beginnen (het lopende onderdeel); anders ingeklapt. Wat de gebruiker kiest, gaat voor en blijft bewaard als de tabel een eigen <code>id</code> of <code>storage-key</code> heeft.</dd>
+                    <dt>Met row-href</dt>
+                    <dd>Een klik op de hoofdregel opent de link; alleen het pijltje klapt.</dd>
+                    <dt>Totalen</dt>
+                    <dd>De totalenrij telt alleen de hoofdregels en losse regels, niet de onderdelen.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
     <section class="component-section" id="lib-timepicker">
         <div class="component-header">
             <h2>lib-timepicker</h2>
@@ -2951,6 +3002,8 @@ window.sbFvDatums = function (form) {
                     <dd>'info' | 'warning' | 'danger' (default: 'warning')</dd>
                     <dt>options.html</dt>
                     <dd>true = message als HTML renderen (auto-detect als niet opgegeven)</dd>
+                    <dt>options.confirmClass</dt>
+                    <dd>Extra klasse op de actieknop, voor de opmaak van de site: een icoon per soort knop (bv. <code>btn-delete</code>, <code>btn-save</code>). Ook bij libPrompt; bij libChoice <code>class</code> per knop</dd>
                 </dl>
                 <h4>Return</h4>
                 <dl>
@@ -3166,6 +3219,8 @@ if (!window.sbDcVoorbeeld) {
                     <dd>Titel (default: 'Bevestigen')</dd>
                     <dt>data-confirm-type</dt>
                     <dd>'info' | 'warning' | 'danger' (default: 'warning')</dd>
+                    <dt>data-confirm-class</dt>
+                    <dd>Extra klasse op de actieknop (confirmClass), bv. <code>btn-delete</code>: de site geeft een knop per soort een icoon</dd>
                 </dl>
                 <h4>Gedrag</h4>
                 <ul class="sb-fsfont-size-kleurseconda-124b5">

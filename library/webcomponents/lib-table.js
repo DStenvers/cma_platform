@@ -1706,6 +1706,8 @@ class LibTable extends HTMLElement {
 
         // Hele rij klikbaar maken wanneer row-href is gezet
         this._initializeRowLinks();
+        // Onderliggende regels (data-group / data-group-parent) uitklapbaar onder hun hoofdregel
+        this._initializeRowGroups();
 
         this._restoreColumnOrder();
         this._applyNoWrap();
@@ -1856,6 +1858,116 @@ class LibTable extends HTMLElement {
             if (!tr || e.target.closest(eigenGedrag)) { return; }
             e.preventDefault();
             openen(tr, e.ctrlKey || e.metaKey);
+        });
+    }
+
+    /**
+     * Onderliggende regels: <tr data-group="k"> is een hoofdregel, <tr data-group-parent="k"> hoort eronder (bijvoorbeeld de blokken
+     * van een opleiding). De hoofdregel krijgt vooraan in zijn eerste cel een knop om de onderdelen te tonen of te verbergen en is over
+     * de hele regel klikbaar; met row-href opent een klik de regel en klapt alleen de knop. Ingeklapt, tenzij de hoofdregel
+     * data-group-open heeft; wat de gebruiker kiest blijft bewaard (localStorage, per tabel en hoofdregel; alleen bij een tabel met een
+     * eigen id of storage-key). Een hoofdregel zonder onderdelen krijgt geen knop. Sorteren houdt de onderdelen onder hun hoofdregel,
+     * onderling in de gekozen volgorde; bij filteren blijft een hoofdregel staan zolang een van zijn onderdelen past.
+     */
+    _initializeRowGroups() {
+        const kinderen = Array.from(this._table.querySelectorAll(':scope > tbody > tr[data-group-parent]'));
+        if (!kinderen.length) { return; }
+        const sleutels = new Set(kinderen.map(tr => tr.getAttribute('data-group-parent')));
+        this._groepOuders = new Map();
+        this._table.querySelectorAll(':scope > tbody > tr[data-group]').forEach(tr => {
+            const k = tr.getAttribute('data-group');
+            if (sleutels.has(k) && !this._groepOuders.has(k)) { this._groepOuders.set(k, tr); }
+        });
+        if (!this._groepOuders.size) { return; }
+        const opgeslagen = this._groepStand();
+        this._groepOuders.forEach((tr, k) => {
+            const cel = tr.querySelector(':scope > td, :scope > th');
+            if (!cel) { return; }
+            const knop = document.createElement('button');
+            knop.type = 'button';
+            knop.className = 'lt-groep-knop';
+            knop.innerHTML = '<span class="lnr lnr-chevron-right" aria-hidden="true"></span>';
+            cel.insertBefore(knop, cel.firstChild);
+            // Data-attributen, geen klassen: class_table.inc zet bij hover de className van de rij opnieuw.
+            tr.setAttribute('data-lt-groep', '');
+            const open = Object.prototype.hasOwnProperty.call(opgeslagen, k) ? !!opgeslagen[k] : tr.hasAttribute('data-group-open');
+            tr.toggleAttribute('data-lt-open', open);
+        });
+        const eigenGedrag = 'a, button, input, select, textarea, label, lib-switch, .lib-table-filter, .col-resize-handle';
+        this._table.addEventListener('click', (e) => {
+            const tr = e.target.closest('tbody tr[data-lt-groep]');
+            if (!tr || !this._table.contains(tr)) { return; }
+            if (!e.target.closest('.lt-groep-knop')) {
+                if (tr.hasAttribute('data-row-link') || e.target.closest(eigenGedrag)) { return; }
+                if (window.getSelection && String(window.getSelection()) !== '') { return; }  // tekst selecteren is geen klik
+            }
+            const open = !tr.hasAttribute('data-lt-open');
+            tr.toggleAttribute('data-lt-open', open);
+            const stand = this._groepStand();
+            stand[tr.getAttribute('data-group')] = open ? 1 : 0;
+            this._groepStand(stand);
+            this._toonGroepen();
+        });
+        this._ordenGroepen();
+        this._toonGroepen();
+    }
+
+    /** De bewaarde uitklapstand van deze tabel lezen ({sleutel: 1|0}), of met een argument bewaren. Zonder vaste naam: niets bewaren. */
+    _groepStand(stand) {
+        const naam = this.getAttribute('storage-key') || this.id || (this._table.id && !/^lib_table_\d+$/.test(this._table.id) ? this._table.id : '');
+        if (!naam) { return stand === undefined ? {} : undefined; }
+        const sleutel = 'lib-table-groepen:' + location.pathname + ':' + naam;
+        try {
+            if (stand === undefined) { return JSON.parse(localStorage.getItem(sleutel) || '{}') || {}; }
+            localStorage.setItem(sleutel, JSON.stringify(stand));
+        } catch (e) {
+            return stand === undefined ? {} : undefined;  // geen opslag (privévenster): de stand geldt alleen voor deze pagina
+        }
+        return undefined;
+    }
+
+    /** Zet de onderdelen direct onder hun hoofdregel, in de volgorde waarin ze nu staan. */
+    _ordenGroepen() {
+        if (!this._groepOuders || !this._groepOuders.size) { return; }
+        const tbody = this._table.tBodies[0];
+        const rijen = Array.from(tbody.children);
+        const onder = new Map();
+        const isKind = (tr) => this._groepOuders.has(tr.getAttribute('data-group-parent'));
+        rijen.forEach(tr => {
+            if (!isKind(tr)) { return; }
+            const k = tr.getAttribute('data-group-parent');
+            if (!onder.has(k)) { onder.set(k, []); }
+            onder.get(k).push(tr);
+        });
+        rijen.forEach(tr => {
+            if (isKind(tr)) { return; }
+            tbody.appendChild(tr);
+            const k = tr.getAttribute('data-group');
+            if (k !== null && this._groepOuders.get(k) === tr) { (onder.get(k) || []).forEach(kind => tbody.appendChild(kind)); }
+        });
+    }
+
+    /**
+     * Wat er van de groepen te zien is: een hoofdregel als hij door de filters komt of een van zijn onderdelen; een onderdeel als zijn
+     * hoofdregel te zien en uitgeklapt is en het zelf door de filters komt (_updateRowVisibility zet _ltFilterOk).
+     */
+    _toonGroepen() {
+        if (!this._groepOuders || !this._groepOuders.size) { return; }
+        const past = (tr) => tr._ltFilterOk !== false;
+        const kinderen = Array.from(this._table.querySelectorAll(':scope > tbody > tr[data-group-parent]'));
+        this._groepOuders.forEach((ouder, k) => {
+            const eigen = kinderen.filter(tr => tr.getAttribute('data-group-parent') === k);
+            const zichtbaar = past(ouder) || eigen.some(past);
+            const open = ouder.hasAttribute('data-lt-open');
+            ouder.style.display = zichtbaar ? '' : 'none';
+            eigen.forEach(tr => {
+                tr.style.display = zichtbaar && open && past(tr) ? '' : 'none';
+            });
+            const knop = ouder.querySelector('.lt-groep-knop');
+            if (knop) {
+                knop.setAttribute('aria-expanded', open ? 'true' : 'false');
+                knop.title = open ? 'Onderdelen verbergen' : 'Onderdelen tonen';
+            }
         });
     }
 
@@ -2212,6 +2324,7 @@ class LibTable extends HTMLElement {
                 return (a.k - b.k) * flip || a.i - b.i;
             });
             keyed.forEach(x => tbody.appendChild(x.row));
+            this._ordenGroepen();
         } else {
             // De sleutel per rij één keer uitrekenen in plaats van bij elke vergelijking (n log n keer) de cel opnieuw te lezen.
             const sleutel = (row) => {
@@ -2239,6 +2352,7 @@ class LibTable extends HTMLElement {
                 return LibTable._collator.compare(a.s, b.s) * flip;
             });
             keyed.forEach(x => tbody.appendChild(x.row));
+            this._ordenGroepen();
         }
 
         // Update active state
@@ -2492,7 +2606,9 @@ class LibTable extends HTMLElement {
         });
         this._rows.forEach((row, i) => {
             row.style.display = zichtbaar[i] ? '' : 'none';
+            row._ltFilterOk = zichtbaar[i];
         });
+        this._toonGroepen();
 
         this._updateView();
         this._saveFilters();
@@ -2536,6 +2652,7 @@ class LibTable extends HTMLElement {
             if (knoop.nodeType === 1 && knoop.classList
                 && (knoop.classList.contains('row-menu-trigger')
                     || knoop.classList.contains('menutrigger')
+                    || knoop.classList.contains('lt-groep-knop')
                     || knoop.classList.contains('dropdown-filter-dropdown'))) {
                 continue;
             }
@@ -2709,7 +2826,7 @@ class LibTable extends HTMLElement {
         const koppen = Array.from(this._table.querySelectorAll(':scope > thead > tr:first-child > th'));
         // alleen echte gegevensrijen: geen groepskoppen, detailrijen of eigen totaalregels
         const rijen = Array.from(this._table.querySelectorAll(':scope > tbody > tr')).filter(tr => tr.children.length === koppen.length
-            && !tr.classList.contains('sortbottom') && tr.style.display !== 'none' && Array.from(tr.children).every(td => td.tagName === 'TD' && td.colSpan === 1));
+            && !tr.classList.contains('sortbottom') && !tr.hasAttribute('data-group-parent') && tr.style.display !== 'none' && Array.from(tr.children).every(td => td.tagName === 'TD' && td.colSpan === 1));
         const sommen = this._sumEnabled() && rijen.length ? koppen.map((th, i) => this._columnSum(th, rijen.map(tr => tr.children[i]))) : [];
         if (!sommen.some(s => s !== null)) {
             if (rij) rij.remove();
@@ -2739,7 +2856,7 @@ class LibTable extends HTMLElement {
         totalCells.forEach(cell => {
             const colIndex = cell.cellIndex;
             let total = 0;
-            this._table.querySelectorAll(`tbody tr:not([style*="display: none"]) td:nth-child(${colIndex + 1})`).forEach(td => {
+            this._table.querySelectorAll(`tbody tr:not([style*="display: none"]):not([data-group-parent]) td:nth-child(${colIndex + 1})`).forEach(td => {
                 const val = td.textContent.replace(/[%€£$]/g, '');
                 total += parseInt(val) || 0;
             });
