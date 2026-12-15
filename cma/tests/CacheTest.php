@@ -326,6 +326,39 @@ class CacheTest extends TestCase
         @unlink($pad);
     }
 
+    public function testClearLaatAndereBestandenInDeCachemapStaan(): void
+    {
+        // De cachemap van een site (.cache) bevat ook pdf's, sync-hashes, slotbestanden en een eigen map db (twee hextekens!): clear() en
+        // clearPrefix('') wissen alleen de eigen cachebestanden.
+        Cache::set('k1', 'a');
+        Cache::set('cache_PDO_x', [[1]]);
+        $eigen = [
+            $this->tmpDir . '/generatedPDF/verslag.pdf',
+            $this->tmpDir . '/stb_sync_hash/bestand.hash',
+            $this->tmpDir . '/db/schrijven_00a781c7b617.stamp',
+            $this->tmpDir . '/opl_menu_123.cache',
+            $this->tmpDir . '/ab/geen_md5_naam.cache',
+        ];
+        foreach ($eigen as $pad) {
+            @mkdir(dirname($pad), 0755, true);
+            file_put_contents($pad, 'x');
+        }
+        @mkdir($this->tmpDir . '/de', 0755, true); // een lege eigen map met de vorm van een cachesubmap
+        $this->assertTrue(Cache::clear());
+        $this->assertNull(Cache::get('k1'));
+        $this->assertFalse(Cache::has('cache_PDO_x'));
+        foreach ($eigen as $pad) {
+            $this->assertTrue(is_file($pad), 'blijft staan: ' . substr($pad, strlen($this->tmpDir)));
+        }
+        $this->assertTrue(is_dir($this->tmpDir . '/de'), 'een lege eigen map blijft staan');
+        Cache::set('k2', 'b');
+        $this->assertTrue(Cache::clearPrefix(''));
+        $this->assertNull(Cache::get('k2'));
+        foreach ($eigen as $pad) {
+            $this->assertTrue(is_file($pad), 'clearPrefix(\'\') laat staan: ' . substr($pad, strlen($this->tmpDir)));
+        }
+    }
+
     public function testClearPrefixEmptyClearsEverything(): void
     {
         Cache::set('k1', 'a');

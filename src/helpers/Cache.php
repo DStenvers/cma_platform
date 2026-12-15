@@ -894,23 +894,15 @@ class Cache
      */
     private static function clearFileCache(): bool
     {
-        if (!is_dir(self::$cacheDir)) {
-            return true;
+        $dirs = [];
+        foreach (self::fileEntries() as $pad) {
+            @unlink($pad);
+            $dirs[dirname($pad)] = true;
         }
-
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(self::$cacheDir, \RecursiveDirectoryIterator::SKIP_DOTS),
-            \RecursiveIteratorIterator::CHILD_FIRST
-        );
-
-        foreach ($iterator as $file) {
-            if ($file->isDir()) {
-                @rmdir($file->getPathname());
-            } else {
-                @unlink($file->getPathname());
-            }
+        // Een submap waar cachebestanden uit weg zijn, mag weg als hij nu leeg is (een eigen map met dezelfde vorm, zoals db, blijft)
+        foreach (array_keys($dirs) as $dir) {
+            @rmdir($dir);
         }
-
         return true;
     }
 
@@ -922,24 +914,45 @@ class Cache
      */
     private static function clearFilePrefix(callable $past): bool
     {
-        if (!is_dir(self::$cacheDir)) {
-            return true;
-        }
-
-        $iterator = new \RecursiveIteratorIterator(
-            new \RecursiveDirectoryIterator(self::$cacheDir, \RecursiveDirectoryIterator::SKIP_DOTS)
-        );
-
-        foreach ($iterator as $file) {
-            if (!$file->isFile() || substr($file->getFilename(), -6) !== '.cache') {
-                continue;
-            }
-            if ($past(self::fileKey($file->getPathname()))) {
-                @unlink($file->getPathname());
+        foreach (self::fileEntries() as $pad) {
+            if ($past(self::fileKey($pad))) {
+                @unlink($pad);
             }
         }
-
         return true;
+    }
+
+    /**
+     * De submappen van de bestandscache: <cachemap>/<2 hextekens> (getCacheFilepath()). De cachemap is meestal een gedeelde map van de
+     * site (.cache, met ook gegenereerde pdf's, sync-hashes, slotbestanden en eigen submappen); clear() en clearPrefix() komen daarom
+     * alleen aan hun eigen bestanden, net als bij Redis en APCu. Een submap van de site met dezelfde vorm (db) bevat geen bestanden met een
+     * md5-naam en blijft dus heel.
+     *
+     * @return list<string>
+     */
+    private static function fileEntryDirs(): array
+    {
+        if (self::$cacheDir === null || !is_dir(self::$cacheDir)) {
+            return [];
+        }
+        $dirs = glob(rtrim(self::$cacheDir, '/\\') . '/[0-9a-f][0-9a-f]', GLOB_ONLYDIR);
+        return $dirs === false ? [] : $dirs;
+    }
+
+    /**
+     * De cachebestanden zelf: <submap>/<md5 van de sleutel>.cache.
+     *
+     * @return \Generator<string>
+     */
+    private static function fileEntries(): \Generator
+    {
+        foreach (self::fileEntryDirs() as $dir) {
+            foreach (glob($dir . '/*.cache') ?: [] as $pad) {
+                if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($pad)) === 1 && is_file($pad)) {
+                    yield $pad;
+                }
+            }
+        }
     }
 
     /**
