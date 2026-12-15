@@ -69,10 +69,13 @@ class PerformanceLogger
         self::$cacheLogEnabled = null;
     }
 
-    /** Fase-timing staat aan als de performancelog aan staat én de instelling perf_phase_log. */
+    /**
+     * Fase-timing staat aan met de instelling perf_phase_log (standaard aan), los van de rest van de performancelog (perf_log_enabled):
+     * het is één regel per request, de API-, query- en clientregels van de performancelog zijn er veel meer.
+     */
     public static function phasesEnabled(): bool
     {
-        return self::isEnabled() && (bool) \App\Library\Settings::get('perf_phase_log');
+        return (bool) \App\Library\Settings::get('perf_phase_log');
     }
 
     /**
@@ -420,8 +423,8 @@ class PerformanceLogger
      */
     public static function log(string $type, string $name, float $durationMs, array $context = []): void
     {
-        // Skip if logging is disabled
-        if (!self::isEnabled()) {
+        // Skip if logging is disabled (de faseregel heeft een eigen schakelaar: phasesEnabled())
+        if (!self::isEnabled() && !($type === 'phase' && self::phasesEnabled())) {
             return;
         }
 
@@ -453,9 +456,13 @@ class PerformanceLogger
             $firstLog = false;
         }
 
-        // Write to log file
+        // Write to log file; de eerste regel van een nieuwe dag ruimt de logs op die ouder zijn dan de bewaartermijn
         $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
-        @file_put_contents(self::getLogFile(), $line, FILE_APPEND | LOCK_EX);
+        $file = self::getLogFile();
+        if (!is_file($file)) {
+            self::cleanup();
+        }
+        @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);
     }
 
     /**
@@ -501,7 +508,7 @@ class PerformanceLogger
         $cutoff = strtotime("-{$keepDays} days");
         $deleted = 0;
 
-        foreach (glob($logDir . '/perf_*.log') as $file) {
+        foreach (glob($logDir . '/perf_*.log') ?: [] as $file) {
             if (filemtime($file) < $cutoff) {
                 @unlink($file);
                 $deleted++;

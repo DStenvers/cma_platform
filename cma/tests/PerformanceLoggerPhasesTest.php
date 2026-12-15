@@ -193,6 +193,22 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertSame(['index.php?pageaction=x'], $qs[0]['pages']);
     }
 
+    public function testEenNieuweDagRuimtOudeLogsOp(): void
+    {
+        $oud = $this->dir . '/perf_2020-01-01.log';
+        $recent = $this->dir . '/perf_' . date('Y-m-d', strtotime('-2 days')) . '.log';
+        file_put_contents($oud, "{}\n");
+        file_put_contents($recent, "{}\n");
+        touch($oud, strtotime('-30 days'));
+        touch($recent, strtotime('-2 days'));
+        PerformanceLogger::beginPhases(microtime(true));
+        PerformanceLogger::flushPhases();
+        clearstatcache();
+        $this->assertFalse(is_file($oud), 'ouder dan de bewaartermijn (standaard 7 dagen): weg');
+        $this->assertTrue(is_file($recent), 'binnen de bewaartermijn: blijft');
+        $this->assertCount(1, $this->regels(), 'de nieuwe regel staat er');
+    }
+
     public function testDatabaseTeltQueriesEnTijd(): void
     {
         $voor = Database::requestStats();
@@ -216,13 +232,20 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertFalse(PerformanceLogger::phasesEnabled());
     }
 
-    public function testZonderPerfLogGeenFaseregel(): void
+    public function testDeFaseregelStaatLosVanDePerformancelog(): void
     {
         putenv('PERF_LOG_ENABLED=0');
         $this->reset();
         PerformanceLogger::beginPhases(microtime(true));
         PerformanceLogger::flushPhases();
-        $this->assertSame([], $this->regels());
+        PerformanceLogger::log('api', 'iets', 5.0);
+        $r = $this->regels();
+        $this->assertCount(1, $r, 'de faseregel komt er, ook met de performancelog uit');
+        $alle = [];
+        foreach (glob($this->dir . '/perf_*.log') ?: [] as $f) {
+            $alle = array_merge($alle, file($f, FILE_IGNORE_NEW_LINES));
+        }
+        $this->assertCount(1, $alle, 'een andere regel (api) niet');
     }
 
     public function testDeSamenvattingGeeftMedianenPerFase(): void
