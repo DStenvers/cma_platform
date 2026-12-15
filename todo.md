@@ -670,3 +670,34 @@ Drie punten die bewust nog niet zijn uitgevoerd. Bij elk staat wat er is vastges
 4. De CMA is nog niet live (zie het plan voor statische klassen), dus dit mag zonder compatibiliteitslaag: nieuwe instanties met constructors in `Cma\`, aanroepers direct meeveranderen.
 
 **Samenhang.** Hoort bij `plans/statische-klassen.md` (fase 6, nieuwe services als instanties) en bij de test-uitbreiding voor `ListService`. Eerst de tests (stap 1), dan pas de omvorming.
+
+## Review cma/ en library/ (15 december 2026): nog open
+
+Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
+
+- **Login**: wachtwoorden staan als platte tekst en worden hoofdletterongevoelig met `!=` vergeleken (`cma/login.php`); de sessie-GUID
+  komt uit `mt_rand`. Bij geen beheerder maakt elke login-POST `Admin`/`Admin` aan, en de naam `admin` slaat de IP-controle over.
+  Plan nodig (password_hash met herberekenen bij inloggen, random_bytes, seeding in een migratie).
+- **Sessie zonder GUID-kolom**: `SecurityHelper::guidKlopt()` geeft true als `tblUsers.userGUID` ontbreekt (alleen CMAU is dan een sessie).
+- **Rechtencache**: `CMA_access_*` en `CMA_form_rights_*` (Cache::retrieveFromFile) hebben geen vervaltijd en worden niet gewist als
+  groepen of rechten wijzigen; lege uitkomsten worden nooit bewaard (elke keer een query).
+- **SQL per query opnieuw ontleed** (`SQL::processSQL`, ~0,1 ms per query; bij een UPDATE twee tot drie keer): geheugen per request.
+- **Login per request**: drie query's (kolomcheck, gebruiker, apart de GUID) in `SecurityHelper`.
+- **Dashboardcijfers** (`api/dashboard_stats.php?action=all`, ~1 s): elke keer opnieuw, `apcu_cache_info()` somt alle sleutels op.
+- **user_tips/login**: `SchemaHelper::getColumns` opent een tweede, niet-vaste ODBC-verbinding voor een kolom die een migratie al maakt.
+- **`openRS`**: `error_log` bij elke `SELECT *` (ook door de CMA zelf gegenereerd); de Before/After-tekst voor debug wordt altijd gebouwd.
+- **Cachelog** staat standaard aan (`cache_log_enabled`) en schrijft per `Cache::get` een regel in één bestand zonder rotatie.
+- **Eigen codepaden naast de centrale**: `Cache::executeQuery`, `lib_openRS`, `safeExec`, `getFieldValue` (geen lock-retry, geen
+  codering voor ODBC); `executeWithRetry` vangt de verkeerde uitzondering; native ODBC staat twee keer in `Database.php`.
+- **`SQL::guidEquals`** plakt een niet-gecontroleerde waarde in de SQL; `quoteIdentifier` geeft voor Access een string in plaats van [naam].
+- **Bestandscache** (`cache_directory` leeg) staat in de gedeelde TEMP-map zonder siteprefix.
+- **lib-combo**: bouwt bij het laden en bij elke toets de hele lijst met DOM-escaping; de MutationObserver bouwt per parserblok opnieuw.
+- **lib-table**: celwaarden 3 tot 4 keer gelezen bij de opbouw; groepen zoeken per hoofdregel in alle kinderen; sorteren verplaatst rij voor rij.
+- **lib-data-table**: scrollen tekent bij elke gebeurtenis opnieuw en mist de laatste; escaping via de DOM.
+- **lib-table verplaatsen** in de DOM: na opnieuw koppelen zijn de luisteraars weg (`_initialize` stopt bij `_initialized`).
+- **class_table.inc**: drie inline handlers per rij, hover zet `className` opnieuw (wist extra klassen).
+- **formval_nl.js**: impliciete globals (`objfield`, `strfieldname`, `pClassname`) en foutstatus gedeeld door alle formulieren.
+- **lib_404.inc**: `fetch()` op de SQL-string in plaats van op de recordset (de map-404 faalt bij elke cachemisser).
+- **lib_xmlsnippets.inc**: de cache-id gebruikt `Request::query($param)` met de waarde als sleutel (pagina's met andere parameters delen een snippet).
+- **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, twee uploaders, HTML-escaping
+  op twaalf plekken; `TODO.md` en `todo.md` naast elkaar (op Windows hetzelfde bestand).
