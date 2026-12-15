@@ -555,8 +555,9 @@ function HandleParam($param, $expression, $Value, $blnSaveOnly)
     * @param string $strParamStoreName Name of the XML store
     * @param string $cParam Parameters (comma-separated or 'AUTO' for query string)
     * @param string $dCurrentDate Current date for date() replacements in SQL
+    * @param bool   $blnAlleenSql Alleen $strXMLSQL en $dictParams vullen, geen XML opbouwen (voor wie zelf rendert, zoals een Twig-sjabloon)
     */
-function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate)
+function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate, bool $blnAlleenSql = false)
 {
     global $cache_pre_identifier, $cache_xmlstore_ident, $dictParams, $libArrXMLStore, $libObjXMLDOM, $sActiveRepository, $sRootFieldName, $strStoreCacheID, $strmenuid, $strmoduleid, $strpageid, $strXMLSQL, $XML_SNIPPET_SETTING_RESOLVE_FIELDS;
 
@@ -674,6 +675,11 @@ function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate)
         if ($dCurrentDate != date("Y-m-d")) {
             $strXMLSQL = str_ireplace('date()', SQL::postDateTime($dCurrentDate), $strXMLSQL);
             $strXMLSQL = str_ireplace('date ()', SQL::postDateTime($dCurrentDate), $strXMLSQL);
+            }
+        // Alleen de SQL ($strXMLSQL, met de parameters in $dictParams): wie zelf rendert (een Twig-sjabloon) hoeft de XML niet,
+        // en die opbouw voerde de query al een keer uit en zocht de bestandsmappen op in de oude repository.
+        if ($blnAlleenSql) {
+            return;
             }
         $strStoreCacheID = $cache_pre_identifier . (isset($libArrXMLStore[STORE_CACHE_PREFIX]) ? $libArrXMLStore[STORE_CACHE_PREFIX] : '') . '_' . $strParamStoreName . '_' . $strStoreCacheID . '_XML';
         $strStoreCacheID = str_ireplace('<', '_', $strStoreCacheID);

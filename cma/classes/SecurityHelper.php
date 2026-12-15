@@ -381,7 +381,7 @@ class SecurityHelper
 
         $userId = Cookie::get(self::COOKIE_USERID, '');
         if ($userId === '') {
-            error_log("[SecurityHelper::getCurrentUserData] No CMAU cookie found");
+            // Niet in de CMA ingelogd (bv. een pagina van de site): geen fout, dus ook geen regel in het logboek.
             return null;
         }
 

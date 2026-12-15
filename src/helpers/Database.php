@@ -1552,16 +1552,6 @@ class Database
             return null;
         }
         $sqlLogStart = self::$sqlLogEnabled ? microtime(true) : null;
-        $sqlSnippet = substr(preg_replace('/\s+/', ' ', $sql) ?? $sql, 0, 100);
-        // SELECT * is discouraged: with the Access ODBC driver a MEMO column is
-        // only returned in full when it is the LAST column, so SELECT * can
-        // truncate long content and couples callers to column order.
-        if (is_string($sql) && preg_match('/\bSELECT\s+\*/i', $sql)) {
-            // Lead with a [SQL WARN] marker (parallel to logError's [SQL ERROR])
-            // so the log viewer classifies it as an amber warning row and
-            // operators can filter on "SQL WARN".
-            error_log('[SQL WARN] SELECT * — list columns explicitly (MEMO/long fields must be last for Access ODBC): ' . $sqlSnippet);
-        }
         try {
             // Handle native ODBC connection objects specially
             if (is_object($connection) && self::isNativeOdbc($connection)) {
@@ -3349,17 +3339,31 @@ SQL: " . $sql : ''));
     }
 
     /**
-     * Get all records as array
+     * Alle rijen in de volgorde van ASP's GetRows (lib_dbGetRecordArray): eerst de kolom, dan de rij, met kolomnummers.
+     * Dus $a[0][0] is de eerste kolom van de eerste rij en $a[1][0] de tweede kolom daarvan. Zonder rijen een lege array.
      *
-     * Equivalent to ASP's lib_dbGetRecordArray function
+     * Wie per rij met namen wil lezen, gebruikt fetchAll().
      *
-     * @param string|null $connectionString Connection string (null = use conn_data)
+     * @param string|PDO|null $connectionString De verbinding ('data', 'users' … of een PDO); null of '' = 'data'
      * @param string $sql SQL query
-     * @return array Array of records
+     * @return array<int, array<int, mixed>> [kolom][rij]
      */
-    public static function getRecordArray(?string $connectionString, string $sql): array
+    public static function getRecordArray($connectionString, string $sql): array
     {
-        return self::executeQuery($sql, [], false);
+        try {
+            $conn = $connectionString instanceof PDO ? $connectionString : self::getNamedConnection($connectionString !== null && $connectionString !== '' ? $connectionString : 'data');
+            $stmt = self::prepareAndExecute($conn, $sql, []);
+            $rijen = self::convertRowsEncoding($conn, $stmt->fetchAll(PDO::FETCH_NUM));
+        } catch (PDOException $e) {
+            self::fail($sql, [], $e);
+        }
+        $kolommen = [];
+        foreach ($rijen as $r => $rij) {
+            foreach (array_values($rij) as $k => $waarde) {
+                $kolommen[$k][$r] = $waarde;
+            }
+        }
+        return $kolommen;
     }
 
     /**

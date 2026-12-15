@@ -148,7 +148,7 @@
         "static getLastSQL(): string",
         "static getNamedConnection($connection)",
         "static getOdbcMode(): string",
-        "static getRecordArray(?string $connectionString, string $sql): array",
+        "static getRecordArray($connectionString, string $sql): array",
         "static getRepConnection(): PDO",
         "static getTableRecordCount($connection, string $table): int",
         "static getTableSchema($connection, string $tableName): App\\Library\\RecordSet",
