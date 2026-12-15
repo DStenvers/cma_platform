@@ -288,6 +288,36 @@ class CacheTest extends TestCase
         $this->assertTrue(Cache::has('cache_PDO_deelname_details_13_ab12cd34'), 'another identifier stays');
     }
 
+    public function testClearPrefixWistOokDeBestandenVanRetrieveFromFile(): void
+    {
+        // De rechten staan via retrieveFromFile() óók in een bestand; bleef dat staan, dan las het volgende verzoek het oude weer in.
+        foreach (['CMA_access_5_10', 'cma_ACCESS_everyone_10', 'CMA_form_rights_5_3', 'CMA_accessoire'] as $id) {
+            file_put_contents($this->tmpDir . '/' . $id . '.cache', serialize([['x' => 1]]));
+        }
+        Cache::clearPrefix('CMA_access_');
+        $this->assertFalse(is_file($this->tmpDir . '/CMA_access_5_10.cache'));
+        $this->assertFalse(is_file($this->tmpDir . '/cma_ACCESS_everyone_10.cache'), 'ongeacht hoofdletters');
+        $this->assertTrue(is_file($this->tmpDir . '/CMA_form_rights_5_3.cache'));
+        $this->assertTrue(is_file($this->tmpDir . '/CMA_accessoire.cache'), 'alleen wat met het voorvoegsel begint');
+    }
+
+    public function testRetrieveFromFileBewaartOokLeegRetrieveNiet(): void
+    {
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->exec('CREATE TABLE t (a INTEGER)');
+        $this->assertCount(0, Cache::retrieveFromFile('CMA_access_9_10', $pdo, 'SELECT a FROM t'));
+        $this->assertSame([], unserialize((string) file_get_contents($this->tmpDir . '/CMA_access_9_10.cache')), 'geen rechten is ook een uitkomst');
+        $pdo->exec('INSERT INTO t VALUES (1)');
+        $this->assertCount(0, Cache::retrieveFromFile('CMA_access_9_10', $pdo, 'SELECT a FROM t'), 'uit de cache, tot clearPrefix');
+        Cache::clearPrefix('CMA_access_9_');
+        $this->assertCount(1, Cache::retrieveFromFile('CMA_access_9_10', $pdo, 'SELECT a FROM t'));
+
+        // retrieve() bewaart een lege uitkomst niet: de site wist daar niet overal na een wijziging.
+        $pdo->exec('CREATE TABLE u (a INTEGER)');
+        Cache::retrieve('PDO_leeg', $pdo, 'SELECT a FROM u');
+        $this->assertFalse(Cache::has('cache_PDO_leeg'));
+    }
+
     public function testClearPrefixIsCaseInsensitive(): void
     {
         Cache::set('cache_PDO_pauze_7', [[1]]);

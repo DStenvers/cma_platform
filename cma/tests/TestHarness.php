@@ -16,6 +16,9 @@
  * actually depends on at runtime.
  */
 
+// De harness gebruikt Cma\Context zelf (Context::reset): los gedraaid laadde geen andere test hem nog.
+require_once dirname(__DIR__) . '/classes/Context.php';
+
 class TestHarness
 {
     /**

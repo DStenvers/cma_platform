@@ -714,7 +714,7 @@ class SecurityHelper
             }
             if (($arrRights[self::ARR_OBJECTID][$t] ?? '') == $objectId . '') {
                 $matchFound = true;
-                $accessType = max($accessType, $arrRights[self::ARR_ACCESSTYPE][$t] ?? 0);
+                $accessType = max($accessType, (int) ($arrRights[self::ARR_ACCESSTYPE][$t] ?? 0)); // ODBC levert tekst: "30"
                 $bBeheer = $bBeheer || !empty($arrRights[self::ARR_ISBEHEER][$t]);
                 if ($buttonId > -1 && !empty($arrRights[self::ARR_ACCESSTYPE + $buttonId][$t])) {
                     $knopAan = true;
@@ -775,6 +775,11 @@ class SecurityHelper
     /** Append the rows of a second column-major rights array to the first. */
     private static function mergeRightsArrays($a, $b)
     {
+        // Cache::retrieveFromFile() geeft een ColumnMajorArray (een ArrayObject); accessFromRightsRows() en array_values() willen
+        // een gewone array. Zonder dit gaf een gebruiker zonder groep (of zonder rechten voor "Iedereen") een TypeError op elke pagina.
+        $gewoon = static fn($x) => $x instanceof \ArrayObject ? array_values(array_map('array_values', $x->getArrayCopy())) : $x;
+        $a = $gewoon($a);
+        $b = $gewoon($b);
         if (!Arr::isArray($b) || count($b[0] ?? []) === 0) {
             return $a;
         }
@@ -794,6 +799,25 @@ class SecurityHelper
      * @var array<string, int>
      */
     private static array $formRightsCache = [];
+
+    /** De tabellen waarvan een wijziging de rechten of meldingen van een gebruiker verandert. */
+    private const RECHTENTABELLEN = ['tblusers', 'tblgroups', 'tblgroupmembers', 'tblgrouprights', 'tblnotifications'];
+
+    /**
+     * Na het opslaan of verwijderen van een record in $tabel: bepaalt die tabel rechten (gebruikers, groepen, leden, rechten,
+     * meldingen), dan de bewaarde rechten wissen. Ze worden bewaard zonder vervaltijd (CMA_access_*, CMA_form_rights_*), dus
+     * zonder dit gold een wijziging pas na het legen van de cache.
+     */
+    public static function rechtenGewijzigd(string $tabel): void
+    {
+        if (!in_array(strtolower($tabel), self::RECHTENTABELLEN, true)) {
+            return;
+        }
+        Cache::clearPrefix('CMA_access_');
+        Cache::clearPrefix('CMA_form_rights_');
+        self::$groupRightsIndex = [];
+        self::$formRightsCache = [];
+    }
 
     /**
      * Check form-specific rights directly from tblGroupRights (TYPE_FORM)
@@ -1299,7 +1323,7 @@ class SecurityHelper
                 for ($t = 0; $t <= (count($arrRights) - 1); $t++) {
                     $objId = $arrRights[self::ARR_OBJECTID][$t];
                     self::$groupRightsIndex[$cacheKey][$objId] = [
-                        'accessType' => $arrRights[self::ARR_ACCESSTYPE][$t],
+                        'accessType' => (int) $arrRights[self::ARR_ACCESSTYPE][$t], // ODBC levert tekst
                         'button1' => $arrRights[self::ARR_ACCESSTYPE + 1][$t] ?? 0,
                         'button2' => $arrRights[self::ARR_ACCESSTYPE + 2][$t] ?? 0,
                         'button3' => $arrRights[self::ARR_ACCESSTYPE + 3][$t] ?? 0,

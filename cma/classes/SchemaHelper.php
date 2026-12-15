@@ -29,6 +29,8 @@ class SchemaHelper
     private static array $tablesCache = [];
     private static array $primaryKeysCache = [];
     private static array $foreignKeysCache = [];
+    /** @var array<string, list<array{name: string, long: bool}>> queryColumns(), per verzoek */
+    private static array $queryColumnsCache = [];
 
     /**
      * Get connection identifier for caching
@@ -451,6 +453,34 @@ class SchemaHelper
         }
 
         return $columns;
+    }
+
+    /**
+     * De kolommen zoals een query op de tabel ze teruggeeft: naam, en of het een lange kolom is (memo, OLE).
+     *
+     * Via de verbinding zelf (`SELECT * … WHERE 1=0`, zonder rijen). getColumns() opent op Access daarnaast een native
+     * ODBC-verbinding voor de volledige typen en omschrijvingen, en zo'n tweede verbinding kost 50 tot 280 ms. Zijn naam
+     * en "lang" genoeg, gebruik dan deze. Per verzoek bewaard; een fout (tabel bestaat niet) gaat naar de aanroeper.
+     *
+     * @return list<array{name: string, long: bool}>
+     */
+    public static function queryColumns($connection, string $tableName): array
+    {
+        $sleutel = self::getConnectionId($connection) . '|' . strtolower($tableName);
+        if (isset(self::$queryColumnsCache[$sleutel])) {
+            return self::$queryColumnsCache[$sleutel];
+        }
+        $stmt = self::resolvePdo($connection)->query('SELECT * FROM [' . str_replace(']', ']]', $tableName) . '] WHERE 1=0');
+        $kolommen = [];
+        for ($i = 0, $n = $stmt->columnCount(); $i < $n; $i++) {
+            $meta = $stmt->getColumnMeta($i);
+            $naam = (string) ($meta['name'] ?? '');
+            if ($naam !== '') {
+                // PDO-ODBC geeft een memo de lengte 1073741823; gewone tekst in Access is hooguit 255.
+                $kolommen[] = ['name' => $naam, 'long' => (int) ($meta['len'] ?? 0) > 65535];
+            }
+        }
+        return self::$queryColumnsCache[$sleutel] = $kolommen;
     }
 
     /**

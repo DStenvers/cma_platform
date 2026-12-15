@@ -266,4 +266,10 @@ class SettingsTest extends TestCase
         $_ENV['X_ON'] = 'true';
         $this->assertTrue(Settings::get('x_on'));
     }
+
+    public function testCachelogStaatStandaardUit(): void
+    {
+        // Een regel per Cache::get (0,1 ms; een drukke pagina doet er 100 tot 220) in één bestand zonder rotatie.
+        $this->assertFalse(\App\Library\Settings::definitions()['cache_log_enabled']['default']);
+    }
 }

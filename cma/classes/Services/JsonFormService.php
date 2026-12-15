@@ -1897,23 +1897,23 @@ class JsonFormService extends BaseFormService
     private function memoLastSelectList($conn, string $tableName): string
     {
         try {
-            $columns = SchemaHelper::getColumns($conn, $tableName);
+            // De volgorde doet er alleen bij Access toe; elders is SELECT * goed en scheelt het een query.
+            if (Database::getDatabaseType($conn) !== 'access') {
+                return '*';
+            }
+            // Alleen naam en "lang" nodig: queryColumns leest die uit de eigen verbinding, zonder de tweede (native ODBC)
+            // verbinding van getColumns, die elk geladen formulier en subformulier 50 tot 280 ms kostte.
+            $columns = SchemaHelper::queryColumns($conn, $tableName);
             if (empty($columns)) {
                 return '*';
             }
             $normal = [];
             $memo = [];
             foreach ($columns as $col) {
-                $name = $col['name'] ?? '';
-                if ($name === '') {
-                    continue;
-                }
-                // ADO long-text (201 adLongVarChar / 203 adLongVarWChar) and ODBC
-                // SQL_LONGVARCHAR (-1) / SQL_WLONGVARCHAR (-10) are Access MEMO fields.
-                if (in_array((int)($col['dataType'] ?? 0), [201, 203, -1, -10], true)) {
-                    $memo[] = $name;
+                if ($col['long']) {
+                    $memo[] = $col['name'];
                 } else {
-                    $normal[] = $name;
+                    $normal[] = $col['name'];
                 }
             }
             if (empty($memo)) {

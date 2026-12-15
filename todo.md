@@ -676,14 +676,11 @@ Drie punten die bewust nog niet zijn uitgevoerd. Bij elk staat wat er is vastges
 Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 
 - **Sessie zonder GUID-kolom**: `SecurityHelper::guidKlopt()` geeft true als `tblUsers.userGUID` ontbreekt (alleen CMAU is dan een sessie).
-- **Rechtencache**: `CMA_access_*` en `CMA_form_rights_*` (Cache::retrieveFromFile) hebben geen vervaltijd en worden niet gewist als
-  groepen of rechten wijzigen; lege uitkomsten worden nooit bewaard (elke keer een query).
 - **SQL per query opnieuw ontleed** (`SQL::processSQL`, ~0,1 ms per query; bij een UPDATE twee tot drie keer): geheugen per request.
-- **Login per request**: drie query's (kolomcheck, gebruiker, apart de GUID) in `SecurityHelper`.
+- **Login per request**: drie query's (kolomcheck, gebruiker, apart de GUID) in `SecurityHelper`. Gemeten 15 december 2026: de hele
+  `isLoggedIn()` kost 1 tot 1,5 ms; samenvoegen scheelt hooguit 0,5 ms. Alleen oppakken samen met een andere wijziging daar.
 - **Dashboardcijfers** (`api/dashboard_stats.php?action=all`, ~1 s): elke keer opnieuw, `apcu_cache_info()` somt alle sleutels op.
-- **user_tips/login**: `SchemaHelper::getColumns` opent een tweede, niet-vaste ODBC-verbinding voor een kolom die een migratie al maakt.
 - **`openRS`**: `error_log` bij elke `SELECT *` (ook door de CMA zelf gegenereerd); de Before/After-tekst voor debug wordt altijd gebouwd.
-- **Cachelog** staat standaard aan (`cache_log_enabled`) en schrijft per `Cache::get` een regel in één bestand zonder rotatie.
 - **Eigen codepaden naast de centrale**: `Cache::executeQuery`, `lib_openRS`, `safeExec`, `getFieldValue` (geen lock-retry, geen
   codering voor ODBC); `executeWithRetry` vangt de verkeerde uitzondering; native ODBC staat twee keer in `Database.php`.
 - **`SQL::guidEquals`** plakt een niet-gecontroleerde waarde in de SQL; `quoteIdentifier` geeft voor Access een string in plaats van [naam].

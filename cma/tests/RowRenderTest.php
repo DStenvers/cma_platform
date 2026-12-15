@@ -30,6 +30,7 @@ require_once dirname(__DIR__) . '/classes/FormDataProvider.php'; // defines Cma\
 require_once dirname(__DIR__) . '/classes/Services/Logger.php';
 require_once dirname(__DIR__) . '/classes/Services/BaseFormService.php';
 require_once dirname(__DIR__) . '/classes/Services/ListServiceHelper.php';
+require_once dirname(__DIR__) . '/classes/Services/FieldType.php';
 require_once dirname(__DIR__) . '/classes/Services/JsonFormService.php';
 
 use Cma\Services\JsonFormService;

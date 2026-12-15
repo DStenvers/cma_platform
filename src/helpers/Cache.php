@@ -431,6 +431,8 @@ class Cache
      * Cache::delete('PDO_pauze_12') never hits it, and a prefix such as 'PDO_deelname_'
      * clears all siblings ('PDO_deelname_details_12_ab12cd34', ...). The match is
      * case-insensitive, like the ASP original. An empty prefix clears the whole cache.
+     * Ook de bestanden van retrieveFromFile() met dat voorvoegsel: anders leest het volgende verzoek na een geheugenmisser het oude
+     * bestand weer in.
      *
      * @param string $prefix Identifier prefix as passed to retrieve()
      * @return bool True on success
@@ -445,6 +447,8 @@ class Cache
         if ($prefix === '') {
             return self::clear();
         }
+
+        self::clearRetrieveFiles($prefix);
 
         $zoek = strtolower('cache_' . $prefix);
         $past = static function ($key) use ($zoek): bool {
@@ -912,6 +916,19 @@ class Cache
      * @param callable $past Receives the stored key, returns true to remove the file
      * @return bool
      */
+    /** De bestanden van retrieveFromFile() (getCacheFilename()) waarvan de identifier met $prefix begint, ongeacht hoofdletters. */
+    private static function clearRetrieveFiles(string $prefix): void
+    {
+        $pad = self::getCacheFilename($prefix);
+        $map = dirname($pad);
+        $zoek = strtolower(basename($pad, '.cache'));
+        foreach (glob($map . '/*.cache') ?: [] as $bestand) {
+            if (strncmp(strtolower(basename($bestand)), $zoek, strlen($zoek)) === 0) {
+                @unlink($bestand);
+            }
+        }
+    }
+
     private static function clearFilePrefix(callable $past): bool
     {
         foreach (self::fileEntries() as $pad) {
@@ -1023,8 +1040,9 @@ class Cache
         // Cache miss - execute query
         $results = self::executeQuery($connection, $sql);
 
-        // Store in cache if we got results
-        if ($results !== null) {
+        // Alleen een uitkomst met rijen bewaren: de site wist lang niet overal na een wijziging, en een bewaarde lege uitkomst
+        // zou een nieuw record dan tot de vervaltijd verbergen. (retrieveFromFile() bewaart leeg wel: rechten, centraal gewist.)
+        if ($results) {
             self::set($cacheKey, $results);
             return new ColumnMajorArray($results);
         }
@@ -1085,7 +1103,8 @@ class Cache
                 unset($row);
             }
 
-            return empty($results) ? null : $results;
+            // Leeg is ook een uitkomst ([]) en wordt bewaard; alleen een mislukte query (null) niet.
+            return $results;
 
         } catch (\PDOException $e) {
             error_log('Cache::retrieve query error: ' . $e->getMessage());
@@ -1275,6 +1294,8 @@ class Cache
         // Cache miss - execute query
         $results = self::executeQuery($connection, $sql);
 
+        // Ook een lege uitkomst (geen rechten) bewaren, anders elke keer een query; alleen een mislukte query (null) niet.
+        // De gebruikers ervan (SecurityHelper) wissen bij een wijziging met clearPrefix(), dat ook deze bestanden weghaalt.
         if ($results !== null) {
             // Save to both memory and file cache
             self::set($cacheKey, $results);

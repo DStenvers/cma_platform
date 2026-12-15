@@ -158,18 +158,14 @@ function ensureSkipTipsColumn($conn) {
     $checked = true;
 
     try {
-        // SchemaHelper kent de dialecten; hier stond een kale
-        // "PRAGMA table_info" en dat is SQLite-taal — op de Access-sites (de
-        // hoofddriver van dit platform) is dat een "Invalid SQL statement" in
-        // de log bij elke eerste tips-aanroep van een proces.
-        $hasColumn = false;
-        foreach (\Cma\SchemaHelper::getColumns($conn, 'tblUsers') as $col) {
-            $naam = is_array($col) ? (string) ($col['name'] ?? '') : (string) $col;
-            if (strcasecmp($naam, 'SkipTips') === 0) {
-                $hasColumn = true;
-                break;
-            }
+        // De kolomnamen uit de eigen verbinding (één keer per verzoek, SecurityHelper); SchemaHelper::getColumns opende
+        // daarvoor een tweede, native ODBC-verbinding, en dat kost op Access 50 tot 280 ms per aanroep.
+        // null = schema onbekend: dan niets aanmaken.
+        $kolommen = \Cma\SecurityHelper::tblUsersBestaandeKolommen($conn);
+        if ($kolommen === null) {
+            return;
         }
+        $hasColumn = in_array('skiptips', array_map('strtolower', $kolommen), true);
 
         if (!$hasColumn) {
             // Access kent geen DEFAULT in DDL en geen TEXT-zonder-lengte;

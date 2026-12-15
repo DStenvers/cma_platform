@@ -236,4 +236,37 @@ class ExtraButtonRightsTest extends TestCase
         $this->assertStringContainsString('FormTemplate::getForJsonForm($formName, $accessLevel, $extraButtonMask)', $form);
         $this->assertStringContainsString("\$accessLevel . '_' . \$extraButtonMask", $form);
     }
+
+    // ---- Rijen uit de cache en uit ODBC ---------------------------------------------
+
+    public function testToegangUitOdbcTekstIsEenGetal(): void
+    {
+        // ODBC levert "30"; checkRightsForUser() moet een int teruggeven (anders een TypeError voor elke gewone gebruiker).
+        [$toegang] = \Cma\SecurityHelper::accessFromRightsRows([['83'], ['30'], ['0'], ['0'], ['0'], ['0'], ['0'], ['0']], 83);
+        $this->assertSame(30, $toegang);
+    }
+
+    public function testSamenvoegenMetDeCacheGeeftEenGewoneArray(): void
+    {
+        // Cache::retrieveFromFile() geeft een ColumnMajorArray; was een van beide leeg, dan kwam die ongewijzigd terug.
+        $merge = new \ReflectionMethod(\Cma\SecurityHelper::class, 'mergeRightsArrays');
+        $rij = ['secObjectID' => '83', 'AccessType' => '30', 'secButton1' => '0', 'secButton2' => '0', 'secButton3' => '0', 'secButton4' => '0', 'secButton5' => '0', 'isBeheer' => '0'];
+        $vol = new \App\Library\ColumnMajorArray([$rij]);
+        $leeg = new \App\Library\ColumnMajorArray([]);
+        foreach ([[$leeg, $vol], [$vol, $leeg], [$vol, $vol]] as [$a, $b]) {
+            $uit = $merge->invoke(null, $a, $b);
+            $this->assertTrue(is_array($uit));
+            [$toegang] = \Cma\SecurityHelper::accessFromRightsRows($uit, 83);
+            $this->assertSame(30, $toegang);
+        }
+    }
+
+    public function testOpslaanEnVerwijderenWissenDeRechten(): void
+    {
+        $src = (string) file_get_contents(dirname(__DIR__) . '/classes/FormDataProvider.php');
+        $this->assertSame(2, substr_count($src, 'SecurityHelper::rechtenGewijzigd('));
+        $sec = (string) file_get_contents(dirname(__DIR__) . '/classes/SecurityHelper.php');
+        $this->assertStringContainsString("Cache::clearPrefix('CMA_access_');", $sec);
+        $this->assertStringContainsString("Cache::clearPrefix('CMA_form_rights_');", $sec);
+    }
 }

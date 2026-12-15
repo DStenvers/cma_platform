@@ -201,4 +201,21 @@ class SchemaHelperTest extends TestCase
         $this->assertEquals(6, SchemaHelper::ADO_CURRENCY);
         $this->assertEquals('float', SchemaHelper::getSqlServerTypeName(6));
     }
+
+    public function testQueryColumnsLeestNamenUitDeEigenVerbindingEnBewaartZePerVerzoek(): void
+    {
+        $pdo = new \PDO('sqlite::memory:');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->exec('CREATE TABLE tblProef (ID INTEGER, Naam TEXT, Toelichting TEXT)');
+        $kolommen = SchemaHelper::queryColumns($pdo, 'tblProef');
+        $this->assertSame(['ID', 'Naam', 'Toelichting'], array_column($kolommen, 'name'));
+        $pdo->exec('ALTER TABLE tblProef ADD COLUMN Later TEXT');
+        $this->assertSame($kolommen, SchemaHelper::queryColumns($pdo, 'TBLPROEF'), 'per verzoek bewaard, ook bij andere hoofdletters');
+
+        // Het laden van een (sub)formulier zoekt de memokolommen hiermee, niet met de native ODBC-verbinding van getColumns.
+        $src = (string) file_get_contents(dirname(__DIR__) . '/classes/Services/JsonFormService.php');
+        $memo = substr($src, strpos($src, 'private function memoLastSelectList'), 1500);
+        $this->assertStringContainsString('SchemaHelper::queryColumns($conn, $tableName)', $memo);
+        $this->assertStringNotContainsString('getColumns(', $memo);
+    }
 }

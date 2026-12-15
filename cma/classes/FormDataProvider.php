@@ -671,6 +671,8 @@ class FormDataProvider
             // Declarative post-save cache invalidation (modern successor of the
             // legacy cma_afterpost.asp trigger). See clearFormCachesOnSave().
             self::clearFormCachesOnSave($jsonData, $recordId);
+            // Groepen, leden, rechten en meldingen staan apart (saveCustomRendererValues): bij users en groups dus altijd.
+            SecurityHelper::rechtenGewijzigd(in_array($formName, ['users', 'groups'], true) ? 'tblGroupRights' : $tableName);
 
             $lastModified = [];
             if ($stampLastModified) {
@@ -1566,6 +1568,7 @@ class FormDataProvider
 
             // Log to CMA Monitoring with complete record data
             self::logMonitoring($formName, $formTitle, $recordId, 'delete', $deleteChangelog, $recordDescription);
+            SecurityHelper::rechtenGewijzigd($tableName);
 
             return [
                 'success' => true,
