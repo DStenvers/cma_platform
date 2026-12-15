@@ -183,4 +183,17 @@ class EnvFileTest extends TestCase
         }
         $this->assertSame([], $fout, 'getenv() zonder $_ENV voorop (gebruik EnvFile::value()): ' . implode(', ', $fout));
     }
+
+    public function testWithKeyVoegtToeEnLaatEenBestaandeWaardeStaan(): void
+    {
+        $this->assertSame("A=1\nK=abc\n", EnvFile::withKey("A=1", 'K', 'abc'));
+        $this->assertSame("A=1\r\nK=abc\r\n", EnvFile::withKey("A=1\r\n", 'K', 'abc'), 'het regeleinde van het bestand');
+        $this->assertSame("K=abc\n", EnvFile::withKey('', 'K', 'abc'));
+        $this->assertSame("K=oud\n", EnvFile::withKey("K=oud\n", 'K', 'nieuw'), 'een migratie overschrijft geen instelling');
+        $this->assertSame("export K=oud\n", EnvFile::withKey("export K=oud\n", 'K', 'nieuw'));
+        $this->assertSame("# K=x\nK=abc\n", EnvFile::withKey("# K=x\n", 'K', 'abc'), 'een regel commentaar telt niet');
+        foreach (['met spatie', 'a#b', 'a"b', "a\\b", ''] as $waarde) {
+            $this->assertSame($waarde, EnvFile::parse(EnvFile::withKey("A=1\n", 'K', $waarde))['K'], var_export($waarde, true));
+        }
+    }
 }

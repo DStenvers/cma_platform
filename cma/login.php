@@ -9,9 +9,8 @@ use App\Library\Database;
 use App\Library\Request;
 use App\Library\Response;
 use App\Library\SQL;
-use App\Library\Email;
-use Cma\SchemaHelper;
 use Cma\SecurityHelper;
+use Cma\Wachtwoord;
 use Cma\Services\LoginCodeService;
 use Cma\Services\Logger;
 use Cma\Services\SsoService;
@@ -62,15 +61,17 @@ function main()
     $bSsoForced = SsoService::isEnabled() && SsoService::isForced();
     // SSO down (vlag van de site-taak): geen redirect naar de IdP, de SSO-knop vervalt en de gebruiker
     // kan een inlogcode naar zijn e-mailadres laten sturen (Cma\Services\LoginCodeService).
+    // Dezelfde inlogcode is er voor wie zijn wachtwoord kwijt is ("Inloggegevens vergeten?"): een wachtwoord is gehasht
+    // (Cma\Wachtwoord) en dus niet op te sturen. Niet bij verplichte SSO die werkt: dan gaat inloggen alleen via de SSO.
     $bSsoDown = SsoService::isDown();
     $strCodeMelding = '';
     $strCodeFout = '';
     $strCodeEmail = '';
-    if ($bSsoDown && $intUserID == '') {
+    if (($bSsoDown || !$bSsoForced) && $intUserID == '') {
         $strCodeActie = Request::post('actie', '');
         $strCodeEmail = trim((string) Request::post('codeemail', ''));
         if ($strCodeActie === 'logincode_aanvragen') {
-            LoginCodeService::aanvragen($strCodeEmail);
+            LoginCodeService::aanvragen($strCodeEmail, $bSsoDown);
             // Nooit prijsgeven of het adres bestaat.
             $strCodeMelding = 'Als dit e-mailadres bij een gebruiker hoort, hebben we een inlogcode gestuurd. De code is ' . LoginCodeService::GELDIG_MIN . ' minuten geldig.';
         } elseif ($strCodeActie === 'logincode_inloggen') {
@@ -157,42 +158,43 @@ function main()
             $strError = $lang_LoginInvalid;
         } else {
             $blnOK = true;
-            if ((is_null(Request::post('wachtwoord', '')) ? "" : strtolower(Request::post('wachtwoord', ''))) != (is_null($rs->fields['userPassword']) ? "" : strtolower($rs->fields['userPassword']))) {
+            $strWachtwoord = (string) Request::post('wachtwoord', '');
+            if (!Wachtwoord::klopt($strWachtwoord, $rs->fields['userPassword'] ?? null)) {
                 $strError = $lang_LoginInvalid;
              } else {
+                // Een oud wachtwoord (platte tekst, kleine-lettershash of hash zonder sleutel) wordt bij een goede login een hash van precies wat er getypt is.
+                if (Wachtwoord::moetVernieuwd($rs->fields['userPassword'] ?? null)) {
+                    Database::executeOn('users', 'UPDATE tblUsers SET userPassword=? WHERE ID=?', [Wachtwoord::maak($strWachtwoord), (int) $rs->fields['ID']]);
+                }
                 $blnOK = !\App\Library\Settings::get('cma_ip_protect');
                 $blnLoggedIn = true;
                 if (!$blnOK) {
                     if (Application::get('local', '')) {
                         $blnOK = true;
                     } else {
-                        if ((is_null(Request::post('naam', '')) ? "" : strtolower(Request::post('naam', ''))) == 'admin') {
-                            $blnOK = true;
-                        } else {
-                            if (($rs->fields['userIPAddresses'] ?? '') != '') {
-                                $ipPatterns = Arr::splitAlways($rs->fields['userIPAddresses'], ';');
-                                if (SecurityHelper::ipMatchesAnyPattern($sIPAdres, $ipPatterns)) {
-                                    $blnOK = true;
-                                }
+                        if (($rs->fields['userIPAddresses'] ?? '') != '') {
+                            $ipPatterns = Arr::splitAlways($rs->fields['userIPAddresses'], ';');
+                            if (SecurityHelper::ipMatchesAnyPattern($sIPAdres, $ipPatterns)) {
+                                $blnOK = true;
                             }
-                            if (!$blnOK) {
-                                $SQLGroup = 'SELECT tblGroups.groupIPAddresses FROM tblGroups INNER JOIN tblGroupMembers ON tblGroups.ID = tblGroupMembers.fkGroup WHERE (tblGroups.groupIPAddresses Is Not Null) AND (fkUser=' . $rs->fields['ID'] . ')';
-                                $rsGroup = Database::openRS($SQLGroup, $dbconn, adOpenForwardOnly, adLockReadOnly);
-                                if ($rsGroup === null) {
-                                    throw new \Exception('Database query failed: ' . Database::getLastError());
-                                }
-                                if ($rsGroup->EOF) {
-                                    $blnOK = true;
-                                } else {
-                                    $strError = 'Niet geautoriseerd IP adres (' . $sIPAdres . ')';
-                                    while (!$rsGroup->EOF) {
-                                        $groupIpPatterns = Arr::splitAlways($rsGroup->fields['groupIPAddresses'], ';');
-                                        if (SecurityHelper::ipMatchesAnyPattern($sIPAdres, $groupIpPatterns)) {
-                                            $blnOK = true;
-                                            $strError = '';
-                                        }
-                                        $rsGroup->MoveNext();
+                        }
+                        if (!$blnOK) {
+                            $SQLGroup = 'SELECT tblGroups.groupIPAddresses FROM tblGroups INNER JOIN tblGroupMembers ON tblGroups.ID = tblGroupMembers.fkGroup WHERE (tblGroups.groupIPAddresses Is Not Null) AND (fkUser=' . $rs->fields['ID'] . ')';
+                            $rsGroup = Database::openRS($SQLGroup, $dbconn, adOpenForwardOnly, adLockReadOnly);
+                            if ($rsGroup === null) {
+                                throw new \Exception('Database query failed: ' . Database::getLastError());
+                            }
+                            if ($rsGroup->EOF) {
+                                $blnOK = true;
+                            } else {
+                                $strError = 'Niet geautoriseerd IP adres (' . $sIPAdres . ')';
+                                while (!$rsGroup->EOF) {
+                                    $groupIpPatterns = Arr::splitAlways($rsGroup->fields['groupIPAddresses'], ';');
+                                    if (SecurityHelper::ipMatchesAnyPattern($sIPAdres, $groupIpPatterns)) {
+                                        $blnOK = true;
+                                        $strError = '';
                                     }
+                                    $rsGroup->MoveNext();
                                 }
                             }
                         }
@@ -208,13 +210,7 @@ function main()
                     $row = $rs->fields;
                     $userGUID = $row['userGUID'] ?? '';
                     if (empty($userGUID)) {
-                        $userGUID = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-                            mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-                            mt_rand(0, 0xffff),
-                            mt_rand(0, 0x0fff) | 0x4000,
-                            mt_rand(0, 0x3fff) | 0x8000,
-                            mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-                        );
+                        $userGUID = \App\Library\Str::guid();
                         try {
                             $guidConn = Database::getConnection('users');
                             if ($guidConn) {
@@ -229,36 +225,6 @@ function main()
                     Cookie::set(SecurityHelper::COOKIE_LAST_LOGIN, $rs->fields['userLogin'], $authLifetime);
                 } else {
                     SecurityHelper::endSession();
-                }
-            }
-            // Bootstrap een beheerder als er nog geen is. Drie dingen gaan hier
-            // makkelijk mis, en gingen dat ook:
-            //  - De adminvlag heet op moderne sites `userLevel`; `userAdministrator`
-            //    is de legacy-kolom (zie SecurityHelper::getUserLevel, dat beide
-            //    kent). Access meldt een onbekende kolom als "te weinig parameters",
-            //    dus vragen naar de verkeerde kolom ziet eruit als een parameterfout.
-            //  - Database::execute() schrijft naar de DEFAULT connectie (`data`).
-            //    tblUsers leeft in `users`, dus de INSERT landde in de verkeerde
-            //    database en faalde met "kan de uitvoertabel niet vinden". Elke
-            //    paginaload schreef zo twee stacktraces naar het errorlog.
-            //  - "Geen userLevel" betekende hier automatisch "dan legacy". Dat is
-            //    een gok: er is een derde toestand, namelijk dat het schema niet
-            //    is vast te stellen. Die eindigde gegarandeerd in een query op een
-            //    kolom die niet bestaat. Vraag daarom naar BEIDE kolommen en doe
-            //    niets als geen van beide er is — een beheerder aanmaken in een
-            //    database die je niet kunt lezen is toch kansloos.
-            // De verbinding gaat als NAAM mee, niet als PDO-object: SchemaHelper
-            // kan alleen aan een naam zien om welke database het gaat.
-            $heeftUserLevel = SchemaHelper::hasColumn('users', 'tblUsers', 'userLevel');
-            $heeftLegacyVlag = !$heeftUserLevel
-                && SchemaHelper::hasColumn('users', 'tblUsers', 'userAdministrator');
-            if ($heeftUserLevel || $heeftLegacyVlag) {
-                $adminColumn = $heeftUserLevel ? 'userLevel >= 1' : 'userAdministrator = true';
-                if (Database::getFieldValue('users', 'select count(*) as Aantal from tblUsers where (' . $adminColumn . ')', '') < '1') {
-                    $adminInsert = $heeftUserLevel
-                        ? "INSERT INTO tblUsers (userLogin, userFullName, userPassword, userLevel) VALUES ('Admin', 'Administrator', 'Admin', 1)"
-                        : "INSERT INTO tblUsers (userLogin, userFullName, userPassword, userAdministrator) VALUES ('Admin', 'Administrator', 'Admin', True)";
-                    Database::executeOn('users', $adminInsert);
                 }
             }
             if (Database::getFieldValue('users', 'select count(*) as Aantal from tblGroups where (ID=0)', '') < '1') {
@@ -394,34 +360,8 @@ function main()
                 // Alleen de foutmelding en de SSO-knop: geen naam/wachtwoord, geen "vergeten".
                 echo '</div></form>' . PHP_EOL;
             } else {
-            if (Request::post('actie', '') == 'login_vergeten' && Request::post('email', '') != '') {
-                $postEmail = strtolower(Request::post('email', '') ?? '');
-                $SQL = 'select ID, userLogin, userPassword from tblUsers WHERE userEMail=' . SQL::postString($postEmail);
-                $rs = Database::openRS($SQL, 'users', adOpenDynamic, adLockOptimistic);
-                if ($rs === null) {
-                    throw new \Exception('Database query failed: ' . Database::getLastError());
-                }
-                if ($rs->EOF) {
-                    if (\App\Library\Settings::get('mod_language') == 'UK') {
-                        $strError = 'Email address not found';
-                    } else {
-                        $strError = 'Email adres niet gevonden';
-                    }
-                    $bShowForgotten = true;
-                } else {
-                    $Mailer = new Email();
-                    $Mailer->setBody('Zoals verzocht sturen wij je hierbij jouw login gegevens voor de Content Management Applicatie van ' . str_replace('www.', '', (is_null(Request::server('SERVER_NAME', '')) ? "" : strtolower(Request::server('SERVER_NAME', '')))) . '.<BR><BR>Login : ' . $rs->fields['userLogin'] . '<br>Wachtwoord : ' . $rs->fields['userPassword'] . '<br><br>Beide zijn niet hoofdlettergevoelig.');
-                    $Mailer->setSubject('Login informatie CMA ' . str_replace('www.', '', (is_null(Request::server('SERVER_NAME', '')) ? "" : strtolower(Request::server('SERVER_NAME', '')))));
-                    $Mailer->addRecipient(Request::post('email', ''));
-                    if (!$Mailer->send()) {
-                        error_log('[login.php] Failed to send password recovery email: ' . $Mailer->getError());
-                    }
-                    $Mailer = null;
-                }
-                if ($strError == '') {
-                    echo 'Jouw login-gegevens zijn verstuurd naar ' . Request::post('email', '') . '.<br>';
-                }
-            }
+            // Na een aanvraag of een mislukte code staat het "vergeten"-deel open (bij een SSO die down is staan de codevelden al bovenaan).
+            $bShowForgotten = !$bSsoDown && ($strCodeMelding !== '' || $strCodeFout !== '');
             echo '<input type=hidden value="' . Request::server('QUERY_STRING', '') . '" name=nextpage />';
             // Shown by the sso-button click handler in place of the naam/wachtwoord
             // form; sso_login.php redirects straight to the IDP, so this dialog
@@ -435,19 +375,38 @@ function main()
             echo '<div class="login-row"><label class=password for=txtPW><span>wachtwoord</span></label><input class=wachtwoord type=password id="txtPW" data-required=Y placeholder=Wachtwoord data-disable-checkmark=Y maxlength=32 name=wachtwoord autocomplete="current-password"></div>';
             echo '<div class="login-row login-actions">';
             echo '<button type="submit" class="btn btn-primary" id="btnLogin">Inloggen</button>';
-            echo "<span class=login_vergeten><a href=# onclick=\"jQuery('#loginForm').hide();jQuery('#login_vergeten_form').show();jQuery('#email_id').focus()\">Inloggegevens vergeten?</a></span></div></div></form>" . PHP_EOL;
-            echo '<form onkeydown="if((13 == event.keyCode) || (13 == event.which)) {this.submit()}" action="login.php" data-button-name="Verstuur login" id="login_vergeten_frm" name="login_vergeten_frm" method="post">' . PHP_EOL;
-                echo '<input type=hidden name=actie value=login_vergeten>' . PHP_EOL;
+            if (!$bSsoDown) {
+                echo "<span class=login_vergeten><a href=# onclick=\"jQuery('#loginForm').hide();jQuery('#login_vergeten_form').show();jQuery('#codeemail_id').focus()\">Inloggegevens vergeten?</a></span>";
+            }
+            echo '</div></div></form>' . PHP_EOL;
+            if (!$bSsoDown) {
+            // Inloggegevens vergeten: een inlogcode per e-mail (LoginCodeService), daarna kan de gebruiker zijn wachtwoord wijzigen.
+            echo '<form onkeydown="if((13 == event.keyCode) || (13 == event.which)) {this.submit()}" action="login.php" data-button-name="Verstuur inlogcode" id="login_vergeten_frm" name="login_vergeten_frm" method="post">' . PHP_EOL;
+                echo '<input type=hidden name=actie value=logincode_aanvragen>' . PHP_EOL;
                 echo '<div id=login_vergeten_form' . ($bShowForgotten ? ' style="display:block"' : '') . '>';
-                echo '<div class="login-row">Geef je email adres, we sturen je login-gegevens daarnaar op.<br>&nbsp;</div>';
-                echo '<div class="login-row"><label class=email for=email_id><span>email adres</span></label><input type=text class=email id=email_id data-validation-type=email data-required=Y maxlength=56 name=email placeholder="email adres" autocomplete="email"></div>';
-                echo '<div class="login-row login-actions"><a class="btn-primary" href="javascript:if (form_valid(document.forms.login_vergeten_frm)){document.forms.login_vergeten_frm.submit()}" id="go">Verstuur login</a><span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#email_id\').focus()">Terug naar inloggen</a></span></div>';
+                if ($strCodeMelding !== '') {
+                    echo '<lib-message type="info" style="text-align:left;">' . htmlspecialchars($strCodeMelding) . '</lib-message>';
+                } elseif ($strCodeFout !== '') {
+                    echo '<lib-message type="error" style="text-align:left;">' . htmlspecialchars($strCodeFout) . '</lib-message>';
+                } else {
+                    echo '<div class="login-row">We sturen een inlogcode naar je e-mailadres.<br>&nbsp;</div>';
+                }
+                echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=text class=email id=codeemail_id data-validation-type=email data-required=Y maxlength=100 name=codeemail placeholder="email adres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
+                echo '<div class="login-row login-actions"><a class="btn-primary" href="javascript:if (form_valid(document.forms.login_vergeten_frm)){document.forms.login_vergeten_frm.submit()}" id="go">Verstuur inlogcode</a><span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span></div>';
+                if ($bShowForgotten) {
+                    // De code hoort bij het formulier onderaan (form=); stopPropagation: Enter hier vraagt geen nieuwe code aan.
+                    echo '<div onkeydown="event.stopPropagation()">';
+                    echo '<div class="login-row"><label class=password for=logincode_id><span>code</span></label><input type=text inputmode=numeric class=wachtwoord id=logincode_id name=logincode form=codeInlogFrm placeholder="6-cijferige code" autocomplete="one-time-code" maxlength=12></div>';
+                    echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeInlogFrm>Inloggen met code</button></div>';
+                    echo '</div>';
+                }
                 echo '</div>' . PHP_EOL;
             echo '</form>' . PHP_EOL;
+            }
             echo '</div>' . PHP_EOL;
             }
-            if ($bSsoDown) {
-                // De velden staan in .sso-down (form=); het e-mailadres gaat bij beide formulieren mee.
+            if ($bSsoDown || $bShowForgotten) {
+                // De velden staan in .sso-down of in het "vergeten"-deel (form=); het e-mailadres gaat bij beide formulieren mee.
                 echo '<form id="codeAanvraagFrm" action="login.php" method="post"><input type=hidden name=actie value=logincode_aanvragen></form>' . PHP_EOL;
                 echo '<form id="codeInlogFrm" action="login.php" method="post" onsubmit="document.getElementById(\'codeInlogEmail\').value=document.getElementById(\'codeemail_id\').value"><input type=hidden name=actie value=logincode_inloggen><input type=hidden id=codeInlogEmail name=codeemail value=""></form>' . PHP_EOL;
             }
@@ -457,7 +416,7 @@ function main()
                 echo 'jQuery("form#login div.kader").addClass("shake");' . PHP_EOL;
             }
             if ($bShowForgotten) {
-                echo 'document.getElementById("email_id").focus();' . PHP_EOL;
+                echo 'document.getElementById("' . ($strCodeMelding !== '' ? 'logincode_id' : 'codeemail_id') . '").focus();' . PHP_EOL;
             } else {
                 // Always move focus to the login-name field when the login screen is
                 // shown (even when a previous name is remembered), and select any

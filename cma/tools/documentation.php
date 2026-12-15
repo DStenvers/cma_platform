@@ -3218,6 +3218,19 @@ function render_doc_security(): void
         <li><span class="cma-tool__strong"><code>api/log.php</code></span>: regels schrijven kan elke pagina, lezen en opruimen alleen een beheerder (zie Logging).</li>
     </ul>
 
+    <h2>Wachtwoorden</h2>
+    <p>Een wachtwoord van de CMA (<code>tblUsers.userPassword</code>) staat nooit als tekst in de database. Alles wat een wachtwoord maakt of controleert, gaat via <code>Cma\Wachtwoord</code>: inloggen, <span class="cma-tool__em">Wachtwoord wijzigen</span> (<code>api/change-password.php</code>), <span class="cma-tool__em">Wachtwoord resetten</span> (<code>api/user_actions.php</code>) en het gebruikersformulier.</p>
+    <ul>
+        <li><span class="cma-tool__strong">Hash met een sleutel.</span> Eerst een HMAC-SHA256 met <code>CMA_WACHTWOORD_SLEUTEL</code> uit de <code>.env</code>, daarna <code>password_hash()</code>. Wie alleen de database heeft (een kopie, een back-up), kan zonder die sleutel niets uitproberen. Migratie 9.31.0 maakt de sleutel per site aan (willekeurig) en laat een bestaande sleutel altijd staan. <span class="cma-tool__strong">Niet wijzigen of kwijtraken</span>: met een andere sleutel klopt geen enkel wachtwoord meer. Een users-database van een andere omgeving werkt daarom alleen met de sleutel van die omgeving.</li>
+        <li><span class="cma-tool__strong">Hoofdlettergevoelig.</span> Een wachtwoord in tekst van vóór de migratie werd hoofdletterongevoelig vergeleken; de migratie maakt er een hash van de kleine letters van (<code>k1$</code>). Bij de eerstvolgende goede login wordt dat een hash van precies wat er getypt is (<code>h1$</code>), en vanaf dan telt de hoofdletter.</li>
+        <li><span class="cma-tool__strong">Geen wachtwoord, geen login.</span> Een gebruiker zonder wachtwoord (SSO, inlogcode) kan niet met een leeg wachtwoord inloggen.</li>
+        <li><span class="cma-tool__strong">Inloggegevens vergeten</span> stuurt een inlogcode naar het e-mailadres van de gebruiker (<code>LoginCodeService</code>, dezelfde code als bij een SSO die down is); daarna wijzigt de gebruiker zijn wachtwoord zelf. Het scherm zegt nooit of een adres bekend is. Bij verplichte SSO is er geen "vergeten".</li>
+        <li><span class="cma-tool__strong">Wachtwoord resetten</span> (beheerder) geeft een tijdelijk wachtwoord van 12 willekeurige tekens, één keer in beeld.</li>
+        <li><span class="cma-tool__strong">Geen accounts met een bekend wachtwoord.</span> De laatste administrator of developer kan niet verwijderd of omlaag gezet worden; de CMA maakt zelf nooit een account aan. Een IP-beperking (<code>cma_ip_protect</code>) geldt voor elke naam.</li>
+        <li>De sessie-GUID (<code>userGUID</code>) komt uit <code>random_bytes()</code> (<code>App\Library\Str::guid()</code>).</li>
+    </ul>
+    <p>Test: <code>WachtwoordTest</code>, <code>LoginCodeServiceTest</code>.</p>
+
     <h2>Sessie-cookies</h2>
     <p>Productie hoort <code>session.cookie_secure = 1</code> te hebben in <code>php.ini</code> (cookies alleen over HTTPS verzonden). De <a href="tools_serverinfo.php" target="_top">Omgeving-tab</a> toont de huidige waarde — als die op productie <code>Uit</code> staat, fix dat eerst.</p>
     <p>Andere session-hardening:</p>

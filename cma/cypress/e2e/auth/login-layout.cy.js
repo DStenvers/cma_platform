@@ -124,7 +124,7 @@ describe('Login — layout', () => {
 
             cy.get('#txtLogin').then(($reference) => {
                 const want = px(getComputedStyle($reference[0]).paddingLeft);
-                cy.get('#email_id').then(($input) => {
+                cy.get('#codeemail_id').then(($input) => {
                     const style = getComputedStyle($input[0]);
                     expect(px(style.paddingLeft), 'padding-left van het e-mailveld').to.equal(want);
                     expect(px(style.paddingRight), 'padding-right van het e-mailveld').to.be.greaterThan(0);

@@ -39,7 +39,8 @@ class LoginMinimaleKolommenTest extends TestCase
     public function testLoginVraagtGeenMigratiekolommenOp(): void
     {
         $regels = $this->tblUsersSelectRegels(__DIR__ . '/../login.php');
-        $this->assertTrue(count($regels) >= 3, 'login.php hoort minstens drie SELECTs op tblUsers te hebben');
+        // De opzoeking op naam en de terugval die alle gebruikers doorloopt (het mailen van het wachtwoord en het tellen van beheerders zijn weg).
+        $this->assertTrue(count($regels) >= 2, 'login.php hoort minstens twee SELECTs op tblUsers te hebben');
         foreach ($regels as $nr => $regel) {
             foreach (self::MIGRATIE_KOLOMMEN as $kolom) {
                 $this->assertFalse(stripos($regel, $kolom) !== false, "login.php:$nr vraagt migratiekolom $kolom op");

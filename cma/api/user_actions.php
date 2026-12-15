@@ -118,11 +118,9 @@ function resetPassword($conn, $targetUserId, $targetUser, $currentUserId, $curre
         return;
     }
 
-    // Generate temporary password (readable format)
-    $tempPassword = generateTempPassword();
-
-    // Hash the password
-    $hashedPassword = password_hash($tempPassword, PASSWORD_DEFAULT);
+    // Tijdelijk wachtwoord, bewaard als hash (Cma\Wachtwoord): alleen de beheerder ziet het, nu, één keer.
+    $tempPassword = \Cma\Wachtwoord::tijdelijk();
+    $hashedPassword = \Cma\Wachtwoord::maak($tempPassword);
 
     // Update the password
     $result = Database::query(
@@ -142,7 +140,7 @@ function resetPassword($conn, $targetUserId, $targetUser, $currentUserId, $curre
             'success' => true,
             'message' => 'Wachtwoord is gereset voor ' . htmlspecialchars($targetUser['userFullName']),
             'tempPassword' => $tempPassword,
-            'note' => 'Geef dit wachtwoord door aan de gebruiker. Ze moeten het bij eerste login wijzigen.',
+            'note' => 'Geef dit wachtwoord door aan de gebruiker; die kan het daarna wijzigen via Wachtwoord wijzigen.',
         ]);
     } else {
         Response::json(['error' => 'Wachtwoord resetten mislukt'], 500);
@@ -179,13 +177,7 @@ function loginAsUser($conn, $targetUserId, $targetUser, $currentUserId, $current
     // Get or generate GUID for target user
     $targetGUID = $targetUser['userGUID'] ?? '';
     if (empty($targetGUID)) {
-        $targetGUID = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-            mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-            mt_rand(0, 0xffff),
-            mt_rand(0, 0x0fff) | 0x4000,
-            mt_rand(0, 0x3fff) | 0x8000,
-            mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-        );
+        $targetGUID = \App\Library\Str::guid();
         Database::query("UPDATE tblUsers SET userGUID = ? WHERE ID = ?", [$targetGUID, $targetUserId], $conn);
     }
     SecurityHelper::startSession((int) $targetUserId, $targetGUID);
@@ -236,19 +228,4 @@ function returnToSelf($conn) {
         'message' => 'Je bent teruggekeerd naar je eigen account.',
         'redirect' => '/cma/main.php',
     ]);
-}
-
-/**
- * Generate a readable temporary password
- */
-function generateTempPassword(): string {
-    // Use words for readability
-    $adjectives = ['Happy', 'Quick', 'Bright', 'Cool', 'Swift', 'Smart', 'Bold', 'Calm'];
-    $nouns = ['Tiger', 'Eagle', 'River', 'Mountain', 'Star', 'Moon', 'Tree', 'Cloud'];
-
-    $adj = $adjectives[array_rand($adjectives)];
-    $noun = $nouns[array_rand($nouns)];
-    $number = rand(100, 999);
-
-    return $adj . $noun . $number;
 }

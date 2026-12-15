@@ -88,10 +88,22 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(str_contains($src, 'Single Sign-On is niet actief.'));
         $this->assertTrue(str_contains($src, "if (\$bSsoDown) {\n                // Controls horen"), 'bij down geen SSO-knop');
         $this->assertTrue(str_contains($src, '} elseif (SsoService::isEnabled()) {'), 'SSO-knop alleen als de SSO niet down is');
-        $this->assertTrue(str_contains($src, "LoginCodeService::aanvragen(\$strCodeEmail);"));
+        $this->assertTrue(str_contains($src, "LoginCodeService::aanvragen(\$strCodeEmail, \$bSsoDown);"));
         $this->assertTrue(str_contains($src, 'LoginCodeService::login($rijCode);'));
         $this->assertTrue(str_contains($src, 'Als dit e-mailadres bij een gebruiker hoort'), 'geeft niet prijs of het adres bestaat');
         $this->assertTrue(str_contains($src, "event.stopPropagation()"), 'Enter in de codevelden verstuurt niet het wachtwoordformulier');
+    }
+
+    public function testWachtwoordVergetenStuurtEenInlogcodeEnNooitHetWachtwoord(): void
+    {
+        $src = $this->src('login.php');
+        $this->assertTrue(str_contains($src, "if ((\$bSsoDown || !\$bSsoForced) && \$intUserID == '') {"), 'de code ook zonder SSO, niet bij verplichte SSO die werkt');
+        $this->assertTrue(str_contains($src, '<input type=hidden name=actie value=logincode_aanvragen>'), '"vergeten" vraagt een inlogcode aan');
+        $this->assertFalse(str_contains($src, 'login_vergeten\' && Request::post('), 'de oude afhandeling die het wachtwoord mailde is weg');
+        $this->assertFalse(str_contains($src, 'Email adres niet gevonden'), 'geeft niet prijs of het adres bestaat');
+        $svc = $this->src('classes/Services/LoginCodeService.php');
+        $this->assertTrue(str_contains($svc, 'public static function aanvragen(string $email, bool $ssoDown = true): bool'));
+        $this->assertTrue(str_contains($svc, "(\$ssoDown ? '' : '; daarna kun je je wachtwoord wijzigen')"));
     }
 
     public function testMigratieVoegtDeVierKolommenToe(): void

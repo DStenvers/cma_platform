@@ -5,11 +5,10 @@
 
 declare(strict_types=1);
 
-use App\Library\Cookie;
 use App\Library\Database;
 use App\Library\Request;
-use App\Library\SQL;
 use Cma\SecurityHelper;
+use Cma\Wachtwoord;
 
 require_once __DIR__ . '/../bootstrap.inc';
 
@@ -36,13 +35,11 @@ if (empty($newPwd)) {
     exit;
 }
 
-// Update password (only if old password matches)
-// Use UPPER() for case-insensitive comparison (UCASE is Access-only)
-$sql = 'UPDATE tblUsers SET userPassword = ' . SQL::String($newPwd) .
-       ' WHERE ID = ' . (int)$userId . ' AND UPPER(userPassword) = ' . SQL::String(strtoupper((string) $oldPwd));
-
-if (Database::execute($sql, [], 'users')) {
-    echo json_encode(['success' => true, 'message' => 'Wachtwoord is gewijzigd']);
-} else {
-    echo json_encode(['success' => false, 'message' => 'Wachtwoord kon niet worden gewijzigd (controleer het oude wachtwoord)']);
+// Het oude wachtwoord controleren en het nieuwe als hash bewaren (Cma\Wachtwoord).
+$rij = Database::fetchOne('SELECT userPassword FROM tblUsers WHERE ID = ?', [(int) $userId], Database::getConnection('users'));
+if (!$rij || !Wachtwoord::klopt((string) $oldPwd, $rij['userPassword'] ?? null)) {
+    echo json_encode(['success' => false, 'message' => 'Het oude wachtwoord klopt niet']);
+    exit;
 }
+Database::executeOn('users', 'UPDATE tblUsers SET userPassword = ? WHERE ID = ?', [Wachtwoord::maak((string) $newPwd), (int) $userId]);
+echo json_encode(['success' => true, 'message' => 'Wachtwoord is gewijzigd']);

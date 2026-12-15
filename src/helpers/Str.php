@@ -270,6 +270,18 @@ class Str
     }
 
     /**
+     * Een nieuwe GUID (versie 4, kleine letters, met streepjes) uit random_bytes(): niet te voorspellen, dus ook geschikt als sessiesleutel
+     * (userGUID). mt_rand() is dat niet.
+     */
+    public static function guid(): string
+    {
+        $b = random_bytes(16);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+
+    /**
      * Check if string starts with pattern
      *
      * @param string $text Text to check

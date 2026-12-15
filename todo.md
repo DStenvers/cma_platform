@@ -675,9 +675,6 @@ Drie punten die bewust nog niet zijn uitgevoerd. Bij elk staat wat er is vastges
 
 Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 
-- **Login**: wachtwoorden staan als platte tekst en worden hoofdletterongevoelig met `!=` vergeleken (`cma/login.php`); de sessie-GUID
-  komt uit `mt_rand`. Bij geen beheerder maakt elke login-POST `Admin`/`Admin` aan, en de naam `admin` slaat de IP-controle over.
-  Plan nodig (password_hash met herberekenen bij inloggen, random_bytes, seeding in een migratie).
 - **Sessie zonder GUID-kolom**: `SecurityHelper::guidKlopt()` geeft true als `tblUsers.userGUID` ontbreekt (alleen CMAU is dan een sessie).
 - **Rechtencache**: `CMA_access_*` en `CMA_form_rights_*` (Cache::retrieveFromFile) hebben geen vervaltijd en worden niet gewist als
   groepen of rechten wijzigen; lege uitkomsten worden nooit bewaard (elke keer een query).

@@ -12,7 +12,8 @@ use App\Library\SQL;
 use Cma\SecurityHelper;
 
 /**
- * Inloggen in het CMA met een eenmalige e-mailcode, voor als de SSO down is (SsoService::isDown()).
+ * Inloggen in het CMA met een eenmalige e-mailcode: als de SSO down is (SsoService::isDown()), en voor wie zijn wachtwoord kwijt is
+ * ("Inloggegevens vergeten?" op login.php; een wachtwoord is gehasht en dus niet op te sturen).
  *
  * De code staat gehasht in tblUsers (login_code_hash, sha256 over code + guid van de gebruiker),
  * nooit leesbaar. Regels (zelfde als de login van de site):
@@ -97,8 +98,9 @@ class LoginCodeService
     /**
      * Maakt een code en mailt hem, als het adres bij een CMA-gebruiker hoort. Doet niets (en zegt
      * ook niets) bij een onbekend adres of een te snelle herhaling. Geeft true als er een mail is gegaan.
+     * $ssoDown: de reden in de mail (SSO niet beschikbaar, of wachtwoord vergeten).
      */
-    public static function aanvragen(string $email): bool
+    public static function aanvragen(string $email, bool $ssoDown = true): bool
     {
         $rij = self::zoekGebruiker($email);
         if ($rij === null) {
@@ -117,8 +119,9 @@ class LoginCodeService
         $naam = htmlspecialchars((string) ($rij['userFullName'] ?? ''), ENT_QUOTES, 'UTF-8');
         $mailer = new Email();
         $mailer->setSubject('Inlogcode CMA ' . $host);
-        $mailer->setBody('Hallo ' . $naam . ',<br><br>Single Sign-On is op dit moment niet beschikbaar. Met deze code log je in op de CMA van '
-            . htmlspecialchars($host, ENT_QUOTES, 'UTF-8') . ':<br><br><b>' . $code . '</b><br><br>De code is ' . self::GELDIG_MIN
+        $mailer->setBody('Hallo ' . $naam . ',<br><br>' . ($ssoDown ? 'Single Sign-On is op dit moment niet beschikbaar. ' : '')
+            . 'Met deze code log je in op de CMA van ' . htmlspecialchars($host, ENT_QUOTES, 'UTF-8')
+            . ($ssoDown ? '' : '; daarna kun je je wachtwoord wijzigen') . ':<br><br><b>' . $code . '</b><br><br>De code is ' . self::GELDIG_MIN
             . ' minuten geldig en werkt ' . self::MAX_GEBRUIK . ' keer. Heb je dit niet aangevraagd, dan kun je deze mail negeren.');
         $mailer->addRecipient((string) $rij['userEMail']);
         $verstuurd = $mailer->send();
@@ -163,10 +166,7 @@ class LoginCodeService
     {
         $guid = trim((string) ($rij['userGUID'] ?? ''));
         if ($guid === '') {
-            $guid = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-                random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff),
-                random_int(0, 0x0fff) | 0x4000, random_int(0, 0x3fff) | 0x8000,
-                random_int(0, 0xffff), random_int(0, 0xffff), random_int(0, 0xffff));
+            $guid = \App\Library\Str::guid();
             Database::executeOn('users', 'UPDATE tblUsers SET userGUID=? WHERE ID=?', [$guid, (int) $rij['ID']]);
         }
         $levensduur = (int) \App\Library\Settings::get('auth_cookie_lifetime');

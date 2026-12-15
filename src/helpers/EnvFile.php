@@ -80,6 +80,29 @@ final class EnvFile
         return (string) preg_replace('/^[ \t]*(?:export[ \t]+)?' . preg_quote($key, '/') . '[ \t]*=[^\r\n]*(?:\r\n|\n|\r|$)/m', '', $contents);
     }
 
+    /**
+     * The contents with `KEY=value` added at the end, when $key is not in it yet; a key that is already set keeps its line and value (a
+     * migration never overwrites a site's setting). Uses the file's own line ending. A value with whitespace, `#` or quotes is written in
+     * double quotes, escaped the way parse() reads it back.
+     */
+    public static function withKey(string $contents, string $key, string $value): string
+    {
+        if (!preg_match('/^[A-Za-z_][A-Za-z0-9_.]*$/', $key)) {
+            throw new \InvalidArgumentException("Ongeldige naam voor .env: $key");
+        }
+        if (array_key_exists($key, self::parse($contents))) {
+            return $contents;
+        }
+        $nl = str_contains($contents, "\r\n") ? "\r\n" : "\n";
+        if ($value !== '' && preg_match('/[\s#"\'\\\\]/', $value)) {
+            $value = '"' . strtr($value, ['\\' => '\\\\', '"' => '\\"', "\n" => '\\n', "\r" => '\\r', "\t" => '\\t']) . '"';
+        }
+        if ($contents !== '' && !preg_match('/(\r\n|\n|\r)$/', $contents)) {
+            $contents .= $nl;
+        }
+        return $contents . $key . '=' . $value . $nl;
+    }
+
     /** True for 1/true/on/yes (case-insensitive); false otherwise. */
     public static function flag(string $key, bool $default = false): bool
     {

@@ -1004,11 +1004,6 @@ try {
             }
             $result = FormDataProvider::saveJsonFormRecord($jsonFormName, $recordId, $data, $changelog);
 
-            // After saving users, ensure minimum admin/developer exists
-            if ($jsonFormName === 'users' && $result['success']) {
-                ensureMinimumUserLevels();
-            }
-
             // On a successful save, (re)generate responsive WebP variants for any
             // image fields, so a newly uploaded image immediately has its
             // .responsive/*.webp set (homepage carousel + product cards serve those).
@@ -1603,6 +1598,20 @@ function validateUsersSave($recordId, $data) {
         ];
     }
 
+    // De laatste administrator of developer houdt zijn niveau, net als bij verwijderen (validateUsersDelete).
+    if (!$isNew && isset($data['userLevel'])) {
+        $conn = \App\Library\Database::getConnection('users');
+        $oud = \App\Library\Database::fetchOne('SELECT userLevel FROM tblUsers WHERE ID = ?', [(int) $recordId], $conn);
+        $oudLevel = (int) ($oud['userLevel'] ?? 0);
+        $aantal = fn(string $waar) => (int) (\App\Library\Database::fetchOne('SELECT COUNT(*) AS cnt FROM tblUsers WHERE ' . $waar, [], $conn)['cnt'] ?? 0);
+        if ($oudLevel >= 1 && $newLevel < 1 && $aantal('userLevel >= 1') <= 1) {
+            return ['success' => false, 'error' => 'Deze gebruiker is de laatste administrator. Er moet altijd minimaal 1 administrator bestaan.'];
+        }
+        if ($oudLevel === 2 && $newLevel < 2 && $aantal('userLevel = 2') <= 1) {
+            return ['success' => false, 'error' => 'Deze gebruiker is de laatste developer. Er moet altijd minimaal 1 developer bestaan.'];
+        }
+    }
+
     // Handle password.
     //
     // Under SSO the users.json form definition hides userPassword entirely
@@ -1625,6 +1634,10 @@ function validateUsersSave($recordId, $data) {
                 ];
             }
         }
+        // Nooit als tekst bewaren: de hash met de sleutel uit .env (Cma\Wachtwoord).
+        if (isset($data['userPassword'])) {
+            $data['userPassword'] = \Cma\Wachtwoord::maak((string) $data['userPassword']);
+        }
     } else {
         // Belt and braces: drop any submitted password under SSO. The form
         // definition already filters it out at translateToLegacy(), so
@@ -1635,53 +1648,6 @@ function validateUsersSave($recordId, $data) {
     }
 
     return ['success' => true, 'data' => $data];
-}
-
-/**
- * Ensure there is always at least 1 admin and 1 developer
- * Creates cmaadmin/cmadev if needed
- */
-function ensureMinimumUserLevels() {
-    try {
-        $conn = \App\Library\Database::getConnection('users');
-        if (!$conn) return;
-
-        // Count admins (level >= 1)
-        $adminRow = \App\Library\Database::fetchOne("SELECT COUNT(*) as cnt FROM tblUsers WHERE userLevel >= 1", [], $conn);
-        $adminCount = $adminRow['cnt'] ?? 0;
-
-        // Count developers (level = 2)
-        $devRow = \App\Library\Database::fetchOne("SELECT COUNT(*) as cnt FROM tblUsers WHERE userLevel = 2", [], $conn);
-        $devCount = $devRow['cnt'] ?? 0;
-
-        // Create admin if needed
-        if ((int)$adminCount === 0) {
-            $password = password_hash('admin' . date('Y'), PASSWORD_DEFAULT);
-            $sql = "INSERT INTO tblUsers (userLogin, userFullName, userPassword, userLevel) VALUES (?, ?, ?, ?)";
-            \App\Library\Database::query($sql, ['cmaadmin', 'CMA Administrator', $password, 1], $conn);
-            Logger::info('Auto-created cmaadmin user (no admins existed)');
-        }
-
-        // Create developer if needed
-        if ((int)$devCount === 0) {
-            $password = password_hash('dev' . date('Y'), PASSWORD_DEFAULT);
-            $sql = "INSERT INTO tblUsers (userLogin, userFullName, userPassword, userLevel) VALUES (?, ?, ?, ?)";
-            \App\Library\Database::query($sql, ['cmadev', 'CMA Developer', $password, 2], $conn);
-            Logger::info('Auto-created cmadev user (no developers existed)');
-        }
-    } catch (\Exception $e) {
-        // Pre-1.19.8: log and return — the user-delete response upstream then
-        // reported success:true while the safety-net (re-create cmaadmin/cmadev
-        // if all admins were deleted) had silently failed. Worst case: the
-        // operator deleted the last admin, got success:true back, and was
-        // locked out of the CMA without warning. Now: re-throw so the outer
-        // catch at form_api.php top-level turns it into success:false. The
-        // delete itself is already committed at this point — we can't roll
-        // it back — but the operator at least sees that the safety-net
-        // didn't run and can manually re-create accounts via tools.
-        Logger::error('Failed to ensure minimum user levels', ['error' => $e->getMessage()]);
-        throw $e;
-    }
 }
 
 /**

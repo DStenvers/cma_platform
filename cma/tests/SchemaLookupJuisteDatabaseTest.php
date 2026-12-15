@@ -174,47 +174,19 @@ class SchemaLookupJuisteDatabaseTest extends TestCase
         );
     }
 
-    // ---- cma/login.php: de adminbootstrap --------------------------------
+    // ---- cma/login.php: geen adminbootstrap meer -------------------------
 
     /**
-     * Broncontrole, want de bootstrap zit midden in main() met een POST eromheen.
-     * Het gedrag dat hier misging is puur besturingslogica: "geen userLevel" mocht
-     * niet langer automatisch "dan legacy" betekenen.
+     * login.php maakte een beheerder Admin/Admin aan als er geen was, en raadde daarvoor welke adminkolom de tabel had (de reden voor de
+     * schema-uitvraag hierboven). Een account met een bekend wachtwoord is weg (zie WachtwoordTest): login.php schrijft geen gebruiker
+     * meer, dus ook geen gok op een kolom.
      */
-    public function testLoginVraagtNaarBeideAdminkolommenVoorHijEenKiest(): void
+    public function testLoginMaaktGeenGebruikerAan(): void
     {
         $bron = file_get_contents(__DIR__ . '/../login.php');
 
-        $this->assertStringContainsString(
-            "SchemaHelper::hasColumn('users', 'tblUsers', 'userAdministrator')",
-            $bron,
-            'de legacy-tak wordt weer gekozen zonder te vragen of userAdministrator bestaat'
-        );
-        $this->assertStringContainsString(
-            "SchemaHelper::hasColumn('users', 'tblUsers', 'userLevel')",
-            $bron,
-            'de schema-uitvraag moet de verbindingsNAAM meekrijgen, niet een PDO-object'
-        );
-        $this->assertStringContainsString(
-            'if ($heeftUserLevel || $heeftLegacyVlag) {',
-            $bron,
-            'zonder herkenbare adminkolom hoort de bootstrap over te slaan, niet te gokken'
-        );
-    }
-
-    /**
-     * De schema-uitvraag en de query moeten dezelfde database noemen: de INSERT en
-     * de count gaan expliciet naar 'users', dus de kolomvraag ook.
-     */
-    public function testLoginGeeftGeenPdoObjectMeerAanSchemaHelper(): void
-    {
-        $bron = file_get_contents(__DIR__ . '/../login.php');
-
-        $this->assertStringNotContainsString(
-            'SchemaHelper::hasColumn($usersConn',
-            $bron,
-            'met een PDO-object kan SchemaHelper niet zien om welke database het gaat'
-        );
+        $this->assertStringNotContainsString('INSERT INTO tblUsers', $bron, 'login.php maakt geen account aan');
+        $this->assertStringNotContainsString('SchemaHelper::hasColumn(', $bron, 'geen schema-uitvraag meer nodig in login.php');
     }
 
     // ---- helpers ---------------------------------------------------------

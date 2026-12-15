@@ -1338,6 +1338,18 @@
                     "note": "Persistent is geen instelling meer: Database::usePersistentConnection() is altijd persistent, behalve Access vlak na een schrijfactie (DB_PERSISTENT_WRITE_PAUSE) en tijdens onderhoud. Haalt alleen de regel DB_PERSISTENT=… weg (EnvFile::withoutKey); idempotent."
                 }
             ]
+        },
+        {
+            "version": "9.31.0",
+            "description": "CMA-wachtwoorden als hash met een sleutel in .env",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.31.0_wachtwoorden_hashen.php",
+                    "requires": ["users"],
+                    "note": "Maakt CMA_WACHTWOORD_SLEUTEL in .env aan als hij er nog niet is (EnvFile::withKey; een bestaande sleutel blijft), maakt tblUsers.userPassword in Access 255 tekens breed als hij smaller is, en zet elk wachtwoord in tekst om naar een hash (Cma\\Wachtwoord::uitPlatteTekst, hoofdletterongevoelig tot de volgende login). Idempotent."
+                }
+            ]
         }
     ]
 }

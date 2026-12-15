@@ -91,13 +91,7 @@ $authLifetime = (int) \App\Library\Settings::get('auth_cookie_lifetime');
 $userGUID = $user['guid'] ?? '';
 if (empty($userGUID)) {
     // Generate GUID if not present and save to database
-    $userGUID = sprintf('%04x%04x-%04x-%04x-%04x-%04x%04x%04x',
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff),
-        mt_rand(0, 0xffff),
-        mt_rand(0, 0x0fff) | 0x4000,
-        mt_rand(0, 0x3fff) | 0x8000,
-        mt_rand(0, 0xffff), mt_rand(0, 0xffff), mt_rand(0, 0xffff)
-    );
+    $userGUID = \App\Library\Str::guid();
     $conn = \App\Library\Database::getConnection('users');
     if ($conn) {
         \App\Library\Database::query("UPDATE tblUsers SET userGUID = ? WHERE ID = ?", [$userGUID, $user['id']], $conn);

@@ -925,6 +925,8 @@ form#login span.login_vergeten {float:right;padding-top:8px; color:var(--text-se
 form#login span.login_vergeten a {text-decoration:none}
 form#login span.login_vergeten a:hover {background-color:transparent; text-decoration:underline}
 form#login #login_vergeten_form {display:none;padding:12px}
+/* Na een aanvraag volgt het codeveld onder de knoppen: de zwevende link "Terug naar inloggen" blijft in zijn eigen regel. */
+form#login #login_vergeten_form .login-actions {display:flow-root}
 form#login hr {flex:1;border:none;border-top:1px solid #ccc;}
 
 div.blockedit { margin-top:-4px;padding-top:4px;padding-bottom:4px}
