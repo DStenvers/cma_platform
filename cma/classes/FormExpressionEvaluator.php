@@ -39,7 +39,7 @@ use App\Library\Application;
  *   string      = "'" [^']* "'"
  *   number      = [0-9]+ ( "." [0-9]+ )?
  *   identifier  = namespace "." key
- *   namespace   = "app"
+ *   namespace   = "app" | "setting"
  *   key         = [A-Za-z_][A-Za-z0-9_]*
  * ```
  *
@@ -52,6 +52,9 @@ use App\Library\Application;
  *   read any value from `$GLOBALS['Application']` (config, environment flags,
  *   etc.). Unknown keys return `null`, which is unequal to any literal except
  *   `null` itself.
+ * - `setting.<key>` — resolves to `Settings::get('<key>')`: a system setting
+ *   (.env / Systeeminstellingen, e.g. `setting.sso_force == true`). An unknown
+ *   setting throws, like an unknown namespace: it is a typo in the definition.
  *
  * To add a new namespace (e.g. `user.<role>`), extend
  * {@see resolveIdentifier()} with a new prefix. Do not add `eval`, `exec`,
@@ -343,7 +346,14 @@ class FormExpressionEvaluator
             }
             return Application::get($key, null);
         }
+        if (str_starts_with($name, 'setting.')) {
+            $key = substr($name, 8);
+            if ($key === '') {
+                throw new \InvalidArgumentException("Identifier 'setting.' missing key");
+            }
+            return \App\Library\Settings::get($key);
+        }
 
-        throw new \InvalidArgumentException("Unknown identifier '$name' (only app.<key> is supported)");
+        throw new \InvalidArgumentException("Unknown identifier '$name' (only app.<key> and setting.<key> are supported)");
     }
 }

@@ -293,4 +293,40 @@ class FormExpressionEvaluatorTest extends TestCase
         $this->assertSame(false, FormExpressionEvaluator::evaluate('true && false'));
         $this->assertSame(true, FormExpressionEvaluator::evaluate('false || true'));
     }
+
+    // ------------------------------------------------------------------
+    // setting.<key>: de systeeminstellingen (Settings::get)
+    // ------------------------------------------------------------------
+
+    public function testSettingLeestDeSysteeminstelling(): void
+    {
+        $vorig = [$_ENV['SSO_ENABLED'] ?? null, $_ENV['CMA_SSO_FORCE'] ?? null];
+        $zet = function (string $k, ?string $v): void {
+            if ($v === null) { unset($_ENV[$k]); putenv($k); } else { $_ENV[$k] = $v; putenv("$k=$v"); }
+        };
+        $verplicht = 'setting.sso_enabled == true && setting.sso_force == true';   // het wachtwoordveld van users.json
+        try {
+            $zet('SSO_ENABLED', 'true');
+            $zet('CMA_SSO_FORCE', 'false');
+            $this->assertFalse(FormExpressionEvaluator::isTrue($verplicht), 'SSO als keuze: het wachtwoord blijft');
+            $zet('CMA_SSO_FORCE', 'true');
+            $this->assertTrue(FormExpressionEvaluator::isTrue($verplicht), 'SSO verplicht: geen wachtwoord');
+            $zet('SSO_ENABLED', 'false');
+            $this->assertFalse(FormExpressionEvaluator::isTrue($verplicht), 'geen SSO: het wachtwoord blijft');
+        } finally {
+            $zet('SSO_ENABLED', $vorig[0]);
+            $zet('CMA_SSO_FORCE', $vorig[1]);
+        }
+        $this->assertThrows('setting.bestaat_niet == true', 'onbekende instelling');
+        $this->assertThrows('setting. == true', 'setting zonder sleutel');
+    }
+
+    public function testHetWachtwoordVanUsersVerdwijntAlleenBijVerplichteSso(): void
+    {
+        $def = json_decode((string) file_get_contents(dirname(__DIR__) . '/assets/forms/definitions/users.json'), true);
+        $veld = array_values(array_filter($def['fields'], fn($f) => ($f['name'] ?? '') === 'userPassword'))[0];
+        $this->assertSame('setting.sso_enabled == true && setting.sso_force == true', $veld['hiddenWhen']);
+        $api = (string) file_get_contents(dirname(__DIR__) . '/form_api.php');
+        $this->assertStringContainsString('$ssoVerplicht = \\Cma\\Services\\SsoService::isEnabled() && \\Cma\\Services\\SsoService::isForced();', $api);
+    }
 }

@@ -1612,27 +1612,19 @@ function validateUsersSave($recordId, $data) {
         }
     }
 
-    // Handle password.
-    //
-    // Under SSO the users.json form definition hides userPassword entirely
-    // (via hiddenWhen), so the field is never rendered and never persisted.
-    // Skip the "password required for new user" check in that case —
-    // otherwise admins can't create users while SSO is on.
-    $ssoEnabled = \Cma\Services\SsoService::isEnabled();
-    if (!$ssoEnabled) {
-        if (!$isNew) {
-            // Editing existing user - if password is empty, don't update it
-            if (isset($data['userPassword']) && trim($data['userPassword']) === '') {
-                unset($data['userPassword']);
-            }
-        } else {
-            // New user - password is required
-            if (!isset($data['userPassword']) || trim($data['userPassword']) === '') {
-                return [
-                    'success' => false,
-                    'error' => 'Wachtwoord is verplicht voor nieuwe gebruikers.'
-                ];
-            }
+    // Het wachtwoord. Bij verplichte SSO bestaat het veld niet (hiddenWhen in users.json) en wordt een gepost wachtwoord
+    // weggegooid. Bij SSO als keuze mag een gebruiker een wachtwoord hebben, maar het hoeft niet (hij kan via de SSO inloggen);
+    // zonder SSO is het verplicht voor een nieuwe gebruiker. Leeg bij wijzigen = het bestaande wachtwoord blijft.
+    $ssoVerplicht = \Cma\Services\SsoService::isEnabled() && \Cma\Services\SsoService::isForced();
+    if (!$ssoVerplicht) {
+        if (isset($data['userPassword']) && trim((string) $data['userPassword']) === '') {
+            unset($data['userPassword']);
+        }
+        if ($isNew && !isset($data['userPassword']) && !\Cma\Services\SsoService::isEnabled()) {
+            return [
+                'success' => false,
+                'error' => 'Wachtwoord is verplicht voor nieuwe gebruikers.'
+            ];
         }
         // Nooit als tekst bewaren: de hash met de sleutel uit .env (Cma\Wachtwoord).
         if (isset($data['userPassword'])) {

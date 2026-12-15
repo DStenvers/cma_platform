@@ -79,7 +79,7 @@
       "hint": "Alleen invullen bij nieuwe gebruiker of wachtwoord wijzigen",
       "skipInTableView": true,
       "skipInSync": true,
-      "hiddenWhen": "app.cma_sso_enabled == 'true'"
+      "hiddenWhen": "setting.sso_enabled == true && setting.sso_force == true"
     },
     {
       "name": "userIPAddresses",

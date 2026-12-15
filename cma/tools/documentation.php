@@ -4551,7 +4551,7 @@ JsonFormLoader::setFileCacheEnabled(false);               // disable disk-cache
             <tr><td><code>options</code></td><td>Inline keuze-opties (i.p.v. een query).</td></tr>
             <tr><td><code>format</code></td><td>Weergave-formaat: <code>date</code>, <code>datetime</code>, <code>currency</code>, <code>percentage</code>.</td></tr>
             <tr><td><code>validation</code></td><td>Array van extra validatieregels. <code>ip-address-list</code>: ;-gescheiden IP-adressen of CIDR-bereiken (komma's worden ;), zoals <code>userIPAddresses</code> / <code>groupIPAddresses</code> waarop <code>login.php</code> de toegang beperkt.</td></tr>
-            <tr><td><code>dependencies</code> / <code>hiddenWhen</code></td><td>Toon/verberg dit veld afhankelijk van de waarde van een ander veld.</td></tr>
+            <tr><td><code>dependencies</code> / <code>hiddenWhen</code></td><td>Toon/verberg dit veld afhankelijk van de waarde van een ander veld. <code>hiddenWhen</code> is een expressie (<code>FormExpressionEvaluator</code>) met <code>app.&lt;sleutel&gt;</code> (<code>Application</code>) en <code>setting.&lt;sleutel&gt;</code> (een systeeminstelling, <code>Settings::get</code>), bijvoorbeeld <code>setting.sso_force == true</code>.</td></tr>
             <tr><td><code>image</code> / <code>file</code></td><td>Upload-configuratie (max afmetingen, pad) voor <code>image</code>/<code>file</code>-types.</td></tr>
             <tr><td><code>renderer</code></td><td>Naam van een custom renderer (voor <code>type: custom</code>).</td></tr>
         </tbody>
@@ -5595,6 +5595,7 @@ function render_doc_sso(): void
         <li>Wie niet is ingelogd, gaat vanaf <code>login.php</code> meteen naar de IdP. Het inlogscherm toont alleen nog een foutmelding (als er een is) en de SSO-knop; geen naam/wachtwoord, geen "wachtwoord vergeten". Een gepost wachtwoordformulier wordt genegeerd.</li>
         <li><span class="cma-tool__strong">Uitloggen</span> zet de cookie <code>cma_sso_uitgelogd</code>. De eerstvolgende SSO-login gaat dan met <code>prompt=login</code>, zodat de nog lopende IdP-sessie je niet direct weer inlogt. Dat geldt één keer: daarna is de markering op, en bij een geslaagde SSO-login verdwijnt hij ook.</li>
         <li>Komt er een SSO-fout terug, dan blijft de CMA op het inlogscherm met die melding in plaats van opnieuw naar de IdP te sturen, anders zou dat een lus worden.</li>
+        <li>Het formulier Gebruikers heeft dan geen veld Wachtwoord (<code>hiddenWhen</code>: <code>setting.sso_enabled == true &amp;&amp; setting.sso_force == true</code>); een gepost wachtwoord wordt weggegooid. Met SSO als keuze (niet verplicht) staat het veld er wel en is het niet verplicht: een gebruiker kan een wachtwoord hebben, of alleen via de SSO inloggen. Zonder SSO is het verplicht voor een nieuwe gebruiker.</li>
     </ul>
 
     <h2>De parameter prompt</h2>
