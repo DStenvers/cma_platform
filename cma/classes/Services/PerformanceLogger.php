@@ -196,6 +196,12 @@ class PerformanceLogger
         if (self::$extern !== []) {
             $ctx['extern'] = self::$extern;
         }
+        // De cache van dit request, met het proces: zo is te zien of een treffer in een ander proces terechtkomt (APCu is per proces).
+        $cache = class_exists('\App\Library\Cache', false) && method_exists('\App\Library\Cache', 'requestStats')
+            ? \App\Library\Cache::requestStats() : null;
+        if ($cache !== null) {
+            $ctx['cache'] = $cache + ['pid' => (int) getmypid()];
+        }
         $sql = class_exists('\App\Library\Database') && method_exists('\App\Library\Database', 'requestQueryDetail')
             ? \App\Library\Database::requestQueryDetail() : [];
         if ($sql !== []) {
@@ -246,9 +252,39 @@ class PerformanceLogger
                 'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
                 'mem_mb' => $med(array_map(static fn($r) => (float) ($r['ctx']['mem_mb'] ?? 0), $rows)),
                 'extern_ms' => $med(array_map(static fn($r) => (float) array_sum(array_column($r['ctx']['extern'] ?? [], 'ms')), $rows)),
+                'cache_hits' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['hits'] ?? 0), $rows)),
+                'cache_misses' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['misses'] ?? 0), $rows)),
             ];
         }
         uasort($out, static fn($a, $b) => $b['n'] <=> $a['n']);
+        return $out;
+    }
+
+    /**
+     * De cache over een dag, per opslag (apcu, file, redis, uit): het aantal requests dat hem gebruikte, de treffers en missers, en het
+     * aantal verschillende php-processen. APCu is per proces: met veel processen (IIS FastCGI) en weinig treffers bewaart hij niets
+     * tussen requests.
+     *
+     * @return array<string,array{requests:int,hits:int,misses:int,processen:int}>
+     */
+    public static function phaseCache(?string $date = null): array
+    {
+        $out = [];
+        $pids = [];
+        foreach (self::readLogs($date, 'phase', 100000) as $r) {
+            $c = $r['ctx']['cache'] ?? null;
+            if (!\App\Library\Arr::isArray($c)) {
+                continue;
+            }
+            $b = (string) ($c['backend'] ?? '?');
+            $o = $out[$b] ?? ['requests' => 0, 'hits' => 0, 'misses' => 0, 'processen' => 0];
+            $o['requests']++;
+            $o['hits'] += (int) ($c['hits'] ?? 0);
+            $o['misses'] += (int) ($c['misses'] ?? 0);
+            $pids[$b][(int) ($c['pid'] ?? 0)] = true;
+            $o['processen'] = count($pids[$b]);
+            $out[$b] = $o;
+        }
         return $out;
     }
 
@@ -266,7 +302,7 @@ class PerformanceLogger
         foreach (array_slice($rows, 0, max(1, $n)) as $r) {
             $c = $r['ctx'] ?? [];
             $out[] = array_filter(['name' => $r['name'] ?? '?', 'ts' => $r['ts'] ?? '', 'ms' => $r['ms'] ?? 0, 'phases' => $c['phases'] ?? [],
-                'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'extern' => $c['extern'] ?? null, 'rol' => $c['rol'] ?? null, 'status' => $c['status'] ?? null,
+                'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'extern' => $c['extern'] ?? null, 'rol' => $c['rol'] ?? null, 'cache' => $c['cache'] ?? null, 'status' => $c['status'] ?? null,
                 'mem_mb' => $c['mem_mb'] ?? null, 'site_bootstrap_ms' => $c['site_bootstrap_ms'] ?? null], static fn($v) => $v !== null);
         }
         return $out;

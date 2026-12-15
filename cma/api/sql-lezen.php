@@ -56,6 +56,7 @@ if (isset($_POST['snelheid'])) {
         'per_rol' => \Cma\Services\PerformanceLogger::phaseSummary($dag, true),
         'traagst' => \Cma\Services\PerformanceLogger::phaseSlowest($dag, 25),
         'queries' => \Cma\Services\PerformanceLogger::phaseQueries($dag, 25),
+        'cache' => \Cma\Services\PerformanceLogger::phaseCache($dag),
     ]);
 }
 

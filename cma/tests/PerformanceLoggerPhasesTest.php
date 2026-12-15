@@ -206,6 +206,60 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertSame(['index.php?pageaction=x'], $qs[0]['pages']);
     }
 
+    public function testCachePerRequestEnPerDag(): void
+    {
+        $c = new \ReflectionClass(\App\Library\Cache::class);
+        $zet = static function (string $prop, $waarde) use ($c): void {
+            $p = $c->getProperty($prop);
+            $p->setAccessible(true);
+            $p->setValue(null, $waarde);
+        };
+        $oud = [];
+        foreach (['backend', 'enabled', 'hits', 'misses'] as $prop) {
+            $p = $c->getProperty($prop);
+            $p->setAccessible(true);
+            $oud[$prop] = $p->getValue();
+        }
+        try {
+            $zet('backend', null);
+            PerformanceLogger::beginPhases(microtime(true));
+            PerformanceLogger::flushPhases();
+            $this->assertFalse(isset($this->regels()[0]['ctx']['cache']), 'cache niet gebruikt: geen cache in de regel');
+
+            $zet('backend', 'apcu');
+            $zet('enabled', true);
+            $zet('hits', 3);
+            $zet('misses', 2);
+            $this->assertEquals(['backend' => 'apcu', 'hits' => 3, 'misses' => 2], \App\Library\Cache::requestStats());
+            $this->zet('phasesFlushed', false);
+            PerformanceLogger::beginPhases(microtime(true));
+            PerformanceLogger::flushPhases();
+            $regel = $this->regels()[1]['ctx']['cache'];
+            $this->assertEquals(['backend' => 'apcu', 'hits' => 3, 'misses' => 2, 'pid' => (int) getmypid()], $regel, 'opslag, treffers, missers en proces');
+
+            $zet('enabled', false);
+            $this->assertSame('uit', \App\Library\Cache::requestStats()['backend'], 'uitgezet: uit');
+        } finally {
+            foreach ($oud as $prop => $waarde) {
+                $zet($prop, $waarde);
+            }
+        }
+
+        $dag = date('Y-m-d');
+        $regels = [];
+        foreach ([[11, 'apcu', 0, 4], [12, 'apcu', 1, 3], [11, 'apcu', 2, 0], [20, 'file', 5, 1]] as $i => [$pid, $b, $h, $m]) {
+            $regels[] = json_encode(['ts' => '10:00:0' . $i, 'type' => 'phase', 'name' => $b === 'file' ? 'b.php' : 'a.php', 'ms' => 10,
+                'ctx' => ['phases' => ['handler' => 10], 'cache' => ['backend' => $b, 'hits' => $h, 'misses' => $m, 'pid' => $pid]]]);
+        }
+        $regels[] = json_encode(['ts' => '10:00:09', 'type' => 'phase', 'name' => 'a.php', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10]]]);
+        file_put_contents($this->dir . "/perf_$dag.log", implode("\n", $regels) . "\n");
+        $this->assertEquals(['apcu' => ['requests' => 3, 'hits' => 3, 'misses' => 7, 'processen' => 2], 'file' => ['requests' => 1, 'hits' => 5, 'misses' => 1, 'processen' => 1]],
+            PerformanceLogger::phaseCache($dag), 'per opslag: requests, treffers, missers en processen; een regel zonder cache telt niet');
+        $s = PerformanceLogger::phaseSummary($dag);
+        $this->assertSame([3, 7], [$s['a.php']['cache_hits'], $s['a.php']['cache_misses']], 'per pagina opgeteld');
+        $this->assertSame('apcu', PerformanceLogger::phaseSlowest($dag, 1)[0]['cache']['backend'], 'de traagste requests tonen de cache');
+    }
+
     public function testEenNieuweDagRuimtOudeLogsOp(): void
     {
         $oud = $this->dir . '/perf_2020-01-01.log';

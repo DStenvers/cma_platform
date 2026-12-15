@@ -671,6 +671,20 @@ class Cache
     }
 
     /**
+     * De cache in dit request, voor de fase-timing (PerformanceLogger): de opslag ('uit' als de cache uitstaat) en de treffers en missers.
+     * null als de cache in dit request niet gebruikt is: dan wordt er ook niets opgestart.
+     *
+     * @return array{backend:string,hits:int,misses:int}|null
+     */
+    public static function requestStats(): ?array
+    {
+        if (self::$backend === null) {
+            return null;
+        }
+        return ['backend' => self::$enabled ? (string) self::$backend : 'uit', 'hits' => self::$hits, 'misses' => self::$misses];
+    }
+
+    /**
      * Reset cache statistics
      */
     public static function resetStats(): void
