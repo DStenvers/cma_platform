@@ -112,11 +112,70 @@ class Database
         ];
     }
 
-    /** Een query die liep, bij de tellers optellen. @param int $startNs hrtime(true) van vóór de aanroep */
-    private static function countQuery(int $startNs): void
+    /** Houdt dit request per query de tijd bij (queryDetail)? Zet de PerformanceLogger aan als de fase-timing aan staat. */
+    private static bool $queryDetailOn = false;
+    /** @var array<string,array{n:int,ms:float,max:float}> per query zonder waarden (queryVorm): aantal, totale en langste tijd */
+    private static array $queryDetail = [];
+
+    /** Per query de tijd bijhouden in dit request (voor de faseregel van de performancelog), of niet. */
+    public static function queryDetailAan(bool $aan): void
     {
+        self::$queryDetailOn = $aan;
+        self::$queryDetail = [];
+    }
+
+    /**
+     * De vorm van een query zonder waarden: tekst tussen aanhalingstekens wordt '?', een datum tussen # #?#, een getal ?, en een lijst
+     * (?, ?, ?) wordt (?). Zo tellen dezelfde query's met andere id's samen, en staat er geen persoonsgegeven in de log.
+     */
+    public static function queryVorm(string $sql): string
+    {
+        $s = preg_replace("/'(?:[^']|'')*'/", "'?'", $sql) ?? $sql;
+        $s = preg_replace('/#[^#\r\n]{1,30}#/', '#?#', $s) ?? $s;
+        $s = preg_replace('/(?<![\w\]])-?\d+(?:\.\d+)?\b/', '?', $s) ?? $s;
+        $s = preg_replace('/\(\s*(?:\?|\'\?\')(?:\s*,\s*(?:\?|\'\?\'))+\s*\)/', '(?)', $s) ?? $s;
+        $s = trim(preg_replace('/\s+/', ' ', $s) ?? $s);
+        return strlen($s) > 400 ? substr($s, 0, 400) . '…' : $s;
+    }
+
+    /**
+     * De query's van dit request (als queryDetailAan): de traagste 5 (langste keer) en wat minstens 5 keer liep (dezelfde vorm, de meest
+     * voorkomende 5). Leeg als het uit staat.
+     *
+     * traagst: ms = de langste keer, totaal = alle keren samen; herhaald: ms = alle keren samen.
+     *
+     * @return array{traagst?:list<array{sql:string,ms:float,n:int,totaal:float}>,herhaald?:list<array{sql:string,n:int,ms:float}>}
+     */
+    public static function requestQueryDetail(): array
+    {
+        if (self::$queryDetail === []) {
+            return [];
+        }
+        $rijen = self::$queryDetail;
+        uasort($rijen, static fn($a, $b) => $b['max'] <=> $a['max']);
+        $uit = ['traagst' => []];
+        foreach (array_slice($rijen, 0, 5, true) as $sql => $r) {
+            $uit['traagst'][] = ['sql' => (string) $sql, 'ms' => round($r['max'], 1), 'n' => $r['n'], 'totaal' => round($r['ms'], 1)];
+        }
+        $vaak = array_filter($rijen, static fn($r) => $r['n'] >= 5);
+        uasort($vaak, static fn($a, $b) => [$b['n'], $b['ms']] <=> [$a['n'], $a['ms']]);
+        foreach (array_slice($vaak, 0, 5, true) as $sql => $r) {
+            $uit['herhaald'][] = ['sql' => (string) $sql, 'n' => $r['n'], 'ms' => round($r['ms'], 1)];
+        }
+        return $uit;
+    }
+
+    /** Een query die liep, bij de tellers optellen. @param int $startNs hrtime(true) van vóór de aanroep */
+    private static function countQuery(int $startNs, string $sql = ''): void
+    {
+        $ms = (hrtime(true) - $startNs) / 1e6;
         self::$stats['queries']++;
-        self::$stats['query_ms'] += (hrtime(true) - $startNs) / 1e6;
+        self::$stats['query_ms'] += $ms;
+        if (self::$queryDetailOn && $sql !== '' && count(self::$queryDetail) < 2000) {
+            $k = self::queryVorm($sql);
+            $r = self::$queryDetail[$k] ?? ['n' => 0, 'ms' => 0.0, 'max' => 0.0];
+            self::$queryDetail[$k] = ['n' => $r['n'] + 1, 'ms' => $r['ms'] + $ms, 'max' => max($r['max'], $ms)];
+        }
     }
 
     /**
@@ -1684,7 +1743,7 @@ class Database
                     return $stmt;
                 });
             } finally {
-                self::countQuery($rsStart);
+                self::countQuery($rsStart, $sql);
             }
 
             // Create RecordSet object with PDOStatement
@@ -2182,10 +2241,10 @@ SQL: " . $sql : ''));
             $stmt = $conn->prepare(self::forDriver($conn, $sql));
             $uitvoer = (bool)$stmt->execute(self::paramsForDriver($conn, $params));
             self::naUitvoeren($conn, $stmt);
-            self::countQuery($teStart);
+            self::countQuery($teStart, (string) $sql);
             return $uitvoer;
         } catch (\Throwable $t) {
-            self::countQuery($teStart);
+            self::countQuery($teStart, (string) ($sql ?? ''));
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
             self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
@@ -2612,7 +2671,7 @@ SQL: " . $sql : ''));
                 return $stmt;
             });
         } finally {
-            self::countQuery($start);
+            self::countQuery($start, $sql);
         }
     }
 

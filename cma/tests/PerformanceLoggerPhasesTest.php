@@ -136,6 +136,63 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertTrue(is_float($r['ctx']['mem_mb']) || is_int($r['ctx']['mem_mb']), 'het piekgeheugen staat erin');
     }
 
+    public function testDeQueryVormHeeftGeenWaarden(): void
+    {
+        $this->assertSame("SELECT a FROM t WHERE ID=? AND naam='?' AND d>#?# AND x IN (?)",
+            Database::queryVorm("SELECT a FROM t\n  WHERE ID=123 AND naam='O''Brien' AND d>#2026-12-15# AND x IN (1, 2,3)"));
+        $this->assertSame('SELECT tbl2.fkOpl2 FROM tbl2', Database::queryVorm('SELECT tbl2.fkOpl2 FROM tbl2'), 'cijfers in een naam blijven');
+        $this->assertSame('', Database::queryVorm(''));
+        $this->assertTrue(strlen(Database::queryVorm(str_repeat('x', 900))) <= 404, 'ingekort');
+    }
+
+    public function testDeFaseregelBevatDeTraagsteEnHerhaaldeQueries(): void
+    {
+        PerformanceLogger::beginPhases(microtime(true));
+        $pdo = new \PDO('sqlite::memory:');
+        for ($i = 1; $i <= 6; $i++) {
+            Database::fetchAll('SELECT ' . $i . ' AS a', [], $pdo);
+        }
+        Database::fetchOne("SELECT 'geheim' AS b", [], $pdo);
+        PerformanceLogger::flushPhases();
+        Database::queryDetailAan(false);
+        $sql = $this->regels()[0]['ctx']['sql'];
+        $this->assertSame('SELECT ? AS a', $sql['herhaald'][0]['sql']);
+        $this->assertSame(6, $sql['herhaald'][0]['n']);
+        $this->assertFalse(strpos(json_encode($sql), 'geheim'), 'geen waarden in de log');
+        $this->assertTrue(count($sql['traagst']) === 2 && isset($sql['traagst'][0]['totaal']));
+    }
+
+    public function testZonderMetingGeenQueryDetail(): void
+    {
+        Database::queryDetailAan(false);
+        Database::fetchAll('SELECT 1 AS a', [], new \PDO('sqlite::memory:'));
+        $this->assertSame([], Database::requestQueryDetail());
+    }
+
+    public function testTraagsteRequestsPerRolEnDuursteQueries(): void
+    {
+        $dag = date('Y-m-d');
+        $q = ['herhaald' => [['sql' => 'SELECT ? FROM t', 'n' => 10, 'ms' => 40]], 'traagst' => [['sql' => 'SELECT ? FROM t', 'ms' => 9, 'n' => 10, 'totaal' => 40], ['sql' => 'SELECT x FROM u', 'ms' => 30, 'n' => 1, 'totaal' => 30]]];
+        $regels = [];
+        foreach ([[100, 'docent'], [500, 'deelnemer'], [300, 'deelnemer']] as $i => [$ms, $rol]) {
+            $regels[] = json_encode(['ts' => '10:00:0' . $i, 'req' => 'r' . $i, 'type' => 'phase', 'name' => 'index.php?pageaction=x', 'ms' => $ms,
+                'url' => '/index.php?id=geheim', 'ctx' => ['phases' => ['handler' => $ms], 'rol' => $rol, 'mem_mb' => 4, 'sql' => $q]]);
+        }
+        file_put_contents($this->dir . "/perf_$dag.log", implode("\n", $regels) . "\n");
+        $r = PerformanceLogger::phaseSummary($dag, true);
+        $this->assertSame(2, $r['index.php?pageaction=x [deelnemer]']['n']);
+        $this->assertSame(1, $r['index.php?pageaction=x [docent]']['n']);
+        $this->assertSame(4.0, $r['index.php?pageaction=x [docent]']['mem_mb']);
+        $t = PerformanceLogger::phaseSlowest($dag, 2);
+        $this->assertSame([500, 300], array_column($t, 'ms'));
+        $this->assertFalse(strpos(json_encode($t), 'geheim'), 'geen url in de traagste requests');
+        $qs = PerformanceLogger::phaseQueries($dag);
+        $this->assertSame('SELECT ? FROM t', $qs[0]['sql'], 'de duurste query eerst');
+        $this->assertSame(3, $qs[0]['requests'], 'eenmaal per request geteld, ook al staat hij in herhaald en traagst');
+        $this->assertSame(120.0, $qs[0]['ms']);
+        $this->assertSame(['index.php?pageaction=x'], $qs[0]['pages']);
+    }
+
     public function testDatabaseTeltQueriesEnTijd(): void
     {
         $voor = Database::requestStats();

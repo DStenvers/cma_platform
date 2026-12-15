@@ -1,6 +1,8 @@
 <?php
 /**
  * Alleen-lezen SQL met een sleutel, zonder CMA-login. POST database=<naam> en query=<SELECT>, header X-Sql-Sleutel.
+ * Met POST snelheid=<JJJJ-MM-DD> (leeg: vandaag) in plaats van een query: de samenvatting van de fase-timing van die dag
+ * (PerformanceLogger: per pagina, per pagina en rol, de traagste requests en de duurste query's, zonder waarden en zonder url's).
  * Voorwaarden en configuratie: Cma\Services\SqlLeesApi. Alles wat niet mag binnenkomen krijgt een kale 404.
  */
 declare(strict_types=1);
@@ -30,6 +32,31 @@ $config = is_file($bestand) ? json_decode((string) file_get_contents($bestand), 
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST'
     || !SqlLeesApi::magBinnen(is_array($config) ? $config : null, (string) ($_cmaEnv ?? ''), (string) ($_SERVER['HTTP_X_SQL_SLEUTEL'] ?? ''), date('Y-m-d'), SqlLeesApi::veiligeVerbinding($_SERVER))) {
     $antwoord(404, ['error' => 'niet gevonden']);
+}
+
+if (isset($_POST['snelheid'])) {
+    $dag = trim((string) $_POST['snelheid']) ?: date('Y-m-d');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $dag)) {
+        $antwoord(400, ['error' => 'snelheid: een datum als JJJJ-MM-DD']);
+    }
+    $dagen = [];
+    foreach (glob($siteRoot . '/.logs/perf/perf_*.log') ?: [] as $f) {
+        if (preg_match('/perf_(\d{4}-\d{2}-\d{2})\.log$/', $f, $m)) {
+            $dagen[] = $m[1];
+        }
+    }
+    sort($dagen);
+    @file_put_contents($siteRoot . '/.logs/sql-lezen_' . date('Y-m-d') . '.log',
+        json_encode(['ts' => date('c'), 'ip' => $_SERVER['REMOTE_ADDR'] ?? '', 'database' => 'snelheid', 'query' => $dag, 'uitkomst' => 'samenvatting']) . "\n", FILE_APPEND | LOCK_EX);
+    $antwoord(200, [
+        'datum' => $dag,
+        'ingeschakeld' => \Cma\Services\PerformanceLogger::phasesEnabled(),
+        'dagen' => $dagen,
+        'per_pagina' => \Cma\Services\PerformanceLogger::phaseSummary($dag),
+        'per_rol' => \Cma\Services\PerformanceLogger::phaseSummary($dag, true),
+        'traagst' => \Cma\Services\PerformanceLogger::phaseSlowest($dag, 25),
+        'queries' => \Cma\Services\PerformanceLogger::phaseQueries($dag, 25),
+    ]);
 }
 
 $naam = (string) ($_POST['database'] ?? 'data');

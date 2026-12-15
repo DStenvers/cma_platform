@@ -93,6 +93,9 @@ class PerformanceLogger
         self::$phaseStart = $reqStart;
         self::$phases['startup'] = round(max(0.0, $scriptStart - $reqStart) * 1000, 1);
         self::$phaseLast = $scriptStart;
+        if (class_exists('\App\Library\Database') && method_exists('\App\Library\Database', 'queryDetailAan')) {
+            \App\Library\Database::queryDetailAan(true);
+        }
         register_shutdown_function([self::class, 'flushPhases']);
     }
 
@@ -154,6 +157,11 @@ class PerformanceLogger
         if (isset(self::$buckets['rights'])) {
             $ctx['rights'] = self::$buckets['rights'];
         }
+        $sql = class_exists('\App\Library\Database') && method_exists('\App\Library\Database', 'requestQueryDetail')
+            ? \App\Library\Database::requestQueryDetail() : [];
+        if ($sql !== []) {
+            $ctx['sql'] = $sql;
+        }
         $ctx = array_merge(self::$phaseExtra, $ctx);
         $naam = self::$phaseLabel ?? ($script . ($action !== '' ? '?action=' . $action : ''));
         self::log('phase', $naam, ($now - self::$phaseStart) * 1000, $ctx);
@@ -163,13 +171,16 @@ class PerformanceLogger
      * De fase-regels van één dag per pagina/actie: aantal, mediaan en p90 van het totaal, en de mediaan van elke fase en van de database
      * (verbinden, queries). Zo zie je welke fase de vaste kost per request is.
      *
-     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float}>
+     * Met $perRol telt elke rol apart ("naam [rol]"), voor een site die de rol meegeeft (phaseContext(['rol' => …])).
+     *
+     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float,mem_mb:float}>
      */
-    public static function phaseSummary(?string $date = null): array
+    public static function phaseSummary(?string $date = null, bool $perRol = false): array
     {
         $by = [];
         foreach (self::readLogs($date, 'phase', 100000) as $e) {
-            $by[$e['name'] ?? '?'][] = $e;
+            $rol = $perRol ? (string) ($e['ctx']['rol'] ?? '') : '';
+            $by[($e['name'] ?? '?') . ($rol !== '' ? ' [' . $rol . ']' : '')][] = $e;
         }
         $med = static function (array $v): float {
             sort($v);
@@ -194,9 +205,67 @@ class PerformanceLogger
                 'connect_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['connect_ms'] ?? 0), $rows)),
                 'query_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['query_ms'] ?? 0), $rows)),
                 'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
+                'mem_mb' => $med(array_map(static fn($r) => (float) ($r['ctx']['mem_mb'] ?? 0), $rows)),
             ];
         }
         uasort($out, static fn($a, $b) => $b['n'] <=> $a['n']);
+        return $out;
+    }
+
+    /**
+     * De traagste requests van een dag (faseregels), langzaamste eerst: naam, tijd, totaal, fasen, database, de traagste en herhaalde
+     * query's (zonder waarden, Database::queryVorm), rol, status en geheugen. Geen url: daar kunnen id's in staan.
+     *
+     * @return list<array<string,mixed>>
+     */
+    public static function phaseSlowest(?string $date = null, int $n = 25): array
+    {
+        $rows = self::readLogs($date, 'phase', 100000);
+        usort($rows, static fn($a, $b) => (float) ($b['ms'] ?? 0) <=> (float) ($a['ms'] ?? 0));
+        $out = [];
+        foreach (array_slice($rows, 0, max(1, $n)) as $r) {
+            $c = $r['ctx'] ?? [];
+            $out[] = array_filter(['name' => $r['name'] ?? '?', 'ts' => $r['ts'] ?? '', 'ms' => $r['ms'] ?? 0, 'phases' => $c['phases'] ?? [],
+                'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'rol' => $c['rol'] ?? null, 'status' => $c['status'] ?? null,
+                'mem_mb' => $c['mem_mb'] ?? null, 'site_bootstrap_ms' => $c['site_bootstrap_ms'] ?? null], static fn($v) => $v !== null);
+        }
+        return $out;
+    }
+
+    /**
+     * De query's die op een dag het meest kostten, over alle requests samen (uit "herhaald" en "traagst" van de faseregels): per vorm het
+     * aantal requests, het aantal keer en de totale tijd. Zo valt een query op die per pagina vaak loopt (N+1) of steeds traag is.
+     *
+     * @return list<array{sql:string,requests:int,n:int,ms:float,pages:list<string>}>
+     */
+    public static function phaseQueries(?string $date = null, int $n = 25): array
+    {
+        $by = [];
+        foreach (self::readLogs($date, 'phase', 100000) as $r) {
+            $gezien = [];
+            foreach (['herhaald', 'traagst'] as $soort) {
+                foreach (($r['ctx']['sql'][$soort] ?? []) as $q) {
+                    $k = (string) ($q['sql'] ?? '');
+                    if ($k === '' || isset($gezien[$k])) {
+                        continue;
+                    }
+                    $gezien[$k] = true;
+                    $b = $by[$k] ?? ['sql' => $k, 'requests' => 0, 'n' => 0, 'ms' => 0.0, 'pages' => []];
+                    $b['requests']++;
+                    $b['n'] += (int) ($q['n'] ?? 1);
+                    $b['ms'] += (float) ($soort === 'herhaald' ? ($q['ms'] ?? 0) : ($q['totaal'] ?? $q['ms'] ?? 0));
+                    $b['pages'][(string) ($r['name'] ?? '?')] = true;
+                    $by[$k] = $b;
+                }
+            }
+        }
+        usort($by, static fn($a, $b) => $b['ms'] <=> $a['ms']);
+        $out = [];
+        foreach (array_slice($by, 0, max(1, $n)) as $b) {
+            $b['ms'] = round($b['ms'], 1);
+            $b['pages'] = array_slice(array_keys($b['pages']), 0, 8);
+            $out[] = $b;
+        }
         return $out;
     }
 
