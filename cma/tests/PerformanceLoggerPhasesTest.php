@@ -60,6 +60,8 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->zet('phasesOn', false);
         $this->zet('phasesFlushed', false);
         $this->zet('buckets', []);
+        $this->zet('phaseLabel', null);
+        $this->zet('phaseExtra', []);
         PerformanceLogger::clearEnabledCache();
         \App\Library\Settings::reset();
     }
@@ -117,6 +119,21 @@ class PerformanceLoggerPhasesTest extends TestCase
         PerformanceLogger::flushPhases();
         $db = $this->regels()[0]['ctx']['db'];
         $this->assertSame(['connects', 'connect_ms', 'queries', 'query_ms'], array_keys($db));
+    }
+
+    public function testDeSiteGeeftNaamEnExtraVelden(): void
+    {
+        PerformanceLogger::beginPhases(microtime(true));
+        PerformanceLogger::phaseLabel('index.php?pageaction=opleidingen');
+        PerformanceLogger::phaseContext(['rol' => 'docent', 'status' => 999]);
+        PerformanceLogger::phaseContext(['rol' => 'deelnemer', 'site' => ['bootstrap' => 12.5]]);
+        PerformanceLogger::flushPhases();
+        $r = $this->regels()[0];
+        $this->assertSame('index.php?pageaction=opleidingen', $r['name'], 'de naam van de site in plaats van het script');
+        $this->assertSame('deelnemer', $r['ctx']['rol'], 'de laatste aanroep wint');
+        $this->assertEquals(['bootstrap' => 12.5], $r['ctx']['site']);
+        $this->assertSame(200, $r['ctx']['status'], 'status zet de logger zelf');
+        $this->assertTrue(is_float($r['ctx']['mem_mb']) || is_int($r['ctx']['mem_mb']), 'het piekgeheugen staat erin');
     }
 
     public function testDatabaseTeltQueriesEnTijd(): void

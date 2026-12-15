@@ -31,6 +31,10 @@ class PerformanceLogger
     private static bool $phasesFlushed = false;
     /** @var array<string,array{n:int,ms:float}> teller per bak (bv. rechten): tijd die binnen de fasen valt, geen eigen fase */
     private static array $buckets = [];
+    /** Naam van de faseregel als de site die zet (phaseLabel), anders script + ?action= */
+    private static ?string $phaseLabel = null;
+    /** @var array<string,mixed> extra velden in de faseregel (phaseContext), bv. de rol */
+    private static array $phaseExtra = [];
 
     /**
      * Check if logging is enabled
@@ -103,6 +107,26 @@ class PerformanceLogger
         self::$phaseLast = $now;
     }
 
+    /**
+     * De naam waaronder de faseregel van dit request in de log komt, in plaats van script + ?action=. Voor een site met eigen routes (een
+     * pageaction, een ajax-type), zodat phaseSummary() per pagina telt in plaats van alles onder index.php.
+     */
+    public static function phaseLabel(string $name): void
+    {
+        self::$phaseLabel = $name;
+    }
+
+    /**
+     * Extra velden in de faseregel van dit request (bv. de rol, of de meetpunten van de eigen bootstrap). Meerdere aanroepen vullen aan;
+     * bij dezelfde sleutel wint de laatste. phases, db en status zet de logger zelf en zijn niet te overschrijven.
+     *
+     * @param array<string,mixed> $ctx
+     */
+    public static function phaseContext(array $ctx): void
+    {
+        self::$phaseExtra = array_merge(self::$phaseExtra, $ctx);
+    }
+
     /** Tijd die in een bak valt (bv. "rechten") en binnen de fasen meetelt: telt aantal en milliseconden op. */
     public static function addTime(string $bucket, float $ms): void
     {
@@ -126,11 +150,13 @@ class PerformanceLogger
         $script = basename((string) \App\Library\Request::server('SCRIPT_NAME', ''));
         $action = (string) \App\Library\Request::query('action', '');
         $ctx = ['phases' => $phases, 'db' => class_exists('\App\Library\Database') ? \App\Library\Database::requestStats() : null,
-            'status' => http_response_code() ?: 200];
+            'status' => http_response_code() ?: 200, 'mem_mb' => round(memory_get_peak_usage() / 1048576, 1)];
         if (isset(self::$buckets['rights'])) {
             $ctx['rights'] = self::$buckets['rights'];
         }
-        self::log('phase', $script . ($action !== '' ? '?action=' . $action : ''), ($now - self::$phaseStart) * 1000, $ctx);
+        $ctx = array_merge(self::$phaseExtra, $ctx);
+        $naam = self::$phaseLabel ?? ($script . ($action !== '' ? '?action=' . $action : ''));
+        self::log('phase', $naam, ($now - self::$phaseStart) * 1000, $ctx);
     }
 
     /**
