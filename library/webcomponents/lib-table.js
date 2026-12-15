@@ -2200,13 +2200,19 @@ class LibTable extends HTMLElement {
         // Append wrapper to th
         th.appendChild(wrapper);
 
-        // Only show tooltip when text is truncated
-        requestAnimationFrame(() => {
-            if (clicker.scrollWidth > clicker.clientWidth) {
-                th.classList.add('truncated');
-                th.dataset.tooltip = clicker.textContent.trim().replace(/_/g, ' ');
-            }
-        });
+        // Alleen een tooltip als de kop is afgekapt. Alle koppen in één frame: eerst alles meten, dan schrijven (een klasse of attribuut
+        // tussen twee metingen dwingt een nieuwe layout van de hele tabel af, per kolom).
+        (this._kopMeting || (this._kopMeting = [])).push([th, clicker]);
+        if (this._kopMeting.length === 1) {
+            requestAnimationFrame(() => {
+                const lijst = this._kopMeting;
+                this._kopMeting = [];
+                lijst.filter(([, c]) => c.scrollWidth > c.clientWidth).forEach(([kop, c]) => {
+                    kop.classList.add('truncated');
+                    kop.dataset.tooltip = c.textContent.trim().replace(/_/g, ' ');
+                });
+            });
+        }
 
         // Click handlers
         th.addEventListener('click', (e) => {
@@ -2459,9 +2465,12 @@ class LibTable extends HTMLElement {
 
     _updateRowVisibility() {
         // Build filter criteria for checkbox columns
-        const checkboxFilters = this._filterMenus.filter(fm => !fm.isDateColumn && !fm.isNumberColumn && !fm.isTextFilterMode && fm.inputs.length > 0).map(fm => ({
+        // Een kolom waarin alles is aangevinkt, filtert niets: die hoeft niet per rij bekeken te worden (bij elke toets in een ander
+        // filter liep anders elke lijstkolom van elke rij mee). De gekozen waarden in een Set: opzoeken zonder de lijst af te lopen.
+        const checkboxFilters = this._filterMenus.filter(fm => !fm.isDateColumn && !fm.isNumberColumn && !fm.isTextFilterMode && fm.inputs.length > 0
+            && !fm.inputs.every(input => input.checked)).map(fm => ({
             column: fm.column,
-            selected: fm.inputs.filter(input => input.checked).map(input => input.value.trim().replace(/ +(?= )/g, ''))
+            selected: new Set(fm.inputs.filter(input => input.checked).map(input => input.value.trim().replace(/ +(?= )/g, '')))
         }));
 
         // Build filter criteria for text filter columns (> 30 unique values)
@@ -2507,7 +2516,7 @@ class LibTable extends HTMLElement {
             for (const filter of checkboxFilters) {
                 if (tds[filter.column]) {
                     const content = this._getCellValue(tds[filter.column]).trim().replace(/ +(?= )/g, '');
-                    if (!filter.selected.includes(content)) {
+                    if (!filter.selected.has(content)) {
                         visible = false;
                         break;
                     }
@@ -3087,20 +3096,24 @@ class LibTable extends HTMLElement {
         clone.querySelectorAll('.menutrigger, .dropdown-filter-dropdown, .column-resize-handle').forEach(function(el) { el.remove(); });
         clone.querySelectorAll('.clicker').forEach(function(el) { el.classList.remove('clicker'); });
 
-        // Remove hidden rows/cells from source
+        // Verborgen (weggefilterde) rijen gaan eruit; elke rij die blijft, houdt zijn eigen bronrij. Na het weghalen telt de index van de
+        // kopie niet meer gelijk op met die van de bron, dus de paren worden vóór het weghalen gemaakt.
         var sourceRows = table.querySelectorAll('tbody tr');
         var cloneRows = clone.querySelectorAll('tbody tr');
-        for (var i = cloneRows.length - 1; i >= 0; i--) {
+        var paren = [];
+        for (var i = 0; i < cloneRows.length; i++) {
             if (sourceRows[i] && sourceRows[i].style.display === 'none') {
                 cloneRows[i].remove();
+            } else {
+                paren.push([cloneRows[i], sourceRows[i] || null]);
             }
         }
 
         // Replace cell contents with extracted values (form controls, links, etc.)
         var self = this;
-        clone.querySelectorAll('tbody tr').forEach(function(cloneRow, rowIndex) {
-            var sourceTbody = table.querySelector('tbody');
-            var sourceRow = sourceTbody ? sourceTbody.children[rowIndex] : null;
+        paren.forEach(function(paar) {
+            var cloneRow = paar[0];
+            var sourceRow = paar[1];
 
             cloneRow.querySelectorAll('td').forEach(function(td, colIndex) {
                 var sourceCell = sourceRow ? sourceRow.children[colIndex] : null;

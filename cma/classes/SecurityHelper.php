@@ -59,10 +59,6 @@ class SecurityHelper
     // Static cache for menu item lookups by form name
     private static array $menuItemCache = [];
 
-    // Static cache for formId to formName mapping
-    private static array $formIdToNameCache = [];
-    private static bool $formIdMappingLoaded = false;
-
     // Cached validation result for current request
     private static ?bool $isValidatedCache = null;
 
@@ -1138,48 +1134,6 @@ class SecurityHelper
     }
 
     /**
-     * Load formId to formName mapping from JSON definitions
-     * Scans all JSON form files for sourceFormId
-     * Searches both internal and external directories
-     */
-    private static function loadFormIdMapping(): void
-    {
-        if (self::$formIdMappingLoaded) {
-            return;
-        }
-
-        // Search both internal and external directories
-        $directories = [
-            __DIR__ . '/../assets/forms/definitions',  // Internal (CMA)
-            __DIR__ . '/../../assets/forms',           // External (site)
-        ];
-
-        foreach ($directories as $definitionsDir) {
-            if (!is_dir($definitionsDir)) {
-                continue;
-            }
-
-            $jsonFiles = glob($definitionsDir . '/*.json');
-            foreach ($jsonFiles as $file) {
-                $content = @file_get_contents($file);
-                if ($content === false) {
-                    continue;
-                }
-                $formDef = json_decode($content, true);
-                if ($formDef && isset($formDef['sourceFormId'])) {
-                    $formName = basename($file, '.json');
-                    // Don't overwrite if already set (internal takes precedence)
-                    if (!isset(self::$formIdToNameCache[$formDef['sourceFormId']])) {
-                        self::$formIdToNameCache[$formDef['sourceFormId']] = $formName;
-                    }
-                }
-            }
-        }
-
-        self::$formIdMappingLoaded = true;
-    }
-
-    /**
      * Get form name from form ID using JSON definitions
      *
      * @param int $formId Database form ID (sourceFormId in JSON)
@@ -1187,8 +1141,7 @@ class SecurityHelper
      */
     private static function getFormNameById(int $formId): ?string
     {
-        self::loadFormIdMapping();
-        return self::$formIdToNameCache[$formId] ?? null;
+        return JsonFormLoader::formNaamPerBronId()[$formId] ?? null;
     }
 
     /**

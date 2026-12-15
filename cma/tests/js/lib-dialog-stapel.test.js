@@ -58,3 +58,16 @@ test('de CSS gebruikt de aparte stap naar rechts', () => {
     assert.waar(bron.includes('translate: var(--lib-dialog-stack-offset-x, var(--lib-dialog-stack-offset, 0px)) var(--lib-dialog-stack-offset, 0px);'));
     assert.waar(bron.includes('LibDialog.stackOffsetX = null;'));
 });
+
+test('een nieuwe vraag vervangt een open vraag: de eerste krijgt zijn antwoord (false) en staat niet meer op de stapel', async () => {
+    const dom = new JSDOM('<!doctype html><html><body><script>' + fs.readFileSync(DIALOG, 'utf8') + '</script></body></html>',
+        { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/' });
+    const w = dom.window;
+    let eerste = 'open';
+    w.LibDialog.confirm('Eerste vraag?').then((antwoord) => { eerste = antwoord; });
+    w.LibDialog.confirm('Tweede vraag?');
+    await new Promise((klaar) => setTimeout(klaar, 0));
+    assert.gelijk(eerste, false, 'de eerste await loopt af in plaats van eeuwig te wachten');
+    assert.gelijk(w.LibDialog._open.length, 1, 'alleen de tweede staat nog open');
+    assert.gelijk(w.document.querySelectorAll('lib-dialog[data-programmatic]').length, 1);
+});

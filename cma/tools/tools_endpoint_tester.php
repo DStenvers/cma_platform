@@ -22,11 +22,9 @@ require_once __DIR__ . '/../bootstrap.inc';
 // Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
 define('CMA_JS_PROFILE', 'light');
 
-// Allow LLM mode without auth (only returns URL list)
+// LLM-modus (alleen de lijst met URL's): voor een beheerder, ook via de testsleutel (zie bootstrap.inc); verder alleen developers.
 $llmMode = Request::query('llm', '') === 'Y';
-
-// Require developer access (except for LLM mode)
-if (!$llmMode && !SecurityHelper::isDeveloper()) {
+if ($llmMode ? !SecurityHelper::isAdmin() : !SecurityHelper::isDeveloper()) {
     http_response_code(403);
     echo '<lib-message type="error">Toegang geweigerd - alleen developers</lib-message>';
     exit;

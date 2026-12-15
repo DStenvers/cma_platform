@@ -54,4 +54,20 @@ class JsonFormLoaderAlleFormulierenTest extends TestCase
         $this->assertSame(count($alles), count(array_unique($alles)),
             'elke naam komt één keer voor, ook als hij in twee mappen staat');
     }
+    /** formNaamPerBronId() geeft hetzelfde als de scan die de bootstrap en SecurityHelper elk zelf deden: interne formulieren gaan voor. */
+    public function testNaamPerBronIdIsDeOudeScan(): void
+    {
+        $verwacht = [];
+        foreach ([dirname(__DIR__) . '/assets/forms/definitions', dirname(__DIR__, 2) . '/assets/forms'] as $map) {
+            foreach (is_dir($map) ? glob($map . '/*.json') : [] as $bestand) {
+                $def = json_decode((string) file_get_contents($bestand), true);
+                if (is_array($def) && isset($def['sourceFormId']) && !isset($verwacht[(int) $def['sourceFormId']])) {
+                    $verwacht[(int) $def['sourceFormId']] = basename($bestand, '.json');
+                }
+            }
+        }
+        JsonFormLoader::clearCache();
+        $this->assertSame($verwacht, JsonFormLoader::formNaamPerBronId());
+        $this->assertSame($verwacht, JsonFormLoader::formNaamPerBronId(), 'tweede keer uit het geheugen, gelijk');
+    }
 }

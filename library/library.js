@@ -150,17 +150,11 @@ function lib_AssetUrl(pad) {
 // De CMA (cmaTooltips in cma-utils.js) gebruikt deze tooltip.
 window.libTooltip = window.libTooltip || (function () {
     var tip = null, actief = null, verbergTimer = null, gestart = false;
-    var zCache = 0, zTijd = 0;
-
+    // Een tooltip ligt altijd bovenop, ook boven een dialoog of venster: de hoogste z-index die er bestaat. De pagina doorzoeken naar
+    // de hoogste in gebruik (lib_getMaxZIndex, getComputedStyle op elk element) kostte bij een grote tabel 40 tot 150 ms per hover.
+    // Het element wordt bij het tonen de laatste in body, zodat het ook wint van een dialoog met dezelfde z-index.
     function hoogsteZ() {
-        // lib_getMaxZIndex loopt de hele pagina af: niet bij elke muisbeweging opnieuw.
-        var nu = Date.now();
-        if (nu - zTijd > 500) {
-            if (tip) { tip.style.zIndex = '0'; }   // niet zichzelf meetellen
-            zCache = typeof lib_getMaxZIndex === 'function' ? lib_getMaxZIndex(document) : 0;
-            zTijd = nu;
-        }
-        return Math.min(Math.max(zCache + 1, 10000), 2147483647);
+        return 2147483647;
     }
 
     function maak() {
@@ -187,6 +181,7 @@ window.libTooltip = window.libTooltip || (function () {
         var pos = el.getAttribute('data-tooltip-pos') || 'bottom';
         tip.className = 'lib-tooltip pos-' + pos;
         tip.style.zIndex = String(hoogsteZ());
+        if (tip.parentNode && tip !== tip.parentNode.lastElementChild) { tip.parentNode.appendChild(tip); }   // na een later geopende dialoog
         tip.style.visibility = 'hidden';
         tip.classList.add('visible');
 

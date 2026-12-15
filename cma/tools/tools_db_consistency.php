@@ -505,10 +505,10 @@ function FindPictureReference($path, $filename, $imageFields)
  */
 function table_value_list($strConn, $strTable, $strField, $strDelim)
 {
-    global $connrep, $conn;
+    global $conn;
     $strRetval = '';
 
-    $connection = ($strConn === 'rep') ? $connrep : (($strConn === 'users') ? Database::getConnection('users') : $conn);
+    $connection = ($strConn === 'rep') ? Database::getRepConnection() : (($strConn === 'users') ? Database::getConnection('users') : $conn);
     $sql = 'SELECT ' . $strField . ' FROM ' . $strTable;
     $rs = Database::openRS($sql, $connection, adOpenForwardOnly);
 

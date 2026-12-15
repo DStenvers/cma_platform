@@ -21,6 +21,12 @@ use Cma\SecurityHelper;
  */
 class SubformService extends BaseFormService
 {
+    /** De parent-id komt letterlijk in de SQL (de plek [id]): alleen letters, cijfers, - _ { } (ook een GUID), nooit een quote of haakje. */
+    private static function schoonParentId(string|int $parentId): string|int
+    {
+        return is_int($parentId) ? $parentId : (string) preg_replace('/[^a-zA-Z0-9\-_{}]/', '', $parentId);
+    }
+
     /**
      * Get subform data as JSON for lib-table web component
      * Uses the same format as getTableJson for consistency
@@ -33,6 +39,7 @@ class SubformService extends BaseFormService
      */
     public function getSubformTableJson(int|string $formId, string|int $parentId, int $subformIndex, array $options = []): array
     {
+        $parentId = self::schoonParentId($parentId);
         try {
             $arrSubForms = \SubFormGetArray($formId);
             if (!Arr::isArray($arrSubForms) && !($arrSubForms instanceof \ArrayAccess)) {
@@ -359,6 +366,7 @@ class SubformService extends BaseFormService
      */
     public function getSubformTableHtml(int|string $formId, string|int $parentId, int $subformIndex): array
     {
+        $parentId = self::schoonParentId($parentId);
         try {
             $arrSubForms = \SubFormGetArray($formId);
             if (!Arr::isArray($arrSubForms) && !($arrSubForms instanceof \ArrayAccess)) {

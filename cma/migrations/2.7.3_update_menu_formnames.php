@@ -74,7 +74,7 @@ if ($isMigration) {
  */
 function updateMenuFormNames(): array
 {
-    global $connrep;
+    $connrep = \App\Library\Database::getRepConnection();
 
     $details = [];
     $menuPath = dirname(__DIR__, 2) . '/data/menu.json';

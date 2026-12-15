@@ -1513,8 +1513,7 @@ class FormDataProvider
             $recordDescription = '';
             $deleteChangelog = [];
             try {
-                global $connrep;
-                $recordDescription = CmaRepository::getRecordDescription($formName, $recordId, $connrep);
+                $recordDescription = CmaRepository::getRecordDescription($formName, $recordId, null);   // de omschrijving komt uit de JSON-definitie en de data
 
                 // Fetch complete record data for audit trail
                 $recordData = self::getJsonFormRecordData($formName, $recordId);

@@ -82,7 +82,6 @@ session_write_close();
 // Prevent Debug::write() from outputting <script>console.log()</script> into JSON responses
 \App\Library\Debug::setJsonMode(true);
 $_apiTimings['include'] = round((microtime(true) - $_apiStartTime) * 1000, 1);
-$_apiTimings['_connrep_debug'] = $_connrep_debug ?? null;  // Capture after all.inc loads
 
 // Check if we're in development mode
 $_isDevMode = (bool) Application::get('development', '');
@@ -1061,7 +1060,7 @@ try {
         case 'subform':
             addDebug('case:subform');
             // Get subform data as table HTML (like main form table view)
-            $parentID = Request::query('ParentID', '');
+            $parentID = Request::queryId('ParentID'); // komt in de SQL: alleen letters, cijfers, - _ { }
             $subformIndex = Request::queryInt('SubformIndex');
             addDebug("parentId=$parentID, subformIndex=$subformIndex");
             if (empty($parentID)) {
@@ -1079,7 +1078,7 @@ try {
         case 'subforms':
             addDebug('case:subforms (batch)');
             // Get all subform data in a single request
-            $parentID = Request::query('ParentID', '');
+            $parentID = Request::queryId('ParentID'); // komt in de SQL: alleen letters, cijfers, - _ { }
             $indicesParam = Request::query('indices', ''); // comma-separated list of indices
             addDebug("parentId=$parentID, indices=$indicesParam");
             if (empty($parentID)) {

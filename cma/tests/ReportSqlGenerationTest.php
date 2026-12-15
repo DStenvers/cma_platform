@@ -45,7 +45,8 @@ class ReportSqlGenerationTest extends TestCase
         $vandaag = date('Y-m-d');
         $gisteren = date('Y-m-d', strtotime('yesterday'));
         $morgen = date('Y-m-d', strtotime('tomorrow'));
-        $dezeMaand = date('Y-m-15');
+        // Een andere dag van deze maand: de 15e, maar niet als die vandaag, gisteren of morgen is (dan viel order 4 onder 'vandaag').
+        $dezeMaand = date('Y-m-') . (abs((int) date('j') - 15) <= 1 ? '05' : '15');
         $this->pdo->exec("
             CREATE TABLE tblKlant (ID INTEGER PRIMARY KEY, Naam TEXT, Plaats TEXT, Actief INTEGER, Korting REAL);
             CREATE TABLE tblOrder (ID INTEGER PRIMARY KEY, fkKlant INTEGER, Datum TEXT, Totaal REAL);

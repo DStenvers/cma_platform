@@ -33,10 +33,6 @@ if (ob_get_level() > 0) {
 
 use App\Library\Request;
 
-// Determine environment - P = Production, others = Development/Test/Local/Acceptance
-$environment = $_ENV['APP_ENVIRONMENT'] ?? $GLOBALS['Application']['omgeving'] ?? 'P';
-$isProduction = (strtoupper($environment) === 'P');
-
 // Configuration - browser caching always enabled; the URL version parameter (v=xxx)
 // handles cache busting when files change.
 //
@@ -44,10 +40,9 @@ $isProduction = (strtoupper($environment) === 'P');
 // artefact: a broken or stale .min surfaces while developing instead of only in
 // production.
 $MINIFY_ACTIVE = true;
-// The disk cache is production-only. It is a pure speed-up, and in dev it would hand
-// back a cached bundle while the source is still being edited. Keep the two flags
-// separate — the cache gates below must test THIS one, not $MINIFY_ACTIVE.
-$DISK_CACHE_ACTIVE = $isProduction;
+// The disk cache is on in every environment: the cache key holds the newest mtime of every source (and its .min), so an edited file
+// gives a new key and never an old bundle. It keeps the bundle and its gzip version, so a bundle is built and compressed once.
+$DISK_CACHE_ACTIVE = true;
 
 $config = [
     'cache_dir' => dirname(__DIR__) . '/.cache/cma/minify',  // Cache directory in site root
@@ -71,19 +66,23 @@ function getExtension(string $file): string
  */
 function resolveFilePath(string $requestedFile, string $basePath): ?string
 {
+    // Alleen bestanden in de site: ../ mag (library/, assets/ naast cma/), maar niet buiten de siteroot.
+    $root = rtrim(str_replace('\\', '/', (string) realpath(dirname($basePath))), '/') . '/';
+    $binnenSite = static fn (string $pad): bool => stripos(str_replace('\\', '/', $pad), $root) === 0;
+
     $fullPath = $basePath . '/' . $requestedFile;
     $fullPath = str_replace('//', '/', $fullPath);
 
     // Normalize the path
     $realPath = realpath($fullPath);
-    if ($realPath && is_file($realPath)) {
+    if ($realPath && is_file($realPath) && $binnenSite($realPath)) {
         return $realPath;
     }
 
     // Try without leading slash
     $fullPath = $basePath . '/' . ltrim($requestedFile, '/');
     $realPath = realpath($fullPath);
-    if ($realPath && is_file($realPath)) {
+    if ($realPath && is_file($realPath) && $binnenSite($realPath)) {
         return $realPath;
     }
 
@@ -153,7 +152,7 @@ function cleanOldCacheFiles(string $cacheDir): void
     $maxAge = 86400; // 24 hours
     $now = time();
 
-    $files = glob($cacheDir . '/*.{js,css}', GLOB_BRACE);
+    $files = glob($cacheDir . '/*.{js,css,gz}', GLOB_BRACE);
     if ($files === false) {
         return;
     }
@@ -222,7 +221,7 @@ function rewriteCssUrls(string $cssContent, string $originalRequestedPath): stri
 /**
  * Send response with appropriate headers
  */
-function sendResponse(string $content, string $contentType, int $cacheTime, string $etag, bool $gzip = false): void
+function sendResponse(?string $content, string $contentType, int $cacheTime, string $etag, bool $gzip = false, ?string $cachePath = null): void
 {
     // Check if client has cached version
     $ifNoneMatch = Request::server('HTTP_IF_NONE_MATCH', '');
@@ -246,9 +245,24 @@ function sendResponse(string $content, string $contentType, int $cacheTime, stri
     header('X-Content-Type-Options: nosniff');
     header('Vary: Accept-Encoding');
 
+    // De gzip-versie staat naast de bundel in de schijfcache (<sleutel>.<ext>.gz): één keer comprimeren in plaats van bij elk verzoek
+    // (niveau 9 van een JS-bundel van 800 kB kost 20 tot 40 ms).
+    $gzPath = $cachePath !== null ? $cachePath . '.gz' : null;
+    if ($acceptGzip && $gzPath !== null && is_file($gzPath)) {
+        header('Content-Encoding: gzip');
+        readfile($gzPath);
+        return;
+    }
+    if ($content === null) {
+        $content = (string) file_get_contents((string) $cachePath);
+    }
     if ($acceptGzip) {
         header('Content-Encoding: gzip');
-        echo gzencode($content, 9);
+        $gz = gzencode($content, 9);
+        if ($gzPath !== null && file_put_contents($gzPath, $gz) === false) {
+            error_log('[minify.php] gzip-versie niet in de cache te schrijven: ' . $gzPath);
+        }
+        echo $gz;
     } else {
         echo $content;
     }
@@ -290,6 +304,7 @@ if (!in_array($ext, $allowedExtensions)) {
 // Validate all files have same extension and are in allowed paths
 // Store both original paths and resolved paths for URL rewriting
 $fileData = []; // Array of ['original' => ..., 'resolved' => ...]
+$ontbreekt = [];
 $latestMtime = 0;
 
 foreach ($files as $file) {
@@ -303,10 +318,11 @@ foreach ($files as $file) {
     // — on a consumer site running an older platform version a newly-added file
     // (e.g. library/css/lib-variables.css) may not be synced yet, and 404-ing the
     // bundle drops ALL the page's CSS/JS. Skip the missing one; the rest still
-    // loads (degraded, not broken). Log so it stays diagnosable.
+    // loads (degraded, not broken). Een opmerking bovenaan de bundel noemt het: error_log() kan hier niet, want minify.php draait
+    // zonder de bootstrap (geen foutlogbestand ingesteld) en IIS maakt van uitvoer op stderr een 500 voor de hele bundel.
     $resolvedPath = resolveFilePath($file, $basePath);
     if ($resolvedPath === null) {
-        error_log('[minify.php] skipping missing bundle file: ' . $file);
+        $ontbreekt[] = str_replace(['*/', "\r", "\n"], '', $file);
         continue;
     }
 
@@ -354,9 +370,8 @@ $cacheDir = $config['cache_dir'];
 $cachePath = getCachePath($cacheDir, $cacheKey, $ext);
 
 if ($DISK_CACHE_ACTIVE && isCacheValid($cachePath, $latestMtime)) {
-    // Serve from cache
-    $content = file_get_contents($cachePath);
-    sendResponse($content, $contentType, $config['cache_time'], $etag, $config['gzip']);
+    // Uit de cache: de bundel wordt pas gelezen als de browser geen gzip wil of de gzip-versie er nog niet is.
+    sendResponse(null, $contentType, $config['cache_time'], $etag, $config['gzip'], $cachePath);
     exit;
 }
 
@@ -395,15 +410,20 @@ try {
         }
     }
 
-    // Save to cache (only when minification is active)
-    if ($DISK_CACHE_ACTIVE && ensureCacheDir($cacheDir)) {
-        file_put_contents($cachePath, $content);
-        // Probabilistically clean old cache files
+    if ($ontbreekt !== []) {
+        $content = '/* minify.php: niet gevonden (overgeslagen): ' . implode(', ', $ontbreekt) . " */\n" . $content;
+    }
+
+    // In de schijfcache; de gzip-versie schrijft sendResponse() erbij.
+    $inCache = $DISK_CACHE_ACTIVE && ensureCacheDir($cacheDir) && file_put_contents($cachePath, $content) !== false;
+    if ($inCache) {
+        if (is_file($cachePath . '.gz')) {
+            unlink($cachePath . '.gz');   // een oude gzip-versie hoort bij een vorige bundel met dezelfde sleutel
+        }
         cleanOldCacheFiles($cacheDir);
     }
 
-    // Send response
-    sendResponse($content, $contentType, $config['cache_time'], $etag, $config['gzip']);
+    sendResponse($content, $contentType, $config['cache_time'], $etag, $config['gzip'], $inCache ? $cachePath : null);
 
 } catch (Exception $e) {
     http_response_code(500);

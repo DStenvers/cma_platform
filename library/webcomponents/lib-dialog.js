@@ -524,14 +524,21 @@ class LibDialog extends HTMLElement {
         // Use ownerDocument for mouse events (works across iframes)
         const doc = this.ownerDocument || document;
 
-        doc.addEventListener('mousemove', (e) => {
-            if (!isDragging) return;
+        // De luisteraars op het document staan er alleen tijdens het slepen: anders bleven er per dialoog (elke libConfirm is een nieuwe)
+        // twee achter die bij elke muisbeweging liepen en de losgekoppelde dialoog vasthielden.
+        const verplaats = (e) => {
             content.style.left = (origLeft + e.clientX - startX) + 'px';
             content.style.top = (origTop + e.clientY - startY) + 'px';
-        });
-
-        doc.addEventListener('mouseup', () => {
+        };
+        const stop = () => {
             isDragging = false;
+            doc.removeEventListener('mousemove', verplaats);
+            doc.removeEventListener('mouseup', stop);
+        };
+        header.addEventListener('mousedown', () => {
+            if (!isDragging) return;   // de eerste luisteraar hierboven besliste of er gesleept wordt
+            doc.addEventListener('mousemove', verplaats);
+            doc.addEventListener('mouseup', stop);
         });
     }
 
@@ -1249,7 +1256,7 @@ class LibDialog extends HTMLElement {
         // Remove any existing programmatic dialog
         const targetBody = _getTopBody();
         const existing = targetBody.querySelector('lib-dialog[data-programmatic]');
-        if (existing) existing.remove();
+        if (existing) { existing.close(false); existing.remove(); }   // close(): de vorige vraag krijgt zijn antwoord (false) en verlaat de stapel
 
         // Create element in the target document (important for cross-document/iframe scenarios)
         const dialog = (targetBody.ownerDocument || document).createElement('lib-dialog');
@@ -1333,7 +1340,7 @@ class LibDialog extends HTMLElement {
         // Remove any existing programmatic dialog
         const targetBody = _getTopBody();
         const existing = targetBody.querySelector('lib-dialog[data-programmatic]');
-        if (existing) existing.remove();
+        if (existing) { existing.close(false); existing.remove(); }   // close(): de vorige vraag krijgt zijn antwoord (false) en verlaat de stapel
 
         // Create element in the target document (important for cross-document/iframe scenarios)
         const dialog = (targetBody.ownerDocument || document).createElement('lib-dialog');
@@ -1388,7 +1395,7 @@ class LibDialog extends HTMLElement {
 
         const targetBody = _getTopBody();
         const existing = targetBody.querySelector('lib-dialog[data-programmatic]');
-        if (existing) existing.remove();
+        if (existing) { existing.close(false); existing.remove(); }   // close(): de vorige vraag krijgt zijn antwoord (false) en verlaat de stapel
 
         const doc = targetBody.ownerDocument || document;
         const dialog = doc.createElement('lib-dialog');
@@ -1457,7 +1464,7 @@ class LibDialog extends HTMLElement {
         // Remove any existing programmatic dialog
         const targetBody = _getTopBody();
         const existing = targetBody.querySelector('lib-dialog[data-programmatic]');
-        if (existing) existing.remove();
+        if (existing) { existing.close(false); existing.remove(); }   // close(): de vorige vraag krijgt zijn antwoord (false) en verlaat de stapel
 
         // Create element in the target document (important for cross-document/iframe scenarios)
         const dialog = (targetBody.ownerDocument || document).createElement('lib-dialog');

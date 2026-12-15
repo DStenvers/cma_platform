@@ -73,4 +73,15 @@ class SqlTranslatorRulesTest extends TestCase
             }
         }
     }
+    /** Een INSERT gaat niet door de SQL-processor maar door de regels: een waarde die op SQL lijkt, wordt zo opgeslagen als hij is. */
+    public function testEenWaardeInEenInsertBlijftOngewijzigd(): void
+    {
+        $waarde = "Zet lower(x) = true, upper(y)=false; delete from z; getdate() SUBSTRING(a) CASE WHEN a THEN b ELSE c END #01-02-2030# iif(";
+        $sql = "INSERT INTO tblX (Tekst, Datum, Aan) VALUES ('" . $waarde . "', #01-02-2030#, true)";
+        $uit = SqlTranslator::translate($sql, SQL::DIALECT_ACCESS, true);
+        $this->assertTrue(strpos($uit, "'" . $waarde . "'") !== false, $uit);
+        $this->assertTrue(strpos($uit, '#2030-01-02#') !== false, 'de datum buiten de tekst wordt wel omgezet: ' . $uit);
+        $this->assertSame("INSERT INTO tblX (Tekst) VALUES ('it''s = true')", SqlTranslator::translate("INSERT INTO tblX (Tekst) VALUES ('it''s = true')", SQL::DIALECT_ACCESS, true));
+        $this->assertSame("UPDATE t SET a = -1 WHERE b = 'x = true'", SqlTranslator::translate("UPDATE t SET a = true WHERE b = 'x = true'", SQL::DIALECT_ACCESS, true));
+    }
 }

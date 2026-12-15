@@ -35,16 +35,21 @@ require_once dirname(__DIR__) . '/classes/Services/SystemSettings.php';
 
 header('Content-Type: application/json');
 
-// CORS for local development
-if (Request::server('HTTP_ORIGIN') !== '') {
-    header('Access-Control-Allow-Origin: ' . Request::server('HTTP_ORIGIN'));
-    header('Access-Control-Allow-Credentials: true');
+// Een browser stuurt de logregels van dezelfde site (sendBeacon/fetch op /cma/api/log.php): geen CORS nodig. Een andere herkomst krijgt
+// geen toestemming, en zeker niet met cookies.
+if (Request::server('REQUEST_METHOD') === 'OPTIONS') {
+    exit(0);
 }
 
-if (Request::server('REQUEST_METHOD') === 'OPTIONS') {
-    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-    header('Access-Control-Allow-Headers: Content-Type');
-    exit(0);
+// Schrijven (POST) mag iedereen met een pagina van de site: de browserlog en de laadtijden komen ook van niet-ingelogde pagina's.
+// Lezen en opruimen (GET met action) alleen voor een beheerder van de CMA: de volledige bootstrap doet de logincontrole (401 als JSON).
+if (Request::server('REQUEST_METHOD') !== 'POST' && Request::query('action', '') !== '') {
+    require_once dirname(__DIR__) . '/bootstrap.inc';
+    if (!\Cma\SecurityHelper::isAdmin()) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'error' => 'Alleen voor beheerders']);
+        exit;
+    }
 }
 
 // Consolidated logs live under the site-root .logs/ with per-type subfolders.
@@ -106,7 +111,10 @@ function readLogFile(string $type, string $date, int $limit = 1000): array
 {
     global $logsDir;
 
-    $logFile = $logsDir . "/{$type}_{$date}.log";
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return [];
+    }
+    $logFile = $logsDir . "/{$type}/{$type}_{$date}.log";   // zoals writeDebugLog/writePerfLog schrijven
     if (!file_exists($logFile) || !is_readable($logFile)) {
         return [];
     }

@@ -1576,20 +1576,12 @@ function getConnRep() {
     return $connrep;
 }
 
-// For API endpoints, use lazy connection (opened on first use)
-// For regular pages, open immediately (they need it anyway)
-// Note: SCRIPT_NAME may be wrapper script, so also check REQUEST_URI
+// De repository-verbinding gaat pas open bij het eerste gebruik (getConnRep() of Database::getRepConnection()): de meeste pagina's
+// (login, main, tools, migrate) gebruiken hem niet, en zonder vaste verbinding (na een schrijfactie, in een nieuw proces, op de
+// opdrachtregel) kost openen 50 tot 280 ms.
 $_requestUri = $_SERVER['REQUEST_URI'] ?? '';
 $_isApiEndpoint = (stripos($_requestUri, '_api.php') !== false) || (stripos($_requestUri, '/api/') !== false);
-$_connrep_debug = [
-    'request_uri' => $_requestUri,
-    'is_api' => $_isApiEndpoint,
-];
-if ($_isApiEndpoint) {
-    $connrep = null;  // Lazy - will be initialized by getConnRep() or null check
-} else {
-    $connrep = Database::getRepConnection();  // Eager - regular pages need it
-}
+$connrep = null;
 
 // =========================================================================
 // SECTION: Login Check (from chk_login.inc)
@@ -1624,54 +1616,25 @@ if (PHP_SAPI === 'cli' || defined('MIGRATION_RUNNING') || defined('CMA_EIGEN_AUT
 if (\Cma\LoginUitzondering::geldt($_loginPad, $_excludedPages)) {
     $_skipLoginCheck = true;
 }
-// Skip login for LLM mode on endpoint tester (returns URL list only)
-if (\App\Library\Request::query('llm', '') === 'Y' && stripos($_loginPad, 'tools_endpoint_tester') !== false) {
-    $_skipLoginCheck = true;
-}
-// Skip login for internal test scripts
-if (stripos($_loginPad, 'test_combo_internal') !== false || stripos($_loginPad, 'test_all_endpoints') !== false) {
-    $_skipLoginCheck = true;
-}
-// Skip login for test token (used by endpoint tester HTTP requests)
-// Per omgeving instelbaar met CMA_TEST_TOKEN, standaard alleen aan op test (zie TestSleutel)
+// De testsleutel (header X-CMA-Test-Token) van de endpoint-tester: alleen met een eigen CMA_TEST_TOKEN op O/L/T (zie TestSleutel). Het verzoek
+// loopt dan als een bestaande beheerder (anders de eerste gebruiker); zonder gebruiker gaat het gewoon langs de logincontrole.
 $_testToken = \App\Library\Request::server('HTTP_X_CMA_TEST_TOKEN', '');
 if ($_testToken !== '' && \Cma\TestSleutel::klopt((string) $_testToken, \Cma\TestSleutel::huidige((string) $_cmaEnv))) {
-    $_skipLoginCheck = true;
-    // Look up first admin user from DB and set real auth cookies
-    try {
-        $_testConn = \App\Library\Database::getConnection('users');
-        // Find a user to impersonate so the tester runs with real auth. Do NOT
-        // name userLevel / userGUID / userAdministrator in the SQL: converted /
-        // legacy schemas (e.g. RINO) don't have all of them, and Access ODBC then
-        // treats the unknown identifier as a bind param and raises "te weinig
-        // parameters (verwacht 1)" — logged on EVERY tester request. SecurityHelper
-        // already treats these columns as optional; do the same here: select * and
-        // pick the best user in PHP (prefer an admin, else the first user).
-        $_testCandidates = \App\Library\Database::fetchAll(
-            "SELECT TOP 50 * FROM tblUsers ORDER BY ID",
-            [],
-            $_testConn
-        );
-        $_testUser = null;
-        foreach ($_testCandidates as $_u) {
-            $_lvl = $_u['userLevel'] ?? null;
-            if (($_lvl !== null && (int)$_lvl >= 1) || !empty($_u['userAdministrator'])) {
-                $_testUser = $_u;
-                break;
-            }
+    // Geen userLevel / userGUID / userAdministrator in de SQL: niet elk (omgezet) schema heeft ze, en Access ODBC leest een onbekende naam
+    // als parameter ("te weinig parameters"). SELECT * en in PHP de beste gebruiker kiezen, zoals SecurityHelper die kolommen ook optioneel neemt.
+    $_testCandidates = \App\Library\Database::fetchAll('SELECT TOP 50 * FROM tblUsers ORDER BY ID', [], \App\Library\Database::getConnection('users'));
+    $_testUser = null;
+    foreach ($_testCandidates as $_u) {
+        $_lvl = $_u['userLevel'] ?? null;
+        if (($_lvl !== null && (int) $_lvl >= 1) || !empty($_u['userAdministrator'])) {
+            $_testUser = $_u;
+            break;
         }
-        if (!$_testUser && !empty($_testCandidates)) {
-            $_testUser = $_testCandidates[0]; // no admin flagged — first user is fine in O/L/T
-        }
-        if ($_testUser) {
-            SecurityHelper::assumeSessionForRequest((int)$_testUser['ID'], (string)($_testUser['userGUID'] ?? ''));
-        } else {
-            // Fallback: use ID 1 with empty GUID (will pass if DB GUID is also empty)
-            SecurityHelper::assumeSessionForRequest(1, '');
-        }
-    } catch (\Exception $e) {
-        // DB not available yet, use fallback
-        SecurityHelper::assumeSessionForRequest(1, '');
+    }
+    $_testUser = $_testUser ?? ($_testCandidates[0] ?? null);
+    if ($_testUser) {
+        $_skipLoginCheck = true;
+        SecurityHelper::assumeSessionForRequest((int) $_testUser['ID'], (string) ($_testUser['userGUID'] ?? ''));
     }
 }
 
@@ -1744,60 +1707,12 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
 // SECTION: Functions
 // =========================================================================
 
-// In-memory cache for form definitions
-$_formDefCache = [];
-
 /**
- * Get form definition data (from formdef.inc)
- * Returns cached form definition data (uses in-memory cache + file cache)
- */
-/**
- * Static cache for formId to formName mapping
- */
-$_formIdToNameCache = null;
-
-/**
- * Load formId to formName mapping from JSON definitions
+ * [sourceFormId => formuliernaam]: de ene lijst van JsonFormLoader (gecachet, interne formulieren gaan voor).
  */
 function loadFormIdToNameMapping(): array
 {
-    global $_formIdToNameCache;
-
-    if ($_formIdToNameCache !== null) {
-        return $_formIdToNameCache;
-    }
-
-    $_formIdToNameCache = [];
-
-    // Scan both internal (CMA system) and app-specific form directories
-    $directories = [
-        __DIR__ . '/assets/forms/definitions',  // Internal/system forms
-        __DIR__ . '/../assets/forms',           // App-specific forms
-    ];
-
-    foreach ($directories as $definitionsDir) {
-        if (!is_dir($definitionsDir)) {
-            continue;
-        }
-
-        $jsonFiles = glob($definitionsDir . '/*.json');
-        foreach ($jsonFiles as $file) {
-            $content = @file_get_contents($file);
-            if ($content === false) {
-                continue;
-            }
-            $formDef = json_decode($content, true);
-            if ($formDef && isset($formDef['sourceFormId'])) {
-                $formName = basename($file, '.json');
-                // Don't override existing mappings (internal forms take precedence)
-                if (!isset($_formIdToNameCache[$formDef['sourceFormId']])) {
-                    $_formIdToNameCache[$formDef['sourceFormId']] = $formName;
-                }
-            }
-        }
-    }
-
-    return $_formIdToNameCache;
+    return \Cma\JsonFormLoader::formNaamPerBronId();
 }
 
 /**
@@ -1806,6 +1721,7 @@ function loadFormIdToNameMapping(): array
  */
 function GetFormDef($sFormID)
 {
+    static $_formDefCache = [];   // per request; stond eerst als globale variabele zonder 'global', en werkte dus nooit
     $debugMode = (\App\Library\Request::query('debug', '') != '');
     $noCache = (\App\Library\Request::query('nocache', '') != '');
 

@@ -992,7 +992,7 @@ class FormDefinition
      */
     public function openConnection()
     {
-        global $conn, $connrep;
+        global $conn;
 
         $dbId = $this->getDatabaseIdentifier();
 
@@ -1003,7 +1003,7 @@ class FormDefinition
                     return \App\Library\Database::getConnection('users');
                 case 'rep':
                 case 'repository':
-                    return $connrep;
+                    return \App\Library\Database::getRepConnection();
                 case 'data':
                 case '':
                 default:

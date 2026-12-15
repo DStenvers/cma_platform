@@ -1,6 +1,6 @@
 <?php
 /**
- * TestSleutelTest — de testsleutel van de endpoint-tester: per omgeving instelbaar, standaard alleen aan op test.
+ * TestSleutelTest — de testsleutel van de endpoint-tester: alleen met een eigen waarde (CMA_TEST_TOKEN), alleen op O/L/T.
  *
  * Run with: php cma/tests/TestRunner.php TestSleutelTest
  */
@@ -12,13 +12,13 @@ use Cma\TestSleutel;
 
 class TestSleutelTest extends TestCase
 {
-    public function testZonderInstellingAlleenOpTest(): void
+    public function testZonderInstellingNergens(): void
     {
-        $this->assertSame(TestSleutel::STANDAARD, TestSleutel::waarde('T', null));
-        $this->assertSame(TestSleutel::STANDAARD, TestSleutel::waarde('t', ' '));
-        foreach (['L', 'O', 'A', 'P', ''] as $omgeving) {
+        foreach (['T', 't', 'L', 'O', 'A', 'P', ''] as $omgeving) {
             $this->assertSame('', TestSleutel::waarde($omgeving, null), $omgeving);
+            $this->assertSame('', TestSleutel::waarde($omgeving, ' '), $omgeving);
         }
+        $this->assertFalse(defined(TestSleutel::class . '::STANDAARD'), 'geen vaste sleutel in de broncode');
     }
 
     public function testEigenWaardeOfUit(): void
@@ -32,13 +32,13 @@ class TestSleutelTest extends TestCase
     public function testUitKloptNooit(): void
     {
         $this->assertFalse(TestSleutel::klopt('', ''));
-        $this->assertFalse(TestSleutel::klopt(TestSleutel::STANDAARD, 'eigen'));
+        $this->assertFalse(TestSleutel::klopt('cma_endpoint_test_2025', 'eigen'));
         $this->assertTrue(TestSleutel::klopt('eigen', 'eigen'));
     }
 
     public function testDeBootstrapHeeftGeenVasteSleutelMeer(): void
     {
         $bron = (string) file_get_contents(dirname(__DIR__) . '/bootstrap.inc');
-        $this->assertFalse(strpos($bron, TestSleutel::STANDAARD) !== false);
+        $this->assertFalse(strpos($bron, 'cma_endpoint_test_2025') !== false);
     }
 }

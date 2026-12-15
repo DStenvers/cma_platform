@@ -312,6 +312,11 @@ class LibToaster extends HTMLElement {
      * @returns {number} The highest z-index found
      */
     getHighestZIndex() {
+        // De gedeelde zoektocht van library.js telt ook de shadow DOM mee (een open lib-dialog zet zijn z-index daar): zonder die
+        // kwam een melding onder een dialoog.
+        if (typeof lib_getMaxZIndex === 'function') {
+            return Math.min(lib_getMaxZIndex(document), 2147483646);
+        }
         let highest = 0;
         const elements = document.querySelectorAll('*');
         elements.forEach(el => {

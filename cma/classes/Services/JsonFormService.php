@@ -272,8 +272,9 @@ class JsonFormService extends BaseFormService
 
             $fieldDefs = $this->buildInlineEditFieldDefs($jsonData, $fieldsByName, $idField);
 
-            // Check permissions based on rights
-            $hasFullAccess = isset($rights) ? $rights >= SecurityHelper::ACCESS_FULL : SecurityHelper::isAdmin();
+            // Schrijfrechten zoals de rijen hierboven (renderListRows) ze tonen: dezelfde vraag, dus knoppen en rijen zeggen hetzelfde. Hier
+            // stond een $rights die nergens gezet werd, waardoor alleen een beheerder knoppen kreeg.
+            $hasFullAccess = SecurityHelper::canWriteAtLevel(SecurityHelper::currentUserFormRights(0, $formName), !empty($jsonData['securityByUser']));
 
             // Build base response
             $groupFields = $jsonData['groupFields'] ?? [];

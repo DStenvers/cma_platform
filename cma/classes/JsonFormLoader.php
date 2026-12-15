@@ -298,6 +298,11 @@ class JsonFormLoader
     public static function clearCache(?string $formName = null): int
     {
         $count = 0;
+        self::$naamPerBronId = null;
+        self::$dirListCache = [];
+        if (function_exists('apcu_store')) {
+            apcu_store('jfl_naam_per_bron_generatie', microtime(true));
+        }
 
         if ($formName !== null) {
             // Normalize form name to lowercase
@@ -768,6 +773,53 @@ class JsonFormLoader
             return ["{$kindLabel}-veld $label verwijst naar map '$path' die niet bestaat en niet aangemaakt kon worden op de server."];
         }
         return [];
+    }
+
+    /** De opzoeklijst bron-id → formuliernaam van dit request (null = nog niet gelezen). */
+    private static ?array $naamPerBronId = null;
+
+    /**
+     * Elk formulier met een sourceFormId: [sourceFormId => formuliernaam]. Eerst de interne formulieren van de CMA, dan die van de site; bij
+     * twee formulieren met hetzelfde id wint het interne (zoals het altijd was). Dit is de ene bron voor de bootstrap (GetFormDef,
+     * SubFormGetArray) en SecurityHelper.
+     *
+     * Alle definities lezen en ontleden kost 10 tot 20 ms; de lijst staat daarom 5 minuten in APCu, met als sleutel per map de wijzigingstijd
+     * en het aantal bestanden (een bestand erbij, eraf of vervangen geeft een andere sleutel). save() en clearCache() gooien hem weg.
+     *
+     * @return array<int,string>
+     */
+    public static function formNaamPerBronId(): array
+    {
+        if (self::$naamPerBronId !== null) {
+            return self::$naamPerBronId;
+        }
+        $mappen = array_values(array_unique([self::INTERNAL_DEFINITIONS_DIR, self::APP_DEFINITIONS_DIR, self::EXTERNAL_DEFINITIONS_DIR]));
+        $kenmerk = [];
+        foreach ($mappen as $map) {
+            $kenmerk[] = $map . '|' . (is_dir($map) ? (int) filemtime($map) . '|' . count(self::getJsonFilesInDir($map)) : '-');
+        }
+        $kenmerk[] = function_exists('apcu_fetch') ? (string) apcu_fetch('jfl_naam_per_bron_generatie') : '';   // opgehoogd door clearCache()
+        $sleutel = 'jfl_naam_per_bron_' . md5(implode("\n", $kenmerk));
+        if (function_exists('apcu_fetch')) {
+            $uitCache = apcu_fetch($sleutel, $gevonden);
+            if ($gevonden && Arr::isArray($uitCache)) {
+                return self::$naamPerBronId = $uitCache;
+            }
+        }
+        $lijst = [];
+        foreach ($mappen as $map) {
+            foreach (self::getJsonFilesInDir($map) as $bestand) {
+                $inhoud = file_get_contents($bestand);
+                $def = $inhoud === false ? null : json_decode($inhoud, true);
+                if (Arr::isArray($def) && isset($def['sourceFormId']) && !isset($lijst[(int) $def['sourceFormId']])) {
+                    $lijst[(int) $def['sourceFormId']] = basename($bestand, '.json');
+                }
+            }
+        }
+        if (function_exists('apcu_store')) {
+            apcu_store($sleutel, $lijst, 300);
+        }
+        return self::$naamPerBronId = $lijst;
     }
 
     /**

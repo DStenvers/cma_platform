@@ -67,6 +67,10 @@ final class SqlTranslator
             // This converts "value" to 'value' but preserves escaped quotes within strings
             $sql = self::convertDoubleQuotesToSingle($sql);
 
+            // De regels hieronder zijn tekstvervangingen: tekst tussen quotes (een waarde in een INSERT, zoals 'lower(x) = true') mag er niet
+            // door veranderen. Die gaat er eerst uit en komt aan het eind ongewijzigd terug.
+            [$sql, $teksten] = self::maskeerTeksten($sql);
+
             // Access equivalents for SQL Server commands
             $sql = preg_replace('/concat\((\S+),(\S+)?\)/i', '$1 & $2', $sql);
             $sql = str_ireplace('getdate()', 'date()', $sql);
@@ -122,12 +126,41 @@ final class SqlTranslator
 
             // Convert CASE WHEN to IIF
             $sql = preg_replace('/CASE WHEN ([^T]+) THEN ([^E]+) ELSE ([^E]+) END/i', 'IIF($1, $2, $3)', $sql);
+            $sql = self::zetTekstenTerug($sql, $teksten);
 
             // ODBC ambiguous column fix disabled - we renamed tblForms.Name to tblForms.FormName
             // to avoid the ambiguity issue at the database level
         }
 
         return $sql;
+    }
+
+    /**
+     * Haal de teksten tussen enkele quotes (met '' als quote erin) uit de SQL en zet er een merkteken voor in de plaats (\x01n\x02).
+     * Bevat de SQL al zo'n teken, dan blijft alles zoals het is.
+     *
+     * @return array{0:string,1:list<string>}
+     */
+    private static function maskeerTeksten(string $sql): array
+    {
+        if (strpos($sql, "'") === false || strpbrk($sql, "\x01\x02") !== false) {
+            return [$sql, []];
+        }
+        $teksten = [];
+        $gemaskeerd = preg_replace_callback("/'(?:[^']|'')*'/", static function (array $m) use (&$teksten): string {
+            $teksten[] = $m[0];
+            return "\x01" . (count($teksten) - 1) . "\x02";
+        }, $sql);
+        return $gemaskeerd === null ? [$sql, []] : [$gemaskeerd, $teksten];
+    }
+
+    /** @param list<string> $teksten */
+    private static function zetTekstenTerug(string $sql, array $teksten): string
+    {
+        if ($teksten === []) {
+            return $sql;
+        }
+        return preg_replace_callback('/\x01(\d+)\x02/', static fn (array $m): string => $teksten[(int) $m[1]] ?? $m[0], $sql) ?? $sql;
     }
 
     /**
