@@ -701,6 +701,29 @@ final class Settings
         return $def['default'];
     }
 
+    /** The value without a .env line: the app.php value if there is one, else the registry default. */
+    public static function fallback(string $key)
+    {
+        $def = self::definition($key);
+        $app = self::appValue($def);
+        return $app !== null ? self::cast($def, $app, true) : $def['default'];
+    }
+
+    /**
+     * Would this .env value (the right-hand side of KEY=…, quoted or not) give the same as no line at all? Empty always does (get()
+     * treats it as unset); otherwise the typed value is compared with fallback(). Systeeminstellingen uses it to write only what
+     * deviates, so a later change of the default reaches every site that never chose otherwise.
+     */
+    public static function isFallback(string $key, string $envValue): bool
+    {
+        $def = self::definition($key);
+        $raw = EnvFile::parse($def['env'] . '=' . $envValue)[$def['env']] ?? '';
+        if (trim($raw) === '') {
+            return true;
+        }
+        return self::cast($def, $raw) == self::fallback($key);
+    }
+
     /** Where the current value comes from: 'env', 'app' or 'default'. */
     public static function source(string $key): string
     {

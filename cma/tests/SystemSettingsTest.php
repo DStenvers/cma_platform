@@ -118,6 +118,59 @@ class SystemSettingsTest extends TestCase
         $this->assertSame([], $n['errors']);
     }
 
+    // ---- save(): only what deviates from the default goes into the .env ----
+
+    public function testIsFallbackComparesTypedValuesWithTheDefault(): void
+    {
+        $this->assertTrue(\App\Library\Settings::isFallback('cache_backend', 'auto'));
+        $this->assertFalse(\App\Library\Settings::isFallback('cache_backend', 'file'));
+        $this->assertTrue(\App\Library\Settings::isFallback('error_log_retention_days', '7'));
+        $this->assertFalse(\App\Library\Settings::isFallback('error_log_retention_days', '8'));
+        $this->assertTrue(\App\Library\Settings::isFallback('force_debug', '0'));
+        $this->assertFalse(\App\Library\Settings::isFallback('force_debug', '1'));
+        $this->assertTrue(\App\Library\Settings::isFallback('error_mail_to', ''), 'empty counts as unset');
+        $this->assertTrue(\App\Library\Settings::isFallback('cache_backend', "'auto'"), 'a quoted value is read as the reader reads it');
+    }
+
+    /** save() against a temporary .env: the file SystemSettings writes is a private static, pointed elsewhere for the test. */
+    private function saveInto(string $content, array $input): string
+    {
+        $file = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_settings_' . getmypid() . '.env';
+        file_put_contents($file, $content);
+        $prop = new \ReflectionProperty(SystemSettings::class, 'envFile');
+        $prop->setAccessible(true);
+        $before = $prop->getValue();
+        $prop->setValue(null, $file);
+        try {
+            $this->assertSame([], SystemSettings::save($input));
+            return (string) file_get_contents($file);
+        } finally {
+            $prop->setValue(null, $before);
+            @unlink($file);
+            unset($_ENV['CACHE_BACKEND'], $_ENV['ERROR_LOG_RETENTION_DAYS']);
+            putenv('CACHE_BACKEND');
+            putenv('ERROR_LOG_RETENTION_DAYS');
+        }
+    }
+
+    public function testSaveDoesNotWriteOutADefault(): void
+    {
+        $this->assertSame("APP_ENVIRONMENT=T\n", $this->saveInto("APP_ENVIRONMENT=T\n", ['cache_backend' => 'auto', 'error_log_retention_days' => '7']));
+    }
+
+    public function testSaveRemovesALineThatEqualsTheDefaultAndKeepsTheRest(): void
+    {
+        $out = $this->saveInto("A=1\r\nCACHE_BACKEND=auto\r\nB=2\r\n", ['cache_backend' => 'auto']);
+        $this->assertSame("A=1\r\nB=2\r\n", $out);
+    }
+
+    public function testSaveWritesADeviation(): void
+    {
+        $out = $this->saveInto("A=1\nCACHE_BACKEND=auto\n", ['cache_backend' => 'file', 'error_log_retention_days' => '30']);
+        $this->assertSame('file', \App\Library\EnvFile::parse($out)['CACHE_BACKEND'] ?? null);
+        $this->assertSame('30', \App\Library\EnvFile::parse($out)['ERROR_LOG_RETENTION_DAYS'] ?? null);
+    }
+
     // ---- get(): defaults when unset, typed when set ----
 
     public function testGetFallsBackToTheRegistryDefault(): void

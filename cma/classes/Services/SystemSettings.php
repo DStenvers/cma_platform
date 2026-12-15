@@ -305,12 +305,38 @@ class SystemSettings
         if ($n['errors'] !== []) {
             return $n['errors'];
         }
+        // Only what deviates goes into the .env: a value equal to what applies without a line (app.php, else the default) removes the
+        // line, so a later change of the default is not held back by a copy the screen wrote out.
         foreach ($n['values'] as $key => $value) {
-            if (!self::updateEnvSetting(self::definitions()[$key]['env'], $value)) {
+            $env = self::definitions()[$key]['env'];
+            $ok = Settings::isFallback($key, $value) ? self::removeEnvSetting($env) : self::updateEnvSetting($env, $value);
+            if (!$ok) {
                 return ['_file' => 'Kon ' . self::getEnvFileName() . ' niet schrijven.'];
             }
         }
         return [];
+    }
+
+    /**
+     * Remove a setting from the environment-specific .env file (every line that sets it; the rest stays byte for byte), and from the
+     * runtime environment. No file, or no such line: nothing to do.
+     */
+    public static function removeEnvSetting(string $key): bool
+    {
+        $envFile = self::getEnvFile();
+        if (file_exists($envFile)) {
+            $content = file_get_contents($envFile);
+            if ($content === false) {
+                return false;
+            }
+            $newContent = EnvFile::withoutKey($content, $key);
+            if ($newContent !== $content && file_put_contents($envFile, $newContent) === false) {
+                return false;
+            }
+        }
+        unset($_ENV[$key]);
+        putenv($key);
+        return true;
     }
 
     /**

@@ -2443,7 +2443,7 @@ function render_doc_environment(): void
 
     <h2>Welke env-vars zijn er?</h2>
     <p>Er is geen <code>.env.template</code> en geen centrale lijst in code: elke variabele wordt gelezen op de plek die hem nodig heeft, met een eigen default. Hieronder staat per variabele wat hem leest en wat er gebeurt als je hem weglaat. Alles is optioneel tenzij anders vermeld.</p>
-    <p>De variabelen die een beheerder zonder bestandstoegang moet kunnen zetten — meldingen, logging, foutweergave — staan in het register <code>Settings::definitions()</code> en zijn omschakelbaar via <span class="cma-tool__strong">Beheerstools → Systeeminstellingen</span>. Dat scherm schrijft naar hetzelfde env-bestand dat de bootstrap laadt.</p>
+    <p>De variabelen die een beheerder zonder bestandstoegang moet kunnen zetten — meldingen, logging, foutweergave — staan in het register <code>Settings::definitions()</code> en zijn omschakelbaar via <span class="cma-tool__strong">Beheerstools → Systeeminstellingen</span>. Dat scherm schrijft naar hetzelfde env-bestand dat de bootstrap laadt, en alleen wat afwijkt: een waarde die gelijk is aan wat zonder regel geldt (<code>app.php</code>, anders de standaard uit het register; <code>Settings::isFallback()</code>) schrijft het niet uit, en een bestaande regel met die waarde haalt het weg. Zo bereikt een latere wijziging van de standaard elke site die er nooit iets anders voor koos.</p>
 
     <h3>Omgeving</h3>
     <table class="listtable">
