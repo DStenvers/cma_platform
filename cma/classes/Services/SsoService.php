@@ -307,6 +307,9 @@ class SsoService
         ]);
 
         $response = curl_exec($ch);
+        if (class_exists(PerformanceLogger::class, false)) {
+            PerformanceLogger::curl($ch);   // de tijd van deze aanroep in de faseregel (extern)
+        }
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error = curl_error($ch);
 

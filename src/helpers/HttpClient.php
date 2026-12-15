@@ -104,6 +104,9 @@ class HttpClient
 
         // Execute request
         $this->responseText = curl_exec($this->ch);
+        if (class_exists('\Cma\Services\PerformanceLogger', false)) {
+            \Cma\Services\PerformanceLogger::curl($this->ch);   // de tijd van deze aanroep in de faseregel (extern)
+        }
         $this->responseBody = $this->responseText;
         $this->status = curl_getinfo($this->ch, CURLINFO_HTTP_CODE);
         $this->errorCode = curl_errno($this->ch);

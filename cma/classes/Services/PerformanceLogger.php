@@ -35,6 +35,8 @@ class PerformanceLogger
     private static ?string $phaseLabel = null;
     /** @var array<string,mixed> extra velden in de faseregel (phaseContext), bv. de rol */
     private static array $phaseExtra = [];
+    /** @var array<string,array{n:int,ms:float}> externe aanroepen (HTTP) per host: aantal en tijd, binnen de fasen */
+    private static array $extern = [];
 
     /**
      * Check if logging is enabled
@@ -133,6 +135,37 @@ class PerformanceLogger
         self::$phaseExtra = array_merge(self::$phaseExtra, $ctx);
     }
 
+    /**
+     * Een externe aanroep (HTTP naar een API: CRM, Moodle, SSO) in de faseregel van dit request, per host. Binnen de fasen, geen eigen
+     * fase: zo is te zien welk deel van "handler" op een andere server wacht.
+     */
+    public static function extern(string $host, float $ms): void
+    {
+        if (!self::$phasesOn) {
+            return;
+        }
+        $host = $host !== '' ? strtolower($host) : '?';
+        if (!isset(self::$extern[$host]) && count(self::$extern) >= 20) {
+            $host = 'overig';
+        }
+        self::$extern[$host]['n'] = (self::$extern[$host]['n'] ?? 0) + 1;
+        self::$extern[$host]['ms'] = round((self::$extern[$host]['ms'] ?? 0.0) + $ms, 1);
+    }
+
+    /** Na curl_exec(): host en totale tijd uit curl_getinfo() naar extern(). @param \CurlHandle|resource $ch */
+    public static function curl($ch): void
+    {
+        if (!self::$phasesOn || !function_exists('curl_getinfo')) {
+            return;
+        }
+        try {
+            $url = (string) curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+            self::extern((string) (parse_url($url, PHP_URL_HOST) ?? ''), (float) curl_getinfo($ch, CURLINFO_TOTAL_TIME) * 1000);
+        } catch (\Throwable $e) {
+            // meten mag een aanroep nooit breken
+        }
+    }
+
     /** Tijd die in een bak valt (bv. "rechten") en binnen de fasen meetelt: telt aantal en milliseconden op. */
     public static function addTime(string $bucket, float $ms): void
     {
@@ -157,8 +190,11 @@ class PerformanceLogger
         $action = (string) \App\Library\Request::query('action', '');
         $ctx = ['phases' => $phases, 'db' => class_exists('\App\Library\Database') ? \App\Library\Database::requestStats() : null,
             'status' => http_response_code() ?: 200, 'mem_mb' => round(memory_get_peak_usage() / 1048576, 1)];
-        if (isset(self::$buckets['rights'])) {
-            $ctx['rights'] = self::$buckets['rights'];
+        foreach (self::$buckets as $bak => $tel) {
+            $ctx[$bak] = $tel;   // bv. rights
+        }
+        if (self::$extern !== []) {
+            $ctx['extern'] = self::$extern;
         }
         $sql = class_exists('\App\Library\Database') && method_exists('\App\Library\Database', 'requestQueryDetail')
             ? \App\Library\Database::requestQueryDetail() : [];
@@ -176,7 +212,7 @@ class PerformanceLogger
      *
      * Met $perRol telt elke rol apart ("naam [rol]"), voor een site die de rol meegeeft (phaseContext(['rol' => …])).
      *
-     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float,mem_mb:float}>
+     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float,mem_mb:float,extern_ms:float}>
      */
     public static function phaseSummary(?string $date = null, bool $perRol = false): array
     {
@@ -209,6 +245,7 @@ class PerformanceLogger
                 'query_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['query_ms'] ?? 0), $rows)),
                 'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
                 'mem_mb' => $med(array_map(static fn($r) => (float) ($r['ctx']['mem_mb'] ?? 0), $rows)),
+                'extern_ms' => $med(array_map(static fn($r) => (float) array_sum(array_column($r['ctx']['extern'] ?? [], 'ms')), $rows)),
             ];
         }
         uasort($out, static fn($a, $b) => $b['n'] <=> $a['n']);
@@ -229,7 +266,7 @@ class PerformanceLogger
         foreach (array_slice($rows, 0, max(1, $n)) as $r) {
             $c = $r['ctx'] ?? [];
             $out[] = array_filter(['name' => $r['name'] ?? '?', 'ts' => $r['ts'] ?? '', 'ms' => $r['ms'] ?? 0, 'phases' => $c['phases'] ?? [],
-                'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'rol' => $c['rol'] ?? null, 'status' => $c['status'] ?? null,
+                'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'extern' => $c['extern'] ?? null, 'rol' => $c['rol'] ?? null, 'status' => $c['status'] ?? null,
                 'mem_mb' => $c['mem_mb'] ?? null, 'site_bootstrap_ms' => $c['site_bootstrap_ms'] ?? null], static fn($v) => $v !== null);
         }
         return $out;

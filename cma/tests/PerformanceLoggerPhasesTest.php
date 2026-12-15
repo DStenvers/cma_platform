@@ -62,6 +62,7 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->zet('buckets', []);
         $this->zet('phaseLabel', null);
         $this->zet('phaseExtra', []);
+        $this->zet('extern', []);
         PerformanceLogger::clearEnabledCache();
         \App\Library\Settings::reset();
     }
@@ -207,6 +208,37 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertFalse(is_file($oud), 'ouder dan de bewaartermijn (standaard 7 dagen): weg');
         $this->assertTrue(is_file($recent), 'binnen de bewaartermijn: blijft');
         $this->assertCount(1, $this->regels(), 'de nieuwe regel staat er');
+    }
+
+    public function testExterneAanroepenPerHost(): void
+    {
+        PerformanceLogger::extern('crm.example.nl', 100.0);   // vóór beginPhases: telt niet
+        PerformanceLogger::beginPhases(microtime(true));
+        PerformanceLogger::extern('CRM.example.nl', 120.5);
+        PerformanceLogger::extern('crm.example.nl', 30.0);
+        PerformanceLogger::extern('', 5.0);
+        PerformanceLogger::addTime('rights', 1.0);
+        PerformanceLogger::flushPhases();
+        $c = $this->regels()[0]['ctx'];
+        $this->assertEquals(['crm.example.nl' => ['n' => 2, 'ms' => 150.5], '?' => ['n' => 1, 'ms' => 5]], $c['extern']);
+        $this->assertEquals(['n' => 1, 'ms' => 1], $c['rights'], 'de bak rights blijft');
+        $s = PerformanceLogger::phaseSummary(date('Y-m-d'));
+        $this->assertSame(155.5, array_values($s)[0]['extern_ms']);
+    }
+
+    public function testCurlMeetTijdEnHost(): void
+    {
+        if (!function_exists('curl_init')) {
+            $this->markTestSkipped('geen curl');
+            return;
+        }
+        PerformanceLogger::beginPhases(microtime(true));
+        $ch = curl_init('http://127.0.0.1:9/');   // poort 9: geweigerd, geen netwerk nodig
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CONNECTTIMEOUT_MS => 500]);
+        curl_exec($ch);
+        PerformanceLogger::curl($ch);
+        PerformanceLogger::flushPhases();
+        $this->assertSame(1, $this->regels()[0]['ctx']['extern']['127.0.0.1']['n'] ?? null);
     }
 
     public function testDatabaseTeltQueriesEnTijd(): void
