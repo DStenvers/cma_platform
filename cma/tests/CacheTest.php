@@ -305,6 +305,27 @@ class CacheTest extends TestCase
         $this->assertFalse(Cache::has('cache_PDO_pauze_7'));
     }
 
+    public function testClearPrefixLeestAlleenHetBeginVanEenGrootBestand(): void
+    {
+        // Een grote waarde (veel rijen): de sleutel staat vooraan en wordt daar gelezen; een sleutel met " en ; erin blijft heel.
+        $groot = array_fill(0, 3000, ['naam' => str_repeat('x', 40), 'id' => 1]);
+        Cache::set('cache_PDO_deelnemers_lijst_"a;b"', $groot);
+        Cache::set('cache_PDO_deelnemers_count_9', [[12]]);
+        Cache::set('cache_PDO_opleidingen_9', [[1]]);
+        $this->assertTrue(Cache::clearPrefix('PDO_deelnemers_'));
+        $this->assertFalse(Cache::has('cache_PDO_deelnemers_lijst_"a;b"'));
+        $this->assertFalse(Cache::has('cache_PDO_deelnemers_count_9'));
+        $this->assertTrue(Cache::has('cache_PDO_opleidingen_9'), 'een andere sleutel blijft');
+        $m = new \ReflectionMethod(Cache::class, 'fileKey');
+        $m->setAccessible(true);
+        $pad = sys_get_temp_dir() . '/cachetest_oud_' . getmypid() . '.cache';
+        file_put_contents($pad, serialize(['value' => 1, 'key' => 'cache_oud']));   // sleutel niet vooraan: het hele bestand
+        $this->assertSame('cache_oud', $m->invoke(null, $pad));
+        file_put_contents($pad, 'geen cache');
+        $this->assertNull($m->invoke(null, $pad));
+        @unlink($pad);
+    }
+
     public function testClearPrefixEmptyClearsEverything(): void
     {
         Cache::set('k1', 'a');

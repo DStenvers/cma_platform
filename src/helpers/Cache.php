@@ -934,13 +934,31 @@ class Cache
             if (!$file->isFile() || substr($file->getFilename(), -6) !== '.cache') {
                 continue;
             }
-            $data = @unserialize((string) @file_get_contents($file->getPathname()), ['allowed_classes' => false]);
-            if (is_array($data) && $past($data['key'] ?? null)) {
+            if ($past(self::fileKey($file->getPathname()))) {
                 @unlink($file->getPathname());
             }
         }
 
         return true;
+    }
+
+    /**
+     * De sleutel van een cachebestand. setFile() zet hem vooraan ('key' eerst in de array), dus volstaat het begin van het bestand: zo
+     * pakt clearPrefix() niet elk bestand helemaal uit. Een ander begin (een ouder bestand): het hele bestand.
+     */
+    private static function fileKey(string $pad): ?string
+    {
+        $fp = @fopen($pad, 'rb');
+        if ($fp === false) {
+            return null;
+        }
+        $begin = (string) fread($fp, 1024);
+        fclose($fp);
+        if (preg_match('/^a:\d+:\{s:3:"key";s:(\d+):"/', $begin, $m) === 1 && strlen($begin) >= strlen($m[0]) + (int) $m[1] + 2) {
+            return substr($begin, strlen($m[0]), (int) $m[1]);
+        }
+        $data = @unserialize((string) @file_get_contents($pad), ['allowed_classes' => false]);
+        return is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : null;
     }
 
     /**
