@@ -677,6 +677,8 @@ Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 
 - **Sessie zonder GUID-kolom**: `SecurityHelper::guidKlopt()` geeft true als `tblUsers.userGUID` ontbreekt (alleen CMAU is dan een sessie).
 - **SQL per query opnieuw ontleed** (`SQL::processSQL`, ~0,1 ms per query; bij een UPDATE twee tot drie keer): geheugen per request.
+  Gemeten 15 december 2026: 0,09 ms per query; de herhaalde query's van een drukke pagina verschillen in hun id's (die staan in de
+  tekst), dus een geheugen op de SQL-tekst treft ze niet. Op een pagina van 378 query's ~34 ms van 1,5 s: eerst die query's zelf.
 - **Login per request**: drie query's (kolomcheck, gebruiker, apart de GUID) in `SecurityHelper`. Gemeten 15 december 2026: de hele
   `isLoggedIn()` kost 1 tot 1,5 ms; samenvoegen scheelt hooguit 0,5 ms. Alleen oppakken samen met een andere wijziging daar.
 - **Dashboardcijfers** (`api/dashboard_stats.php?action=all`, ~1 s): elke keer opnieuw, `apcu_cache_info()` somt alle sleutels op.
