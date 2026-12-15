@@ -157,6 +157,69 @@ class AccessSchrijfpauzeTest extends TestCase
         $this->assertTrue(is_file($stempel), 'niet gemeld: voor de zekerheid een stempel');
     }
 
+    /**
+     * De lege transactie zet de autocommit uit; de ODBC-driver weigert dat zolang er een resultaat openstaat (HY011, "Attribute cannot be
+     * set now", ruim 100 keer per dag in het log). Aan het eind van het request gaan de open resultaten daarom eerst dicht; midden in het
+     * request (closeAll, nativeOdbc) niet, want daar kan code een resultaat nog doorlopen.
+     */
+    public function testAanHetEindGaanOpenResultatenEerstDicht(): void
+    {
+        $pdo = $this->sqlite();
+        $pdo->exec('CREATE TABLE t (a INT)');
+        $pdo->exec('INSERT INTO t (a) VALUES (1), (2), (3)');
+        $pdo->legVast();
+
+        $pdo->exec('UPDATE t SET a = a + 10');
+        $leest = $pdo->query('SELECT a FROM t ORDER BY a');
+        $leest->fetch();
+        AccessPdo::legAllesVast();
+        $this->assertSame(12, (int) $leest->fetchColumn(), 'midden in het request blijft een open resultaat leesbaar');
+
+        $pdo->exec('UPDATE t SET a = a + 10');
+        $open = $pdo->query('SELECT a FROM t ORDER BY a');
+        $open->fetch();
+        $voorbereid = $pdo->prepare('SELECT a FROM t WHERE a > ?');   // nooit uitgevoerd: geen resultaat, geen fout
+        AccessPdo::legAllesVastAanHetEind();
+        $this->assertFalse($open->fetch(), 'aan het eind is het open resultaat gesloten');
+        $this->assertFalse($pdo->inTransaction(), 'en vastgelegd, zonder open transactie');
+        unset($voorbereid);
+    }
+
+    /** Hetzelfde met de echte Access-driver, op een kopie van CMA_TEST_ACCESS_MDB (Windows-PHP met pdo_odbc). */
+    public function testAccessLegtVastMetEenOpenResultaat(): void
+    {
+        $mdb = (string) getenv('CMA_TEST_ACCESS_MDB');
+        if ($mdb === '' || !is_file($mdb) || !in_array('odbc', PDO::getAvailableDrivers(), true)) {
+            $this->markTestSkipped('zet CMA_TEST_ACCESS_MDB op een .mdb (met pdo_odbc) om tegen Access te proeven');
+        }
+        $kopie = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_accesspdo_' . getmypid() . '.mdb';
+        copy($mdb, $kopie);
+        $log = $kopie . '.log';
+        $vorigeLog = ini_set('error_log', $log);
+        try {
+            $dsn = 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $kopie;
+            $pdo = new AccessPdo($dsn);
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $pdo->volgSchrijfacties($dsn);
+            $pdo->exec('CREATE TABLE proef_open (a INTEGER)');
+            $pdo->exec('INSERT INTO proef_open (a) VALUES (1)');
+            $pdo->exec('INSERT INTO proef_open (a) VALUES (2)');
+            $open = $pdo->query('SELECT a FROM proef_open');
+            $open->fetch();
+            AccessPdo::legAllesVastAanHetEind();
+            $this->assertFalse(is_file($log) && str_contains((string) file_get_contents($log), '[AccessPdo]'),
+                'geen "Attribute cannot be set now": ' . (is_file($log) ? (string) file_get_contents($log) : ''));
+            unset($open, $pdo);
+            $vers = new PDO($dsn);
+            $this->assertSame(2, (int) $vers->query('SELECT COUNT(*) FROM proef_open')->fetchColumn(), 'een verse verbinding ziet de schrijfacties');
+            unset($vers);
+        } finally {
+            ini_set('error_log', (string) $vorigeLog);
+            @unlink($log);
+            @unlink($kopie);
+        }
+    }
+
     public function testCommitZetDeStempelMeteen(): void
     {
         $stempel = Database::writeStampFile(self::DSN);

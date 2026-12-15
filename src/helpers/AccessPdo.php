@@ -21,6 +21,10 @@ use PDO;
  *    anders ging bij elk bezoek de pauze voor iedereen weer in.
  *  - vastleggen aan het eind en niet direct na de statement: dan blijft SELECT @@IDENTITY na een INSERT ongemoeid, en een verse verbinding
  *    schrijft ook pas weg als hij aan het eind van het request sluit.
+ *  - de lege transactie zet de autocommit uit, en dat weigert de ODBC-driver zolang er op de verbinding een resultaat openstaat (HY011,
+ *    "Attribute cannot be set now"): een recordset die niet tot het eind gelezen is en nog in een variabele staat. Aan het eind van het
+ *    request leest niemand meer, dus dan gaan die resultaten eerst dicht (sluitResultaten()). Midden in een request (closeAll(),
+ *    nativeOdbc()) niet: daar kan code een resultaat nog doorlopen.
  */
 class AccessPdo extends PDO
 {
@@ -31,6 +35,8 @@ class AccessPdo extends PDO
     /** @var array<int,\WeakReference> verbindingen met schrijfacties die nog vastgelegd moeten worden; zwak, zodat closeAll() ze echt loslaat */
     private static array $open = [];
     private static bool $afsluiterGezet = false;
+    /** @var \WeakMap<\PDOStatement,bool>|null de statements van deze verbinding die nog bestaan (om hun resultaat aan het eind te sluiten) */
+    private ?\WeakMap $statements = null;
     /** @var \WeakMap<\PDOStatement,bool> voorbereide schrijfacties => al gemeld */
     private \WeakMap $voorbereid;
     private int $aantalVoorbereid = 0;
@@ -41,6 +47,7 @@ class AccessPdo extends PDO
     {
         $this->stempelDsn = $dsn;
         $this->voorbereid = new \WeakMap();
+        $this->statements = new \WeakMap();
     }
 
     /** Is dit een statement die de database wijzigt? Een vals positief kost alleen een paar seconden zonder blijvende verbinding. */
@@ -69,6 +76,9 @@ class AccessPdo extends PDO
     public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
     {
         $resultaat = $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
+        if ($resultaat !== false && $this->statements !== null) {
+            $this->statements[$resultaat] = true;
+        }
         if ($resultaat !== false && $this->volgt() && self::isSchrijfactie($query)) {
             $this->naRijen($query, $resultaat->rowCount());
         }
@@ -78,6 +88,9 @@ class AccessPdo extends PDO
     public function prepare(string $query, array $options = []): \PDOStatement|false
     {
         $stmt = parent::prepare($query, $options);
+        if ($stmt !== false && $this->statements !== null) {
+            $this->statements[$stmt] = true;
+        }
         if ($stmt !== false && $this->volgt() && self::isSchrijfactie($query)) {
             if (self::isDdl($query)) {
                 $this->naRijen($query, -1);
@@ -140,7 +153,7 @@ class AccessPdo extends PDO
         }
         if (!self::$afsluiterGezet) {
             self::$afsluiterGezet = true;
-            register_shutdown_function([self::class, 'legAllesVast']);
+            register_shutdown_function([self::class, 'legAllesVastAanHetEind']);
         }
     }
 
@@ -150,16 +163,22 @@ class AccessPdo extends PDO
         return self::$open !== [];
     }
 
-    /** Aan het eind van het request (en bij Database::closeAll()): de schrijfacties van elke open verbinding vastleggen. */
-    public static function legAllesVast(): void
+    /** Bij Database::closeAll() en nativeOdbc(), midden in het request: de schrijfacties van elke open verbinding vastleggen. */
+    public static function legAllesVast(bool $sluitResultaten = false): void
     {
         foreach (self::$open as $id => $ref) {
             unset(self::$open[$id]);
             $conn = $ref->get();
             if ($conn instanceof self) {
-                $conn->legVast();
+                $conn->legVast($sluitResultaten);
             }
         }
+    }
+
+    /** Aan het eind van het request (shutdown): niemand leest nog, dus eerst de open resultaten dicht en dan vastleggen. */
+    public static function legAllesVastAanHetEind(): void
+    {
+        self::legAllesVast(true);
     }
 
     /** Losgelaten (Database::closeAll(), einde van een niet-persistente verbinding): eerst vastleggen. */
@@ -171,12 +190,18 @@ class AccessPdo extends PDO
         }
     }
 
-    /** Aan het eind van het request: als er iets veranderd is, de schrijfacties naar het bestand en de stempel zetten. */
-    public function legVast(): void
+    /**
+     * Als er iets veranderd is: de schrijfacties naar het bestand en de stempel zetten. Met $sluitResultaten (aan het eind van het
+     * request) eerst de resultaten die nog openstaan sluiten; anders weigert de driver de lege transactie (HY011).
+     */
+    public function legVast(bool $sluitResultaten = false): void
     {
         $this->ingeschreven = false;
         if (!$this->volgt() || !$this->isVeranderd()) {
             return;
+        }
+        if ($sluitResultaten) {
+            $this->sluitResultaten();
         }
         try {
             if (!$this->inTransaction()) {
@@ -184,10 +209,22 @@ class AccessPdo extends PDO
                 parent::commit();
             }
         } catch (\Throwable $e) {
-            error_log('[AccessPdo] vastleggen aan het eind van het request: ' . $e->getMessage());
+            error_log('[AccessPdo] vastleggen ' . ($sluitResultaten ? 'aan het eind van het request' : 'midden in het request') . ': ' . $e->getMessage());
         }
         Database::noteWrite($this->stempelDsn);
         $this->veranderd = false;
         $this->aantalGemeld = $this->aantalVoorbereid;
+    }
+
+    /** Het resultaat van elke statement van deze verbinding die nog bestaat sluiten (alleen aan het eind van het request). */
+    private function sluitResultaten(): void
+    {
+        foreach ($this->statements ?? [] as $stmt => $ignore) {
+            try {
+                $stmt->closeCursor();
+            } catch (\Throwable) {
+                // een statement die nooit is uitgevoerd heeft geen resultaat: niets te sluiten
+            }
+        }
     }
 }
