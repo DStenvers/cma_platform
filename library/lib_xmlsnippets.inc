@@ -710,39 +710,22 @@ function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate, bool $
                         throw new \Exception('Database query failed: ' . Database::getLastError());
                     }
                     if ($XML_SNIPPET_SETTING_RESOLVE_FIELDS) {
-                        $sImageSQL = 'SELECT tblControls.ImgPath, tblControls.FieldName, tblSqlStatements.Table FROM tblSqlStatements INNER JOIN (tblForms INNER JOIN tblControls ON tblForms.ID = tblControls.FormID) ON tblSqlStatements.ID = tblForms.SqlID WHERE (tblForms.fkModule=' . ($libArrXMLStore[STORE_MODULE] ?? 0) . ' AND (tblControls.ControlTypeID=' . CONSTFLDTYPE_FILE . ' or tblControls.ControlTypeID=' . CONSTFLDTYPE_IMAGE . ' or tblControls.ControlTypeID=' . CONSTFLDTYPE_THUMBNAIL . '))';
-                        $arrImgFields = Cache::retrieve($cache_xmlstore_ident . '_imgfields_' . ($libArrXMLStore[STORE_MODULE] ?? 0), $sActiveRepository, $sImageSQL);
                         // REDIM arrImagePaths($rs->fields->count) - Create new array
                         $new_size = count($rs->fields) + 1; // VBScript arrays are 0-based
                         $arrImagePaths = array_fill(0, $new_size, null);
-                        // Elk bestandsveld heeft in tblControls een ImgPath: de map waarin
-                        // het bestand staat. Zonder die map wordt <a href="Studiegids.pdf">
-                        // door de browser opgelost tegen de HUIDIGE pagina en krijg je een
-                        // 404 in plaats van het bestand.
+                        // Elk bestandsveld heeft een map: de map waarin het bestand staat. Zonder die map wordt
+                        // <a href="Studiegids.pdf"> door de browser opgelost tegen de HUIDIGE pagina en krijg je een 404 in
+                        // plaats van het bestand. De mappen staan per tabel en veld in data/bestandsmappen.xml van de site
+                        // (BestandsMappen); de oude repository wordt hiervoor niet meer gelezen.
                         //
-                        // De ASP koppelde veld aan tblControls-regel via de kolom-metadata
-                        // van ADO: Field.Properties("BASETABLENAME") + ("BASECOLUMNNAME").
-                        // RecordSet heeft die niet — per veld is alleen de NAAM bekend.
-                        // De TABEL is er wel, alleen niet per veld: een snippet-store hangt
-                        // aan één SQL-statement, en de hoofdtabel daarvan staat in de FROM.
-                        // Voor een store over één tabel is dat exact wat BASETABLENAME gaf.
-                        // Matchen op veldnaam BINNEN die tabel geeft dus dezelfde koppeling
-                        // als de ASP maakte. (STORE_ROOTTABLE zou hiervoor de aangewezen plek
-                        // zijn, maar die wordt bij het opbouwen van de store leeg gelaten.)
-                        //
-                        // Waar dat NIET zeker is, koppelen we liever niet: levert dezelfde
-                        // veldnaam binnen de store twee verschillende mappen op (een join met
-                        // gelijknamige kolommen in twee tabellen), dan is de herkomst niet te
-                        // bepalen en blijft het veld zonder map — een ontbrekende map is een
-                        // zichtbare 404, een verkeerde map wijst stilletjes naar het verkeerde
-                        // bestand.
+                        // De ASP koppelde veld en map via de kolom-metadata van ADO (BASETABLENAME + BASECOLUMNNAME).
+                        // RecordSet heeft die niet: per veld is alleen de NAAM bekend. De tabel is de hoofdtabel van de store
+                        // (de eerste in de FROM); voor een store over één tabel is dat precies wat BASETABLENAME gaf. Velden
+                        // uit een bijgevoegde tabel krijgen geen map: een ontbrekende map is een zichtbare 404, een verkeerde
+                        // map wijst stilletjes naar het verkeerde bestand. Zonder bekende hoofdtabel telt de veldnaam, maar
+                        // alleen als die in alle tabellen dezelfde map heeft.
                         $strRootTable = strtolower(trim((string) ($libArrXMLStore[STORE_ROOTTABLE] ?? '')));
-                        // Access schrijft een join als "FROM (tblA INNER JOIN tblB ON …)", dus
-                        // de haakjes moeten mee: zonder dat vindt de regex bij 10 van de 44
-                        // stores helemaal geen tabel. Bij een join is de EERSTE tabel de
-                        // hoofdtabel; velden uit de bijgevoegde tabellen krijgen geen map —
-                        // dat is de veilige kant, want een verkeerde map wijst naar een ander
-                        // bestand terwijl een ontbrekende map meteen opvalt.
+                        // Access schrijft een join als "FROM (tblA INNER JOIN tblB ON …)", dus de haakjes moeten mee.
                         if ($strRootTable === '' && preg_match('/\bfrom\s+\(*\s*\[?([a-z0-9_]+)\]?/i', (string) $strXMLSQL, $mTabel)) {
                             $strRootTable = strtolower($mTabel[1]);
                         }
@@ -750,83 +733,38 @@ function XMLStore_XMLRetrieve($strParamStoreName, $cParam, $dCurrentDate, bool $
                         if ($strImgBasePath === '') {
                             $strImgBasePath = (string) Application::get('base_path', '');
                         }
-                        // De veldnamen komen uit de SLEUTELS van $rs->fields. Dat is geen lijst
-                        // van veld-objecten zoals in ADO, maar een CaseArray van de huidige rij
-                        // (kolomnaam => waarde) in de volgorde van de query — dezelfde
-                        // volgorde die lib_XMLfromRS verderop met $intCurFieldIdx aanhoudt.
-                        // $rs->Fields[$t] met een GETAL geeft daarom null; dat mag hier niet.
+                        // De veldnamen komen uit de SLEUTELS van $rs->fields: de huidige rij (kolomnaam => waarde) in de
+                        // volgorde van de query, dezelfde volgorde die lib_XMLfromRS verderop met $intCurFieldIdx aanhoudt.
                         $arrVeldNamen = [];
                         foreach ($rs->fields as $strKolomNaam => $mIgnoreWaarde) {
                             $arrVeldNamen[] = strtolower(trim((string) $strKolomNaam));
                         }
-                        if (Arr::isArray($arrImgFields)) {
-                            $intImgRijen = count($arrImgFields);
-                            for ($t = 0; $t <= count($arrVeldNamen) - 1; $t++) {
-                                $strFieldName = $arrVeldNamen[$t];
-                                if ($strFieldName === '') {
-                                    continue;
-                                }
-                                $strGevondenPad = null;
-                                $blnMeerdereMappen = false;
-                                for ($x = 0; $x <= $intImgRijen - 1; $x++) {
-                                    if (strtolower(trim((string) ($arrImgFields[1][$x] ?? ''))) !== $strFieldName) {
-                                        continue;
-                                    }
-                                    // Alleen regels uit de hoofdtabel van deze store. Is die
-                                    // niet ingevuld (of de tabel bij de control niet), dan
-                                    // valt die extra zekerheid weg en telt de veldnaam.
-                                    $strTabel = strtolower(trim((string) ($arrImgFields[2][$x] ?? '')));
-                                    if ($strRootTable !== '' && $strTabel !== '' && $strTabel !== $strRootTable) {
-                                        continue;
-                                    }
-                                    $strPad = (string) ($arrImgFields[0][$x] ?? '');
-                                    if ($strGevondenPad !== null && $strGevondenPad !== $strPad) {
-                                        $blnMeerdereMappen = true;
-                                    }
-                                    $strGevondenPad = $strPad;
-                                }
-                                if ($strGevondenPad !== null && $strGevondenPad !== '' && !$blnMeerdereMappen) {
-                                    $arrImagePaths[$t] = $strImgBasePath . $strGevondenPad;
-                                }
+                        $arrMappen = \App\Library\BestandsMappen::alle();
+                        foreach ($arrVeldNamen as $t => $strFieldName) {
+                            if ($strFieldName === '') {
+                                continue;
                             }
-                            // Deze koppeling is verder onzichtbaar: gaat hij mis, dan zie je
-                            // alleen een bestandslink zonder map, die op een 404 uitkomt.
-                            Debug::write('XMLSnippets => ImgPath tabel=' . $strRootTable
-                                . ' velden=' . implode(',', $arrVeldNamen)
-                                . ' mappen=' . json_encode(array_filter($arrImagePaths)));
+                            if ($strRootTable !== '') {
+                                $strPad = $arrMappen[$strRootTable][$strFieldName] ?? null;
+                            } else {
+                                $arrGevonden = array_unique(array_filter(array_map(static fn(array $v) => $v[$strFieldName] ?? null, $arrMappen)));
+                                $strPad = count($arrGevonden) === 1 ? reset($arrGevonden) : null;
+                            }
+                            if ($strPad !== null && $strPad !== '') {
+                                $arrImagePaths[$t] = $strImgBasePath . $strPad;
+                            }
                         }
-                        // REDIM arrDateFields($rs->fields->count) - Create new array
+                        // Deze koppeling is verder onzichtbaar: gaat hij mis, dan zie je alleen een bestandslink zonder map.
+                        Debug::write('XMLSnippets => bestandsmappen tabel=' . $strRootTable
+                            . ' velden=' . implode(',', $arrVeldNamen)
+                            . ' mappen=' . json_encode(array_filter($arrImagePaths)));
+                        // REDIM arrDateFields / arrTxtConvert / arrEMailConvert: RecordSetField kent geen veldtype en geen
+                        // tabel per veld, dus "is dit een datum", "is dit platte tekst" en "is dit een e-mailadres" blijven leeg
+                        // en lib_XMLfromRS behandelt die velden als gewone tekst.
                         $new_size = count($rs->fields) + 1; // VBScript arrays are 0-based
                         $arrDateFields = array_fill(0, $new_size, null);
-                        // Idem: het onderscheid "is dit veld een datum" komt in ADO uit
-                        // Field.Type, en dat kent RecordSetField niet. Elke entry blijft
-                        // dus leeg en lib_XMLfromRS behandelt het veld als gewone tekst.
-                        $sTextSQL = 'SELECT tblControls.FieldName, tblSqlStatements.Table FROM tblSqlStatements INNER JOIN (tblForms INNER JOIN tblControls ON tblForms.ID = tblControls.FormID) ON tblSqlStatements.ID = tblForms.SqlID WHERE (tblForms.fkModule=' . ($libArrXMLStore[STORE_MODULE] ?? 0) . ' AND (tblControls.ControlTypeID=' . CONSTFLDTYPE_MEMO . ' and tblControls.TagsAllowed=False))';
-                        $arrTxtFields = Cache::retrieve($cache_xmlstore_ident . '_textfields_' . ($libArrXMLStore[STORE_MODULE] ?? 0), $sActiveRepository, $sTextSQL);
-                        // REDIM arrTxtConvert($rs->fields->count) - Create new array
-                        $new_size = count($rs->fields) + 1; // VBScript arrays are 0-based
                         $arrTxtConvert = array_fill(0, $new_size, null);
-                        // Idem: koppelen aan tblControls vraagt tabel- en kolomnaam per
-                        // veld, die RecordSetField niet levert.
-                        if (false) {
-                            $sEMailSQL = 'SELECT tblControls.ImgPath, tblControls.FieldName, tblSqlStatements.Table FROM tblSqlStatements INNER JOIN (tblForms INNER JOIN tblControls ON tblForms.ID = tblControls.FormID) ON tblSqlStatements.ID = tblForms.SqlID WHERE (tblForms.fkModule=' . ($libArrXMLStore[STORE_MODULE] ?? 0) . ' AND tblControls.ControlTypeID=' . CONSTFLDTYPE_EMAIL . ')';
-                            $arrEMailFields = Cache::retrieve($cache_xmlstore_ident . '_emailfields_' . ($libArrXMLStore[STORE_MODULE] ?? 0), $sActiveRepository, $sEMailSQL);
-                            // REDIM arrEMailConvert($rs->fields->count) - Create new array
-                            $new_size = count($rs->fields) + 1; // VBScript arrays are 0-based
-                            $arrEMailConvert = array_fill(0, $new_size, null);
-                            for ($t = 0; $t <= count($rs->fields) - 1; $t++) {
-                                $cur_fld = $rs->Fields[$t];
-                                $strTableName = (is_null($cur_fld->Properties['BaseTableName']) ? "" : strtolower($cur_fld->Properties['BaseTableName']));
-                                $strFieldName = (is_null($cur_fld->Properties['BaseColumnName']) ? "" : strtolower($cur_fld->Properties['BaseColumnName']));
-                                if (Arr::isArray($arrEMailFields)) {
-                                    for ($x = 0; $x <= (count($arrEMailFields) - 1); $x++) {
-                                        if ((is_null($arrEMailFields[2][$x]) ? "" : strtolower($arrEMailFields[2][$x])) == $strTableName && (is_null($arrEMailFields[1][$x]) ? "" : strtolower($arrEMailFields[1][$x])) == $strFieldName) {
-                                            $arrEMailConvert[$t] = $cur_fld->name();
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        $arrEMailConvert = array_fill(0, $new_size, null);
                         $libObjXMLDOM = lib_XMLfromRs($rs, $arrDateFields, $arrImagePaths, $arrTxtConvert, $arrEMailConvert, $libArrXMLStore[STORE_ROOTTABLE] ?? '', strtolower($libArrXMLStore[STORE_MODULE_NAME] ?? ''), $strParamStoreName);
                     }
                 if (Arr::isArray($libArrXMLStore)) {

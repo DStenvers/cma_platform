@@ -9,7 +9,6 @@ define('INC_LIBRARY', 1);
 
 require_once __DIR__ . '/cma_fldtypes.inc';
 require_once __DIR__ . '/cma_connect.inc';
-require_once __DIR__ . '/lib_404.inc';
 require_once __DIR__ . '/lib_browdet.inc';
 require_once __DIR__ . '/lib_cache.inc';
 require_once __DIR__ . '/lib_dir.inc';

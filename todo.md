@@ -693,7 +693,6 @@ Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 - **lib-table verplaatsen** in de DOM: na opnieuw koppelen zijn de luisteraars weg (`_initialize` stopt bij `_initialized`).
 - **class_table.inc**: drie inline handlers per rij, hover zet `className` opnieuw (wist extra klassen).
 - **formval_nl.js**: impliciete globals (`objfield`, `strfieldname`, `pClassname`) en foutstatus gedeeld door alle formulieren.
-- **lib_404.inc**: `fetch()` op de SQL-string in plaats van op de recordset (de map-404 faalt bij elke cachemisser).
 - **lib_xmlsnippets.inc**: de cache-id gebruikt `Request::query($param)` met de waarde als sleutel (pagina's met andere parameters delen een snippet).
 - **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, twee uploaders, HTML-escaping
   op twaalf plekken; `TODO.md` en `todo.md` naast elkaar (op Windows hetzelfde bestand).

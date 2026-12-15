@@ -259,6 +259,12 @@ class Installer
         // under src/helpers/ lives in vendor/ — composer drops it, so it needs
         // no REMOVED_PATHS entry.)
         'cma/tools/deploy_webhook_standalone.php',
+        // Retired: the old 404 handler library/404.php and library/lib_404.inc. They looked up virtual directories and
+        // marketing URLs in the old repository (tblSqlStatements/tblControls), which no site uses anymore; nothing called
+        // them (sites have their own /404.php from templates/404.php.template, virtual directories go through
+        // Cma\Services\DirectoryUrlService). Kept in the platform repo under .deprecated/library/.
+        'library/404.php',
+        'library/lib_404.inc',
         // Renamed with the configs they validate: app.json -> cma_branding.json
         // and reports.json -> cma_reports.json. syncDirectory() only copies, so
         // the old schema files linger on every existing site and a stale
