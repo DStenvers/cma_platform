@@ -79,8 +79,9 @@ function main()
             $rijCode = LoginCodeService::gebruik($strCodeEmail, (string) Request::post('logincode', ''), $strReden);
             if ($rijCode !== null) {
                 LoginCodeService::login($rijCode);
-                Logger::info('CMA login met e-mailcode (SSO down)', ['user' => $rijCode['userLogin']]);
-                header('Location: main.php');
+                Logger::info('CMA login met e-mailcode', ['user' => $rijCode['userLogin'], 'sso_down' => $bSsoDown]);
+                // Wachtwoord vergeten: meteen een nieuw wachtwoord instellen (password.php vraagt dan niet het oude).
+                header('Location: ' . ($bSsoDown ? 'main.php' : 'password.php'));
                 exit;
             }
             Logger::warning('CMA login met e-mailcode mislukt', ['reden' => $strReden]);

@@ -17,7 +17,12 @@ if (!SecurityHelper::isLoggedIn()) {
 }
 
 $language = \App\Library\Settings::get('cma_language');
-$pageTitle = $language === 'UK' ? 'Change Password' : 'Wachtwoord wijzigen';
+// Net ingelogd met een inlogcode (wachtwoord vergeten, nieuwe beheerder): geen oud wachtwoord, daarna naar de CMA.
+$codeRij = \Cma\Services\LoginCodeService::rijVoorId((int) SecurityHelper::getCurrentUserId());
+$zonderOud = $codeRij !== null && \Cma\Services\LoginCodeService::magWachtwoordZonderOud($codeRij, time());
+$pageTitle = $zonderOud
+    ? ($language === 'UK' ? 'Set password' : 'Wachtwoord instellen')
+    : ($language === 'UK' ? 'Change Password' : 'Wachtwoord wijzigen');
 $userName = SecurityHelper::getCurrentUserName();
 
 cma_html_header($pageTitle);
@@ -79,14 +84,16 @@ cma_html_header($pageTitle);
     <div id="pwdMessage" class="pwd-message"></div>
 
     <form id="pwdForm" class="pwd-form" onsubmit="return submitPassword(event)">
+        <?php if (!$zonderOud): ?>
         <label for="oldPwd"><?= $language === 'UK' ? 'Current password' : 'Huidig wachtwoord' ?></label>
         <input type="password" id="oldPwd" name="old_password" autocomplete="current-password" required>
+        <?php endif; ?>
 
         <label for="newPwd"><?= $language === 'UK' ? 'New password' : 'Nieuw wachtwoord' ?></label>
         <input type="password" id="newPwd" name="new_password" autocomplete="new-password" required>
 
         <div class="pwd-buttons">
-            <button type="submit" class="btn btn-primary"><?= $language === 'UK' ? 'Change' : 'Wijzigen' ?></button>
+            <button type="submit" class="btn btn-primary"><?= $zonderOud ? ($language === 'UK' ? 'Set' : 'Instellen') : ($language === 'UK' ? 'Change' : 'Wijzigen') ?></button>
         </div>
     </form>
 </div>
@@ -95,11 +102,12 @@ cma_html_header($pageTitle);
 function submitPassword(e) {
     e.preventDefault();
 
-    var oldPwd = document.getElementById('oldPwd').value;
+    var oldVeld = document.getElementById('oldPwd');
+    var oldPwd = oldVeld ? oldVeld.value : '';
     var newPwd = document.getElementById('newPwd').value;
     var msgEl = document.getElementById('pwdMessage');
 
-    if (!oldPwd || !newPwd) {
+    if ((oldVeld && !oldPwd) || !newPwd) {
         msgEl.className = 'pwd-message error';
         msgEl.textContent = '<?= $language === 'UK' ? 'Please fill in all fields' : 'Vul alle velden in' ?>';
         msgEl.style.display = 'block';
@@ -117,7 +125,12 @@ function submitPassword(e) {
             msgEl.className = 'pwd-message success';
             msgEl.textContent = '<?= $language === 'UK' ? 'Password changed successfully' : 'Wachtwoord is gewijzigd' ?>';
             msgEl.style.display = 'block';
-            document.getElementById('oldPwd').value = '';
+            if (oldVeld) {
+                oldVeld.value = '';
+            } else {
+                location.href = 'main.php';
+                return;
+            }
             document.getElementById('newPwd').value = '';
         } else {
             msgEl.className = 'pwd-message error';

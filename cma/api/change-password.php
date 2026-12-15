@@ -8,6 +8,7 @@ declare(strict_types=1);
 use App\Library\Database;
 use App\Library\Request;
 use Cma\SecurityHelper;
+use Cma\Services\LoginCodeService;
 use Cma\Wachtwoord;
 
 require_once __DIR__ . '/../bootstrap.inc';
@@ -21,25 +22,32 @@ if (empty($userId)) {
     exit;
 }
 
-// Get POST data
-$oldPwd = Request::post('old_password', '');
-$newPwd = Request::post('new_password', '');
+$oldPwd = (string) Request::post('old_password', '');
+$newPwd = (string) Request::post('new_password', '');
 
-if (empty($oldPwd)) {
+// Net ingelogd met een inlogcode (wachtwoord vergeten, nieuwe beheerder): dan kent de gebruiker zijn oude wachtwoord niet.
+$codeRij = LoginCodeService::rijVoorId((int) $userId);
+$zonderOud = $oldPwd === '' && $codeRij !== null && LoginCodeService::magWachtwoordZonderOud($codeRij, time());
+
+if ($oldPwd === '' && !$zonderOud) {
     echo json_encode(['success' => false, 'message' => 'Vul het oude wachtwoord in']);
     exit;
 }
-
-if (empty($newPwd)) {
+if ($newPwd === '') {
     echo json_encode(['success' => false, 'message' => 'Vul het nieuwe wachtwoord in']);
     exit;
 }
 
 // Het oude wachtwoord controleren en het nieuwe als hash bewaren (Cma\Wachtwoord).
-$rij = Database::fetchOne('SELECT userPassword FROM tblUsers WHERE ID = ?', [(int) $userId], Database::getConnection('users'));
-if (!$rij || !Wachtwoord::klopt((string) $oldPwd, $rij['userPassword'] ?? null)) {
-    echo json_encode(['success' => false, 'message' => 'Het oude wachtwoord klopt niet']);
-    exit;
+if (!$zonderOud) {
+    $rij = Database::fetchOne('SELECT userPassword FROM tblUsers WHERE ID = ?', [(int) $userId], Database::getConnection('users'));
+    if (!$rij || !Wachtwoord::klopt($oldPwd, $rij['userPassword'] ?? null)) {
+        echo json_encode(['success' => false, 'message' => 'Het oude wachtwoord klopt niet']);
+        exit;
+    }
 }
-Database::executeOn('users', 'UPDATE tblUsers SET userPassword = ? WHERE ID = ?', [Wachtwoord::maak((string) $newPwd), (int) $userId]);
+Database::executeOn('users', 'UPDATE tblUsers SET userPassword = ? WHERE ID = ?', [Wachtwoord::maak($newPwd), (int) $userId]);
+if ($zonderOud) {
+    LoginCodeService::vergeetCode((int) $userId);
+}
 echo json_encode(['success' => true, 'message' => 'Wachtwoord is gewijzigd']);

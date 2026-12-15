@@ -137,8 +137,8 @@ class WachtwoordTest extends TestCase
         $this->assertStringNotContainsString('mt_rand', $login, 'de sessie-GUID komt uit random_bytes');
 
         $wijzig = $this->bron('api/change-password.php');
-        $this->assertStringContainsString('Wachtwoord::klopt((string) $oldPwd', $wijzig);
-        $this->assertStringContainsString('Wachtwoord::maak((string) $newPwd)', $wijzig);
+        $this->assertStringContainsString('Wachtwoord::klopt($oldPwd', $wijzig);
+        $this->assertStringContainsString('Wachtwoord::maak($newPwd)', $wijzig);
         $this->assertStringNotContainsString('UPPER(userPassword)', $wijzig);
 
         $acties = $this->bron('api/user_actions.php');

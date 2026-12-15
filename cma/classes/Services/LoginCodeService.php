@@ -78,6 +78,39 @@ class LoginCodeService
         return 'ok';
     }
 
+    /**
+     * Mag deze gebruiker een nieuw wachtwoord instellen zonder het oude? Ja als hij de laatste GELDIG_MIN minuten met een inlogcode is
+     * ingelogd ("Inloggegevens vergeten?", of een nieuwe beheerder van cma/eerste_beheerder.php, die zijn wachtwoord niet kent).
+     * Na het instellen vervalt de code (vergeetCode). Geen database, dus testbaar.
+     */
+    public static function magWachtwoordZonderOud(array $rij, int $nu): bool
+    {
+        if ((string) ($rij['login_code_hash'] ?? '') === '' || (int) ($rij['login_code_gebruikt'] ?? 0) < 1) {
+            return false;
+        }
+        $verstuurd = $rij['login_code_verstuurd'] ?? '';
+        $t = is_int($verstuurd) ? $verstuurd : strtotime((string) $verstuurd);
+        return $t !== false && $nu - $t <= self::GELDIG_MIN * 60;
+    }
+
+    /** De rij van een gebruiker voor magWachtwoordZonderOud(), of null (ook als de kolommen van de inlogcode ontbreken). */
+    public static function rijVoorId(int $id): ?array
+    {
+        $conn = Database::getConnection('users');
+        $kolommen = SecurityHelper::tblUsersKolommen($conn, ['ID', 'login_code_hash', 'login_code_verstuurd', 'login_code_gebruikt']);
+        if (!in_array('login_code_hash', $kolommen, true)) {
+            return null;
+        }
+        $rij = Database::fetchOne('SELECT ' . implode(', ', $kolommen) . ' FROM tblUsers WHERE ID = ?', [$id], $conn);
+        return $rij ?: null;
+    }
+
+    /** De code is gebruikt om een wachtwoord in te stellen: hij werkt daarna niet meer. */
+    public static function vergeetCode(int $id): void
+    {
+        Database::executeOn('users', 'UPDATE tblUsers SET login_code_hash = NULL WHERE ID = ?', [$id]);
+    }
+
     /** CMA-gebruiker met dit e-mailadres (userEMail), of null. */
     public static function zoekGebruiker(string $email): ?array
     {
@@ -92,7 +125,9 @@ class LoginCodeService
         if ($rs === null || $rs->EOF) {
             return null;
         }
-        return $rs->fields;
+        // fields is een CaseArray (ArrayObject), geen array: zonder omzetting een TypeError voor elk bekend adres.
+        $rij = $rs->fields;
+        return $rij instanceof \ArrayObject ? $rij->getArrayCopy() : (array) $rij;
     }
 
     /**

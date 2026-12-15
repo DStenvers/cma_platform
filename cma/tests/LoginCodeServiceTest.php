@@ -121,6 +121,41 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(in_array('9.31.1', $versies, true), 'opnieuw geregistreerd na 9.31.0');
     }
 
+    public function testNaEenInlogcodeEenWachtwoordZonderHetOude(): void
+    {
+        $nu = strtotime('2026-12-15 12:00:00');
+        $rij = ['login_code_hash' => 'x', 'login_code_gebruikt' => 1, 'login_code_verstuurd' => '2026-12-15 11:50:00'];
+        $this->assertTrue(LoginCodeService::magWachtwoordZonderOud($rij, $nu));
+        $this->assertFalse(LoginCodeService::magWachtwoordZonderOud(['login_code_gebruikt' => 0] + $rij, $nu), 'code aangevraagd maar niet gebruikt');
+        $this->assertFalse(LoginCodeService::magWachtwoordZonderOud(['login_code_hash' => null] + $rij, $nu), 'na het instellen vervallen');
+        $this->assertFalse(LoginCodeService::magWachtwoordZonderOud(['login_code_verstuurd' => '2026-12-15 11:40:00'] + $rij, $nu), 'langer dan GELDIG_MIN geleden');
+        $this->assertFalse(LoginCodeService::magWachtwoordZonderOud([], $nu));
+
+        $api = $this->src('api/change-password.php');
+        $this->assertTrue(str_contains($api, "\$zonderOud = \$oldPwd === '' && \$codeRij !== null && LoginCodeService::magWachtwoordZonderOud(\$codeRij, time());"));
+        $this->assertTrue(str_contains($api, 'LoginCodeService::vergeetCode((int) $userId);'), 'de code werkt daarna niet meer');
+        $this->assertTrue(str_contains($this->src('login.php'), "header('Location: ' . (\$bSsoDown ? 'main.php' : 'password.php'));"), 'na "vergeten" meteen naar wachtwoord instellen');
+        $this->assertTrue(str_contains($this->src('password.php'), '<?php if (!$zonderOud): ?>'), 'geen veld voor het oude wachtwoord');
+    }
+
+    public function testZoekGebruikerGeeftEenGewoneArray(): void
+    {
+        // RecordSet::fields is een CaseArray: als ?array teruggeven gaf een TypeError voor elk bekend e-mailadres.
+        $svc = $this->src('classes/Services/LoginCodeService.php');
+        $this->assertTrue(str_contains($svc, '$rij instanceof \\ArrayObject ? $rij->getArrayCopy() : (array) $rij'));
+        $this->assertFalse(str_contains($svc, 'return $rs->fields;'));
+    }
+
+    public function testEersteBeheerderAlleenVanafDeOpdrachtregelEnZonderBekendWachtwoord(): void
+    {
+        $src = $this->src('eerste_beheerder.php');
+        $this->assertTrue(str_contains($src, "if (PHP_SAPI !== 'cli') {\n    http_response_code(404);"), 'via de webserver een 404');
+        $this->assertTrue(str_contains($src, "'userPassword' => Wachtwoord::maak(bin2hex(random_bytes(24)))"), 'een wachtwoord dat niemand kent');
+        $this->assertTrue(str_contains($src, 'SecurityHelper::LEVEL_DEVELOPER'));
+        $this->assertTrue(str_contains($src, 'Er is al een gebruiker met deze inlognaam of dit e-mailadres.'));
+        $this->assertTrue(str_contains($src, 'is te lang: hooguit'), 'Access kapt anders stil af');
+    }
+
     public function testMigratieVoegtDeVierKolommenToe(): void
     {
         $mig = $this->src('migrations/9.28.0_users_login_code.php');
