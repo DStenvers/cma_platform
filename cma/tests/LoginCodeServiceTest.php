@@ -106,6 +106,21 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(str_contains($svc, "(\$ssoDown ? '' : '; daarna kun je je wachtwoord wijzigen')"));
     }
 
+    public function testEenGekopieerdeUsersDatabaseKrijgtDeKolommenAlsnog(): void
+    {
+        // Zonder de kolommen faalt "Inloggegevens vergeten" (zo gezien op test: 9.28.0 stond als gedaan, de kolommen ontbraken).
+        $reg = json_decode((string) file_get_contents(dirname(__DIR__) . '/config/migrations.json'), true);
+        $versies = [];
+        foreach ($reg['migrations'] as $m) {
+            foreach ($m['changes'] ?? [] as $c) {
+                if (($c['script'] ?? '') === 'migrations/9.28.0_users_login_code.php') {
+                    $versies[] = $m['version'];
+                }
+            }
+        }
+        $this->assertTrue(in_array('9.31.1', $versies, true), 'opnieuw geregistreerd na 9.31.0');
+    }
+
     public function testMigratieVoegtDeVierKolommenToe(): void
     {
         $mig = $this->src('migrations/9.28.0_users_login_code.php');
