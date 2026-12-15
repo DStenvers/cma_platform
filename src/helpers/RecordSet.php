@@ -597,8 +597,10 @@ function lib_openRS(&$rs, $sql, $conn, $cursorType = PDO::CURSOR_FWDONLY) {
         // Convert ADO cursor types to PDO if needed
         $scrollable = ($cursorType !== PDO::CURSOR_FWDONLY && $cursorType !== 0 && $cursorType !== 3);
 
-        // Execute query
+        // Execute query (telt mee in de query-tellers van het request)
+        $start = hrtime(true);
         $stmt = $conn->query($sql);
+        \App\Library\Database::telQuery($start, (string) $sql);
 
         if ($stmt === false) {
             throw new \Exception("Query failed: " . implode(", ", $conn->errorInfo()));

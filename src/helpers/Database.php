@@ -165,6 +165,15 @@ class Database
         return $uit;
     }
 
+    /**
+     * Een query die buiten Database om liep (Cache::retrieve, RecordSet) bij de tellers en de query-detail van dit request optellen.
+     * @param int $startNs hrtime(true) van vóór prepare()
+     */
+    public static function telQuery(int $startNs, string $sql): void
+    {
+        self::countQuery($startNs, $sql);
+    }
+
     /** Een query die liep, bij de tellers optellen. @param int $startNs hrtime(true) van vóór de aanroep */
     private static function countQuery(int $startNs, string $sql = ''): void
     {

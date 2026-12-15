@@ -163,6 +163,18 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertTrue(count($sql['traagst']) === 2 && isset($sql['traagst'][0]['totaal']));
     }
 
+    public function testDeCacheTeltMeeInDeQueries(): void
+    {
+        PerformanceLogger::beginPhases(microtime(true));
+        $voor = Database::requestStats()['queries'];
+        $m = new \ReflectionMethod(\App\Library\Cache::class, 'executeQuery');
+        $m->setAccessible(true);
+        $m->invoke(null, new \PDO('sqlite::memory:'), 'SELECT 7 AS a');
+        $this->assertSame($voor + 1, Database::requestStats()['queries'], 'een query van Cache::retrieve telt mee');
+        $this->assertSame(1, preg_match('/^SELECT \? AS \[?a\]?$/', (string) (Database::requestQueryDetail()['traagst'][0]['sql'] ?? '')), 'de SQL zonder waarde (na processSQL)');
+        Database::queryDetailAan(false);
+    }
+
     public function testZonderMetingGeenQueryDetail(): void
     {
         Database::queryDetailAan(false);

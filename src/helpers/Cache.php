@@ -1015,9 +1015,14 @@ class Cache
             [$sql, $skip] = \App\Library\Database::splitOffset($conn, $sql);
             $sql = \App\Library\SQL::processSQL($conn, $sql);
 
-            // Execute query
-            $stmt = $conn->prepare($sql);
-            $stmt->execute();
+            // Execute query (telt mee in de query-tellers van het request: Database::telQuery)
+            $start = hrtime(true);
+            try {
+                $stmt = $conn->prepare($sql);
+                $stmt->execute();
+            } finally {
+                \App\Library\Database::telQuery($start, $sql);
+            }
             \App\Library\Database::skipRows($stmt, $skip);
 
             // Fetch all results (with Windows-1252 → UTF-8 conversion for ODBC)
