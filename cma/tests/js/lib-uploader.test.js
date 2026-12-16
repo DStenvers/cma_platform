@@ -1,5 +1,9 @@
 /**
- * lib-uploader met chunk-size: een groot bestand gaat in delen achter elkaar naar de server (het protocol van FineUploader).
+ * lib-uploader, het gedrag (de bron en de min: cma/tests/LibUploaderTest.php).
+ *
+ * show-link="false" (voor het bijsnijden in de CMA, cma/imageupload_crop.php): de naam van een geplaatst bestand als tekst.
+ *
+ * chunk-size: een groot bestand gaat in delen achter elkaar naar de server (het protocol van FineUploader).
  *
  * Aanleiding: een SCORM-pakket van 205 MB kwam nooit aan, want PHP liet per verzoek maar 8 MB toe (post_max_size). Met chunk-size
  * gaat het bestand in delen die elk onder die grens blijven.
@@ -12,7 +16,7 @@
  *
  * XMLHttpRequest wordt nagebootst: de test antwoordt zelf per verzoek.
  *
- * Run: node tests/js/run.js lib-uploader-delen
+ * Run: node tests/js/run.js lib-uploader
  */
 const fs = require('fs');
 const path = require('path');
@@ -92,5 +96,19 @@ test('zonder chunk-size, of kleiner dan één deel: één verzoek zonder de qq-v
         assert.gelijk(await tekst(verzoeken[0].data.get('qqfile')), 'abcdefghij');
         verzoeken[0].antwoord({ success: true, filename: 'pakket.zip' });
         assert.gelijk(gebeurtenissen[0][0], 'klaar');
+    }
+});
+
+test('show-link="false": de naam van het geplaatste bestand is tekst, geen link; zonder het attribuut een link naar link-base', async () => {
+    for (const [attrs, link] of [[{ path: 'uploads/', 'show-link': 'false' }, false], [{ path: 'uploads/' }, true]]) {
+        const { el, verzoeken, gebeurtenissen } = pagina(attrs);
+        el._verwerk([new (el.ownerDocument.defaultView.File)(['x'], 'foto.jpg')]);
+        verzoeken[0].antwoord({ success: true, filename: 'foto_1.jpg' });
+        assert.gelijk(gebeurtenissen.length, 1, 'upload-complete');
+        const naam = el.shadowRoot.querySelector('li.klaar .naam');
+        assert.gelijk(naam.textContent, 'foto.jpg', 'de naam zoals gekozen');
+        const a = naam.querySelector('a');
+        assert.gelijk(!!a, link, link ? 'een link' : 'geen link');
+        if (a) assert.gelijk(a.getAttribute('href'), 'uploads/foto_1.jpg');
     }
 });

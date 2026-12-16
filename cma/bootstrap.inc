@@ -662,14 +662,13 @@ function cma_js_bundle(): array {
         // werkend presenteert: customElements.get('lib-sheet') was leeg en de demo-
         // knop viel om met "open is not a function". Elk bestand heeft een guard
         // tegen dubbele registratie, dus een pagina die er één los bijlaadt
-        // (imageupload_crop.php: lib-fileuploader) blijft gewoon werken.
+        // (imageupload_crop.php: lib-uploader) blijft gewoon werken.
         // lib-log.js hoort hier bewust NIET bij: dat is geen custom element maar een
         // logger die bij het laden console.log/warn/error overneemt; documentation.php
         // laadt hem los, met zijn configuratie ervóór.
         '../library/webcomponents/lib-sheet.js',
         '../library/webcomponents/lib-field.js',
         '../library/webcomponents/lib-arrowsteps.js',
-        '../library/webcomponents/lib-fileuploader.js',
         '../library/webcomponents/lib-uploader.js',
         '../library/webcomponents/lib-pagination.js',
         '../library/webcomponents/lib-splitter.js',
@@ -1580,7 +1579,9 @@ function getConnRep() {
 // (login, main, tools, migrate) gebruiken hem niet, en zonder vaste verbinding (na een schrijfactie, in een nieuw proces, op de
 // opdrachtregel) kost openen 50 tot 280 ms.
 $_requestUri = $_SERVER['REQUEST_URI'] ?? '';
-$_isApiEndpoint = (stripos($_requestUri, '_api.php') !== false) || (stripos($_requestUri, '/api/') !== false);
+// Een JSON-route buiten /api/ en *_api.php (zoals imageupload_crop_upload_handler.php) zet vóór de include CMA_JSON_ENDPOINT: zonder
+// login krijgt hij dan een 401 met JSON in plaats van de doorverwijzing naar het inlogscherm (HTML, onleesbaar voor de aanroeper).
+$_isApiEndpoint = (stripos($_requestUri, '_api.php') !== false) || (stripos($_requestUri, '/api/') !== false) || defined('CMA_JSON_ENDPOINT');
 $connrep = null;
 
 // =========================================================================

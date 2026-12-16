@@ -2,31 +2,30 @@
 /**
  * Image Upload Handler for Crop Wizard
  *
- * Receives image uploads from lib-fileuploader in imageupload_crop.php
+ * Receives image uploads from lib-uploader in imageupload_crop.php
  * and stores them in the specified path.
  *
  * Query Parameters:
  *   path - Upload directory (relative to site root, e.g. "/uploads/images/")
  *
  * POST:
- *   qqfile - The uploaded file (lib-fileuploader convention)
+ *   qqfile - The uploaded file (lib-uploader / FineUploader convention)
  *
  * Returns JSON:
  *   { "success": true, "filename": "name.jpg" }
  *   { "success": false, "error": "Error message" }
  */
 
-// This handler is POSTed to directly (lib-fileuploader / fetch) with no page
-// context, and IIS auto_prepend of _bootstrap.php is not reliable for such
-// direct uploads — so it must NOT depend on any App\Library class (that caused
-// a "Class App\Library\Request not found" fatal on live). It reads only
-// superglobals. Do NOT include bootstrap.inc either: its login-redirect logic
-// breaks the JSON response.
-
+// lib-uploader POST hier rechtstreeks naartoe. cma/web.config ("Skip existing files") stuurt dat niet door de _bootstrap.php van
+// de site, dus zonder bootstrap.inc bestaat geen enkele App\Library-klasse: Upload::sizeError() gaf dan een fatale fout (een kale
+// 500, "Ongeldig antwoord van de server"). bootstrap.inc laadt de klassen en controleert de login; CMA_JSON_ENDPOINT laat hem bij
+// een verlopen login een 401 met JSON geven in plaats van de doorverwijzing naar het inlogscherm.
 header('Content-Type: application/json; charset=utf-8');
-
-// Discard any output buffered by auto-prepend
-if (ob_get_level()) {
+define('CMA_JSON_ENDPOINT', true);
+ob_start();
+require_once __DIR__ . '/bootstrap.inc';
+// Uitvoer van de bootstrap (een waarschuwing) zou vóór de JSON belanden.
+while (ob_get_level()) {
     ob_end_clean();
 }
 

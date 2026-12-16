@@ -265,6 +265,10 @@ class Installer
         // Cma\Services\DirectoryUrlService). Kept in the platform repo under .deprecated/library/.
         'library/404.php',
         'library/lib_404.inc',
+        // Retired: <lib-fileuploader>, the older upload component; <lib-uploader> does the same (same attributes, events and
+        // upload protocol) in the standard look, and the only user (cma/imageupload_crop.php) moved to it. Kept under .deprecated/library/webcomponents/.
+        'library/webcomponents/lib-fileuploader.js',
+        'library/webcomponents/lib-fileuploader.min.js',
         // Renamed with the configs they validate: app.json -> cma_branding.json
         // and reports.json -> cma_reports.json. syncDirectory() only copies, so
         // the old schema files linger on every existing site and a stale

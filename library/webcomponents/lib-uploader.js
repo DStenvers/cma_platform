@@ -22,6 +22,7 @@
  *   - type-error:  eigen melding bij een niet ondersteund type (html); standaard uit de extensies
  *   - multiple:    meerdere bestanden; het veld krijgt de namen gescheiden door ";"
  *   - link-base:   adres waarop een geplaatst bestand te openen is (standaard `path`)
+ *   - show-link:   "false": de naam van een geplaatst bestand als tekst, niet als link (als het bestand nog niet te openen is, zoals bij bijsnijden)
  *   - removable:   toon een kruisje om een geplaatst bestand te verwijderen (uit de lijst en uit het veld)
  *   - chunk-size:  bytes per deel. Een groter bestand gaat in delen achter elkaar naar de server (zoals FineUploader): per deel `qqfile` met
  *                  `qquuid`, `qqpartindex` (vanaf 0), `qqtotalparts`, `qqfilename` en `qqtotalfilesize`. Een tussendeel krijgt {success:true}
@@ -262,10 +263,12 @@ class LibUploader extends HTMLElement {
         var ext = (oorspronkelijk.split('.').pop() || '').toLowerCase();
         var basis = this.linkBase;
         if (basis && basis.charAt(basis.length - 1) !== '/') { basis += '/'; }
-        var link = document.createElement('a');
-        link.href = basis + this.pathExtra + serverNaam;
-        link.target = '_blank';
-        link.rel = 'noopener';
+        var link = document.createElement(this.getAttribute('show-link') === 'false' ? 'span' : 'a');
+        if (link.tagName === 'A') {
+            link.href = basis + this.pathExtra + serverNaam;
+            link.target = '_blank';
+            link.rel = 'noopener';
+        }
         link.textContent = oorspronkelijk;
         link.title = oorspronkelijk;
         var grootte = rij.querySelector('.grootte').textContent;

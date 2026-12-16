@@ -5,7 +5,7 @@
  * Gemeld: "lib-sheet does not work". In de storybook viel de demo-knop om met
  * "document.getElementById(...).open is not a function": customElements.get('lib-sheet')
  * was leeg, want lib-sheet.js zat niet in cma_js_bundle() — net als lib-field,
- * lib-arrowsteps en lib-fileuploader. Het commentaar boven de lijst zegt "ALL must be
+ * lib-arrowsteps en de uploader. Het commentaar boven de lijst zegt "ALL must be
  * included, no exceptions"; deze test houdt dat ook echt zo.
  *
  * Eén bewuste uitzondering: lib-log.js is geen custom element maar een logger die bij het
@@ -14,7 +14,7 @@
  *
  * Wie een component in de bundel zet, moet ook een guard tegen dubbele registratie hebben:
  * een pagina die hetzelfde bestand nog eens los bijlaadt (imageupload_crop.php doet dat met
- * lib-fileuploader) zou anders omvallen op "has already been used with this registry".
+ * lib-uploader) zou anders omvallen op "has already been used with this registry".
  *
  *   php tests/TestRunner.php JsBundleAlleWebcomponentsTest
  */

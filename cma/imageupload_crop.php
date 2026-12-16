@@ -46,7 +46,7 @@ function main()
     cma_script('../library/webcomponents/lib-dialog.js');
     if ($intStep == '1') {
         cma_script('../library/webcomponents/lib-shared-styles.js');
-        cma_script('../library/webcomponents/lib-fileuploader.js');
+        cma_script('../library/webcomponents/lib-uploader.js');
     } elseif ($intStep == '2') {
         echo '	<script src="../library/jcrop/jquery.Jcrop.min.js"></script>';
         echo '	<link rel="stylesheet" href="../library/jcrop/jquery.Jcrop.min.css" type="text/css">';
@@ -78,7 +78,7 @@ function main()
         background-color:#fcfcfc;
         padding:6px 4px 4px;
         text-align:center}
-    lib-fileuploader {
+    lib-uploader {
         max-width: 400px;
         display: block;
         margin: 0 auto;
@@ -117,13 +117,12 @@ function main()
     var CROP_MAX 	= 2;
     var s 			= 100;
     var current_page;
-    if (iCropStyle=""){
-        var iCropStyle     = ' . $parCropStyle . ';
-        var aspectWidth    = ' . $THUMB_WIDTH . ';
-        var aspectHeight   = ' . $THUMB_HEIGHT . ';
-        var targetpath     = \'' . $parPath . '\';
-        //			var randomfilename = \'\';
-    }
+    // De instellingen uit de URL (mode, het formaat, path). Stond in een if (iCropStyle="") (een toewijzing, dus nooit uitgevoerd):
+    // dan golden altijd 800x600 en /images/html/, en met een lege mode gaf "var iCropStyle = ;" een syntaxfout.
+    var iCropStyle     = ' . json_encode((int) $parCropStyle) . ';
+    var aspectWidth    = ' . json_encode((int) $THUMB_WIDTH) . ';
+    var aspectHeight   = ' . json_encode((int) $THUMB_HEIGHT) . ';
+    var targetpath     = ' . json_encode((string) $parPath, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
     if (!aspectWidth)  {aspectWidth  = 800}
     if (!aspectHeight) {aspectHeight = 600}
     if (!iCropStyle)   {iCropStyle = CROP_MAX}
@@ -136,7 +135,7 @@ function main()
     if ($intStep == '1') {
         echo '
     document.addEventListener("DOMContentLoaded", function() {
-        var uploader = document.querySelector("lib-fileuploader");
+        var uploader = document.querySelector("lib-uploader");
         if (uploader) {
             uploader.addEventListener("upload-complete", function(e) {
                 var filename = e.detail.filename.replace(".png", ".jpg");
@@ -224,7 +223,7 @@ function main()
         echo '				</div>';
         echo '				<div id="uploader" style="margin-top:100px">';
         echo '					<input type="hidden" id="bestandsnaam_id" name="bestandsnaam" />';
-        echo '					<lib-fileuploader field="bestandsnaam_id" endpoint="./imageupload_crop_upload_handler.php" path="' . htmlspecialchars($parPath) . '" extensions="jpg,png,jpeg" max-size="10240000" button-text="Kies het beeld" type-error="Alleen PNG en JPG beelden zijn ondersteund" show-link="false"></lib-fileuploader>';
+        echo '					<lib-uploader field="bestandsnaam_id" endpoint="./imageupload_crop_upload_handler.php" path="' . htmlspecialchars($parPath) . '" extensions="jpg,png,jpeg" max-size="10240000" button-text="Kies het beeld" type-error="Alleen PNG en JPG beelden zijn ondersteund" show-link="false"></lib-uploader>';
         echo '				</div>';
         echo '				<div id="processing" style="margin-top:100px;text-align:center;display:none">';
         echo '					<span style="text-align:center; width:auto; display:inline-block"><img src="../library/images/AJAX_indicator.gif" style="float:left; margin-top:-2px; margin-right:8px; font-size:var(--font-size-lg)">Even geduld, upload en verwerking loopt.. </span>';
@@ -238,13 +237,10 @@ function main()
         $nOriginalWidth = 0;
         $intAttempts = 0;
         if (Request::post('rebuild', '') == '') {
-            $sResizeUrl = Request::currentDomain() . Application::get('base_path', '') . 'library/lib_ImageCropper.php?image=' . str_replace(Application::get('base_path', ''), '/', $sOriginal) . '&thumb=' . str_replace(Application::get('base_path', ''), '/', $sOriginalResized) . '&compression=' . (int) \App\Library\Settings::get('image_crop_quality') . '';
-            if ($nOriginalHeight > $nOriginalWidth) {
-                $sResizeUrl .= '&thumb_h=' . $intermediatesize;
-            } else {
-                $sResizeUrl .= '&thumb_w=' . $intermediatesize;
-            }
-            lib_HttpGet($sResizeUrl);
+            // De werkversie om in bij te snijden: de langste zijde wordt intermediatesize (de hoogte van het venster). Liep via een
+            // HTTP-aanroep naar library/lib_ImageCropper.php, een script uit de ASP dat in PHP nooit heeft bestaan: stap 2 bleef leeg.
+            $intWerk = (int) $intermediatesize > 0 ? (int) $intermediatesize : 1600;
+            Image::resize(Server::mapPath($sOriginal), Server::mapPath($sOriginalResized), $intWerk, $intWerk, ((int) \App\Library\Settings::get('image_crop_quality') ?: 85));
             Image::getSize(Server::mapPath($sOriginalResized), $nOriginalWidth, $nOriginalHeight);
         } else {
             Image::getSize(Server::mapPath($sOriginalResized), $nOriginalWidth, $nOriginalHeight);
@@ -486,12 +482,14 @@ function main()
                 $result_h = round($result_h, 0);
             }
         }
-        $sCropUrl = Request::currentDomain() . Application::get('base_path', '') . 'library/lib_ImageCropper.php?image=' . str_replace(Application::get('base_path', ''), '/', $sThumb) . '&thumb=' . str_replace(Application::get('base_path', ''), '/', $parPath . $sBestandsnaam) . '&x=' . Request::post('x', '') . '&y=' . Request::post('y', '') . '&w=' . $img_w . '&h=' . $img_h . '&thumb_h=' . $result_h . '&thumb_w=' . $result_w . '&compression=' . (int) \App\Library\Settings::get('image_crop_quality') . '';
         $targetFile = Server::mapPath($parPath . $sBestandsnaam);
         if (file_exists($targetFile)) {
             unlink($targetFile);
         }
-        lib_HttpGet($sCropUrl);
+        // Uitsnijden uit de werkversie (x, y, w, h in de werkversie) en schalen naar het formaat. Zie stap 2: liep via het nooit
+        // bestaande library/lib_ImageCropper.php.
+        Image::cropAndResize(Server::mapPath($sThumb), $targetFile, (int) round((float) Request::post('x', '')), (int) round((float) Request::post('y', '')),
+            (int) round($img_w), (int) round($img_h), (int) $result_w, (int) $result_h, ((int) \App\Library\Settings::get('image_crop_quality') ?: 85));
         // Generate WebP + responsive variants from the cropped JPG
         $displayFilename = $sBestandsnaam;
         $croppedPath = Server::mapPath($parPath . $sBestandsnaam);

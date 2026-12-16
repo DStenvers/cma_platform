@@ -34,8 +34,6 @@ ToolbarHelper::end();
 // en isDebug() "is not a function".
 // Absoluut pad: deze pagina staat in /cma/tools/, dus '../library/…' zou naar /cma/library/ wijzen (404).
 cma_script('/library/webcomponents/lib-log.js');
-// lib-uploader zit niet in de bundel van de CMA (die gebruikt lib-fileuploader); voor het voorbeeld hieronder.
-cma_script('/library/webcomponents/lib-uploader.js');
 ?>
 <div class="sb-positifixed-top6-right32-z1000">
     <button class="btn btn-secondary" id="darkModeToggle" onclick="document.documentElement.classList.toggle('dark-mode'); this.querySelector('.lnr').className = document.documentElement.classList.contains('dark-mode') ? 'lnr lnr-sun' : 'lnr lnr-moon'; localStorage.setItem('storybook-darkmode', document.documentElement.classList.contains('dark-mode') ? '1' : '0');">
@@ -68,7 +66,6 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-data-table', href: '#lib-data-table', icon: 'lnr-database' },
                 { label: 'lib-datepicker', href: '#lib-datepicker', icon: 'lnr-history' },
                 { label: 'lib-dialog', href: '#lib-dialog', icon: 'lnr-layers' },
-                { label: 'lib-fileuploader', href: '#lib-fileuploader', icon: 'lnr-upload' },
                 { label: 'lib-uploader', href: '#lib-uploader', icon: 'lnr-upload' },
                 { label: 'lib-gauge', href: '#lib-gauge', icon: 'lnr-chart-bars' },
                 { label: 'lib-histogram', href: '#lib-histogram', icon: 'lnr-chart-bars' },
@@ -790,104 +787,6 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
         </div>
     </section>
 
-    <!-- lib-fileuploader -->
-    <section class="component-section" id="lib-fileuploader">
-        <div class="component-header">
-            <h2>lib-fileuploader</h2>
-            <span class="tag lib">library</span>
-            <p class="component-description">Bestandsupload component (vervangt FineUploader jQuery plugin)</p>
-        </div>
-        <div class="component-body">
-            <div class="component-content">
-                <div class="playground">
-                    <textarea><p><span class="storybook__strong">Standaard upload (documenten)</span></p>
-<input type="hidden" id="demo-upload-field" value="">
-<lib-fileuploader
-    field="demo-upload-field"
-    path="uploads/"
-    extensions="pdf,doc,docx,rtf,jpg,jpeg"
-    max-size="10485760"
-    button-text="Plaats bestand"
-    show-link="false">
-</lib-fileuploader>
-<div class="demo-row" style="margin-top: 8px; font-size: var(--font-size-xs); color: var(--text-secondary);">
-    Hidden field waarde: <code id="demo-upload-value">(leeg)</code>
-</div>
-<script>
-    (function() {
-        var field = document.getElementById('demo-upload-field');
-        var display = document.getElementById('demo-upload-value');
-        if (field && display) {
-            new MutationObserver(function() {
-                display.textContent = field.value || '(leeg)';
-            }).observe(field, { attributes: true, attributeFilter: ['value'] });
-            setInterval(function() {
-                display.textContent = field.value || '(leeg)';
-            }, 500);
-        }
-    })();
-</script>
-
-<p style="margin-top: 20px"><span class="storybook__strong">Alleen afbeeldingen (100 MB, aangepaste tekst)</span></p>
-<input type="hidden" id="demo-upload-images" value="">
-<lib-fileuploader
-    field="demo-upload-images"
-    path="uploads/"
-    extensions="jpg,jpeg,png,gif"
-    max-size="104857600"
-    button-text="Selecteer afbeelding"
-    type-error="Alleen afbeeldingen zijn toegestaan (JPG, PNG, GIF)"
-    show-link="false">
-</lib-fileuploader>
-
-<p style="margin-top: 20px"><span class="storybook__strong">Leegmaken</span></p>
-<div class="demo-row" style="gap: 6px;">
-    <button class="btn btn-secondary" onclick="this.closest('.playground-preview').querySelector('lib-fileuploader').reset()">reset()</button>
-</div></textarea>
-                </div>
-            </div>
-            <div class="component-options">
-                <h4>Attributen</h4>
-                <dl>
-                    <dt>field</dt>
-                    <dd>ID van hidden input voor bestandsnaam (vereist)</dd>
-                    <dt>endpoint</dt>
-                    <dd>Upload handler URL (default: <code>upload_handler.php</code>)</dd>
-                    <dt>path</dt>
-                    <dd>Basis upload map</dd>
-                    <dt>path-extra</dt>
-                    <dd>Dynamische prefix voor bestandsnaam</dd>
-                    <dt>extensions</dt>
-                    <dd>Komma-gescheiden extensies (default: <code>pdf,doc,docx,rtf,jpg,jpeg</code>)</dd>
-                    <dt>max-size</dt>
-                    <dd>Max bestandsgrootte in bytes (default: 10485760 = 10 MB)</dd>
-                    <dt>button-text</dt>
-                    <dd>Knoptekst (default: <code>Plaats bestand</code>)</dd>
-                    <dt>type-error</dt>
-                    <dd>Aangepaste foutmelding bij verkeerd type</dd>
-                    <dt>multiple</dt>
-                    <dd>Sta meerdere bestanden toe</dd>
-                    <dt>show-link</dt>
-                    <dd>Toon "Bekijk bestand" link na upload (default: true)</dd>
-                    <dt>link-base</dt>
-                    <dd>Basis URL voor bestandslink</dd>
-                </dl>
-                <h4>Methodes</h4>
-                <dl>
-                    <dt>reset()</dt>
-                    <dd>Reset naar beginstatus</dd>
-                </dl>
-                <h4>Events</h4>
-                <dl>
-                    <dt>upload-complete</dt>
-                    <dd>Na succesvolle upload. <code>detail: { filename, originalName, path }</code></dd>
-                    <dt>upload-error</dt>
-                    <dd>Bij uploadfout. <code>detail: { error, fileName }</code></dd>
-                </dl>
-            </div>
-        </div>
-    </section>
-
     <!-- lib-uploader -->
     <section class="component-section" id="lib-uploader">
         <div class="component-header">
@@ -929,6 +828,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Eigen teksten</dd>
                     <dt>multiple, removable, disabled</dt>
                     <dd>Meerdere bestanden, een kruisje per bestand, geen upload</dd>
+                    <dt>link-base, show-link</dt>
+                    <dd>Waar een geplaatst bestand te openen is (standaard <code>path</code>); <code>show-link="false"</code> toont de naam als tekst, zonder link</dd>
                 </dl>
                 <h4>Methodes</h4>
                 <dl>

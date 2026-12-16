@@ -298,7 +298,7 @@ final class Settings
         // ---- Uploads & afbeeldingen ----
         'upload_max_mb' => ['env' => 'UPLOAD_MAX_MB', 'type' => 'int', 'default' => 0, 'min' => 1, 'max' => 2048, 'optional' => true, 'group' => 'uploads', 'client' => 'uploadMaxMb',
             'label' => 'Maximale uploadgrootte (MB)', 'hint' => 'Groter wordt geweigerd, vóór en na het versturen. Leeg = de grens van de server (php.ini); hoger dan die grens kan nooit.',
-            'doc' => 'Upload::maxBytes() — elke upload (LibUpload, afbeeldingswizard, bijsnijden, bestandsbrowser) weigert boven deze grens; php.ini (upload_max_filesize, post_max_size) blijft de bovengrens. lib-fileuploader controleert vooraf.'],
+            'doc' => 'Upload::maxBytes() — elke upload (LibUpload, afbeeldingswizard, bijsnijden, bestandsbrowser) weigert boven deze grens; php.ini (upload_max_filesize, post_max_size) blijft de bovengrens. lib-uploader controleert vooraf.'],
         'upload_allowed_extensions' => ['env' => 'UPLOAD_ALLOWED_EXTENSIONS', 'type' => 'list', 'default' => [], 'group' => 'uploads',
             'label' => 'Toegestane bestandsextensies', 'hint' => 'Kommagescheiden, zonder punt (pdf, docx, jpg). Leeg = elk type behalve uitvoerbare bestanden en scripts, die nooit worden aangenomen.',
             'doc' => 'Upload::extensionError() — LibUpload::Save() weigert een bestand waarvan de extensie niet in deze lijst staat. Altijd geweigerd, ook als de lijst leeg is: php, phtml, phar, asp, aspx, config, cgi, exe, bat, ps1 en vergelijkbare uitvoerbare typen (Upload::BLOCKED_EXTENSIONS).'],

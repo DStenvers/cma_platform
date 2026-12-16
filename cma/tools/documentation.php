@@ -3253,6 +3253,8 @@ function render_doc_security(): void
     <p>De check draait op de FINAL filename (na sanitization + na een eventuele <code>targetName</code>-redirect), zodat een client-side "overschrijf het geselecteerde bestand met deze upload" actie niet om de check heen kan.</p>
     <p>Bij het opschonen van de bestandsnaam worden twee of meer punten na elkaar één punt (<code>verslag_def..docx</code> → <code>verslag_def.docx</code>): zo'n naam gaf bij openen een ongeldig-pad-fout. Dat geldt voor de file-browser, de uploadhandler voor bijsnijden (<code>imageupload_crop_upload_handler.php</code>) en <code>LibUpload</code>.</p>
 
+    <p>De wizard <span class="cma-tool__em">Afbeelding invoegen</span> en het beeldveld (<code>cma/imageupload_crop.php</code>) plaatsen met <code>&lt;lib-uploader&gt;</code> naar <code>imageupload_crop_upload_handler.php</code>. Die handler laadt <code>bootstrap.inc</code> met <code>CMA_JSON_ENDPOINT</code>: alleen voor wie is ingelogd, en zonder login een 401 met JSON (geen doorverwijzing naar het inlogscherm). Een andere JSON-route buiten <code>/api/</code> doet hetzelfde. Het werkbeeld (stap 2) en de uitsnede (stap 3) maakt <code>App\Library\Image</code> (<code>resize()</code>, <code>cropAndResize()</code>), met de kwaliteit uit de instelling <code>image_crop_quality</code>.</p>
+
     <h2>Gebruikersniveau's</h2>
     <p><code>Cma\SecurityHelper</code> kent drie levels:</p>
     <table class="listtable">
@@ -5204,7 +5206,7 @@ function render_doc_testing(): void
             <tr><td><code>FormDataProvider::saveJsonFormRecord</code></td><td>Add/Edit/Delete branches; custom-renderer save; veld-validatie; monitoring/changelog.</td><td>Ook server-side changelog fallback — geen test die de oud↔nieuw diff bewijst.</td></tr>
             <tr><td><code>Services\RecordService</code> + <code>ListService</code></td><td>Subform piggyback, group-rights save, custom renderer waarde-collectie.</td><td>Cypress dekt de happy-path UI; de service-laag heeft geen geïsoleerde test.</td></tr>
             <tr><td><code>MigrationService</code></td><td>Migratie-volgorde, rerunbaarheid, rollback-gedrag bij partial failure.</td><td>Geen test. Wel changelog in <code>migrations.json</code> maar dat is geen contract.</td></tr>
-            <tr><td>Web components met state (cma-blockeditor, cma-tree, lib-fileuploader)</td><td>Attribute-change handlers, JSON.parse fallbacks, drag-and-drop volgorde, fetch-failure UX.</td><td>Storybook-aanwezigheid garandeert syntax, geen gedrag. Eén Cypress-spec voor lib-sheet, rest niet.</td></tr>
+            <tr><td>Web components met state (cma-blockeditor, cma-tree, lib-uploader)</td><td>Attribute-change handlers, JSON.parse fallbacks, drag-and-drop volgorde, fetch-failure UX.</td><td>Storybook-aanwezigheid garandeert syntax, geen gedrag. Eén Cypress-spec voor lib-sheet, rest niet.</td></tr>
             <tr><td><code>Installer</code></td><td>File-sync van platform naar consumer-site; <code>REMOVED_PATHS</code> opschoning; protected-paths bewaring.</td><td>Throwt op copy/mkdir failure, maar geen test bewijst dat de juiste files bewaard blijven.</td></tr>
         </tbody>
     </table>

@@ -24,7 +24,7 @@ class LibUploaderTest extends TestCase
     public function testDeAttributenUitDeKopBestaan(): void
     {
         $js = $this->bron();
-        foreach (['field', 'endpoint', 'path', 'path-extra', 'extensions', 'max-size', 'button-text', 'drop-text', 'type-error', 'multiple', 'link-base', 'removable', 'disabled'] as $attr) {
+        foreach (['field', 'endpoint', 'path', 'path-extra', 'extensions', 'max-size', 'button-text', 'drop-text', 'type-error', 'multiple', 'link-base', 'show-link', 'chunk-size', 'removable', 'disabled'] as $attr) {
             $this->assertTrue(strpos($js, "'" . $attr . "'") !== false, "attribuut $attr wordt gelezen");
         }
     }
@@ -50,7 +50,7 @@ class LibUploaderTest extends TestCase
 
     public function testDeMeldingBijEenOnbekendTypeIsVriendelijk(): void
     {
-        foreach (['lib-uploader.js', 'lib-uploader.min.js', 'lib-fileuploader.js', 'lib-fileuploader.min.js'] as $bestand) {
+        foreach (['lib-uploader.js', 'lib-uploader.min.js'] as $bestand) {
             $js = $this->bron($bestand);
             $this->assertTrue(strpos($js, 'De volgende bestandstypen worden ondersteund') !== false, "$bestand zegt \"worden ondersteund\"");
             $this->assertTrue(strpos($js, 'zijn toegestaan') === false, "$bestand zegt niet meer \"zijn toegestaan\"");
