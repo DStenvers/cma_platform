@@ -4978,7 +4978,7 @@ npm run build                 # icons + minify
         <li><code>cma/tests/MinifiedAssetsTest.php</code> faalt zodra een bron in een gebouwde map geen actuele <code>.min</code> heeft. Dat is de poort vóór de tag — een verouderde <code>.min</code> die eenmaal is uitgebracht blijft op élke site staan tot de volgende release, want de site kan hem zelf niet bouwen.</li>
         <li>De Installer somt na het synchroniseren op wat er onverkleind de deur uit gaat, met bestandsgrootte, in de composer-uitvoer. Dat is meestal de <code>assets/</code> van de site zelf: die bouwt het platform niet, en daar hoort een eigen buildstap in de site-repo.</li>
     </ul>
-    <p>De mappen die gebouwd worden staan in <code>JS_DIRS</code>/<code>CSS_DIRS</code> in <code>cma/tools/build-minify.js</code>. Voeg je ergens een map met eigen CSS toe, zet hem daar dan bij én in de <code>DIRS</code> van de test — anders wordt hij nooit gebouwd en merkt niemand het. Vendor-mappen (select2, jcrop, fineuploader) staan er bewust niet in: hun <code>.min</code> komt van de leverancier.</p>
+    <p>De mappen die gebouwd worden staan in <code>JS_DIRS</code>/<code>CSS_DIRS</code> in <code>cma/tools/build-minify.js</code>. Voeg je ergens een map met eigen CSS toe, zet hem daar dan bij én in de <code>DIRS</code> van de test — anders wordt hij nooit gebouwd en merkt niemand het. Vendor-mappen (select2, jcrop) staan er bewust niet in: hun <code>.min</code> komt van de leverancier.</p>
 
     <h2>Storybook-integratie</h2>
     <p>Elk nieuwe component hoort een entry in <code>cma/tools/storybook.php</code>. Sectie-structuur:</p>

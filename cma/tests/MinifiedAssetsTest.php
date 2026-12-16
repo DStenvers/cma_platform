@@ -11,7 +11,7 @@
  * build there, and nobody watches for that — so the gate belongs here, before the tag,
  * not at install time. Fix by running: cd cma && npm install && npm run build:minify
  *
- * Vendor trees (select2, jcrop, fineuploader) are deliberately absent: their .min files
+ * Vendor trees (select2, jcrop) are deliberately absent: their .min files
  * are shipped by the vendor and are not ours to rebuild. The list below must stay in step
  * with JS_DIRS/CSS_DIRS in cma/tools/build-minify.js.
  */

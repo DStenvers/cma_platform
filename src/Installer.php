@@ -64,6 +64,10 @@ class Installer
         // the site root (ReportStorage); migration 9.9.0 moved anything real
         // there long ago, and every update re-copied this junk since.
         'cma/data/reports',
+        // Retired: FineUploader (jQuery) and the CKEditor plugin vimeoupload, its last user (no editor config loaded the plugin).
+        // Every upload goes through <lib-uploader>; mijnRINO's rinoUploader() places one. Kept in the platform repo under .deprecated/.
+        'library/fineuploader',
+        'cma/ckeditor/plugins/vimeoupload',
         // The Cypress suite runs from a developer machine (DEV_ONLY_PATHS).
         'cma/cypress',
     ];
@@ -1321,7 +1325,7 @@ class Installer
     private static function reportUnminifiedAssets(string $projectRoot): array
     {
         // The directories the build covers, plus a site's own assets. Vendor trees
-        // (select2, jcrop, fineuploader) are absent on purpose: their .min files are
+        // (select2, jcrop) are absent on purpose: their .min files are
         // shipped as-is by the vendor and are not ours to rebuild.
         $dirs = [
             'library', 'library/css', 'library/webcomponents',

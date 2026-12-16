@@ -393,10 +393,8 @@ De verwijderde bestanden staan met hun `.min.js`-tweelingen in `Installer.php`
 - Combo: `lib-combo.js` registreert zowel `lib-combo` als `cma-combo`.
 - Datumkiezer: `library/datepicker.js` is nog maar een `document.write`-omhulling
   om `lib-datepicker` — één implementatie, twee ingangen.
-- Uploader: `<lib-uploader>` is de enige (16 december 2026). `lib-fileuploader` staat in `.deprecated` (1.59.292); mijnRINO
-  gebruikt FineUploader niet meer (rinoUploader zet een `<lib-uploader>` neer). Nog open: de CKEditor-plugin
-  `cma/ckeditor/plugins/vimeoupload/upload.php` laadt FineUploader nog; daarna kan `library/fineuploader/` naar `.deprecated`
-  (+ `REMOVED_PATHS`) en het blok `.fine-uploader .qq-*` uit `library/library.css`.
+- Uploader: `<lib-uploader>` is de enige (16 december 2026). `lib-fileuploader` (1.59.292), FineUploader en de ongebruikte
+  CKEditor-plugin vimeoupload (1.59.294) staan in `.deprecated`.
 - Editor: `cma-htmledit` / `blockedit.js` / `cma-blockeditor` staan hieronder als
   eigen (geparkeerd) onderwerp.
 

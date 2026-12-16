@@ -381,27 +381,6 @@ DIV#lib_debug_window { position:fixed; top:1px; left:1px; height:200px; width:30
 DIV#lib_debug_window DIV.lib_debug_window_line { line-height:15px; font-size:9px; font-family:arial; font-weight:normal; border-bottom:1px dotted #cccccc; }
 
 /* ------------------------------------------------------------------------------------------------------------------------------------------ FineUploader --- */
-.fine-uploader { width:auto; color:#ffffff; font-family:"Trebuchet MS",Verdana; font-size:var(--font-size-xs); display:block; height:25px; position:relative; margin-top: 3px;width: 380px; max-width: 380px}
-.fine-uploader .qq-uploader .qq-upload {background-color:#cccccc !important}
-.fine-uploader .qq-uploader .qq-upload-button { height:25px; padding:6px; background-color:#bbbbbb; width:155px; text-align:left; display: inline-block; float:left }
-.fine-uploader .qq-uploader .qq-upload-button-hover:hover div{color:#ffffff !important}
-.fine-uploader .qq-uploader .qq-upload-button div {color:#204496 !important}
-.fine-uploader .qq-uploader .qq-upload-success {background-color:#dddddd !important;color:#204496}
-.fine-uploader .qq-uploader .qq-upload-success a {color:#204496}
-.fine-uploader .qq-uploader .qq-upload-retry {display:none}
-.fine-uploader ul.qq-upload-list { display:inline-block; float:left }
-.fine-uploader ul.qq-upload-list li { font-size:inherit; display:inline; font-size:var(--font-size-xs); float:left; height:25px; width:220px; padding:6px }
-.fine-uploader ul.qq-upload-list .qq-upload-spinner { background-image:url(images/edit_wait.gif); height:100%; background-position:4px center; background-repeat:no-repeat; position: inherit; padding-right:4px ; float: left; display:inline-block}
-.fine-uploader ul.qq-upload-list span.qq-upload-file { left:160px; display: inline-block; width: 150px; overflow:hidden; position:absolute; background-repeat:no-repeat; background-size:auto 30px}
-.fine-uploader ul.qq-upload-list span.qq-upload-file a  { color:#204496}
-.fine-uploader ul.qq-upload-list span.qq-upload-file a:hover  { color:#000000}
-.fine-uploader ul.qq-upload-list span.qq-upload-size { padding-left: 165px }
-.fine-uploader ul.qq-upload-list li span.qq-upload-file {visibility:hidden}
-.fine-uploader ul.qq-upload-list li span.qq-upload-size {visibility:hidden}
-.fine-uploader ul.qq-upload-list li.qq-upload-success span.qq-upload-file {left:0px !important; position: inherit; visibility:visible}
-.fine-uploader ul.qq-upload-list li.qq-upload-success span.qq-upload-size {color:#204496; font-size:var(--font-size-xs); float:right; padding-left:0px; visibility:visible}
-.fine-uploader ul.qq-upload-list span.qq-progress-bar {float: left; left: 160px; position: inherit; width:150px; max-width: 150px; top: 6px}
-.fine-uploader ul.qq-upload-list li a.qq-upload-cancel {display:none; visibility:hidden !important}
 
 /* ------------------------------------------------------------------------------------------------------------------------------------------ Tooltip --- */
 #tooltip {position:absolute;margin-left:5px;border-radius:0px; box-shadow:none; background-color:transparent; border:0px; width:auto}

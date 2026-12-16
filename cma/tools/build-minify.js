@@ -26,7 +26,7 @@ const SITE_DIR = path.resolve(CMA_DIR, '..');
 // prefers a .min whenever it is not OLDER than its source, and the Installer
 // gives both files the same mtime on a consumer site — so a .min that never
 // gets rebuilt wins forever and edits to the source stay invisible on every
-// site. Vendor trees (jcrop, select2, fineuploader) are deliberately absent:
+// site. Vendor trees (jcrop, select2) are deliberately absent:
 // their .min files are shipped as-is and are not ours to rebuild.
 const JS_DIRS = [
     path.join(CMA_DIR, 'webcomponents'),
