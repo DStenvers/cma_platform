@@ -34,6 +34,8 @@ ToolbarHelper::end();
 // en isDebug() "is not a function".
 // Absoluut pad: deze pagina staat in /cma/tools/, dus '../library/…' zou naar /cma/library/ wijzen (404).
 cma_script('/library/webcomponents/lib-log.js');
+// lib-uploader zit niet in de bundel van de CMA (die gebruikt lib-fileuploader); voor het voorbeeld hieronder.
+cma_script('/library/webcomponents/lib-uploader.js');
 ?>
 <div class="sb-positifixed-top6-right32-z1000">
     <button class="btn btn-secondary" id="darkModeToggle" onclick="document.documentElement.classList.toggle('dark-mode'); this.querySelector('.lnr').className = document.documentElement.classList.contains('dark-mode') ? 'lnr lnr-sun' : 'lnr lnr-moon'; localStorage.setItem('storybook-darkmode', document.documentElement.classList.contains('dark-mode') ? '1' : '0');">
@@ -67,6 +69,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-datepicker', href: '#lib-datepicker', icon: 'lnr-history' },
                 { label: 'lib-dialog', href: '#lib-dialog', icon: 'lnr-layers' },
                 { label: 'lib-fileuploader', href: '#lib-fileuploader', icon: 'lnr-upload' },
+                { label: 'lib-uploader', href: '#lib-uploader', icon: 'lnr-upload' },
                 { label: 'lib-gauge', href: '#lib-gauge', icon: 'lnr-chart-bars' },
                 { label: 'lib-histogram', href: '#lib-histogram', icon: 'lnr-chart-bars' },
                 { label: 'lib-label', href: '#lib-label', icon: 'lnr-tag' },
@@ -880,6 +883,66 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Na succesvolle upload. <code>detail: { filename, originalName, path }</code></dd>
                     <dt>upload-error</dt>
                     <dd>Bij uploadfout. <code>detail: { error, fileName }</code></dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <!-- lib-uploader -->
+    <section class="component-section" id="lib-uploader">
+        <div class="component-header">
+            <h2>lib-uploader</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Bestanden plaatsen in de standaardopmaak (lichtpaars, dropzone, bestandsnaam als link). Voor nieuwe schermen; met chunk-size gaat een groot bestand in delen naar de server.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><p><span class="storybook__strong">Standaard</span></p>
+<input type="hidden" id="demo-uploader-field" value="">
+<lib-uploader field="demo-uploader-field" path="uploads/" extensions="pdf,doc,docx" max-size="10485760" button-text="Selecteer bestand (max. 10 MB)"></lib-uploader>
+
+<p style="margin-top: 20px"><span class="storybook__strong">Meerdere bestanden, te verwijderen</span></p>
+<input type="hidden" id="demo-uploader-multi" value="">
+<lib-uploader field="demo-uploader-multi" path="uploads/" extensions="pdf,jpg,jpeg,png" multiple removable></lib-uploader>
+
+<p style="margin-top: 20px"><span class="storybook__strong">Uitgeschakeld</span></p>
+<lib-uploader disabled button-text="Plaats bestand"></lib-uploader></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>field</dt>
+                    <dd>ID van het verborgen invoerveld voor de bestandsnaam</dd>
+                    <dt>endpoint</dt>
+                    <dd>Adres van de upload-handler (standaard <code>upload_handler.php</code>); het antwoord is JSON <code>{success, filename, error}</code></dd>
+                    <dt>path, path-extra</dt>
+                    <dd>Map op de server en voorvoegsel voor de bestandsnaam</dd>
+                    <dt>extensions</dt>
+                    <dd>Toegestane extensies (standaard <code>pdf,doc,docx,rtf,jpg,jpeg</code>)</dd>
+                    <dt>max-size</dt>
+                    <dd>Maximale grootte in bytes (standaard 10 MB)</dd>
+                    <dt>chunk-size</dt>
+                    <dd>Bytes per deel: een groter bestand gaat in delen achter elkaar, met <code>qquuid</code>, <code>qqpartindex</code>, <code>qqtotalparts</code>, <code>qqfilename</code> en <code>qqtotalfilesize</code> (het protocol van FineUploader). De server moet de delen samenvoegen; zie <code>mod/scorm/admin/upload.php</code> in mijnRINO.</dd>
+                    <dt>button-text, drop-text, type-error</dt>
+                    <dd>Eigen teksten</dd>
+                    <dt>multiple, removable, disabled</dt>
+                    <dd>Meerdere bestanden, een kruisje per bestand, geen upload</dd>
+                </dl>
+                <h4>Methodes</h4>
+                <dl>
+                    <dt>reset()</dt>
+                    <dd>Lijst en veld leegmaken</dd>
+                </dl>
+                <h4>Events</h4>
+                <dl>
+                    <dt>upload-start</dt>
+                    <dd><code>detail: { fileName }</code></dd>
+                    <dt>upload-complete</dt>
+                    <dd><code>detail: { filename, originalName, path, antwoord }</code></dd>
+                    <dt>upload-error</dt>
+                    <dd><code>detail: { error, fileName }</code></dd>
                 </dl>
             </div>
         </div>

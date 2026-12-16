@@ -23,6 +23,10 @@
  *   - multiple:    meerdere bestanden; het veld krijgt de namen gescheiden door ";"
  *   - link-base:   adres waarop een geplaatst bestand te openen is (standaard `path`)
  *   - removable:   toon een kruisje om een geplaatst bestand te verwijderen (uit de lijst en uit het veld)
+ *   - chunk-size:  bytes per deel. Een groter bestand gaat in delen achter elkaar naar de server (zoals FineUploader): per deel `qqfile` met
+ *                  `qquuid`, `qqpartindex` (vanaf 0), `qqtotalparts`, `qqfilename` en `qqtotalfilesize`. Een tussendeel krijgt {success:true}
+ *                  terug, het laatste deel het gewone antwoord. Zo past een groot bestand ook als PHP maar een paar MB per verzoek toelaat
+ *                  (post_max_size). Zonder dit attribuut gaat het bestand in één keer.
  *   - disabled:    geen upload mogelijk
  *
  * Opmaak (CSS-eigenschappen, te overschrijven door de pagina):
@@ -36,7 +40,7 @@
  *
  * Gebeurtenissen (bubbelen):
  *   - upload-start:    detail { fileName }
- *   - upload-complete: detail { filename, originalName, path }
+ *   - upload-complete: detail { filename, originalName, path, antwoord } (antwoord: het hele JSON-antwoord van de server)
  *   - upload-error:    detail { error, fileName }
  *
  * Methoden / eigenschappen:
@@ -95,6 +99,7 @@ class LibUploader extends HTMLElement {
     get typeError() { return this.getAttribute('type-error') || ''; }
     get isMultiple() { return this.hasAttribute('multiple'); }
     get linkBase() { return this.getAttribute('link-base') || this.path; }
+    get chunkSize() { var n = parseInt(this.getAttribute('chunk-size'), 10); return n > 0 ? n : 0; }
     get files() { return this._files.slice(); }
 
     /** Alles leegmaken: de lijst, de keuze en het verborgen veld. */
@@ -203,24 +208,52 @@ class LibUploader extends HTMLElement {
         if (this.path) { q.push('path=' + encodeURIComponent(this.path)); }
         if (this.pathExtra) { q.push('path_extra=' + encodeURIComponent(this.pathExtra)); }
         if (q.length) { url += (url.indexOf('?') === -1 ? '?' : '&') + q.join('&'); }
-        var data = new FormData();
-        data.append('qqfile', file);
-
+        // In delen (chunk-size) als het bestand groter is dan een deel, anders in één keer (één deel zonder de qq-velden).
+        var deel = this.chunkSize;
+        var delen = deel > 0 && file.size > deel ? Math.ceil(file.size / deel) : 1;
+        var uuid = delen > 1 ? 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) : '';
+        var groot = rij.querySelector('.grootte');
+        var totaal = this._grootte(file.size);
         var klaar = function () { self._busy--; };
-        var xhr = new XMLHttpRequest();
-        xhr.addEventListener('load', function () {
-            klaar();
-            var antwoord;
-            try { antwoord = JSON.parse(xhr.responseText); } catch (e) { antwoord = null; }
-            if (!antwoord) { rij.remove(); self._fout('Ongeldig antwoord van de server', file.name); return; }
-            if (!antwoord.success) { rij.remove(); self._fout(antwoord.error || 'Upload mislukt', file.name); return; }
-            var naam = antwoord.filename || file.name;
-            self._geplaatst(rij, naam, file.name);
-            self.dispatchEvent(new CustomEvent('upload-complete', { bubbles: true, detail: { filename: naam, originalName: file.name, path: antwoord.path || '' } }));
-        });
-        xhr.addEventListener('error', function () { klaar(); rij.remove(); self._fout('Netwerkfout bij het uploaden', file.name); });
-        xhr.open('POST', url, true);
-        xhr.send(data);
+        var mislukt = function (melding) { klaar(); rij.remove(); self._fout(melding, file.name); };
+
+        var stuur = function (index) {
+            var data = new FormData();
+            if (delen > 1) {
+                data.append('qquuid', uuid);
+                data.append('qqpartindex', String(index));
+                data.append('qqtotalparts', String(delen));
+                data.append('qqfilename', file.name);
+                data.append('qqtotalfilesize', String(file.size));
+                data.append('qqfile', file.slice(index * deel, Math.min(file.size, (index + 1) * deel)), file.name);
+            } else {
+                data.append('qqfile', file);
+            }
+            var xhr = new XMLHttpRequest();
+            // Voortgang over het hele bestand; is alles verstuurd, dan is de server nog bezig met verwerken.
+            xhr.upload.addEventListener('progress', function (e) {
+                if (!e.lengthComputable) { return; }
+                var verstuurd = (delen > 1 ? index * deel : 0) + e.loaded * (delen > 1 ? Math.min(deel, file.size - index * deel) / e.total : file.size / e.total);
+                var pct = Math.min(100, Math.floor(verstuurd * 100 / file.size));
+                groot.textContent = pct >= 100 && index === delen - 1 ? 'verwerken' : pct + '% van ' + totaal;
+            });
+            xhr.addEventListener('load', function () {
+                var antwoord;
+                try { antwoord = JSON.parse(xhr.responseText); } catch (e) { antwoord = null; }
+                if (!antwoord) { mislukt('Ongeldig antwoord van de server'); return; }
+                if (!antwoord.success) { mislukt(antwoord.error || 'Upload mislukt'); return; }
+                if (index < delen - 1) { stuur(index + 1); return; }
+                klaar();
+                groot.textContent = totaal;
+                var naam = antwoord.filename || file.name;
+                self._geplaatst(rij, naam, file.name);
+                self.dispatchEvent(new CustomEvent('upload-complete', { bubbles: true, detail: { filename: naam, originalName: file.name, path: antwoord.path || '', antwoord: antwoord } }));
+            });
+            xhr.addEventListener('error', function () { mislukt('Netwerkfout bij het uploaden'); });
+            xhr.open('POST', url, true);
+            xhr.send(data);
+        };
+        stuur(0);
     }
 
     /** De rij van een geplaatst bestand: pictogram, de naam als link (de hele rij is klikbaar), de grootte en eventueel een kruisje. */
