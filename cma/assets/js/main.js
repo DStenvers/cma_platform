@@ -773,7 +773,7 @@
         // Bewust geen .cma-content-inner: cacheCurrentPage() zou het wachtscherm anders als de vorige pagina bewaren.
         contentArea.innerHTML = '<div class="cma-onderhoud" data-cma-onderhoud>' +
             '<div class="cma-onderhoud__box">' +
-            '<h2 class="cma-onderhoud__titel"><span class="cma-onderhoud__stip"></span>' +
+            '<h2 class="cma-onderhoud__titel">' +
             (bijwerken ? 'De website wordt bijgewerkt' : 'De server is even niet bereikbaar') + '</h2>' +
             '<p class="cma-onderhoud__tekst">Dit scherm gaat vanzelf verder zodra de server weer antwoordt. Je hoeft niets te doen.</p>' +
             '<p class="cma-onderhoud__status">Elke ' + Math.round(CMA_ONDERHOUD_INTERVAL / 1000) + ' seconden gecontroleerd' +
