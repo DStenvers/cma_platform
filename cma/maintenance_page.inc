@@ -197,12 +197,12 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
   }
   .art { margin: 0 0 1.5rem; }
   .art img { width: 7.5rem; height: 7.5rem; }
-  h1 { font-size: 1.55rem; font-weight: 600; margin: 0 0 .6rem; line-height: 1.3; }
+  h1 { font-size: 1.55rem; font-weight: 600; margin: 0 0 .35rem; line-height: 1.3; }
   p { margin: .5rem 0; line-height: 1.6; color: #5c5449; }
   .help { margin-top: 1.75rem; font-size: .95rem; }
   a { color: var(--accent); font-weight: 600; text-decoration: none; }
   a:hover { text-decoration: underline; }
-  .wacht { margin-top: 1.1rem; font-size: .92rem; color: #7a7064; display: flex; align-items: center; justify-content: center; gap: .55rem; }
+  .wacht { margin-top: 0; font-size: .92rem; color: #7a7064; display: flex; align-items: center; justify-content: center; gap: .55rem; }
   @media (max-width: 30rem) {
     .content { padding: 2rem 1.25rem; }
     .art img { width: 5.5rem; height: 5.5rem; }
