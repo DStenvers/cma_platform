@@ -70,6 +70,10 @@ test('wachtscherm in plaats van de oude pagina, niet als pagina te cachen', () =
     assert.gelijk(area.querySelector('.cma-content-inner'), null, 'geen .cma-content-inner (cacheCurrentPage zou het wachtscherm anders bewaren)');
     assert.waar(area.textContent.indexOf('De website wordt bijgewerkt') > -1, 'kop bij een update');
     assert.waar(area.textContent.indexOf('vanzelf verder') > -1, 'zegt dat het vanzelf verdergaat');
+    const tekst = area.querySelector('.cma-onderhoud__tekst');
+    assert.gelijk(tekst.querySelectorAll('br').length, 1, '"Je hoeft niets te doen." op een eigen regel');
+    assert.gelijk(tekst.lastChild.textContent, 'Je hoeft niets te doen.', 'de tweede regel');
+    assert.waar(tekst.textContent.indexOf('<br>') === -1, 'geen <br> als tekst');
     w.cmaToonOnderhoud(area, () => {}, false);
     assert.waar(area.textContent.indexOf('even niet bereikbaar') > -1, 'kop als het geen update is (502/504)');
 });
