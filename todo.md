@@ -393,6 +393,10 @@ De verwijderde bestanden staan met hun `.min.js`-tweelingen in `Installer.php`
 - Combo: `lib-combo.js` registreert zowel `lib-combo` als `cma-combo`.
 - Datumkiezer: `library/datepicker.js` is nog maar een `document.write`-omhulling
   om `lib-datepicker` — één implementatie, twee ingangen.
+- Uploader: `<lib-uploader>` is de enige (16 december 2026). `lib-fileuploader` staat in `.deprecated` (1.59.292); mijnRINO
+  gebruikt FineUploader niet meer (rinoUploader zet een `<lib-uploader>` neer). Nog open: de CKEditor-plugin
+  `cma/ckeditor/plugins/vimeoupload/upload.php` laadt FineUploader nog; daarna kan `library/fineuploader/` naar `.deprecated`
+  (+ `REMOVED_PATHS`) en het blok `.fine-uploader .qq-*` uit `library/library.css`.
 - Editor: `cma-htmledit` / `blockedit.js` / `cma-blockeditor` staan hieronder als
   eigen (geparkeerd) onderwerp.
 
@@ -694,5 +698,5 @@ Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 - **class_table.inc**: drie inline handlers per rij, hover zet `className` opnieuw (wist extra klassen).
 - **formval_nl.js**: impliciete globals (`objfield`, `strfieldname`, `pClassname`) en foutstatus gedeeld door alle formulieren.
 - **lib_xmlsnippets.inc**: de cache-id gebruikt `Request::query($param)` met de waarde als sleutel (pagina's met andere parameters delen een snippet).
-- **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, twee uploaders, HTML-escaping
+- **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, HTML-escaping
   op twaalf plekken; `TODO.md` en `todo.md` naast elkaar (op Windows hetzelfde bestand).
