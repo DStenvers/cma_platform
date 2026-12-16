@@ -82,3 +82,10 @@ test('lib_OpenWindowCentered roept het aan; de CSS lijnt een gestapeld venster b
     assert.waar(css.includes('div.lib_window_container.maximized div.lib_window_dialog { translate:none }'), 'gemaximaliseerd niet verschoven');
     assert.waar(css.indexOf('div.lib_window_container.maximized { align-items:center }') > css.indexOf('div.lib_window_container.gestapeld { align-items:flex-start }'), 'gemaximaliseerd weer gecentreerd');
 });
+
+test('een venster met eigen inhoud zet de achtergrond uit met none, niet met een lege url() (die wijst naar de pagina zelf)', () => {
+    const src = fs.readFileSync(LIBRARY, 'utf8');
+    const open = src.slice(src.indexOf('function lib_OpenWindowCentered('), src.indexOf('function lib_OpenWindowCentered(') + 9000);
+    assert.waar(open.includes("';background-image:none'"));
+    assert.waar(!/background(-image)?\s*:\s*url\(\s*\)/.test(src), 'nergens een lege url() in library.js');
+});

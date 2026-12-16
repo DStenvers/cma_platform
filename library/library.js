@@ -1536,7 +1536,7 @@ function lib_OpenWindowCentered(adres, naam, win_width, win_height, title, win_c
 
 			// note the webkit items; scrolling iframe on ios is a bitch..
 			// Dialog size is set inline, container is fullscreen via CSS
-			mObj.innerHTML 	= "<div class=\"lib_window_dialog\" style=\"width:" + outer_width + "px;height:" + outer_height + "px" + (win_content ? ';background-image:url()' : '') + "\"><div class=\"lib_window_caption\" id=\"lib_window_caption_"+lib_win_counter.toString()+"\">" +
+			mObj.innerHTML 	= "<div class=\"lib_window_dialog\" style=\"width:" + outer_width + "px;height:" + outer_height + "px" + (win_content ? ';background-image:none' : '') + "\"><div class=\"lib_window_caption\" id=\"lib_window_caption_"+lib_win_counter.toString()+"\">" +
 				"<a href=\"javascript:lib_OpenWindowCenteredClose()\" title=\"Sluit venster\"><div class=\"lib_window_close\"></div></a>" +
 				"<div class=\"lib_window_max\"  title=\"Vergroot/Verklein venster\" onclick=\"lib_OpenWindowCenteredMax()\"></div>" +
 				(title ? "<div class=\"lib_window_caption_title\">" + title.firstUppercase() + "</div>" : "") + "</div>" +
