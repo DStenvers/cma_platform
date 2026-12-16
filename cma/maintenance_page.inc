@@ -72,7 +72,7 @@ if (!isset($message) || !is_string($message) || trim($message) === '') {
     }
 }
 // De regel "Probeer het over een paar minuten opnieuw" is er niet meer: "Deze pagina ververst vanzelf als de site weer online is" zegt hetzelfde. "retry" bepaalt
-// alleen nog de tekst boven het contactadres: "Blijft u deze melding langer dan 10 minuten zien?" (zoals bij een deploy) of, met "retry": false in een
+// alleen nog de tekst boven het contactadres: "Zie je deze melding langer dan 10 minuten?" (zoals bij een deploy) of, met "retry": false in een
 // handmatige vlag, "Vragen?" (onderhoud van onbekende duur).
 $cmaMaintRetry = !(is_array($cmaMaintFlagJson) && ($cmaMaintFlagJson['retry'] ?? true) === false);
 // Voorbeeld in de CMA (tools_maintenance.php): de tool zet $cmaMaintPreview en kan "retry" meegeven, want er is dan nog geen vlag.
@@ -229,7 +229,7 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
       <h1><?= $cmaMaintMessageHtml ?></h1>
       <div class="wacht"><span>Deze pagina ververst vanzelf als de site weer online is.</span></div>
 <?php if ($cmaMaintContactLine !== ''): ?>
-      <p class="help"><?= $cmaMaintRetry ? 'Blijft u deze melding langer dan 10 minuten zien?' : 'Vragen?' ?><br><?= $cmaMaintContactLine ?></p>
+      <p class="help"><?= $cmaMaintRetry ? 'Zie je deze melding langer dan 10 minuten?' : 'Vragen?' ?><br><?= $cmaMaintContactLine ?></p>
 <?php endif; ?>
     </div>
   </div>

@@ -151,7 +151,7 @@ echo '<label for="maintmsg" class="onderhoud-kop">Bericht voor bezoekers</label>
 echo '<textarea id="maintmsg" name="message" rows="3" required>'
    . htmlspecialchars($msgValue) . '</textarea>';
 echo '<label class="onderhoud-retry"><input type="checkbox" name="retry" value="1"'
-   . ($retryChecked ? ' checked' : '') . '> Toon &lsquo;Blijft u deze melding langer dan 10 minuten zien?&rsquo; '
+   . ($retryChecked ? ' checked' : '') . '> Toon &lsquo;Zie je deze melding langer dan 10 minuten?&rsquo; '
    . 'boven het contactadres (uit: &lsquo;Vragen?&rsquo;)</label>';
 echo '<button type="submit" class="btn btn-primary"><span class="lnr lnr-warning"></span> '
    . ($isOn && $isManual ? 'Bericht bijwerken' : 'Onderhoud AANzetten') . '</button>';

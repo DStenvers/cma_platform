@@ -60,7 +60,7 @@ class MaintenancePageBerichtTest extends TestCase
         // De regel staat alleen op de pagina als er een contactadres is ingesteld (in een kale testomgeving niet): de keuze zelf staat daarom in
         // de bron, en de pagina geeft de variabele door aan die regel.
         $bron = (string) file_get_contents(dirname(__DIR__) . '/maintenance_page.inc');
-        $this->assertStringContainsString("\$cmaMaintRetry ? 'Blijft u deze melding langer dan 10 minuten zien?' : 'Vragen?'", $bron);
+        $this->assertStringContainsString("\$cmaMaintRetry ? 'Zie je deze melding langer dan 10 minuten?' : 'Vragen?'", $bron);
         $this->assertStringContainsString('if ($cmaMaintPreview && isset($cmaMaintPreviewRetry)) {', $bron, 'het voorbeeld in de CMA kan retry meegeven');
         $this->assertStringNotContainsString('Probeer het over een paar minuten opnieuw', $this->render('Bericht', true));
     }
