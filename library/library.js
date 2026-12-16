@@ -1797,37 +1797,30 @@ async function lib_OpenWindowCenteredClose(skipConfirm) {
 	try {
 		// zoek het laatste window op!
 		var top_elt = lib_alertbox_getbody_doc_element();
-		var alertbox = top_elt.getElementById("alertBox");
-		if (alertbox) {
-			$(alertbox).remove();
-		} else {
+		var lw = lib_OpenGetTopmostWindow();
+		// Same bookkeeping as lib_CloseSidePanel: let the opener know whether
+		// the form in this popup changed anything (see lib_PanelDataChanged).
+		try {
+			var topWin = top_elt.defaultView || top_elt.parentWindow || window;
+			topWin.lib_popup_lastClose = { dataChanged: lib_PanelDataChanged(lw) };
+		} catch (e) { /* best effort */ }
+		if (!lw) {
 
-			var lw = lib_OpenGetTopmostWindow();
-			// Same bookkeeping as lib_CloseSidePanel: let the opener know whether
-			// the form in this popup changed anything (see lib_PanelDataChanged).
-			try {
-				var topWin = top_elt.defaultView || top_elt.parentWindow || window;
-				topWin.lib_popup_lastClose = { dataChanged: lib_PanelDataChanged(lw) };
-			} catch (e) { /* best effort */ }
-			if (!lw) {
-
-				if( self != top ) {
-					lw = window.parent.lib_OpenWindowCenteredClose(true); // Pass skipConfirm=true to parent
-					// libLog.log("lib_OpenWindowCenteredClose: calling parent to close the window");
-				} else {
-					// libLog.log("lib_OpenWindowCenteredClose: Doing nothing");
-				}
-
+			if( self != top ) {
+				lw = window.parent.lib_OpenWindowCenteredClose(true); // Pass skipConfirm=true to parent
+				// libLog.log("lib_OpenWindowCenteredClose: calling parent to close the window");
 			} else {
-				var windowId = "__lib_win" + lib_win_counter.toString();
-				// libLog.log("lib_OpenWindowCenteredClose: Closing window with id", windowId);
-				// Remove from z-index manager
-				lib_zindex_manager.pop(windowId);
-				$(lw).remove();
-				// libLog.log("lib_OpenWindowCenteredClose: Closing window success");
-				lib_screen_fade();
+				// libLog.log("lib_OpenWindowCenteredClose: Doing nothing");
 			}
 
+		} else {
+			var windowId = "__lib_win" + lib_win_counter.toString();
+			// libLog.log("lib_OpenWindowCenteredClose: Closing window with id", windowId);
+			// Remove from z-index manager
+			lib_zindex_manager.pop(windowId);
+			$(lw).remove();
+			// libLog.log("lib_OpenWindowCenteredClose: Closing window success");
+			lib_screen_fade();
 		}
 
 		if (dialog_center_interval) {
@@ -1838,7 +1831,6 @@ async function lib_OpenWindowCenteredClose(skipConfirm) {
 		lib_screen_fade();
 	}
 	catch(e) {
-		$("#alertBox").remove();
 		// Clean up all possible window elements
 		for (var i = 1; i <= 10; i++) {
 			$("#__lib_win" + i).remove();

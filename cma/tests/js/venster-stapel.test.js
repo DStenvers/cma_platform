@@ -65,7 +65,7 @@ test('de gemeten titelbalk telt (de site heeft een andere hoogte dan de CMA); zo
 
 test('alleen vensters tellen (geen andere containers), en uit te zetten met lib_window_stapelen = false', () => {
     const { stapel, doc } = laad();
-    const ander = doc.createElement('div'); ander.id = 'alertBox'; ander.className = 'lib_window_container'; doc.body.appendChild(ander);
+    const ander = doc.createElement('div'); ander.id = 'melding'; ander.className = 'lib_window_container'; doc.body.appendChild(ander);
     assert.gelijk(stapel(venster(doc, 1, 32), doc), 0, 'de melding telt niet mee');
     const { stapel: uit, doc: d2 } = laad(false);
     venster(d2, 1, 32, 100);

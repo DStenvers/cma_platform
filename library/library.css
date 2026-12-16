@@ -510,22 +510,6 @@ div.lib_window_caption div.lib_window_close::after { transform: rotate(-45deg) }
 #notification_fixed::after:hover {
   color: #333;
 }
-/* ------------------------------------------------------------------------------------------------------------------------------------------ Alert dialoog --- */
-DIV#modalContainer { background-color:transparent; position:absolute; width:100%; height:100%; top:0px; left:0px; z-index:10000; }
-DIV#modalContainer > DIV#alertBox { position:fixed; }
-
-DIV#alertBox { 	z-index:99999; 	position:fixed; 	min-height:100px; 	height:auto !important; 	height:60px; }
-div#alertbox { border: 1px solid var(--popup-border, #dedede); border-radius: 6px}
-div#alertBox div.lib_window_dialog { 	 background-position:10px 43px;background-size:36px auto; background-color:var(--popup-bg, #ffffff); background-repeat:no-repeat; border-radius:8px; box-shadow: var(--popup-shadow, 4px 4px 6px rgba(128, 128, 128, 0.5)); min-width: 450px; }
-div#alertBox div.lib_window_dialog.warning { background-image:url(images/dialog-warning.svg)}
-div#alertBox div.lib_window_dialog.error { background-image:url(images/dialog-error.svg) }
-div#alertBox div.lib_window_dialog.info { background-image:url(images/dialog-info.svg) }
-div#alertBox div.lib_window_dialog.form { background-position: 10px 49px; background-image:url(images/dialog-form.svg) }
-DIV#alertBox p { color:var(--popup-text, #204496); font:var(--font-size-md) "Trebuchet MS",Verdana,arial; font-variant:normal; min-height:40px; height:auto; width:auto; padding-right:15px; margin-left:60px; margin-top:15px; text-align:left; }
-DIV#alertBox p strong { color:var(--text-primary, #000); font-weight:bold }
-DIV#alertBox p a { text-decoration:underline; font:var(--font-size-sm) verdana,arial}
-DIV#alertBox DIV.buttonbar { text-align:center; width:100%; padding:8px }
-DIV#alertBox DIV.buttonbar a.button { display:block; 	position:relative; margin:5px auto 12px; min-width:70px; max-width:90px; padding-left:8px;padding-right:8px;	text-decoration:none; 	text-align:center; 	cursor:pointer; font:var(--font-size-md) "Trebuchet MS",Verdana,arial}
 
 body.popup table.tb {background-color:var(--popup-bg, #ffffff)}
 
