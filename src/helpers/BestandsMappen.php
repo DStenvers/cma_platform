@@ -135,12 +135,16 @@ final class BestandsMappen
         }
         $doc = new \DOMDocument('1.0', 'UTF-8');
         $doc->formatOutput = true;
-        $wortel = $doc->appendChild($doc->createElement('bestandsmappen'));
+        $wortel = $doc->createElement('bestandsmappen');
+        $doc->appendChild($wortel);
         foreach ($perTabel as $t) {
-            $tabelEl = $wortel->appendChild($doc->createElement('tabel'));
+            // createElement() geeft een DOMElement; appendChild() alleen een DOMNode (zonder setAttribute()).
+            $tabelEl = $doc->createElement('tabel');
+            $wortel->appendChild($tabelEl);
             $tabelEl->setAttribute('naam', $t['naam']);
             foreach ($t['velden'] as $veld => $map) {
-                $veldEl = $tabelEl->appendChild($doc->createElement('veld'));
+                $veldEl = $doc->createElement('veld');
+                $tabelEl->appendChild($veldEl);
                 $veldEl->setAttribute('naam', $veld);
                 $veldEl->setAttribute('map', $map);
             }

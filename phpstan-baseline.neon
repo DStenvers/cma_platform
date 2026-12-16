@@ -1003,21 +1003,9 @@ parameters:
 			path: src/helpers/Database.php
 
 		-
-			message: '#^Variable \$sql in isset\(\) always exists and is not nullable\.$#'
-			identifier: isset.variable
-			count: 4
-			path: src/helpers/Database.php
-
-		-
 			message: '#^Variable \$sql might not be defined\.$#'
 			identifier: variable.undefined
 			count: 1
-			path: src/helpers/Database.php
-
-		-
-			message: '#^Variable \$sql on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.variable
-			count: 4
 			path: src/helpers/Database.php
 
 		-

@@ -2158,9 +2158,9 @@ class Database
         } catch (\Throwable $t) {
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
-            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
-            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . (isset($sql) ? "
-SQL: " . $sql : ''));
+            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => $sql, 'caller' => $context];
+            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . "
+SQL: " . $sql);
             return [];
         }
     }
@@ -2203,9 +2203,9 @@ SQL: " . $sql : ''));
         } catch (\Throwable $t) {
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
-            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
-            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . (isset($sql) ? "
-SQL: " . $sql : ''));
+            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => $sql, 'caller' => $context];
+            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . "
+SQL: " . $sql);
             return $default;
         }
     }
@@ -2243,12 +2243,12 @@ SQL: " . $sql : ''));
             self::countQuery($teStart, (string) $sql);
             return $uitvoer;
         } catch (\Throwable $t) {
-            self::countQuery($teStart, (string) ($sql ?? ''));
+            self::countQuery($teStart, $sql);
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
-            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
-            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . (isset($sql) ? "
-SQL: " . $sql : ''));
+            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => $sql, 'caller' => $context];
+            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . "
+SQL: " . $sql);
             return false;
         }
     }
@@ -2285,9 +2285,9 @@ SQL: " . $sql : ''));
         } catch (\Throwable $t) {
             // Non-throwing by contract, but never silent: the failure is logged
             // and listed like every other one.
-            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => (string) ($sql ?? ''), 'caller' => $context];
-            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . (isset($sql) ? "
-SQL: " . $sql : ''));
+            self::$errors[] = ['message' => self::cleanErrorMessage($t->getMessage()), 'sql' => $sql, 'caller' => $context];
+            error_log('[SQL ERROR] [' . ($context !== '' ? $context : 'Database::safe*') . '] ' . $t->getMessage() . "
+SQL: " . $sql);
             return false;
         }
     }
