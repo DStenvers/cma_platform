@@ -133,20 +133,15 @@ if (Arr::isArray($arrMenu) && isset($arrMenu[MENU_MENUNAME])) {
     }
 }
 
-// Add Systeem items for admins
-if ($isAdmin) {
-    if (!isset($menuGroups['Systeem'])) {
-        $menuGroups['Systeem'] = [];
+// Een beheerder heeft de Snelle toegang (cmaSnelleToegang): wat daar als tegel staat, of de tegel Tools (tools.php), staat niet
+// nog eens in de kaart Systeem van het menuraster. Blijft die kaart leeg, dan vervalt hij.
+if ($isAdmin && isset($menuGroups['Systeem'])) {
+    $alsTegel = array_merge(['tools.php'], array_map(static fn($t) => strtolower($t['href']), cmaSnelleToegang($isDeveloper)));
+    $menuGroups['Systeem'] = array_values(array_filter($menuGroups['Systeem'],
+        static fn($item) => !in_array(strtolower($item['href']), $alsTegel, true)));
+    if ($menuGroups['Systeem'] === []) {
+        unset($menuGroups['Systeem']);
     }
-    // Add at the beginning. Cache leegmaken via tools.php?tool=: "tools/clearcache" werd in de schil page=clearcache (404).
-    // Een link die het menu al heeft (bv. "Alle beheerstools" naar tools.php) komt er niet nog eens bij.
-    $alInSysteem = array_map(static fn($item) => strtolower($item['href']), $menuGroups['Systeem']);
-    array_unshift($menuGroups['Systeem'], ...array_values(array_filter([
-        ['name' => 'Gebruikers', 'href' => 'form.php?form=users'],
-        ['name' => 'Groepen', 'href' => 'form.php?form=groups'],
-        ['name' => 'Tools', 'href' => 'tools.php'],
-        ['name' => 'Cache leegmaken', 'href' => 'tools.php?tool=clearcache'],
-    ], static fn($item) => !in_array(strtolower($item['href']), $alInSysteem, true))));
 }
 ?>
 <!DOCTYPE html>
