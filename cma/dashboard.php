@@ -15,6 +15,8 @@ require_once __DIR__ . '/bootstrap.inc';
 // Prevent browser caching - dashboard shows real-time status
 Response::noCache();
 require_once __DIR__ . '/menurep.inc';
+// cmaSnelleToegang(): de tegels van Snelle toegang komen uit de toolscatalogus
+require_once __DIR__ . '/tools_catalog.inc';
 
 // Check if logged in
 $userId = SecurityHelper::getCurrentUserId();
@@ -262,6 +264,9 @@ if ($isAdmin) {
             gap: 20px;
         }
 
+        @media (min-width: 1900px) {
+            .menu-grid { grid-template-columns: repeat(5, 1fr); }
+        }
         @media (max-width: 1200px) {
             .menu-grid { grid-template-columns: repeat(3, 1fr); }
         }
@@ -1370,36 +1375,16 @@ if ($isAdmin) {
         </div>
         <div class="dashboard-card-body">
             <div class="quick-access-grid">
-                <a href="form.php?form=users" class="quick-card">
-                    <span class="lnr lnr-user"></span>
-                    <span>Gebruikers</span>
-                </a>
-                <a href="form.php?form=groups" class="quick-card">
-                    <span class="lnr lnr-users"></span>
-                    <span>Groepen</span>
-                </a>
                 <a href="tools.php" class="quick-card">
                     <span class="lnr lnr-cog"></span>
                     <span>Tools</span>
                 </a>
-                <a href="tools.php?tool=clearcache" class="quick-card">
-                    <span class="lnr lnr-trash"></span>
-                    <span>Cache leegmaken</span>
+                <?php foreach (cmaSnelleToegang($isDeveloper) as $tegel): ?>
+                <a href="<?= htmlspecialchars($tegel['href']) ?>" class="quick-card<?= $tegel['developer'] ? ' developer-only' : '' ?>">
+                    <span class="lnr <?= htmlspecialchars($tegel['icon']) ?>"></span>
+                    <span><?= htmlspecialchars($tegel['label']) ?></span>
                 </a>
-                <a href="tools.php?tool=backup" class="quick-card">
-                    <span class="lnr lnr-download"></span>
-                    <span>Database beheer</span>
-                </a>
-                <?php if ($isDeveloper): ?>
-                <a href="tools.php?tool=query" class="quick-card developer-only">
-                    <span class="lnr lnr-code"></span>
-                    <span>SQL Query</span>
-                </a>
-                <a href="tools.php?tool=logs&log=php" class="quick-card developer-only">
-                    <span class="lnr lnr-list"></span>
-                    <span>Logbestanden</span>
-                </a>
-                <?php endif; ?>
+                <?php endforeach; ?>
             </div>
         </div>
     </div>

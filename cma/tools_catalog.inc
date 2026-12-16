@@ -38,6 +38,45 @@ function cma_db_uses_sqlite(): bool
     return false;
 }
 
+/**
+ * De tegels van "Snelle toegang" op het dashboard (cma/dashboard.php): de items uit buildToolsTreeData() met 'snel' (true, of een
+ * eigen kortere naam voor de tegel als de naam alleen in zijn map iets zegt, zoals Documentatie > Overzicht). Naam, icoon en
+ * rechten komen zo uit dezelfde catalogus als het menu "Alle tools". Een tool opent via tools.php?tool=<naam> (de sleutel van
+ * $toolNameMap in tools.php: tools/tools_clearcache.php wordt clearcache); een formulier via zijn eigen form.php-href.
+ * 'developer' = alleen voor ontwikkelaars (badge D, op het item of zijn map).
+ *
+ * @return array<int, array{label: string, href: string, icon: string, developer: bool}>
+ */
+function cmaSnelleToegang(bool $isDeveloper): array
+{
+    $tegels = [];
+    $loop = static function (array $items, bool $dev) use (&$loop, &$tegels, $isDeveloper): void {
+        foreach ($items as $it) {
+            $itDev = $dev || (($it['badge'] ?? '') === 'D');
+            if (($it['type'] ?? '') === 'folder') {
+                $loop($it['children'] ?? [], $itDev);
+                continue;
+            }
+            // Een tegel voor ontwikkelaars (badge D) alleen voor een ontwikkelaar, zoals het dashboard het altijd deed.
+            if (empty($it['snel']) || empty($it['href']) || ($itDev && !$isDeveloper)) {
+                continue;
+            }
+            $href = (string) $it['href'];
+            if (preg_match('#^tools/(?:tools_)?([a-z0-9_]+)\.php$#', $href, $m)) {
+                $href = 'tools.php?tool=' . $m[1];
+            }
+            $tegels[] = [
+                'label'     => is_string($it['snel']) ? $it['snel'] : (string) $it['label'],
+                'href'      => $href,
+                'icon'      => (string) ($it['icon'] ?? 'lnr-cog'),
+                'developer' => $itDev,
+            ];
+        }
+    };
+    $loop(buildToolsTreeData($isDeveloper), false);
+    return $tegels;
+}
+
 function buildToolsTreeData(bool $isDeveloper): array
 {
     $folders = [];
@@ -49,9 +88,9 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-layers',
         'children' => [
             ['type' => 'item', 'label' => 'Server informatie', 'href' => 'tools/tools_serverinfo.php', 'target' => 'R', 'icon' => 'lnr-laptop'],
-            ['type' => 'item', 'label' => 'Cache leegmaken', 'badge' => 'A', 'href' => 'tools/tools_clearcache.php', 'target' => 'R', 'icon' => 'lnr-trash'],
-            ['type' => 'item', 'label' => 'Onderhoudsscherm', 'badge' => 'A', 'href' => 'tools/tools_maintenance.php', 'target' => 'R', 'icon' => 'lnr-warning'],
-            ['type' => 'item', 'label' => 'Systeeminstellingen', 'badge' => 'A', 'href' => 'tools/tools_settings.php', 'target' => 'R', 'icon' => 'lnr-cog'],
+            ['type' => 'item', 'label' => 'Cache leegmaken', 'badge' => 'A', 'href' => 'tools/tools_clearcache.php', 'target' => 'R', 'icon' => 'lnr-trash', 'snel' => true],
+            ['type' => 'item', 'label' => 'Onderhoudsscherm', 'badge' => 'A', 'href' => 'tools/tools_maintenance.php', 'target' => 'R', 'icon' => 'lnr-warning', 'snel' => true],
+            ['type' => 'item', 'label' => 'Systeeminstellingen', 'badge' => 'A', 'href' => 'tools/tools_settings.php', 'target' => 'R', 'icon' => 'lnr-cog', 'snel' => true],
             ['type' => 'item', 'label' => 'Deployment forceren', 'badge' => 'D', 'href' => 'tools/tools_deploy_force.php', 'target' => 'R', 'icon' => 'lnr-rocket'],
         ]
     ];
@@ -64,8 +103,8 @@ function buildToolsTreeData(bool $isDeveloper): array
         'badge' => 'A',
         'icon' => 'lnr-users',
         'children' => [
-            ['type' => 'item', 'label' => 'Gebruikers', 'badge' => 'A', 'href' => 'form.php?form=users', 'target' => 'R', 'icon' => 'lnr-user'],
-            ['type' => 'item', 'label' => 'Groepen', 'badge' => 'A', 'href' => 'form.php?form=groups', 'target' => 'R', 'icon' => 'lnr-users'],
+            ['type' => 'item', 'label' => 'Gebruikers', 'badge' => 'A', 'href' => 'form.php?form=users', 'target' => 'R', 'icon' => 'lnr-user', 'snel' => true],
+            ['type' => 'item', 'label' => 'Groepen', 'badge' => 'A', 'href' => 'form.php?form=groups', 'target' => 'R', 'icon' => 'lnr-users', 'snel' => true],
             ['type' => 'item', 'label' => 'Hack-URL\'s', 'badge' => 'A', 'href' => 'tools/tools_hackurls.php', 'target' => 'R', 'icon' => 'lnr-warning'],
             ['type' => 'item', 'label' => 'Geblokkeerde IP\'s', 'badge' => 'A', 'href' => 'tools/tools_blockedips.php', 'target' => 'R', 'icon' => 'lnr-lock'],
         ]
@@ -78,7 +117,7 @@ function buildToolsTreeData(bool $isDeveloper): array
         'label' => 'Site gezondheid',
         'icon' => 'lnr-heart-pulse',
         'children' => [
-            ['type' => 'item', 'label' => 'Logbestanden lezen', 'href' => 'tools/logreader.php', 'target' => 'R', 'icon' => 'lnr-list'],
+            ['type' => 'item', 'label' => 'Logbestanden lezen', 'href' => 'tools/logreader.php', 'target' => 'R', 'icon' => 'lnr-list', 'snel' => true],
             ['type' => 'item', 'label' => 'Controleer bestanden', 'badge' => 'A', 'href' => 'tools/tools_db_consistency.php', 'target' => 'R', 'icon' => 'lnr-sync'],
             ['type' => 'item', 'label' => 'LLM management', 'badge' => 'A', 'href' => 'tools/tools_llm.php', 'target' => 'R', 'icon' => 'lnr-brain'],
         ]
@@ -92,9 +131,9 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-database',
         'children' => [
             ['type' => 'item', 'label' => 'Database structuur', 'badge' => 'A', 'href' => 'tools/tools_dbsummary.php', 'target' => 'R', 'icon' => 'lnr-list'],
-            ['type' => 'item', 'label' => 'Database beheer', 'badge' => 'A', 'href' => 'tools/tools_backup.php', 'target' => 'R', 'icon' => 'lnr-download'],
-            ['type' => 'item', 'label' => 'Platform updates', 'badge' => 'A', 'href' => 'tools/tools_migrations.php', 'target' => 'R', 'icon' => 'lnr-arrow-right'],
-            ['type' => 'item', 'label' => 'SQL uitvoeren', 'badge' => 'D', 'href' => 'tools/tools_query.php', 'target' => 'R', 'icon' => 'lnr-code'],
+            ['type' => 'item', 'label' => 'Database beheer', 'badge' => 'A', 'href' => 'tools/tools_backup.php', 'target' => 'R', 'icon' => 'lnr-download', 'snel' => true],
+            ['type' => 'item', 'label' => 'Platform updates', 'badge' => 'A', 'href' => 'tools/tools_migrations.php', 'target' => 'R', 'icon' => 'lnr-arrow-right', 'snel' => true],
+            ['type' => 'item', 'label' => 'SQL uitvoeren', 'badge' => 'D', 'href' => 'tools/tools_query.php', 'target' => 'R', 'icon' => 'lnr-code', 'snel' => true],
             ['type' => 'item', 'label' => 'Indexen aanmaken', 'badge' => 'D', 'href' => 'tools/tools_create_indexes.php', 'target' => 'R', 'icon' => 'lnr-list'],
         ]
     ];
@@ -115,7 +154,7 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-chart-bars',
         'children' => [
             ['type' => 'item', 'label' => 'CMA Monitoring', 'badge' => 'A', 'href' => 'form.php?form=cmamonitoring', 'target' => 'R', 'icon' => 'lnr-chart-bars'],
-            ['type' => 'item', 'label' => 'E-mail log', 'badge' => 'A', 'href' => 'form.php?form=emaillog', 'target' => 'R', 'icon' => 'lnr-envelope'],
+            ['type' => 'item', 'label' => 'E-mail log', 'badge' => 'A', 'href' => 'form.php?form=emaillog', 'target' => 'R', 'icon' => 'lnr-envelope', 'snel' => true],
         ]
     ];
     $folders[] = $reportsFolder;
@@ -143,8 +182,8 @@ function buildToolsTreeData(bool $isDeveloper): array
         'label' => 'Documentatie',
         'icon' => 'lnr-book',
         'children' => [
-            ['type' => 'item', 'label' => 'Overzicht',          'href' => 'tools/documentation.php', 'target' => 'R', 'icon' => 'lnr-book'],
-            ['type' => 'item', 'label' => 'Storybook','badge' => 'D', 'href' => 'tools/storybook.php', 'target' => 'R', 'icon' => 'lnr-bubble'],
+            ['type' => 'item', 'label' => 'Overzicht',          'href' => 'tools/documentation.php', 'target' => 'R', 'icon' => 'lnr-book', 'snel' => 'Documentatie'],
+            ['type' => 'item', 'label' => 'Storybook','badge' => 'D', 'href' => 'tools/storybook.php', 'target' => 'R', 'icon' => 'lnr-bubble', 'snel' => true],
         ]
     ];
     $folders[] = $docsFolder;
@@ -158,7 +197,7 @@ function buildToolsTreeData(bool $isDeveloper): array
             'icon' => 'lnr-code',
             'children' => [
                 ['type' => 'item', 'label' => 'CMA menu', 'href' => 'form.php?form=_menus', 'target' => 'R', 'icon' => 'lnr-menu'],
-                ['type' => 'item', 'label' => 'Formulierdefinities', 'href' => 'tools/tools_formedit.php', 'target' => 'R', 'icon' => 'lnr-pencil'],
+                ['type' => 'item', 'label' => 'Formulierdefinities', 'href' => 'tools/tools_formedit.php', 'target' => 'R', 'icon' => 'lnr-pencil', 'snel' => true],
                 ['type' => 'item', 'label' => 'CMA ↔ DB synchronisatie', 'href' => 'tools/tools_db_sync.php', 'target' => 'R', 'icon' => 'lnr-sync'],
                 ['type' => 'item', 'label' => 'Deploy setup', 'href' => 'tools/tools_deploy_setup.php', 'target' => 'R', 'icon' => 'lnr-rocket'],
                 ['type' => 'item', 'label' => 'Formulier wizard', 'href' => 'tools/tools_formwiz.php', 'target' => 'R', 'icon' => 'lnr-magic-wand'],
