@@ -324,7 +324,6 @@ lib-radio-group {
 }
 .lib-radio-group__option--selected:last-child  {
     border-right-color: transparent;
-    margin-right: 1px;
 }
 
 .lib-radio-group--disabled {
