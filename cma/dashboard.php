@@ -492,6 +492,17 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             margin-bottom: 20px;
         }
 
+        /* Vanaf 1600px: alle kaarten in één raster met drie kolommen, in plaats van rijen van één of twee die over de hele breedte uitrekken. */
+        @media (min-width: 1600px) {
+            .stats-raster {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 20px;
+                margin-bottom: 20px;
+            }
+            .stats-raster > .stats-grid { display: contents; }
+        }
+
         .stats-card {
             background: var(--bg-card, #fff);
             border-radius: 6px;
@@ -1172,6 +1183,8 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
     </div>
     -->
 
+    <!-- De kaarten hieronder staan in rijen (stats-grid); vanaf 1600px lopen ze door in één raster met drie kolommen (stats-raster). -->
+    <div class="stats-raster">
     <!-- User widgets row - for all users -->
     <div class="stats-grid">
         <!-- Vaak gebruikt -->
@@ -1360,6 +1373,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
     <?php endif; ?>
 
     <?php endif; ?>
+    </div>
 
     <?php if ($isAdmin): ?>
     <!-- Quick access for admins/developers -->
