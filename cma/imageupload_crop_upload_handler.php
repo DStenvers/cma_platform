@@ -123,7 +123,7 @@ if (!is_dir($fullDir)) {
 $targetPath = $fullDir . $filename;
 
 // Move uploaded file
-if (move_uploaded_file($file['tmp_name'], $targetPath)) {
+if (\App\Library\Upload::store((string) $file['tmp_name'], $targetPath)) {   // niet move_uploaded_file: zie Upload::store()
     echo json_encode([
         'success' => true,
         'filename' => $filename,

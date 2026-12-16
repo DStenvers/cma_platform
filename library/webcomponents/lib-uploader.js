@@ -43,9 +43,13 @@
  *   - upload-start:    detail { fileName }
  *   - upload-complete: detail { filename, originalName, path, antwoord } (antwoord: het hele JSON-antwoord van de server)
  *   - upload-error:    detail { error, fileName }
+ *   - upload-remove:   detail { filename } (met removable: het kruisje bij een bestand)
  *
  * Methoden / eigenschappen:
  *   - reset():  alles leegmaken (lijst en veld)
+ *   - toon(waarde, href): een bestand dat al geplaatst is (bij het openen van een formulier) in de lijst zetten, zoals na een upload; `waarde` is
+ *               wat in het veld staat ("<path-extra><naam>", of een eerder voorvoegsel), `href` de link (standaard link-base + waarde). Staat het er
+ *               al, dan gebeurt er niets.
  *   - files:    de namen van de geplaatste bestanden (zoals de server ze teruggaf)
  */
 
@@ -111,6 +115,24 @@ class LibUploader extends HTMLElement {
         root.querySelector('input[type="file"]').value = '';
         root.querySelector('.uploader').classList.remove('has-files');
         this._schrijfVeld();
+    }
+
+    /** Een al geplaatst bestand tonen (zie de kop). De link is href, anders link-base + de waarde; het label het laatste deel van het pad. */
+    toon(waarde, href) {
+        waarde = String(waarde == null ? '' : waarde).trim();
+        if (waarde === '') { return; }
+        var voor = this.pathExtra;
+        var naam = voor && waarde.indexOf(voor) === 0 ? waarde.slice(voor.length) : waarde;
+        if (this._files.indexOf(naam) !== -1) { return; }
+        var lijst = this.shadowRoot.querySelector('.list');
+        if (!this.isMultiple) { this._files = []; lijst.innerHTML = ''; }
+        var rij = document.createElement('li');
+        rij.innerHTML = '<span class="naam"></span><span class="grootte"></span>';
+        lijst.appendChild(rij);
+        this.shadowRoot.querySelector('.uploader').classList.add('has-files');
+        var basis = this.linkBase;
+        if (basis && basis.charAt(basis.length - 1) !== '/') { basis += '/'; }
+        this._geplaatst(rij, naam, waarde.split('/').pop(), href || (basis + waarde));
     }
 
     // --- Opbouw ---
@@ -258,14 +280,14 @@ class LibUploader extends HTMLElement {
     }
 
     /** De rij van een geplaatst bestand: pictogram, de naam als link (de hele rij is klikbaar), de grootte en eventueel een kruisje. */
-    _geplaatst(rij, serverNaam, oorspronkelijk) {
+    _geplaatst(rij, serverNaam, oorspronkelijk, href) {
         var self = this;
         var ext = (oorspronkelijk.split('.').pop() || '').toLowerCase();
         var basis = this.linkBase;
         if (basis && basis.charAt(basis.length - 1) !== '/') { basis += '/'; }
         var link = document.createElement(this.getAttribute('show-link') === 'false' ? 'span' : 'a');
         if (link.tagName === 'A') {
-            link.href = basis + this.pathExtra + serverNaam;
+            link.href = href || (basis + this.pathExtra + serverNaam);
             link.target = '_blank';
             link.rel = 'noopener';
         }
@@ -289,6 +311,7 @@ class LibUploader extends HTMLElement {
                 self._files = self._files.filter(function (n) { return n !== serverNaam; });
                 if (!self._files.length) { self.shadowRoot.querySelector('.uploader').classList.remove('has-files'); }
                 self._schrijfVeld();
+                self.dispatchEvent(new CustomEvent('upload-remove', { bubbles: true, detail: { filename: serverNaam } }));
             });
             rij.appendChild(kruis);
         }

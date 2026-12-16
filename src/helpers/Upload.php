@@ -65,6 +65,25 @@ final class Upload
         return null;
     }
 
+    /**
+     * Store an uploaded file (from $_FILES) at $target: copy it and delete the temporary file, instead of move_uploaded_file().
+     *
+     * On Windows a move keeps the access rights of the temporary folder whenever it stays on the same disk. IUSR may not read
+     * that folder, so IIS then answers 401 for the stored file, while a copy is a new file with the rights of its target folder.
+     * Only a file PHP itself received through an HTTP upload qualifies (is_uploaded_file), as with move_uploaded_file().
+     */
+    public static function store(string $tmp, string $target): bool
+    {
+        if ($tmp === '' || !is_uploaded_file($tmp)) {
+            return false;
+        }
+        if (!@copy($tmp, $target)) {
+            return false;
+        }
+        @unlink($tmp);
+        return true;
+    }
+
     /** The message for a file that is too large, or null when it fits. */
     public static function sizeError(array $file): ?string
     {

@@ -112,3 +112,41 @@ test('show-link="false": de naam van het geplaatste bestand is tekst, geen link;
         if (a) assert.gelijk(a.getAttribute('href'), 'uploads/foto_1.jpg');
     }
 });
+
+test('toon(): een al geplaatst bestand staat in de lijst met een link, één keer; een nieuwe upload vervangt het (één bestand)', async () => {
+    const { el, verzoeken } = pagina({ path: '/uploads/x/', 'path-extra': 'OPL1/' });
+    el.toon('OPL1/cv.pdf');
+    el.toon('OPL1/cv.pdf');
+    let rijen = el.shadowRoot.querySelectorAll('li.klaar');
+    assert.gelijk(rijen.length, 1, 'één rij, ook na twee keer toon()');
+    assert.gelijk(rijen[0].querySelector('a').getAttribute('href'), '/uploads/x/OPL1/cv.pdf');
+    assert.gelijk(rijen[0].querySelector('.naam').textContent, 'cv.pdf');
+    assert.gelijk(el.files.join(), 'cv.pdf');
+    el.toon('');
+    el.toon(null);
+    assert.gelijk(el.shadowRoot.querySelectorAll('li').length, 1, 'leeg en null tonen niets');
+    el.toon('ANDER/oud.pdf');
+    rijen = el.shadowRoot.querySelectorAll('li.klaar');
+    assert.gelijk(rijen.length, 1, 'één bestand: het vorige maakt plaats');
+    assert.gelijk(rijen[0].querySelector('a').getAttribute('href'), '/uploads/x/ANDER/oud.pdf', 'een ander voorvoegsel: de link volgt de waarde');
+    el.toon('map/OPL1/brief.pdf', '/elders/map/OPL1/brief.pdf');
+    assert.gelijk(el.shadowRoot.querySelector('li.klaar a').getAttribute('href'), '/elders/map/OPL1/brief.pdf', 'een eigen href gaat voor');
+    el._verwerk([new (el.ownerDocument.defaultView.File)(['x'], 'nieuw.pdf')]);
+    verzoeken[0].antwoord({ success: true, filename: 'nieuw.pdf' });
+    rijen = el.shadowRoot.querySelectorAll('li.klaar');
+    assert.gelijk(rijen.length, 1, 'na een upload alleen het nieuwe bestand');
+    assert.gelijk(rijen[0].querySelector('a').getAttribute('href'), '/uploads/x/OPL1/nieuw.pdf');
+});
+
+test('removable: het kruisje haalt het bestand weg, leegt het veld en geeft upload-remove', async () => {
+    const { window, el } = pagina({ path: '/u/', removable: '', field: 'veld' });
+    const veld = window.document.createElement('input'); veld.id = 'veld'; window.document.body.appendChild(veld);
+    const weg = [];
+    el.addEventListener('upload-remove', (e) => weg.push(e.detail.filename));
+    el.toon('a.pdf');
+    assert.gelijk(veld.value, 'a.pdf');
+    el.shadowRoot.querySelector('li.klaar button.verwijder').click();
+    assert.gelijk(el.shadowRoot.querySelectorAll('li').length, 0, 'de rij is weg');
+    assert.gelijk(veld.value, '', 'het veld is leeg');
+    assert.gelijk(weg.join(), 'a.pdf', 'upload-remove met de naam');
+});

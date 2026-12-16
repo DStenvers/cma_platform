@@ -56,6 +56,18 @@ class UploadLimitTest extends TestCase
         $this->assertStringContainsString('maximaal 1 MB', $msg);
     }
 
+    public function testStoreOnlyTakesAFileFromAnHttpUpload(): void
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'ul');
+        $doel = $tmp . '_doel';
+        file_put_contents($tmp, 'x');
+        $this->assertFalse(Upload::store($tmp, $doel), 'not an HTTP upload: refused, as move_uploaded_file does');
+        $this->assertFalse(Upload::store('', $doel), 'no temporary file');
+        $this->assertFalse(is_file($doel), 'nothing written');
+        $this->assertTrue(is_file($tmp), 'the source stays');
+        @unlink($tmp);
+    }
+
     public function testResponsiveSizesAndEditorAllowBrComeFromTheRegistry(): void
     {
         $this->assertSame([300, 400, 800, 1200], \App\Library\ResponsiveImage::sizes());

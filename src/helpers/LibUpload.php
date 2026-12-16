@@ -141,12 +141,12 @@ class LibUpload
     }
 
     /**
-     * move_uploaded_file() only works for a file PHP itself received through an HTTP upload, so a test (CLI) cannot call it;
-     * a subclass overrides this. Production code never does.
+     * Upload::store() only accepts a file PHP itself received through an HTTP upload, so a test (CLI) cannot call it; a subclass
+     * overrides this. Production code never does.
      */
     protected function moveUploadedFile(string $from, string $to): bool
     {
-        return move_uploaded_file($from, $to);
+        return Upload::store($from, $to);
     }
 
     /**

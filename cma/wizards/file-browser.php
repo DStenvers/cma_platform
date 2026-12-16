@@ -425,7 +425,7 @@ function handleUpload(string $fullPath, string $urlPath, string $overwrite, stri
         File::createFolder($urlPath);
     }
 
-    if (move_uploaded_file($file['tmp_name'], $targetPath)) {
+    if (\App\Library\Upload::store((string) $file['tmp_name'], $targetPath)) {   // niet move_uploaded_file: zie Upload::store()
         // A fresh upload is a new "original" — drop any stale edit-backup so
         // "Origineel terugzetten" can't revert to the previous file.
         @unlink(imageOriginalBackupPath($targetPath));

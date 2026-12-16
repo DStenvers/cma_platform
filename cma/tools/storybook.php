@@ -835,6 +835,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <dl>
                     <dt>reset()</dt>
                     <dd>Lijst en veld leegmaken</dd>
+                    <dt>toon(waarde, href)</dt>
+                    <dd>Een bestand tonen dat al geplaatst is (bij het openen van een formulier): <code>waarde</code> zoals in het veld (met <code>path-extra</code>), <code>href</code> optioneel (standaard <code>link-base</code> + waarde). Staat het er al, dan gebeurt er niets.</dd>
                 </dl>
                 <h4>Events</h4>
                 <dl>
@@ -844,6 +846,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd><code>detail: { filename, originalName, path, antwoord }</code></dd>
                     <dt>upload-error</dt>
                     <dd><code>detail: { error, fileName }</code></dd>
+                    <dt>upload-remove</dt>
+                    <dd><code>detail: { filename }</code>, na een klik op het kruisje (<code>removable</code>)</dd>
                 </dl>
             </div>
         </div>
