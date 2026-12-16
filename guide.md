@@ -47,6 +47,11 @@ regel komt hier, niet in een losse CLAUDE.md.
 - **Debugcode opruimen.** Tijdelijke logging, debugcode en tracevlaggen weg zodra het debuggen klaar is.
 - **Incident: eerst herstellen.** Ligt een live site plat, draai dan eerst je eigen recente wijziging terug en analyseer daarna; daarna niet
   deployen of pushen tot het opgehelderd is.
+- **Zelden `composer update`.** Elke update zet de onderhoudspagina aan, lokaal en op test (bij een push met een gewijzigde
+  `composer.lock`), en de gebruiker kan dan niet testen. Platformwijzigingen bundelen en pas aan het eind van een klus binnenhalen; het
+  platform zelf wel releasen (versie, tag, push). Een site-wijziging zonder platformwijziging gaat zonder `composer.lock`. Niet updaten
+  als er een `maintenance.flag` staat of een andere sessie in de site test, en niet opnieuw binnenhalen als een andere sessie net een
+  nieuwere versie binnenhaalde (die bevat de eigen release al).
 
 ## Bestanden
 
