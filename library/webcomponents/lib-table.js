@@ -2243,7 +2243,9 @@ class LibTable extends HTMLElement {
     _isBooleanColumn(th, tds) {
         const type = th.dataset.type;
         if (type === 'boolean' || type === 'checkbox') return true;
-        if (type && type !== 'text') return false;
+        // Een andere soort, ook data-type="text": geen ja/nee-kolom. Zo blijven Ja en Nee tekst waar dat de bedoeling is (zoals
+        // data-type="text" ook de herkenning van getallen en datums uitzet).
+        if (type) return false;
         if (!tds.length) return false;
         if (tds.every(td => td.dataset.type === 'boolean')) return true;
         if (this._table.hasAttribute('data-continuous') || this._table.dataset.continuous === 'true') return false;

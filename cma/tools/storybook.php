@@ -2319,7 +2319,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>Datumkolommen</dt>
                     <dd>Een kolom met <code>data-type="date"</code> of <code>datetime</code> sorteert op de datum zelf. Heeft de kop geen <code>data-type</code>, dan herkent lib-table zelf een datumkolom: alle gevulde cellen zijn een datum, geschreven als <code>24-11-2026</code>, <code>2026-11-24</code> of <code>24 november 2026</code> (ook met weekdag ervoor en een tijd erachter, zoals <code>14:30</code>). De sorteerknoppen heten dan "Oud - Nieuw" en "Nieuw - Oud". Cellen zonder datum staan altijd onderaan. Een <code>data-sort</code> op de cel (bijvoorbeeld <code>2026-11-24</code>) gaat voor de zichtbare tekst. <code>data-type="text"</code> zet de herkenning uit.</dd>
                     <dt>Ja/nee-kolom</dt>
-                    <dd>Een kolom met <code>data-type="boolean"</code> of <code>checkbox</code>, of (in een volledige lijst) met alleen Ja en Nee, filtert met <span class="cma-tool__strong">Alles / Ja / Nee</span> in een <code>lib-radio-group</code>. Lege cellen staan alleen bij Alles.</dd>
+                    <dd>Een kolom met <code>data-type="boolean"</code> of <code>checkbox</code>, of (in een volledige lijst) met alleen Ja en Nee, filtert met <span class="cma-tool__strong">Alles / Ja / Nee</span> in een <code>lib-radio-group</code>. Lege cellen staan alleen bij Alles. <code>data-type="text"</code> zet de herkenning uit: Ja en Nee blijven tekst, zonder vinkje of kruisje.</dd>
                     <dt>data-no-sort</dt>
                     <dd>Schakel sorteren uit voor deze kolom</dd>
                     <dt>data-no-wrap</dt>
