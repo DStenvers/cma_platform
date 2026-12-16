@@ -82,8 +82,11 @@ lib-label .lnr::before {
 /* ============================================================
    lib-switch
    ============================================================ */
+/* inline-flex en gecentreerd: de schakelaar is precies zo hoog als zijn baan en staat midden op de regel, naast tekst, een
+   keuzelijst of in een flexregel. Als inline-block kreeg hij de hoogte van een tekstregel, met de baan bovenaan (een paar pixels te hoog). */
 lib-switch {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
     vertical-align: middle;
 }
 
@@ -118,7 +121,6 @@ label.lib-switch-label:has(lib-switch[disabled], lib-switch[readonly]) {
     border-radius: 20px;
     cursor: pointer;
     transition: .3s ease-out all;
-    top: -1px;
 }
 
 .lib-switch--checked {
