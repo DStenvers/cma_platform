@@ -521,7 +521,6 @@ div#alertBox div.lib_window_dialog.warning { background-image:url(images/dialog-
 div#alertBox div.lib_window_dialog.error { background-image:url(images/dialog-error.svg) }
 div#alertBox div.lib_window_dialog.info { background-image:url(images/dialog-info.svg) }
 div#alertBox div.lib_window_dialog.form { background-position: 10px 49px; background-image:url(images/dialog-form.svg) }
-div#alertBox div.lib_window_dialog.success { background-image:url(images/dialog-success.svg) }
 DIV#alertBox p { color:var(--popup-text, #204496); font:var(--font-size-md) "Trebuchet MS",Verdana,arial; font-variant:normal; min-height:40px; height:auto; width:auto; padding-right:15px; margin-left:60px; margin-top:15px; text-align:left; }
 DIV#alertBox p strong { color:var(--text-primary, #000); font-weight:bold }
 DIV#alertBox p a { text-decoration:underline; font:var(--font-size-sm) verdana,arial}
