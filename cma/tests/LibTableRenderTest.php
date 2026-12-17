@@ -67,6 +67,24 @@ class LibTableRenderTest extends TestCase
         $this->assertStringNotContainsString('<TFOOT', $html, 'no pagination footer for a 2-row set');
     }
 
+    private function renderLeeg(string $melding): string
+    {
+        $t = new \LibTable();
+        $t->Recordset    = new RecordSet(new \ArrayIterator([]), false, true);
+        $t->IDField      = 'ID';
+        $t->EmptyMessage = $melding;
+        ob_start();
+        $t->Render();
+        return ob_get_clean();
+    }
+
+    public function testLegeTabelZetEenKaleMeldingInPNodata(): void
+    {
+        $this->assertEquals('<p class="nodata">Er zijn nog geen aanvragen.</p>', trim($this->renderLeeg('Er zijn nog geen aanvragen.')), 'een kale tekst in p.nodata');
+        $this->assertEquals('<div class="kader"><b>Geen</b> periodes</div>', trim($this->renderLeeg('<div class="kader"><b>Geen</b> periodes</div>')), 'eigen HTML blijft zoals hij is');
+        $this->assertStringNotContainsString('nodata', $this->renderLeeg(''), 'zonder melding geen lege alinea (de tabel zelf staat er dan)');
+    }
+
     public function testScriptStaatNaDeTabelZodatDeTabelEenDirecteBroerIs(): void
     {
         $html = $this->render(false);

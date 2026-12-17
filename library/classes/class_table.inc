@@ -715,7 +715,11 @@ class LibTable
             // rapport deelnemers/praktijkopleiders, maar het gold voor alle SQL-tabellen.
         }
         if ($this->TableRS->eof && $this->TableEmptyMessage != '') {
-            echo $this->TableEmptyMessage;
+            // Een kale tekst krijgt een eigen alinea (p.nodata), zodat de site hem kan opmaken en op de lijn van de andere tekst zetten;
+            // een melding met eigen HTML (een kader) blijft zoals hij is.
+            echo strip_tags($this->TableEmptyMessage) === $this->TableEmptyMessage
+                ? '<p class="nodata">' . $this->TableEmptyMessage . '</p>'
+                : $this->TableEmptyMessage;
         } else {
             // De scripts worden hier opgebouwd maar pas ná </lib-table> uitgestuurd. Een
             // <script> tussen het element boven de tabel en de tabel zelf is een broer in
