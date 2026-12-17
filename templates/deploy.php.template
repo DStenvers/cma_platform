@@ -95,6 +95,29 @@ declare(strict_types=1);
 $SCRIPT_DIR = __DIR__;
 $isWin = (stripos(PHP_OS, 'WIN') === 0);
 
+// De php voor de opdrachtregel (composer, migraties), één keer gezocht. Eerst die naast de PHP waarop deze deploy zelf draait
+// (php-cgi.exe -> php.exe in dezelfde map): de identiteit van de app pool heeft php zelden op PATH, en na een PHP-update
+// (17 december 2026, 8.5.14 in een nieuwe map) wees PATH nog naar de weggehaalde versie, waardoor composer en de migraties
+// faalden. PHP_BINDIR is de map van de build (op Windows vaak C:\php), niet die van deze installatie.
+$phpCliGevonden = false;
+$phpCliPad = null;
+$phpCli = static function () use (&$phpCliGevonden, &$phpCliPad, $isWin): ?string {
+    if ($phpCliGevonden) {
+        return $phpCliPad;
+    }
+    $phpCliGevonden = true;
+    $exe = 'php' . ($isWin ? '.exe' : '');
+    foreach (array_unique(['"' . dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . $exe . '"', 'php', '"' . PHP_BINDIR . DIRECTORY_SEPARATOR . $exe . '"', '"' . PHP_BINARY . '"']) as $candidate) {
+        $probe = [];
+        $pexit = 0;
+        @exec($isWin ? 'cmd /c "' . $candidate . ' -v" 2>&1' : $candidate . ' -v 2>&1', $probe, $pexit);
+        if ($pexit === 0) {
+            return $phpCliPad = $candidate;
+        }
+    }
+    return null;
+};
+
 // ---------------------------------------------------------------------------
 // 1. Inline .env reader — first-existing env file, KEY=VALUE lines.
 // ---------------------------------------------------------------------------
@@ -481,12 +504,17 @@ if ($noComposer) {
 $composerInstallOnly = strcasecmp(trim($composerPkgs), 'install') === 0;
 if (!$failed && !$noComposer && $composerPkgs !== '-' && $composerPkgs !== '') {
     $composer = null;
-    foreach ([
-        'composer',
-        '"C:\ProgramData\ComposerSetup\bin\composer.bat"',
-        '"C:\composer\composer.bat"',
-        'php "' . $ROOT . '\composer.phar"',
-    ] as $candidate) {
+    // Een composer.bat roept php via PATH aan; daarom ook de composer.phar ernaast met de php van deze installatie ($phpCli).
+    $php = $phpCli();
+    $kandidaten = ['composer', '"C:\ProgramData\ComposerSetup\bin\composer.bat"', '"C:\composer\composer.bat"'];
+    if ($php !== null) {
+        foreach (['C:\ProgramData\ComposerSetup\bin\composer.phar', 'C:\composer\composer.phar', $ROOT . '\composer.phar'] as $phar) {
+            if (is_file($phar)) {
+                $kandidaten[] = $php . ' "' . $phar . '"';
+            }
+        }
+    }
+    foreach ($kandidaten as $candidate) {
         $probe = [];
         $pexit = 0;
         if ($isWin) {
@@ -501,7 +529,7 @@ if (!$failed && !$noComposer && $composerPkgs !== '-' && $composerPkgs !== '') {
     }
     if ($composer === null) {
         $failed     = true;
-        $failReason = 'composer binary not found (PATH / ComposerSetup / C:\composer\ / composer.phar)';
+        $failReason = 'composer binary not found (PATH / ComposerSetup / C:\composer\ / composer.phar; php: ' . ($php ?? 'niet gevonden') . ')';
         $log('FAIL: ' . $failReason);
     } else {
         $log("composer = $composer");
@@ -582,22 +610,7 @@ if (!$failed && $migrate !== '0' && $migrate !== '-' && $migrate !== '') {
     if (!is_file($runner)) {
         $log('migrations skipped: cma/migrate.php not present (platform older than the runner)');
     } else {
-        // The app-pool identity rarely has php on PATH, and PHP_BINARY is the
-        // FastCGI binary — php.exe usually sits next to it in PHP_BINDIR.
-        $php = null;
-        foreach (['php', '"' . PHP_BINDIR . DIRECTORY_SEPARATOR . 'php' . ($isWin ? '.exe' : '') . '"', '"' . PHP_BINARY . '"'] as $candidate) {
-            $probe = [];
-            $pexit = 0;
-            if ($isWin) {
-                @exec('cmd /c "' . $candidate . ' -v" 2>&1', $probe, $pexit);
-            } else {
-                @exec($candidate . ' -v 2>&1', $probe, $pexit);
-            }
-            if ($pexit === 0) {
-                $php = $candidate;
-                break;
-            }
-        }
+        $php = $phpCli();   // zie $phpCli bovenaan
         if ($php === null) {
             // Silently skipping would let new code meet an old schema — the
             // failure mode this step exists to prevent.
@@ -616,16 +629,7 @@ if (!$failed && $migrate !== '0' && $migrate !== '-' && $migrate !== '') {
 } elseif (!$failed && is_file($ROOT . '/cma/migrate.php')) {
     // De deploy past de migraties zelf niet toe (DEPLOY_MIGRATE=0): zet toch de vlag migrations_pending.flag als er iets openstaat, zodat de site dat laat zien. `--check` past niets toe
     // en werkt het vlagbestand bij (zie App\Library\MigrationFlag). Best effort: een fout hier laat de deploy niet mislukken.
-    $phpCheck = null;
-    foreach (['php', '"' . PHP_BINDIR . DIRECTORY_SEPARATOR . 'php' . ($isWin ? '.exe' : '') . '"', '"' . PHP_BINARY . '"'] as $candidate) {
-        $probe = [];
-        $pexit = 0;
-        @exec($isWin ? 'cmd /c "' . $candidate . ' -v" 2>&1' : $candidate . ' -v 2>&1', $probe, $pexit);
-        if ($pexit === 0) {
-            $phpCheck = $candidate;
-            break;
-        }
-    }
+    $phpCheck = $phpCli();
     if ($phpCheck !== null) {
         $run($phpCheck . ' cma/migrate.php --check');
         $log('migrations not applied by the deploy (DEPLOY_MIGRATE off): pending-migrations flag updated');

@@ -80,13 +80,24 @@ class DeployMigratieStapTest extends TestCase
     public function testGeenPhpBinaryIsEenFoutGeenStilleOverslag(): void
     {
         $bron = $this->deployBron();
-        $vanaf = $this->positie($bron, "\$php = null;", 'de php-binary-probe');
+        $vanaf = $this->positie($bron, "\$php = \$phpCli();   // zie \$phpCli bovenaan", 'de php-binary-probe');
         $blok = substr($bron, $vanaf, 1600);
 
         $this->assertTrue(
             str_contains($blok, "no php binary found"),
             'zonder php-binary wordt er niets gemeld; dan slaat de deploy de migraties stil over'
         );
+    }
+
+    /** Na een PHP-update wees PATH naar de weggehaalde versie (17 december 2026): eerst de php naast de PHP van de deploy zelf. */
+    public function testDePhpKomtEerstUitDeEigenInstallatieOokVoorComposer(): void
+    {
+        $bron = $this->deployBron();
+        $this->assertTrue(substr_count($bron, '$phpCli = static function') === 1, 'één zoekfunctie voor de php');
+        $this->assertTrue(str_contains($bron, "foreach (array_unique(['\"' . dirname(PHP_BINARY)"), 'eerste kandidaat: dirname(PHP_BINARY)');
+        $this->assertTrue(str_contains($bron, '$phpCheck = $phpCli();'), 'ook --check gebruikt $phpCli');
+        $this->assertTrue(str_contains($bron, "'C:\\ProgramData\\ComposerSetup\\bin\\composer.phar'") && str_contains($bron, "\$kandidaten[] = \$php . ' \"' . \$phar . '\"';"),
+            'composer ook als composer.phar met die php (composer.bat zoekt php via PATH)');
     }
 
     public function testDeStapIsUitTeZettenMaarStaatStandaardAan(): void
