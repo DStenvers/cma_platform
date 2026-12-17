@@ -3487,9 +3487,9 @@ class LibTable extends HTMLElement {
             + '<a href="javascript:void(0)" class="lt-chooser-down" title="Omlaag"><span class="lnr lnr-chevron-down"></span></a></div>'
             + '<div class="lt-chooser-list" tabindex="0">' + kolommen.map(rij).join('') + '</div>'
             + '<div slot="footer" style="display:flex;gap:8px;justify-content:flex-end;width:100%">'
-            + '<button type="button" class="btn-cancel lt-chooser-reset">Standaard</button>'
-            + '<button type="button" class="btn-cancel" onclick="this.closest(\'lib-dialog\').close(false)">Annuleren</button>'
-            + '<button type="button" class="btn-primary" onclick="this.closest(\'lib-dialog\').close(true)">Opslaan</button>'
+            // Zoals de kolommenkiezer van de CMA (form-controller.js): Standaard en Toon, geen Annuleren (het kruis in de kop en Esc sluiten zonder iets te veranderen).
+            + '<button type="button" class="btn-secondary lt-chooser-reset">Standaard</button>'
+            + '<button type="button" class="btn-primary" onclick="this.closest(\'lib-dialog\').close(true)">Toon</button>'
             + '</div>';
         const lijst = dialog.querySelector('.lt-chooser-list');
         const allCb = dialog.querySelector('.lt-chooser-allcb');
