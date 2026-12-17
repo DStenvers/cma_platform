@@ -1613,16 +1613,19 @@ function lib_OpenWindowAutoGrow(container, inhoud) {
 	function groei(meet, passend) {
 		if (!dialoog.isConnected || container.classList.contains('maximized') || container.hasAttribute('data-vaste-maat')) return;
 		var tekort = meet();
-		if (passend ? Math.abs(tekort) <= 2 : tekort <= 1) return;
+		// Passend: valt er iets onder de rand weg, dan altijd groeien (anders een scrollbalk om 1 of 2 pixels); krimpen pas vanaf 3px ruimte.
+		if (passend ? tekort <= 0 && tekort >= -2 : tekort <= 1) return;
 		var oud = dialoog.offsetHeight;
 		var nieuw = Math.min(oud + tekort, grens());
 		if (passend) { nieuw = Math.max(240, nieuw); }
-		if (passend ? Math.abs(nieuw - oud) <= 1 : nieuw <= oud) return;
+		if (passend ? nieuw === oud : nieuw <= oud) return;
 		dialoog.style.height = nieuw + 'px';
 	}
 	function volg(root, meet, passend) {
 		var check = function () { groei(meet, passend); };
 		new MutationObserver(check).observe(root, { childList: true, subtree: true, attributes: true, characterData: true });
+		// Een webcomponent (lib-uploader) bouwt zich op in zijn shadow DOM: dat ziet de MutationObserver niet, wel de maat van root.
+		if (window.ResizeObserver) { new ResizeObserver(check).observe(root); }
 		root.addEventListener('load', check, true);	// plaatjes
 		check();
 	}
