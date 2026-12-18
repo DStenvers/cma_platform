@@ -150,3 +150,24 @@ test('een waarde die de server als dd-mm-jjjj in value zette, gaat in het gevraa
 test('leeg blijft leeg', () => {
     assert.gelijk(verstuurd('submit-format="dd-mm-yyyy"').uit, '');
 });
+
+test('kiezen streept de melding meteen door: een rondje via zijn label en een datum in de kiezer', () => {
+    const w = maakPagina('<form id="f"><span id="k">Geslacht</span><div role="radiogroup" aria-labelledby="k">' +
+        '<input type="radio" name="g" id="m" value="m" required><label for="m">man</label><input type="radio" name="g" id="v" value="v" required><label for="v">vrouw</label></div>' +
+        '<label for="d">Geboortedatum</label><lib-datepicker id="d" name="datum" data-required="J"></lib-datepicker></form>');
+    const form = w.document.getElementById('f'), dp = w.document.getElementById('d');
+    w.form_valid(form);
+    w.form_set_field_label(dp);   // jsdom kent geen form-associated elementen in form.elements
+    w.form_valid_field(dp);
+    w.form_errors_render(form);
+    const regel = (t) => Array.from(vlak(w).querySelectorAll('li')).find((li) => li.textContent.indexOf(t) > -1);
+    assert.waar(!!(regel('Geslacht') && regel('Geboortedatum')), 'beide velden staan in het vlak: ' + vlakTekst(w));
+    assert.gelijk(regel('Geslacht').className, '');
+    assert.gelijk(regel('Geboortedatum').className, '');
+    w.document.querySelector('label[for=v]').click();   // niet het rondje waar de melding aan hangt, en zonder focus
+    assert.gelijk(regel('Geslacht').className, 'form_errors__opgelost');
+    assert.gelijk(regel('Geboortedatum').className, '', 'het andere veld blijft staan');
+    dp.value = '1975-04-12';
+    dp.dispatchEvent(new w.CustomEvent('change', { bubbles: true, composed: true }));
+    assert.gelijk(regel('Geboortedatum').className, 'form_errors__opgelost');
+});

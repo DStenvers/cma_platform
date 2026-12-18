@@ -1038,6 +1038,19 @@ function form_field_click( evt ) {
 	}
 }
 
+//
+//	Kiezen telt meteen, ook zonder het veld te verlaten: een rondje (aangeklikt via zijn label, het rondje zelf is vaak verborgen),
+//	een keuzelijst of een webcomponent (lib-datepicker, lib-combo ...) houdt geen focus die het kan verliezen. Eén luisteraar voor
+//	alle formulieren, en alleen als er al een vlak met meldingen staat.
+//
+function form_field_change( e ) {
+	var fld = e.target;
+	if (fld && fld.closest && !fld.name) fld = fld.closest('[name]') || fld;   // een invoerveld binnen een webcomponent
+	var form = form_field_form( fld );
+	if (form && fld.name && form_errors_active( form )) form_field_blur( { target: fld } );
+}
+if (document.addEventListener) document.addEventListener('change', form_field_change);
+
 function form_init_all(){
 	for (var tel=0;tel<document.forms.length;tel++) {
 		form_init( document.forms[tel] );
