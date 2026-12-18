@@ -3925,11 +3925,6 @@ span#readonlyIndicator span.lnr::before {
 .text-muted { color: var(--text-muted); }
 .backup-form { margin-top: 15px; margin-left: 15px; }
 .backup-form label { display: block; margin-bottom: 5px; }
-/* Knop "Vrijgeven" in de lijst van Database backup: een knop met tekst (de knoppen in lib-table zijn verder alleen een icoon). */
-lib-table .btn.btn-rij { background-color: var(--color-primary, #204496); border-color: var(--color-primary, #204496); color: #fff; }
-lib-table .btn.btn-rij:hover { filter: brightness(1.15); color: #fff; }
-lib-table .btn.btn-rij .lnr::before,
-lib-table .btn.btn-rij:hover .lnr::before { color: #fff; }
 .backup-form .backup-input {
     width: 100%;
     max-width: 500px;

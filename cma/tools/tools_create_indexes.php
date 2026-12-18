@@ -306,7 +306,7 @@ function cma_idx_render_gecombineerd(array $rijen, array $resultaten): void
         echo '<td>' . (isset($resultaten[$key]) ? cma_idx_resultaat($resultaten[$key]) : ($idx['log'] ? '<span class="tool-status-ok"><span class="cma-tool__strong">Aangemaakt</span></span> ' . htmlspecialchars(substr((string) $idx['log']['aangemaakt'], 0, 10)) : $status)) . '</td>';
         echo '<td>' . ($idx['log'] ? cma_idx_effect($idx['log'], $m) : '<span class="text-muted">-</span>') . '</td><td>';
         if ($knop && !isset($resultaten[$key])) {
-            echo '<button type="submit" form="idxForm" name="idx" value="' . htmlspecialchars($key) . '" class="btn btn-primary btn-rij" title="CREATE INDEX op '
+            echo '<button type="submit" form="idxForm" name="idx" value="' . htmlspecialchars($key) . '" class="btn btn-primary" title="CREATE INDEX op '
                 . htmlspecialchars($idx['table'] . ' (' . implode(', ', $idx['columns']) . ')') . '"><span class="lnr lnr-plus-circle"></span> Aanmaken</button>';
         }
         echo '</td></tr>';
@@ -358,7 +358,7 @@ function cma_idx_render_lijst(array $indexen, array $resultaten, bool $metBron):
         }
         echo '<td>' . (isset($resultaten[$key]) ? cma_idx_resultaat($resultaten[$key]) : $status) . '</td><td>';
         if ($knop && !isset($resultaten[$key])) {
-            echo '<button type="submit" form="idxForm" name="idx" value="' . htmlspecialchars($key) . '" class="btn btn-primary btn-rij" title="CREATE INDEX op '
+            echo '<button type="submit" form="idxForm" name="idx" value="' . htmlspecialchars($key) . '" class="btn btn-primary" title="CREATE INDEX op '
                 . htmlspecialchars($idx['table'] . ' (' . implode(', ', $idx['columns']) . ')') . '"><span class="lnr lnr-plus-circle"></span> Aanmaken</button>';
         }
         echo '</td></tr>';

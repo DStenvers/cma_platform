@@ -5178,6 +5178,8 @@ box-shadow: var(--shadow-md);</div>
                     <dd>Succes actie (groen)</dd>
                     <dt>.btn-sm</dt>
                     <dd>Kleinere variant</dd>
+                    <dt>In een tabel (<code>table</code>, <code>lib-table</code>)</dt>
+                    <dd><code>.btn</code>: donkere letters zonder achtergrond, ook met alleen een icoon; <code>.btn-primary</code>: gevuld, voor een actie met tekst</dd>
                 </dl>
                 <h4>Attributen</h4>
                 <dl>

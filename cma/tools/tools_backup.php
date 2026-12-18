@@ -621,7 +621,7 @@ echo '<div id="tabCreate"' . ($tab === 'create' ? '' : ' hidden') . '>';
                 echo '<td data-sort-value="1"><span class="tool-status-waarsch"><span class="cma-tool__strong">In gebruik</span></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
                 echo $own
                     ? '<td><span class="text-muted" title="De CMA gebruikt deze database zelf, ook voor deze pagina.">Niet mogelijk</span></td>'
-                    : '<td><button type="submit" form="releaseForm" class="btn btn-primary btn-rij" title="De site in onderhoud zetten en de app-pool herstarten"><span class="lnr lnr-lock"></span> Vrijgeven</button></td>';
+                    : '<td><button type="submit" form="releaseForm" class="btn btn-primary" title="De site in onderhoud zetten en de app-pool herstarten"><span class="lnr lnr-lock"></span> Vrijgeven</button></td>';
             }
 
             echo '</tr>';
@@ -731,9 +731,9 @@ echo '<div id="tabManage"' . ($tab === 'manage' ? '' : ' hidden') . '>';
                 echo '<td data-sort-value="' . $file['size'] . '">' . formatSize($file['size']) . '</td>';
                 echo '<td data-sort-value="' . $file['modified'] . '">' . \App\Library\Date::displayDate($file['modified'], true) . '</td>';
                 echo '<td class="col-actions">';
-                echo '<button type="button" class="btn btn-sm btn-primary btn-edit-description" data-file="' . htmlspecialchars($file['name']) . '" data-description="' . htmlspecialchars($file['description'] ?? '') . '" title="Omschrijving bewerken"><span class="lnr lnr-pencil"></span></button> ';
-                echo '<a href="?tab=manage&file=' . urlencode($file['name']) . '" class="btn btn-sm btn-primary" title="Herstellen"><span class="lnr lnr-undo"></span></a> ';
-                echo '<a href="?tab=manage&action=delete&file=' . urlencode($file['name']) . '" class="btn btn-sm btn-primary btn-delete-backup" title="Verwijderen"><span class="lnr lnr-trash"></span></a>';
+                echo '<button type="button" class="btn btn-sm btn-edit-description" data-file="' . htmlspecialchars($file['name']) . '" data-description="' . htmlspecialchars($file['description'] ?? '') . '" title="Omschrijving bewerken"><span class="lnr lnr-pencil"></span></button> ';
+                echo '<a href="?tab=manage&file=' . urlencode($file['name']) . '" class="btn btn-sm" title="Herstellen"><span class="lnr lnr-undo"></span></a> ';
+                echo '<a href="?tab=manage&action=delete&file=' . urlencode($file['name']) . '" class="btn btn-sm btn-delete-backup" title="Verwijderen"><span class="lnr lnr-trash"></span></a>';
                 echo '</td>';
                 echo '</tr>';
             }

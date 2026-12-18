@@ -212,9 +212,10 @@ lib-table tr.odd { background-color: #fdfdfd }
 /* ==========================================================================
    6. Buttons in tables
    ========================================================================== */
-/* Neutral foreground unless primary/cancel */
+/* Een knop in een tabel is rustig: donkere letters, geen achtergrond. .btn-primary houdt zijn eigen achtergrond en witte letters.
+   !important: library.css zet .btn wit met !important; zonder dat stond de tekst wit op een doorzichtige achtergrond. */
 table .btn:not(.btn-primary):not(.btn-cancel) {
-    color: #333;
+    color: var(--text-primary, #333) !important;
     background-color: transparent;
     border: 0;
     box-shadow: none;
@@ -232,9 +233,11 @@ table .btn:hover:not(.btn-primary):not(.btn-cancel) .lnr::before {
 }
 
 /* lib-table specific button styling */
-lib-table .btn {
+lib-table .btn:not(.btn-primary) {
     background-color: transparent;
-    color: var(--text-primary);
+}
+
+lib-table .btn {
     box-shadow: none;
     border: 2px solid transparent;
     padding: 2px 6px;
@@ -242,21 +245,17 @@ lib-table .btn {
     height: auto;
 }
 
-lib-table .btn:hover {
-    color: var(--color-primary, #204496);
+lib-table .btn:hover:not(.btn-primary) {
+    color: var(--color-primary, #204496) !important;
 }
 
-lib-table .btn:not(:has(.lnr)):hover {
+lib-table .btn:where(:not(.btn-primary)):not(:has(.lnr)):hover {
     background-color: var(--bg-hover);
     border-color: var(--color-primary, #204496);
 }
 
-lib-table .btn .lnr::before {
+lib-table .btn:where(:not(.btn-primary)) .lnr::before {
     color: var(--text-secondary);
-}
-
-lib-table .btn:hover .lnr::before {
-    color: var(--text-inverse);
 }
 
 /* ==========================================================================
