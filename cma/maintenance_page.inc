@@ -175,7 +175,7 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
   :root { color-scheme: light; --accent: <?= $h($cmaMaintAccent) ?>; }
   html { height: 100%; }
   body {
-    margin: 0; min-height: 100%;
+    margin: 0; min-height: 100%; box-sizing: border-box; /* de opvulling binnen de 100%: anders 3rem hoger dan het venster en de melding te laag */
     display: flex; align-items: center; justify-content: center; padding: 1.5rem;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     background: #faf8f5; color: #2b2622;
