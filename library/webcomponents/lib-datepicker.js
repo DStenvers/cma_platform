@@ -16,7 +16,7 @@
  *   - required: Field is required
  *   - disabled: Field is disabled
  *   - readonly: Field is readonly
- *   - placeholder: Input placeholder
+ *   - placeholder: Input placeholder (default: the format, in Dutch dd-mm-jjjj; with locale="en" dd-mm-yyyy)
  *   - locale: Language locale (nl, en)
  *
  * Events:
@@ -578,10 +578,12 @@ class LibDatepicker extends HTMLElement {
             case 'format':
                 this._format = newValue || 'dd-mm-yyyy';
                 this.updateDisplay();
+                this._zetPlaceholder();
                 break;
             case 'locale':
                 this._locale = newValue || 'nl';
                 if (this._isOpen) this.renderCalendar();
+                this._zetPlaceholder();
                 break;
             case 'disabled':
             case 'readonly':
@@ -647,9 +649,20 @@ class LibDatepicker extends HTMLElement {
         return locales[this._locale] || locales.nl;
     }
 
+    // Zonder eigen placeholder: het formaat zelf, in het Nederlands met j voor jaar (dd-mm-jjjj, zoals de documentatie en de
+    // foutmelding het schrijven); bij locale="en" yyyy.
+    _placeholder() {
+        return this.getAttribute('placeholder') || (this._locale === 'en' ? this._format : this._format.replace(/y/g, 'j'));
+    }
+
+    _zetPlaceholder() {
+        const input = this.shadowRoot && this.shadowRoot.querySelector('.datepicker-input');
+        if (input) input.placeholder = this._placeholder();
+    }
+
     render() {
         const name = this.getAttribute('name') || '';
-        const placeholder = this.getAttribute('placeholder') || 'dd-mm-yyyy';
+        const placeholder = this._placeholder();
         const disabled = this.hasAttribute('disabled');
         const readonly = this.hasAttribute('readonly');
         const required = this.hasAttribute('required');

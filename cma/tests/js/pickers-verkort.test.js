@@ -103,3 +103,29 @@ test('uur 25 of minuut 61 is ongeldig', () => {
     assert.gelijk(w.__tp._normalizeTime('25:00'), '');
     assert.gelijk(w.__tp._normalizeTime('9:61'), '');
 });
+
+suite('Datumkiezer: de placeholder');
+
+// Een leeg veld liet "dd-mm-yyyy" zien, Engels, terwijl de documentatie en de foutmelding dd-mm-jjjj schrijven; en bij een ander
+// formaat bleef het dd-mm-yyyy. Nu volgt de placeholder het formaat, in het Nederlands met j voor jaar.
+function placeholders(html) {
+    const dom = new JSDOM('<!doctype html><html><body>' + html + '</body></html>', { runScripts: 'dangerously', pretendToBeVisual: true });
+    const script = dom.window.document.createElement('script');
+    script.textContent = fs.readFileSync(DATEPICKER, 'utf8');
+    dom.window.document.body.appendChild(script);
+    return new Promise((klaar) => dom.window.setTimeout(() => klaar(dom.window), 0));
+}
+const ph = (win, id) => win.document.getElementById(id).shadowRoot.querySelector('.datepicker-input').placeholder;
+
+test('Nederlands dd-mm-jjjj, Engels dd-mm-yyyy, een ander formaat en een eigen placeholder', () => placeholders(
+    '<lib-datepicker id="a"></lib-datepicker><lib-datepicker id="b" locale="nl" format="dd-mm-yyyy"></lib-datepicker>' +
+    '<lib-datepicker id="c" locale="en"></lib-datepicker><lib-datepicker id="d" format="yyyy-mm-dd"></lib-datepicker>' +
+    '<lib-datepicker id="e" placeholder="geboortedatum"></lib-datepicker>').then((w) => {
+    assert.gelijk(ph(w, 'a'), 'dd-mm-jjjj');
+    assert.gelijk(ph(w, 'b'), 'dd-mm-jjjj');
+    assert.gelijk(ph(w, 'c'), 'dd-mm-yyyy');
+    assert.gelijk(ph(w, 'd'), 'jjjj-mm-dd');
+    assert.gelijk(ph(w, 'e'), 'geboortedatum');
+    w.document.getElementById('a').setAttribute('locale', 'en');
+    assert.gelijk(ph(w, 'a'), 'dd-mm-yyyy', 'een gewijzigde locale werkt de placeholder bij');
+}));

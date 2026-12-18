@@ -492,6 +492,10 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <lib-datepicker name="datum1"></lib-datepicker>
 </div>
 <div class="demo-row">
+    <span class="demo-label">Engels (locale="en"):</span>
+    <lib-datepicker name="datum1en" locale="en"></lib-datepicker>
+</div>
+<div class="demo-row">
     <span class="demo-label">Met waarde:</span>
     <lib-datepicker name="datum2" value="2026-01-15"></lib-datepicker>
 </div>
