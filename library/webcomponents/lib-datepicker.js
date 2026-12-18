@@ -537,7 +537,7 @@ class LibDatepicker extends HTMLElement {
         }
     }
 
-    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel uit het foutvlak halen.
     _meldingHersteld() {
         if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
     }

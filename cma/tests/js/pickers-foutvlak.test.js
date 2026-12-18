@@ -64,15 +64,14 @@ test('lib-datepicker: verplicht en ongeldig geeft één regel, niet ook "niet in
     assert.gelijk(dp.formval_fouten.length, 1, JSON.stringify(dp.formval_fouten));
 });
 
-test('lib-datepicker: een geldige datum daarna streept de regel door en het veld is weer goed', () => {
+test('lib-datepicker: een geldige datum daarna haalt de regel weg en het veld is weer goed', () => {
     const w = maakPagina('<form id="f"><label for="d">Begindatum</label><lib-datepicker id="d" name="begindatum"></lib-datepicker></form>');
     const dp = w.document.getElementById('d');
     dp.parseInputValue('32-01-2026');
     dp.parseInputValue('15-01-2026');
     assert.gelijk(dp.value, '2026-01-15');
     assert.gelijk(dp.formval_eigen, null);
-    const li = vlak(w).querySelector('li');
-    assert.gelijk(li.className, 'form_errors__opgelost', 'doorgestreept, het vlak verspringt niet');
+    assert.gelijk(vlak(w), null, 'de enige regel is weg, dus het vlak ook');
     assert.waar(w.form_valid_field(dp));
 });
 
@@ -151,7 +150,7 @@ test('leeg blijft leeg', () => {
     assert.gelijk(verstuurd('submit-format="dd-mm-yyyy"').uit, '');
 });
 
-test('kiezen streept de melding meteen door: een rondje via zijn label en een datum in de kiezer', () => {
+test('kiezen haalt de melding meteen weg: een rondje via zijn label en een datum in de kiezer', () => {
     const w = maakPagina('<form id="f"><span id="k">Geslacht</span><div role="radiogroup" aria-labelledby="k">' +
         '<input type="radio" name="g" id="m" value="m" required><label for="m">man</label><input type="radio" name="g" id="v" value="v" required><label for="v">vrouw</label></div>' +
         '<label for="d">Geboortedatum</label><lib-datepicker id="d" name="datum" data-required="J"></lib-datepicker></form>');
@@ -160,14 +159,12 @@ test('kiezen streept de melding meteen door: een rondje via zijn label en een da
     w.form_set_field_label(dp);   // jsdom kent geen form-associated elementen in form.elements
     w.form_valid_field(dp);
     w.form_errors_render(form);
-    const regel = (t) => Array.from(vlak(w).querySelectorAll('li')).find((li) => li.textContent.indexOf(t) > -1);
+    const regel = (t) => Array.from(w.document.querySelectorAll('div.form_errors li')).find((li) => li.textContent.indexOf(t) > -1);
     assert.waar(!!(regel('Geslacht') && regel('Geboortedatum')), 'beide velden staan in het vlak: ' + vlakTekst(w));
-    assert.gelijk(regel('Geslacht').className, '');
-    assert.gelijk(regel('Geboortedatum').className, '');
     w.document.querySelector('label[for=v]').click();   // niet het rondje waar de melding aan hangt, en zonder focus
-    assert.gelijk(regel('Geslacht').className, 'form_errors__opgelost');
-    assert.gelijk(regel('Geboortedatum').className, '', 'het andere veld blijft staan');
+    assert.onwaar(!!regel('Geslacht'), 'de regel van het gekozen veld is weg');
+    assert.waar(!!regel('Geboortedatum'), 'het andere veld blijft staan');
     dp.value = '1975-04-12';
     dp.dispatchEvent(new w.CustomEvent('change', { bubbles: true, composed: true }));
-    assert.gelijk(regel('Geboortedatum').className, 'form_errors__opgelost');
+    assert.gelijk(vlak(w), null, 'alles hersteld: het vlak is weg');
 });

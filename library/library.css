@@ -40,8 +40,6 @@ tr.form_errors__rij > td { padding:8px 0 }
 .form_errors__intro { margin:0 0 6px; font-weight:normal }
 .form_errors ul { margin:0; padding-left:20px }
 .form_errors li { margin:2px 0 }
-/* Een regel waarvan het veld intussen hersteld is: doorgestreept tot het volgende versturen (het vlak houdt zijn hoogte). */
-.form_errors li.form_errors__opgelost, .form_errors li.form_errors__opgelost .form_errors__veld { text-decoration:line-through; opacity:.6 }
 /* De regel is een knop (hij brengt een veld in beeld, hij navigeert niet), maar
    leest als een link — vandaar de browserstijl eraf en de linkopmaak erop.
    Zonder streep in rust, mét streep bij hover/focus: een lijst met vijf fouten stond

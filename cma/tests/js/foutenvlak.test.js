@@ -99,34 +99,48 @@ test('tijdens het eerste invullen verschijnt er niets', () => {
     assert.gelijk(vlak(w), null);
 });
 
-test('een hersteld veld: zijn regel wordt doorgestreept, het vlak houdt zijn hoogte; bij versturen gaat het weg', () => {
-    // Het vlak staat boven de velden: zou het bij het verlaten van een veld krimpen, dan schuift alles eronder op en mist de
-    // klik op het volgende veld of de knop.
+test('een hersteld veld: zijn regel verdwijnt, met de laatste regel het hele vlak', () => {
     const w = maakPagina('<form id="f"><p><input name="naam" data-required="J"></p><p><input name="plaats" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
     w.form_valid(form);
     form.elements.naam.value = 'Jansen';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
-    const lis = vlak(w).querySelectorAll('li');
-    assert.gelijk(lis.length, 2, 'beide regels staan er nog');
-    assert.gelijk(lis[0].className, 'form_errors__opgelost', 'de herstelde regel is doorgestreept');
-    assert.gelijk(lis[1].className, '', 'de andere niet');
+    assert.gelijk(Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent).join('|'), 'Plaats is niet ingevuld', 'alleen wat nog fout is');
+    assert.gelijk(vlak(w).querySelector('p').textContent, w.form_errors_kop(1), 'de kop in het enkelvoud');
     form.elements.naam.value = '';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
-    assert.gelijk(vlak(w).querySelectorAll('li')[0].className, '', 'weer leeg: weer gewoon');
+    assert.gelijk(vlak(w).querySelectorAll('li').length, 1, 'weer leeg: het veld rood, de regel pas bij versturen');
+    assert.gelijk(form.elements.naam.getAttribute('aria-invalid'), 'true');
     form.elements.naam.value = 'Jansen'; form.elements.plaats.value = 'Utrecht';
-    assert.waar(w.form_valid(form));
-    assert.gelijk(vlak(w), null, 'bij versturen zonder fouten is het vlak weg');
+    form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    form.elements.plaats.dispatchEvent(new w.FocusEvent('blur'));
+    assert.gelijk(vlak(w), null, 'alles hersteld: het vlak is weg, ook zonder versturen');
 });
 
-test('een nieuwe fout bij het verlaten van een veld: het veld rood, de regel pas bij versturen; geen oude regel ernaast', () => {
+test('tijdens een muisklik blijft het vlak staan (anders mist de klik de knop), direct erna verdwijnt de regel', async () => {
+    const w = maakPagina('<form id="f"><p><input name="naam" data-required="J"></p><p><input name="plaats" data-required="J"></p><button type="button" id="k">Ok</button></form>');
+    const form = w.document.getElementById('f'), knop = w.document.getElementById('k');
+    w.form_valid(form);
+    form.elements.naam.value = 'Jansen';
+    knop.dispatchEvent(new w.MouseEvent('mousedown', { bubbles: true }));
+    form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    assert.gelijk(vlak(w).querySelectorAll('li').length, 2, 'ingedrukt: nog niets verschoven');
+    knop.dispatchEvent(new w.MouseEvent('mouseup', { bubbles: true }));
+    assert.gelijk(vlak(w).querySelectorAll('li').length, 2, 'de klik zelf komt nog');
+    await new Promise((r) => setTimeout(r, 20));
+    assert.gelijk(vlak(w).querySelectorAll('li').length, 1, 'na de klik is de regel weg');
+});
+
+test('een andere fout in hetzelfde veld: zijn regel toont de nieuwe melding, geen oude ernaast', () => {
     const w = maakPagina('<form id="f"><p><label for="m">E-mail</label><input id="m" name="mail" data-required="J" data-validation-type="email"></p>' +
         '<p><input name="plaats" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
     w.form_valid(form);
     form.elements.mail.value = 'geen-adres';
     form.elements.mail.dispatchEvent(new w.FocusEvent('blur'));
-    assert.gelijk(vlak(w).querySelectorAll('li').length, 2, 'niets toegevoegd');
+    const nu = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
+    assert.waar(nu.length === 2 && nu[0].indexOf('geen geldig') > -1, 'de regel volgt het veld: ' + nu.join(' | '));
+    assert.waar(vlak(w).querySelector('li button') !== null, 'nog steeds een knop naar het veld');
     assert.gelijk(form.elements.mail.getAttribute('aria-invalid'), 'true', 'het veld is wel gemarkeerd');
     w.form_valid(form);
     const regels = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
@@ -227,7 +241,7 @@ test('form_errors_show: twee meldingen van de server voor één veld (een lijst)
     assert.gelijk(JSON.stringify(regels), JSON.stringify(['Naam is te kort.', 'Naam bevat een cijfer.', 'Plaats is onbekend.', 'Bewaren mislukt.']));
 });
 
-test('keuzegroep: een ander rondje kiezen streept de regel van de groep door', () => {
+test('keuzegroep: een ander rondje kiezen haalt de regel van de groep weg', () => {
     const w = maakPagina('<form id="f"><p><input type="radio" name="soort" value="a" data-required="J" data-label="Soort">' +
         '<input type="radio" name="soort" value="b" data-required="J" data-label="Soort"></p><p><input name="naam" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
@@ -237,8 +251,8 @@ test('keuzegroep: een ander rondje kiezen streept de regel van de groep door', (
     b.focus();
     b.dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     const lis = vlak(w).querySelectorAll('li');
-    assert.gelijk(lis.length, 2);
-    assert.gelijk(lis[0].className, 'form_errors__opgelost', lis[0].textContent);
+    assert.gelijk(lis.length, 1);
+    assert.waar(lis[0].textContent.indexOf('Soort') === -1, lis[0].textContent);
 });
 
 test('een fout in een ander tabblad van <cma-tabs>: dat tabblad gaat open', () => {

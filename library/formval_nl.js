@@ -362,22 +362,70 @@ function form_field_form( fld ) {
 //
 //	Bouw het vlak met de opsomming (of werk het bij). Geeft de div terug, of null als er niets te melden is (dan is de div
 //	ook weg). Met bijwerken (na het verlaten van een veld, zie form_field_blur): alleen de regels van herstelde velden
-//	doorstrepen (li.form_errors__opgelost), een opnieuw foute regel weer gewoon tonen; niets toevoegen of weghalen, zodat
-//	het vlak niet van hoogte verandert.
+//	weghalen, en met de laatste regel het hele vlak; geen regels erbij. Tijdens een muisklik wacht dat tot de klik voorbij is:
+//	het vlak staat boven de velden, dus anders schuift de knop weg tussen indrukken en loslaten en gaat de klik verloren.
 //
+var form_errors_muis = false, form_errors_wachtend = [];
+function form_errors_muis_los() {
+	setTimeout( function() {
+		var wachtend = form_errors_wachtend;
+		form_errors_muis = false;
+		form_errors_wachtend = [];
+		for (var w=0; w<wachtend.length; w++) form_errors_render( wachtend[w], true );
+	}, 0 );
+}
+if (document.addEventListener) {
+	document.addEventListener( 'mousedown', function() { form_errors_muis = true; }, true );
+	document.addEventListener( 'mouseup', form_errors_muis_los, true );
+	document.addEventListener( 'dragend', form_errors_muis_los, true );
+}
+
+//	De kop boven de regels: enkel- of meervoud naar het aantal velden. Een veld met twee meldingen is één veld; een fout zonder veld telt los.
+function form_errors_koptekst( regels ) {
+	var gezien = [], aantalVelden = 0;
+	for (var g=0; g<regels.length; g++) {
+		if (regels[g].fld) {
+			if (gezien.indexOf( regels[g].fld ) > -1) continue;
+			gezien.push( regels[g].fld );
+		}
+		aantalVelden++;
+	}
+	return form_errors_kop( aantalVelden );
+}
+
 function form_errors_render( form, bijwerken ) {
 	if (!form) return null;
 
 	if (bijwerken) {
 		var bestaand = form_errors_find( form );
 		if (bestaand) {
-			var lis = bestaand.getElementsByTagName('li');
-			for (var b=0; b<lis.length; b++) {
-				var p = lis[b].formval_post;
-				if (!p || !p.fld) continue;
-				var nogFout = form_field_heeft_fout( p.fld, p.html );
-				lis[b].className = nogFout ? '' : form_errors_classname + '__opgelost';
+			if (form_errors_muis) {
+				if (form_errors_wachtend.indexOf( form ) < 0) form_errors_wachtend.push( form );
+				return bestaand;
 			}
+			var lis = bestaand.getElementsByTagName('li'), over = [];
+			for (var b=lis.length-1; b>=0; b--) {
+				var p = lis[b].formval_post;
+				if (p && p.fld && !form_field_heeft_fout( p.fld, p.html )) {
+					// Is het veld nog fout, maar om een andere reden (eerst leeg, nu een ongeldig adres), dan zegt de regel dat.
+					var nieuw = (p.fld.formval_fouten || []).filter( function( html ) {
+						return html && !Array.prototype.some.call( lis, function( li ) { return li.formval_post && li.formval_post.fld === p.fld && li.formval_post.html === html; } );
+					} )[0];
+					if (!nieuw) {
+						lis[b].parentNode.removeChild( lis[b] );
+						continue;
+					}
+					p = { fld: p.fld, html: nieuw };
+					lis[b].parentNode.replaceChild( form_errors_regel( p ), lis[b] );
+				}
+				over.push( p || {} );
+			}
+			if (!over.length) {
+				form_errors_clear( form );
+				return null;
+			}
+			var kopNu = bestaand.getElementsByTagName('p')[0];
+			if (kopNu && kopNu.textContent !== form_errors_koptekst( over )) kopNu.textContent = form_errors_koptekst( over );
 			return bestaand;
 		}
 	}
@@ -413,16 +461,7 @@ function form_errors_render( form, bijwerken ) {
 
 	var kop = document.createElement('p');
 	kop.className = form_errors_classname + '__intro';
-	// Enkel- of meervoud naar het aantal velden: een veld met twee meldingen is één veld; een fout zonder veld telt los.
-	var gezien = [], aantalVelden = 0;
-	for (var g=0; g<regels.length; g++) {
-		if (regels[g].fld) {
-			if (gezien.indexOf( regels[g].fld ) > -1) continue;
-			gezien.push( regels[g].fld );
-		}
-		aantalVelden++;
-	}
-	kop.appendChild( document.createTextNode( form_errors_kop( aantalVelden ) ) );
+	kop.appendChild( document.createTextNode( form_errors_koptekst( regels ) ) );
 	box.appendChild( kop );
 
 	var lijst = document.createElement('ul');
@@ -945,7 +984,7 @@ function form_field_heeft_fout( fld, html ) {
 //
 //	Eén veld meldt zelf een fout, buiten form_valid om: een webcomponent na ongeldige invoer ("Ongeldige dag 32",
 //	"'25:00' is geen geldige tijd"). De melding komt als regel in het vlak van het formulier, naast de meldingen die er al
-//	staan; geen browserballon. Met een lege melding is het veld weer goed: zijn regel wordt doorgestreept. Geeft false als
+//	staan; geen browserballon. Met een lege melding is het veld weer goed: zijn regel verdwijnt. Geeft false als
 //	het veld niet in een formulier staat (dan meldt de aanroeper het zelf). Zolang de melding staat, houdt form_valid() het
 //	formulier tegen (zie form_valid_field): anders ging de oude waarde mee en was de ingetikte stilletjes weg.
 //
@@ -1006,10 +1045,9 @@ function form_field_focus( e ) {
 //
 //	Default handler for field focus loss
 //
-//	Herstelt de gebruiker het veld, dan wordt zijn regel in het vlak doorgestreept (form_errors_render met bijwerken):
-//	niet weggehaald, want het vlak staat boven de velden en zou krimpen, waardoor alles eronder verschuift en een klik op
-//	het volgende veld of de knop misgaat. Een nieuwe fout bij het verlaten van een veld maakt het veld rood maar komt pas
-//	bij het versturen in de lijst (om dezelfde reden). Alleen als het vlak er al staat: tijdens het invullen van een leeg
+//	Herstelt de gebruiker het veld, dan verdwijnt zijn regel uit het vlak (form_errors_render met bijwerken). Een nieuwe fout
+//	bij een veld zonder regel maakt het veld rood maar komt pas bij het versturen in de lijst; had het veld al een regel, dan
+//	toont die de nieuwe melding. Alleen als het vlak er al staat: tijdens het invullen van een leeg
 //	formulier hoort er nog niets te verschijnen.
 //
 function form_field_blur( e ) {

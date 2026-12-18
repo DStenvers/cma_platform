@@ -2767,7 +2767,7 @@ LibTip.reset();</div>
         <div class="component-body">
             <div class="component-content">
                 <div class="playground">
-                    <textarea><p><span class="storybook__strong">Tabelformulier: verplichte velden en een soort controle</span> &mdash; druk op Bewaren zonder iets in te vullen, vul dan een veld in en verlaat het: zijn regel wordt doorgestreept</p>
+                    <textarea><p><span class="storybook__strong">Tabelformulier: verplichte velden en een soort controle</span> &mdash; druk op Bewaren zonder iets in te vullen, vul dan een veld in en verlaat het: zijn regel verdwijnt</p>
 <form onsubmit="form_valid(this); return false">
     <table>
         <tr><td><label for="sb_fv_naam">Naam</label></td><td><input id="sb_fv_naam" name="naam" required></td></tr>
@@ -2827,7 +2827,7 @@ window.sbFvDatums = function (form) {
                     <dt>form_errors_show(form, fouten)</dt>
                     <dd>Meldingen van de server: <code>{veld: 'melding'}</code>, <code>{veld: ['melding 1', 'melding 2']}</code>, <code>{'': 'zonder veld'}</code>. Tekst, geen HTML. <code>{}</code> haalt het vlak weg</dd>
                     <dt>form_field_melding(veld, melding)</dt>
-                    <dd>Een veld (webcomponent) meldt zelf ongeldige invoer, buiten <code>form_valid</code> om: een regel in het vlak, en versturen wacht tot hij hersteld is. <code>''</code> = weer goed (regel doorgestreept). Gebruikt door <code>lib-datepicker</code> en <code>lib-timepicker</code></dd>
+                    <dd>Een veld (webcomponent) meldt zelf ongeldige invoer, buiten <code>form_valid</code> om: een regel in het vlak, en versturen wacht tot hij hersteld is. <code>''</code> = weer goed (de regel verdwijnt). Gebruikt door <code>lib-datepicker</code> en <code>lib-timepicker</code></dd>
                     <dt>form_single_submit(form, knopId)</dt>
                     <dd>Met <code>data-validate="true"</code> op de knop: eerst <code>form_valid</code>, en geen dubbele verzending (front-end, <code>general.js</code>)</dd>
                 </dl>
@@ -2835,7 +2835,7 @@ window.sbFvDatums = function (form) {
                 <ul class="sb-fsfont-size-kleurseconda-124b5">
                     <li>Het vlak komt pas bij versturen, niet tijdens het eerste invullen</li>
                     <li>Een veld kan meer meldingen hebben: elke melding een eigen regel</li>
-                    <li>Na het verlaten van een hersteld veld wordt zijn regel doorgestreept; het vlak verandert niet van hoogte, zodat de klik op het volgende veld of de knop niet mist. Bij opnieuw versturen wordt de lijst opnieuw opgebouwd</li>
+                    <li>Na het verlaten van een hersteld veld verdwijnt zijn regel (met de laatste het hele vlak); bij een klik direct erna, zodat die klik de knop niet mist. Bij opnieuw versturen wordt de lijst opnieuw opgebouwd</li>
                     <li>Een regel is een knop: hij brengt het veld in beeld (ook in een ander tabblad)</li>
                     <li>Een ongeldig veld krijgt alleen een rode rand, geen icoon</li>
                     <li>Meldingen zijn de standaardtekst (<span class="storybook__em">Naam is niet ingevuld</span>, <span class="storybook__em">… is niet geselecteerd</span>, <span class="storybook__em">… is niet aangevinkt</span>), behalve als een eigen tekst iets toevoegt (<span class="storybook__em">Een BIG-nummer heeft 11 cijfers</span>). Niet: <span class="storybook__em">Vul dit in</span>, <span class="storybook__em">Maak een keuze</span></li>

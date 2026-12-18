@@ -349,7 +349,7 @@ class LibTimepicker extends HTMLElement {
         this._updateDisplayInput();
     }
 
-    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel in het foutvlak doorstrepen.
+    // Een gemelde ongeldige invoer (form_field_melding in formval_nl.js) is hersteld: zijn regel uit het foutvlak halen.
     _meldingHersteld() {
         if (this.formval_eigen && typeof window.form_field_melding === 'function') window.form_field_melding(this, '');
     }
@@ -500,7 +500,7 @@ class LibTimepicker extends HTMLElement {
         displayInput.addEventListener('change', (e) => {
             const typed = e.target.value || '';
             const normalized = this._normalizeTime(typed);
-            // Een eerder gemelde ongeldige invoer is weer goed (of leeg): regel in het foutvlak doorstrepen.
+            // Een eerder gemelde ongeldige invoer is weer goed (of leeg): regel uit het foutvlak halen.
             if (normalized || typed === '') this._meldingHersteld();
             if (normalized) {
                 this._value = normalized;
