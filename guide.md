@@ -83,7 +83,8 @@ regel komt hier, niet in een losse CLAUDE.md.
 
 ## Communicatie
 
-- Antwoorden in het Nederlands.
+- **Nederlands, overal.** Antwoorden, tussenberichten, statusregels en beschrijvingen van commando's in het Nederlands, nooit (deels) Duits,
+  Spaans of Engels. Ook agents (subagents, forks, workflows): de opdracht zegt dat de agent in het Nederlands werkt en terugmeldt.
 - **Kopieertekst plat.** Tekst die de gebruiker moet kopiëren (voor een andere sessie of een CLAUDE.md) als één stuk platte tekst, zonder
   codeblokken of losse fragmenten.
 - **Volledige links.** URL's als volledige, klikbare link.
