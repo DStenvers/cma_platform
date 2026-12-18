@@ -18,6 +18,7 @@ use Cma\ToolbarHelper;
 use Cma\Services\SystemSettings;
 
 require_once __DIR__ . '/../bootstrap.inc';
+require_once __DIR__ . '/logreader_bronnen.inc';
 // Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
 define('CMA_JS_PROFILE', 'light');
 
@@ -42,137 +43,47 @@ $selectedLog = Request::query('log', 'perf');
 $lines = min(Request::queryInt('lines') ?: 100, 500); // Hard cap at 500 lines
 $filter = Request::query('filter', '');
 $selectedDate = Request::query('date', date('Y-m-d'));
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $selectedDate)) {
+    $selectedDate = date('Y-m-d'); // de datum staat in een bestandsnaam
+}
 $deleteAction = Request::query('action') === 'delete';
 $deleteMessage = null;
 
 // Get SQL threshold preference (-1 = off, 0 = all, 50/100/250 = filter by ms)
 $sqlThreshold = (int)Cookie::get('cma_sql_threshold', '-1');
 
-// Handle delete action
+// Leegmaken: één dag (alleen bij een soort met een bestand per dag) of alle bestanden van de gekozen soort.
 if ($deleteAction) {
     $deleteResult = false;
+    $deleteAlles = Request::query('alles') === '1' || !in_array($selectedLog, CMA_LOGREADER_PER_DAG, true);
 
-    switch ($selectedLog) {
-        case 'jserrors':
-            // Delete all JavaScript error logs from database (tblCMAJavascriptErrors)
-            try {
-                $dataConn = \App\Library\Database::getConnection('data');
-                \App\Library\Database::query("DELETE FROM tblCMAJavascriptErrors", [], $dataConn);
-                $deleteResult = true;
-                $deleteMessage = 'Alle JavaScript errors verwijderd';
-            } catch (\Exception $e) {
-                $deleteResult = false;
-                $deleteMessage = 'Kon JavaScript errors niet verwijderen: ' . $e->getMessage();
-            }
-            break;
-
-        case 'perf':
-            // Delete specific performance log file
-            $perfLogFile = $logsBase . '/perf/perf_' . $selectedDate . '.log';
-            if (file_exists($perfLogFile)) {
-                $deleteResult = @unlink($perfLogFile);
-                $deleteMessage = $deleteResult
-                    ? 'Performance log van ' . $selectedDate . ' verwijderd'
-                    : 'Kon performance log niet verwijderen';
-            } else {
-                $deleteMessage = 'Log bestand niet gevonden';
-            }
-            break;
-
-        case 'debug':
-            // Delete specific debug log file
-            $debugLogFile = $logsBase . '/debug/debug_' . $selectedDate . '.log';
-            if (file_exists($debugLogFile)) {
-                $deleteResult = @unlink($debugLogFile);
-                $deleteMessage = $deleteResult
-                    ? 'Debug log van ' . $selectedDate . ' verwijderd'
-                    : 'Kon debug log niet verwijderen';
-            } else {
-                $deleteMessage = 'Log bestand niet gevonden';
-            }
-            break;
-
-        case 'php':
-            // Truncate PHP error log (don't delete, just empty it)
-            $phpLogFile = ini_get('error_log');
-            if (!empty($phpLogFile) && file_exists($phpLogFile)) {
-                $deleteResult = @file_put_contents($phpLogFile, '') !== false;
-                $deleteMessage = $deleteResult
-                    ? 'PHP error log geleegd'
-                    : 'Kon PHP error log niet legen';
-            } else {
-                $deleteMessage = 'PHP error log niet gevonden';
-            }
-            break;
-
-        case 'cache':
-            // Delete cache log file
-            $cacheLogFile = $logsBase . '/cache/cache.log';
-            if (file_exists($cacheLogFile)) {
-                $deleteResult = @unlink($cacheLogFile);
-                $deleteMessage = $deleteResult
-                    ? 'Cache log verwijderd'
-                    : 'Kon cache log niet verwijderen';
-            } else {
-                $deleteMessage = 'Cache log niet gevonden';
-            }
-            break;
-
-        case '404':
-            // Delete specific 404 log file
-            $notFoundLogFile = $logsBase . '/404/404_' . $selectedDate . '.log';
-            if (file_exists($notFoundLogFile)) {
-                $deleteResult = @unlink($notFoundLogFile);
-                $deleteMessage = $deleteResult
-                    ? '404 log van ' . $selectedDate . ' verwijderd'
-                    : 'Kon 404 log niet verwijderen';
-            } else {
-                $deleteMessage = 'Log bestand niet gevonden';
-            }
-            break;
-
-        case 'deploy':
-            // Truncate (don't delete) the deploy log so the next deploy
-            // can append. Same pattern as case 'php' — including the
-            // @ prefix on file_put_contents: a permissions/lock warning
-            // landing in the response buffer would prevent the
-            // header('Location: ...') below from firing, leaving the
-            // browser with a 200 OK + warning text. iOS Safari then
-            // prompts to save the response as "logreader.php".
-            $deployLogFile = $logsBase . '/deploy/deploy.log';
-            if (file_exists($deployLogFile)) {
-                $deleteResult = @file_put_contents($deployLogFile, '') !== false;
-                $deleteMessage = $deleteResult
-                    ? 'Deploy log geleegd'
-                    : 'Kon deploy log niet legen';
-            } else {
-                $deleteMessage = 'Deploy log niet gevonden';
-            }
-            break;
-
-        case 'unauthorized':
-            // Truncate the site-level unauthorized-access log written by the front-end
-            // RBAC gate (site-root /.logs/unauthorized_access.log). Same @-prefixed
-            // truncate pattern as 'php'/'deploy' so a warning can't break the redirect.
-            $unauthLogFile = $logsBase . '/access/unauthorized_access.log';
-            if (file_exists($unauthLogFile)) {
-                $deleteResult = @file_put_contents($unauthLogFile, '') !== false;
-                $deleteMessage = $deleteResult
-                    ? 'Log ongeautoriseerde toegang geleegd'
-                    : 'Kon de log niet legen';
-            } else {
-                $deleteMessage = 'Log niet gevonden';
-            }
-            break;
+    if ($selectedLog === 'jserrors') {
+        try {
+            $dataConn = \App\Library\Database::getConnection('data');
+            \App\Library\Database::query("DELETE FROM tblCMAJavascriptErrors", [], $dataConn);
+            $deleteResult = true;
+            $deleteMessage = 'Alle JavaScript errors verwijderd';
+        } catch (\Exception $e) {
+            $deleteMessage = 'Kon JavaScript errors niet verwijderen: ' . $e->getMessage();
+        }
+    } else {
+        $bestanden = cma_logreader_bestanden($selectedLog, $logsBase, (string) ini_get('error_log'), $deleteAlles ? null : $selectedDate);
+        $uitkomst = cma_logreader_leegmaken($bestanden);
+        $deleteResult = $bestanden !== [] && $uitkomst['mislukt'] === [];
+        $deleteMessage = match (true) {
+            $bestanden === [] => $deleteAlles ? 'Er zijn geen logbestanden van deze soort' : 'Er is geen logbestand van ' . $selectedDate,
+            !$deleteResult => count($uitkomst['mislukt']) . ' van de ' . count($bestanden) . ' logbestanden niet leeggemaakt: ' . implode(', ', $uitkomst['mislukt']),
+            !$deleteAlles => 'Log van ' . $selectedDate . ' leeggemaakt',
+            count($bestanden) === 1 => 'Log leeggemaakt',
+            default => 'Alle ' . count($bestanden) . ' logbestanden van deze soort leeggemaakt',
+        };
     }
 
     // Redirect to remove action from URL (prevents re-delete on refresh)
     if ($deleteResult) {
-        $redirectUrl = 'logreader.php?log=' . urlencode($selectedLog);
-        if (in_array($selectedLog, ['perf', 'debug', '404']) && $selectedDate !== date('Y-m-d')) {
-            // If deleted current date's log, go to today
-            $redirectUrl .= '&date=' . date('Y-m-d');
-        }
+        // Terug naar het adres waar de tool op staat (tools/logreader.php of tools.php?tool=logs)
+        $terug = array_diff_key($_GET, array_flip(['action', 'alles', 'date', 'msg', 'filter']));
+        $redirectUrl = strtok((string) ($_SERVER['REQUEST_URI'] ?? 'logreader.php'), '?') . '?' . http_build_query(['log' => $selectedLog] + $terug);
         header('Location: ' . $redirectUrl . '&msg=' . urlencode($deleteMessage));
         exit;
     }
@@ -275,8 +186,6 @@ $logSources = [
         'hasDateSelect' => false
     ]
 ];
-
-require_once __DIR__ . '/logreader_bronnen.inc';
 
 // Een onbekende ?log= valt terug op de standaardbron.
 if (!isset($logSources[$selectedLog])) {
@@ -585,6 +494,7 @@ ToolbarHelper::title('Logbestanden lezen');
         if (u.searchParams.has('msg') || u.searchParams.has('action')) {
             u.searchParams.delete('msg');
             u.searchParams.delete('action');
+            u.searchParams.delete('alles');
             history.replaceState(null, '', u.toString());
         }
     } catch (e) {}
@@ -604,7 +514,7 @@ function submitLogFilter() {
     // only the form-managed params, keep the rest (e.g. tool=logs) intact.
     var url = new URL(window.location.href);
     // Also drop msg/action so a delete's one-off flash never rides along to the next log.
-    ['log', 'date', 'lines', 'filter', 'msg', 'action'].forEach(function (p) { url.searchParams.delete(p); });
+    ['log', 'date', 'lines', 'filter', 'msg', 'action', 'alles'].forEach(function (p) { url.searchParams.delete(p); });
     new URLSearchParams(fd).forEach(function (v, k) { url.searchParams.set(k, v); });
     window.location.href = url.toString();
 }
@@ -612,28 +522,34 @@ function submitLogFilter() {
 <?php
 ToolbarHelper::button('javascript:location.reload()', 'lnr-sync', true, 'Vernieuwen');
 
-// Build delete URL with current parameters
-$deleteUrl = 'logreader.php?log=' . urlencode($selectedLog) . '&action=delete';
-if ($selectedLog === 'perf' || $selectedLog === 'debug') {
-    $deleteUrl .= '&date=' . urlencode($selectedDate);
+// Per soort: de gekozen dag (alleen bij een soort met een bestand per dag), en altijd alles van die soort.
+if (in_array($selectedLog, CMA_LOGREADER_PER_DAG, true) && in_array($selectedDate, $logDatums[$selectedLog], true)) {
+    ToolbarHelper::button('javascript:logLeegmaken(false)', 'lnr-trash', true, 'Deze dag leegmaken', 'De log van ' . $selectedDate . ' leegmaken', 'logDagLeegmaken');
 }
-$deleteConfirm = 'Deze log leegmaken?';
-
-ToolbarHelper::button('javascript:confirmDelete()', 'lnr-trash', true, 'Log leegmaken');
+ToolbarHelper::button('javascript:logLeegmaken(true)', 'lnr-trash', true, 'Alles leegmaken', 'Alle logs van de soort ' . $currentLog['name'] . ' leegmaken', 'logAllesLeegmaken');
 ToolbarHelper::button('javascript:toggleLogSettingsInfo()', 'lnr-cog', true, 'Instellingen');
 ToolbarHelper::end(true);
 
 ?>
 <script>
-async function confirmDelete() {
-    var confirmed = await libConfirm('<?= $deleteConfirm ?>', {
-        title: 'Log leegmaken',
+async function logLeegmaken(alles) {
+    var soort = <?= json_encode($currentLog['name'], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?>;
+    var dag = <?= json_encode($selectedDate) ?>;
+    var aantal = <?= count(cma_logreader_bestanden($selectedLog, $logsBase, (string) ini_get('error_log'))) ?>;
+    var confirmed = await libConfirm(alles ? 'Alle logs van de soort ' + soort + ' leegmaken' + (aantal > 1 ? ' (' + aantal + ' bestanden)' : '') + '?' : 'De log van ' + dag + ' leegmaken?', {
+        title: alles ? 'Alles leegmaken' : 'Deze dag leegmaken',
+        type: 'danger',
         confirmText: 'Leegmaken',
         cancelText: 'Annuleren'
     });
-    if (confirmed) {
-        window.location.href = '<?= $deleteUrl ?>';
-    }
+    if (!confirmed) return;
+    // Op het adres waar de tool op staat: tools/logreader.php of tools.php?tool=logs.
+    var url = new URL(window.location.href);
+    ['filter', 'msg', 'date'].forEach(function (p) { url.searchParams.delete(p); });
+    url.searchParams.set('log', <?= json_encode($selectedLog) ?>);
+    url.searchParams.set('action', 'delete');
+    if (alles) { url.searchParams.set('alles', '1'); } else { url.searchParams.set('date', dag); }
+    window.location.href = url.toString();
 }
 
 /**

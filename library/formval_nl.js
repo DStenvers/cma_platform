@@ -651,7 +651,9 @@ function form_valid_field( objfield ) {
 					break;
 					
 				case 'email':
-					objfield.value = objfield.value.lib_trim_all();
+					// Een e-mailadres is altijd in kleine letters, zoals de server het bewaart (alleen zetten als het iets verandert: de cursor)
+					var sEmail = objfield.value.lib_trim_all().toLowerCase();
+					if (sEmail !== objfield.value) { objfield.value = sEmail; }
 					if (objfield.value.length>0) {
 						if (!lib_form_valid_email(objfield)) {
 							form_valid_add_error( objfield, '<span class="libval__strong">' + sNiceField + '</span> is geen geldig email adres','Ongeldig email adres');

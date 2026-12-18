@@ -422,6 +422,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>allow-new</dt>
                     <dd>Wat getypt is en nergens precies in staat, is als nieuwe waarde te kiezen: de laatste keuze is <span class="storybook__em">&lt;allow-new&gt;: &lt;getypte tekst&gt;</span> (bv. <code>allow-new="Nieuwe werkbegeleider"</code>). De waarde wordt dan <code>new:</code> + de tekst (<code>new:Jan de Vries</code>), het veld toont alleen de tekst; de server maakt het nieuwe record. Ook met <code>ajax-url</code>, onder de zoekresultaten. Na het typen is de eerste keuze aangewezen: Enter kiest hem (de treffer, of de nieuwe waarde), ook als de zoekresultaten nog onderweg waren.</dd>
                 </dl>
+                <h4>Toetsen</h4>
+                <dl>
+                    <dt>Delete, Backspace</dt>
+                    <dd>Maakt het veld leeg, dichtgeklapt of met een leeg zoekveld; bij <code>multiple</code> gaat de laatste keuze eraf. Niet bij een verplicht veld (<code>required</code>, <code>data-required</code>), <code>readonly</code> of <code>disabled</code>.</dd>
+                </dl>
                 <h4>AJAX attributen</h4>
                 <dl>
                     <dt>ajax-url</dt>

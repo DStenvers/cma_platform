@@ -249,3 +249,16 @@ test('een fout in een ander tabblad van <cma-tabs>: dat tabblad gaat open', () =
     w.form_valid(w.document.getElementById('f'));
     assert.gelijk(tabs.gekozen, 1);
 });
+
+test('een e-mailadres staat na het verlaten van het veld en na versturen in kleine letters', () => {
+    const w = maakPagina('<form id="f"><p><input type="email" name="a" value=""></p><p><input name="b" data-validation-type="email" value=" Jan.Jansen@Voorbeeld.NL "></p>' +
+        '<p><input name="c" value="Jan Jansen"></p></form>');
+    const form = w.document.getElementById('f');
+    w.form_init(form);
+    form.querySelector('[name=a]').value = 'Piet@Voorbeeld.nl';
+    form.querySelector('[name=a]').dispatchEvent(new w.Event('blur'));
+    assert.gelijk(form.querySelector('[name=a]').value, 'piet@voorbeeld.nl');
+    assert.waar(w.form_valid(form));
+    assert.gelijk(form.querySelector('[name=b]').value, 'jan.jansen@voorbeeld.nl');
+    assert.gelijk(form.querySelector('[name=c]').value, 'Jan Jansen', 'een gewoon veld blijft zoals getypt');
+});

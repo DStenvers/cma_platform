@@ -109,4 +109,60 @@ class LogreaderBronnenTest extends TestCase
         $bronnen = ['php' => ['name' => 'PHP Error Log', 'path' => '']];
         $this->assertEquals([], array_keys(cma_logreader_beschikbare_bronnen($bronnen, 'perf', [])));
     }
+
+    /** Een logmap met twee dagen per soort, een app-log en een PHP-log per dag. */
+    private function logmap(): string
+    {
+        foreach (['perf', 'debug', '404', 'cache', 'app', 'phperrors'] as $map) {
+            mkdir($this->tmp . '/' . $map);
+        }
+        foreach (['perf/perf_2026-12-01.log', 'perf/perf_2026-12-02.log', 'debug/debug_2026-12-01.log', '404/404_2026-12-01.log', '404/404_2026-12-02.log',
+            'perf/perf_notities.log', 'cache/cache.log', 'app/app_2026-12-01.log', 'phperrors/php_errors_2026-12-01.log', 'phperrors/php_errors_2026-12-02.log'] as $f) {
+            file_put_contents($this->tmp . '/' . $f, "regel\n");
+        }
+        return $this->tmp;
+    }
+
+    private function logmapWeg(): void
+    {
+        foreach ((array) glob($this->tmp . '/*/*') as $f) { @unlink($f); }
+        foreach ((array) glob($this->tmp . '/*', GLOB_ONLYDIR) as $d) { @rmdir($d); }
+    }
+
+    public function testAllesLeegmakenPaktAlleDagenVanAlleenDieSoort(): void
+    {
+        $map = $this->logmap();
+        $uit = cma_logreader_leegmaken(cma_logreader_bestanden('404', $map));
+        $this->assertEquals(['gelukt' => 2, 'mislukt' => []], $uit);
+        $this->assertEquals([], glob($map . '/404/*'), 'alle dagen van 404 weg');
+        $this->assertEquals(2, count(cma_logreader_bestanden('perf', $map)), 'een andere soort blijft staan, een bestand zonder datum telt niet mee');
+        $this->logmapWeg();
+    }
+
+    public function testEenDagLeegmakenLaatDeAndereDagenStaan(): void
+    {
+        $map = $this->logmap();
+        cma_logreader_leegmaken(cma_logreader_bestanden('perf', $map, '', '2026-12-01'));
+        $this->assertFalse(is_file($map . '/perf/perf_2026-12-01.log'));
+        $this->assertTrue(is_file($map . '/perf/perf_2026-12-02.log'));
+        $this->assertEquals([], cma_logreader_bestanden('debug', $map, '', '2026-12-02'), 'een dag zonder log');
+        $this->logmapWeg();
+    }
+
+    public function testEenVastLogbestandBlijftLeegStaan(): void
+    {
+        $map = $this->logmap();
+        cma_logreader_leegmaken(cma_logreader_bestanden('cache', $map));
+        $this->assertEquals('', file_get_contents($map . '/cache/cache.log'));
+        $this->assertEquals([], cma_logreader_bestanden('deploy', $map), 'geen deploy-log: niets te doen');
+        $this->logmapWeg();
+    }
+
+    public function testBijDePhpLogHorenAlleDagenEnHetIngesteldeBestandEenKeer(): void
+    {
+        $map = $this->logmap();
+        $this->assertEquals(2, count(cma_logreader_bestanden('php', $map, $map . '/phperrors/php_errors_2026-12-02.log')));
+        $this->assertEquals([], cma_logreader_bestanden('php', $map, ''), 'geen PHP-log ingesteld');
+        $this->logmapWeg();
+    }
 }

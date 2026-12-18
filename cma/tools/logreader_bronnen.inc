@@ -101,3 +101,54 @@ function LogreaderLaatsteRegels(string $pad, int $aantal, string $filter = '', i
     fclose($handle);
     return count($regels) > $aantal ? array_slice($regels, -$aantal) : $regels;
 }
+
+/** Soorten met een bestand per dag en een datumkeuze: submap en voorvoegsel zijn de sleutel (perf/perf_2026-01-31.log). */
+const CMA_LOGREADER_PER_DAG = ['perf', 'debug', '404'];
+
+/**
+ * De logbestanden van één soort die er nu zijn. Met $datum alleen die dag (bij een soort per dag), zonder alle dagen. De PHP-log
+ * heeft ook een bestand per dag (php_errors_<datum>.log): daar horen alle dagen bij, naast het ingestelde bestand zelf.
+ *
+ * @param string $phpLog ini_get('error_log')
+ * @return list<string>
+ */
+function cma_logreader_bestanden(string $log, string $logsBase, string $phpLog = '', ?string $datum = null): array
+{
+    if (in_array($log, CMA_LOGREADER_PER_DAG, true)) {
+        $dag = $datum ?? '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
+        $bestanden = (array) glob($logsBase . '/' . $log . '/' . $log . '_' . $dag . '.log');
+    } else {
+        $bestanden = match ($log) {
+            'php' => $phpLog === '' ? [] : array_merge([$phpLog], (array) glob(dirname($phpLog) . '/php_errors_[0-9]*.log')),
+            'cache' => [$logsBase . '/cache/cache.log'],
+            'deploy' => [$logsBase . '/deploy/deploy.log'],
+            'unauthorized' => [$logsBase . '/access/unauthorized_access.log'],
+            default => [],
+        };
+    }
+    $gezien = [];
+    foreach (array_filter($bestanden, static fn($b): bool => is_string($b) && is_file($b)) as $b) {
+        $gezien[(string) (realpath($b) ?: $b)] = $b;
+    }
+    return array_values($gezien);
+}
+
+/**
+ * Logbestanden leegmaken. Een bestand met een datum in de naam verdwijnt, de andere blijven leeg staan (daar schrijft de site in door).
+ * Lukt verwijderen niet omdat het bestand in gebruik is, dan is het in elk geval leeg. De @: een waarschuwing in de uitvoer zou de
+ * redirect erna tegenhouden; wat niet lukte staat in de uitkomst.
+ *
+ * @param list<string> $bestanden
+ * @return array{gelukt: int, mislukt: list<string>}
+ */
+function cma_logreader_leegmaken(array $bestanden): array
+{
+    $mislukt = [];
+    foreach ($bestanden as $b) {
+        $weg = preg_match('/_\d{4}-\d{2}-\d{2}\.log$/', $b) && @unlink($b);
+        if (!$weg && @file_put_contents($b, '') === false) {
+            $mislukt[] = basename($b);
+        }
+    }
+    return ['gelukt' => count($bestanden) - count($mislukt), 'mislukt' => $mislukt];
+}

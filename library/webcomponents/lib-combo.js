@@ -29,6 +29,9 @@
  *       term matches no option exactly (case ignored). Choosing it makes the value "new:" + the typed text
  *       ("new:Jan Jansen") and shows the typed text; the server makes the new record. Works with and without ajax-url.
  *
+ * Keyboard: Delete or Backspace empties the field (a multiple combo loses its last choice), from the closed field and from the
+ *   open list while the search box is empty. Not when the field is required, readonly or disabled.
+ *
  * Events:
  *   - change: Fired when selection changes
  *   - search: Fired when search term changes
@@ -848,6 +851,11 @@ class LibCombo extends HTMLElement {
                     // Open: Escape sluit alleen de lijst (preventDefault: een venster of inline formulier eromheen blijft staan).
                     if (this._isOpen) { e.preventDefault(); this._close(); }
                     break;
+                case 'Delete':
+                case 'Backspace':
+                    e.preventDefault();
+                    this._clearByKey();
+                    break;
             }
         });
 
@@ -916,6 +924,14 @@ class LibCombo extends HTMLElement {
                     e.preventDefault();   // alleen de lijst dicht, niet een venster eromheen
                     this._close();
                     display.focus();
+                    break;
+                case 'Delete':
+                case 'Backspace':
+                    // Only with an empty search box, and not while the key that just erased the search term is still held down.
+                    if (searchInput.value === '' && !e.repeat) {
+                        e.preventDefault();
+                        this._clearByKey();
+                    }
                     break;
             }
         });
@@ -1162,6 +1178,30 @@ class LibCombo extends HTMLElement {
         }));
     }
 
+    /** Empty a single combo, or take the last choice from a multiple one, and report the change. */
+    _clear() {
+        if (this._selectedValues.length === 0) return;
+        this._selectedValues = this.hasAttribute('multiple') ? this._selectedValues.slice(0, -1) : [];
+        this._updateDisplay();
+        this._updateHiddenInput();
+        if (this._isOpen) {
+            const searchInput = this.shadowRoot.querySelector('.combo-search input');
+            this._renderOptions(searchInput ? searchInput.value : '');
+        }
+        this.dispatchEvent(new CustomEvent('change', {
+            detail: { value: this.value || '', selectedOptions: this.selectedOptions },
+            bubbles: true
+        }));
+    }
+
+    /** Delete/Backspace: only when the field may be changed and may be empty (required, or data-required as formval_nl.js reads it). */
+    _clearByKey() {
+        if (this.hasAttribute('readonly') || this.hasAttribute('disabled') || this.hasAttribute('required')) return;
+        const verplicht = (this.getAttribute('data-required') || '').toUpperCase();
+        if (verplicht && !['N', 'NO', 'FALSE', '0'].includes(verplicht)) return;
+        this._clear();
+    }
+
     _updateDisplay() {
         const display = this.shadowRoot.querySelector('.combo-display');
         const placeholder = this.getAttribute('placeholder') || 'Selecteer...';
@@ -1218,13 +1258,7 @@ class LibCombo extends HTMLElement {
                 clear.className = 'combo-clear';
                 clear.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    this._selectedValues = [];
-                    this._updateDisplay();
-                    this._updateHiddenInput();
-                    this.dispatchEvent(new CustomEvent('change', {
-                        detail: { value: '', selectedOptions: [] },
-                        bubbles: true
-                    }));
+                    this._clear();
                 });
                 display.appendChild(clear);
             }

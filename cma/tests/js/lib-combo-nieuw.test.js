@@ -272,3 +272,53 @@ test('de onderkant van de lijst tegen het veld, met de echte hoogte; een lange m
     const regel = /\n\s*\.combo-empty \{([^}]*)\}/.exec(fs.readFileSync(path.join(WC, 'lib-combo.js'), 'utf8'));
     assert.waar(!!regel && /width:\s*0/.test(regel[1]) && /min-width:\s*100%/.test(regel[1]), 'de melding telt niet mee voor de breedte: ' + (regel && regel[1]));
 });
+
+suite('lib-combo: Delete en Backspace maken het veld leeg');
+
+const toets = (window, el, key, extra) => el.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...(extra || {}) }));
+const veld = (combo) => combo.shadowRoot.querySelector('.combo-display');
+const zoek = (combo) => combo.shadowRoot.querySelector('.combo-search input');
+
+for (const key of ['Delete', 'Backspace']) {
+    test(key + ': het dichte veld wordt leeg en meldt één change; op een leeg veld gebeurt niets', async () => {
+        const { window, doc } = await pagina(`<form><lib-combo name="wb" value="2">${OPTIES}</lib-combo></form>`);
+        const combo = doc.querySelector('lib-combo');
+        const gemeld = [];
+        combo.addEventListener('change', (e) => gemeld.push(e.detail.value));
+        toets(window, veld(combo), key);
+        assert.gelijk(combo.value, '');
+        assert.waar(!!veld(combo).querySelector('.combo-placeholder'), 'de placeholder staat er weer');
+        toets(window, veld(combo), key);
+        assert.gelijk(JSON.stringify(gemeld), '[""]');
+    });
+}
+
+test('niet bij een verplicht, alleen-lezen of uitgeschakeld veld; data-required="N" is niet verplicht', async () => {
+    for (const [attr, waarde] of [['required', '2'], ['data-required="J"', '2'], ['readonly', '2'], ['disabled', '2'], ['data-required="N"', '']]) {
+        const { window, doc } = await pagina(`<lib-combo name="wb" value="2" ${attr}>${OPTIES}</lib-combo>`);
+        const combo = doc.querySelector('lib-combo');
+        toets(window, veld(combo), 'Delete');
+        assert.gelijk(combo.value, waarde, attr);
+    }
+});
+
+test('in de open lijst: pas als het zoekveld leeg is, en niet terwijl de toets nog ingedrukt is', async () => {
+    const { window, doc } = await pagina(`<lib-combo name="wb" value="2">${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    await typ(window, combo, 'Jan');
+    toets(window, zoek(combo), 'Backspace');
+    assert.gelijk(combo.value, '2', 'de zoekterm wissen raakt de keuze niet');
+    await typ(window, combo, '');
+    toets(window, zoek(combo), 'Backspace', { repeat: true });
+    assert.gelijk(combo.value, '2', 'ingedrukt gehouden');
+    toets(window, zoek(combo), 'Backspace');
+    assert.gelijk(combo.value, '');
+    assert.gelijk(combo.shadowRoot.querySelectorAll('.combo-option').length, 2, 'de lijst blijft open met alle keuzes');
+});
+
+test('meervoudig: de laatste keuze gaat eraf', async () => {
+    const { window, doc } = await pagina(`<lib-combo name="wb" value="1,2" multiple>${OPTIES}</lib-combo>`);
+    const combo = doc.querySelector('lib-combo');
+    toets(window, veld(combo), 'Backspace');
+    assert.gelijk(combo.value.join(','), '1');
+});
