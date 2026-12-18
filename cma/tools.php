@@ -58,6 +58,7 @@ if (!$isNomenuMode) {
 // so the same form can't be reached under two different routes/layouts.
 $toolNameMap = [
     'serverinfo' => 'tools/tools_serverinfo.php',
+    'cache' => 'tools/tools_cache.php',
     'clearcache' => 'tools/tools_clearcache.php',
     'clear_cache' => 'tools/tools_clearcache.php',
     'maintenance' => 'tools/tools_maintenance.php',

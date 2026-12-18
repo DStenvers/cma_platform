@@ -533,6 +533,108 @@ class CacheTest extends TestCase
     }
 
     // ---------------------------------------------------------------------
+    // saveFile/loadFile met een stand: één bestand, de stand erin
+    // ---------------------------------------------------------------------
+
+    public function testLoadFileMetStandAlleenBijDezelfdeStand(): void
+    {
+        $this->assertTrue(Cache::saveFile('menu_4711', "<ul>\n<li>a</li>\n</ul>", '2026-12-18 9'));
+        $this->assertEquals("<ul>\n<li>a</li>\n</ul>", Cache::loadFile('menu_4711', '2026-12-18 9'));
+        $this->assertNull(Cache::loadFile('menu_4711', '2026-12-18 10'), 'een andere stand is een misser');
+        Cache::saveFile('menu_4711', '<ul>nieuw</ul>', '2026-12-18 10');
+        $this->assertEquals('<ul>nieuw</ul>', Cache::loadFile('menu_4711', '2026-12-18 10'));
+        $this->assertCount(1, glob($this->tmpDir . '/menu_4711*.cache') ?: [], 'een nieuwe stand overschrijft hetzelfde bestand');
+    }
+
+    public function testLoadFileMetStandLeegEnZonderStand(): void
+    {
+        Cache::saveFile('snel', '', 'x');
+        $this->assertSame('', Cache::loadFile('snel', 'x'), 'lege inhoud is geen misser');
+        Cache::saveFile('zonder', 'oud formaat');
+        $this->assertNull(Cache::loadFile('zonder', 'x'), 'een bestand zonder stand is een misser');
+        $this->assertEquals('oud formaat', Cache::loadFile('zonder'), 'zonder stand gevraagd: de inhoud');
+        Cache::saveFile('regel', 'a', "x\ny");
+        $this->assertEquals('a', Cache::loadFile('regel', "x\ny"), 'een regeleinde in de stand breekt het bestand niet');
+    }
+
+    // ---------------------------------------------------------------------
+    // inventaris / legenSoort / verlopenOpruimen (het Cache-scherm)
+    // ---------------------------------------------------------------------
+
+    public function testSleutelVoorvoegsel(): void
+    {
+        $this->assertEquals('login_context', Cache::sleutelVoorvoegsel('login_context_49'));
+        $this->assertEquals('opl_menu', Cache::sleutelVoorvoegsel('opl_menu__49_7873__0_07cd'));
+        $this->assertEquals('opl_menu_snel', Cache::sleutelVoorvoegsel('opl_menu_snel__49'));
+        $this->assertEquals('forms_edit', Cache::sleutelVoorvoegsel('forms:edit:12'));
+        $this->assertEquals('(zonder naam)', Cache::sleutelVoorvoegsel('123'));
+        $this->assertEquals('(zonder naam)', Cache::sleutelVoorvoegsel(''));
+    }
+
+    public function testInventarisTeltPerSoort(): void
+    {
+        Cache::set('login_context_1', 'a', 3600);
+        Cache::set('login_context_2', 'b', 3600);
+        Cache::set('nieuws_lijst_3', 'c', -10);
+        Cache::saveFile('opl_menu__1_x', 'm');
+        mkdir($this->tmpDir . '/stb_sync');
+        file_put_contents($this->tmpDir . '/stb_sync/_nachtrun.lock', '1');
+        mkdir($this->tmpDir . '/twig/ab', 0755, true);
+        file_put_contents($this->tmpDir . '/twig/ab/t.php', '<?php');
+        $soorten = [];
+        foreach (Cache::inventaris()['soorten'] as $s) {
+            $soorten[$s['id']] = $s;
+        }
+        $this->assertEquals(2, $soorten['item:login_context']['aantal'] ?? 0);
+        $this->assertEquals(1, $soorten['item:nieuws_lijst']['verlopen'] ?? 0, 'verlopen item geteld');
+        $this->assertEquals(1, $soorten['bestand:opl_menu']['aantal'] ?? 0);
+        $this->assertFalse($soorten['map:stb_sync']['legen'] ?? true, 'een map van de site legen mag niet');
+        $this->assertTrue($soorten['map:twig']['legen'] ?? false, 'de twig-map is van de cache');
+        $this->assertFalse($soorten['los:cache_invalidation.json']['legen'] ?? false, 'de invalidatiesignalen niet los legen');
+    }
+
+    public function testLegenSoortEnVerlopenOpruimen(): void
+    {
+        Cache::set('login_context_1', 'a', 3600);
+        Cache::set('nieuws_lijst_3', 'c', -10);
+        Cache::set('nieuws_lijst_4', 'd', 3600);
+        Cache::saveFile('opl_menu__1_x', 'm');
+        Cache::saveFile('opl_selectie_1', 's');
+        $this->assertEquals(1, Cache::verlopenOpruimen());
+        $this->assertEquals('d', Cache::get('nieuws_lijst_4'), 'een geldig item blijft');
+        $this->assertEquals(1, Cache::legenSoort('item:login_context'));
+        $this->assertNull(Cache::get('login_context_1'));
+        $this->assertEquals(1, Cache::legenSoort('bestand:opl_menu'));
+        $this->assertNull(Cache::loadFile('opl_menu__1_x'));
+        $this->assertEquals('s', Cache::loadFile('opl_selectie_1'), 'een andere soort blijft');
+        mkdir($this->tmpDir . '/stb_sync');
+        $geweigerd = 0;
+        foreach (['map:stb_sync', 'los:cache_invalidation.json', 'item:', 'onzin:x', 'map:../x'] as $id) {
+            try {
+                Cache::legenSoort($id);
+            } catch (\InvalidArgumentException $e) {
+                $geweigerd++;
+            }
+        }
+        $this->assertEquals(5, $geweigerd, 'site-mappen, losse bestanden en onbekende soorten worden geweigerd');
+    }
+
+    public function testItemBestandenLegenLaatDeSiteStaan(): void
+    {
+        Cache::set('login_context_1', 'a', 3600);
+        Cache::set('nieuws_lijst_4', 'd', 3600);
+        mkdir($this->tmpDir . '/stb_sync');
+        file_put_contents($this->tmpDir . '/stb_sync/_nachtrun.lock', '1');
+        mkdir($this->tmpDir . '/db');
+        file_put_contents($this->tmpDir . '/db/schrijven_ab.stamp', '1');
+        $uit = Cache::itemBestandenLegen();
+        $this->assertEquals(2, $uit['aantal']);
+        $this->assertNull(Cache::get('login_context_1'));
+        $this->assertTrue(is_file($this->tmpDir . '/stb_sync/_nachtrun.lock'), 'een slotbestand van de site blijft');
+        $this->assertTrue(is_file($this->tmpDir . '/db/schrijven_ab.stamp'), 'een map met de vorm van een cachemap (db) blijft heel');
+    }
+
+    // ---------------------------------------------------------------------
     // cross-instance invalidation (file-based, single process)
     // ---------------------------------------------------------------------
 

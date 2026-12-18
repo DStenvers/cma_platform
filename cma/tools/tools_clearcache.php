@@ -138,6 +138,9 @@ require_once __DIR__ . '/../bootstrap.inc';
 // de site. Hierboven las ini_get() nog het standaardpad, dus dan telde en
 // ruimde de tool de verkeerde map op.
 $_sessionDir = ini_get('session.save_path') ?: sys_get_temp_dir();
+// Hetzelfde voor de cachemap: CACHE_DIRECTORY staat in de .env, en die is pas met de bootstrap geladen (de CMA krijgt _bootstrap.php
+// niet vooraf). Hierboven gaf Settings::get() nog de standaard (leeg), dus zocht de tool in <site>/cache en bleef de cache van de site staan.
+$_appCacheDir = rtrim(str_replace('\\', '/', (string) \App\Library\Settings::get('cache_directory')), '/') ?: $_appCacheDir;
 
 // Immediate visual feedback: everything below (the file clears AND the results
 // page) runs BEFORE the results page renders, which on a large cache takes
@@ -189,39 +192,14 @@ if (is_dir($_appCacheDir)) {
     }
 }
 
-// Count and clear File Cache (recursive)
+// Count and clear File Cache: alleen de cache-items (<cachemap>/<2 hex>/<md5>.cache, Cache::itemBestandenLegen()). De cachemap is ook
+// van de site (de sync-hashes en slotbestanden van de STB-sync, metingen, pdf's): die blijven staan. Wat er per soort in de cache staat
+// en per soort te legen is: het scherm Cache (tools_cache.php).
 $_preFileCacheCount = 0;
 $_preFileCacheDirs = 0;
-if (is_dir($_appCacheDir) && is_readable($_appCacheDir)) {
-    try {
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($_appCacheDir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST
-        );
-        foreach ($iterator as $file) {
-            if ($file->isFile()) {
-                $basename = $file->getBasename();
-                $pathname = $file->getPathname();
-                $size = $file->getSize();
-                $subpath = str_replace($_appCacheDir . '/', '', $pathname);
-                if (@unlink($pathname)) {
-                    $_preFileCacheCount++;
-                    $_clearedFiles['file_cache'][] = [
-                        'name' => $basename,
-                        'path' => $subpath,
-                        'size' => $size,
-                        'type' => 'Gecacht bestand'
-                    ];
-                }
-            } elseif ($file->isDir()) {
-                if (@rmdir($file->getPathname())) {
-                    $_preFileCacheDirs++;
-                }
-            }
-        }
-    } catch (Exception $e) {
-        // Ignore
-    }
+foreach (\App\Library\Cache::itemBestandenLegen()['bestanden'] as $b) {
+    $_preFileCacheCount++;
+    $_clearedFiles['file_cache'][] = ['name' => basename($b['naam']), 'path' => $b['naam'], 'size' => $b['bytes'], 'type' => 'Cache-item'];
 }
 
 // Count and clear Minify cache
@@ -1055,7 +1033,9 @@ cma_html_header('Cache leegmaken');
 echo '<BODY class="contentbody tools tool-clearcache">';
 // The work is done — remove the early-flushed busy indicator.
 echo '<script>document.getElementById("clearcacheBusy") && document.getElementById("clearcacheBusy").remove();</script>' . "\n";
-ToolbarHelper::tool('Cache leegmaken', 'Leeg de applicatie en form caches');
+ob_start();
+ToolbarHelper::button('tools_cache.php', 'lnr-database', true, 'Cache', 'Wat er in de cache staat');
+ToolbarHelper::tool('Cache leegmaken', 'Leeg de applicatie en form caches', (string) ob_get_clean());
 echo '<div id="c" class="tools">';
 
 // ==================== RESULT FIRST ====================
@@ -1067,136 +1047,11 @@ if ($anyFailed) {
     echo '<lib-message class="cache-melding" type="success">Alle beschikbare caches zijn geleegd</lib-message>';
 }
 
-// OPcache warning - critical for performance
-if (!$caches['OPcache']['available']) {
-    echo '<lib-message class="cache-melding" type="warning" closable="false">';
-    echo '<span class="cma-tool__strong">OPcache is niet geïnstalleerd of uitgeschakeld!</span> Dit heeft een grote impact op performance.<br><br>';
-    echo 'PHP scripts worden bij elk request opnieuw gecompileerd. Dit kan pagina\'s 5-10x trager maken.<br><br>';
-    echo '<span class="cma-tool__strong">Oplossing:</span> Voeg toe aan php.ini:<br>';
-    echo '<code class="cache-opdracht">';
-    echo 'zend_extension=opcache<br>';
-    echo 'opcache.enable=1<br>';
-    echo 'opcache.enable_cli=1<br>';
-    echo 'opcache.memory_consumption=128<br>';
-    echo 'opcache.interned_strings_buffer=8<br>';
-    echo 'opcache.max_accelerated_files=10000<br>';
-    echo 'opcache.validate_timestamps=1<br>';
-    echo 'opcache.revalidate_freq=2';
-    echo '</code>';
-    echo 'Herstart daarna IIS of PHP-FPM. Controleer met <code>php -m | grep OPcache</code>.';
-    echo '</lib-message>';
-}
-
-// APCu warning - critical for performance
-if (!$caches['APCu']['available']) {
-    echo '<lib-message class="cache-melding" type="warning" closable="false">';
-    echo '<span class="cma-tool__strong">APCu is niet geïnstalleerd!</span> Dit heeft een grote impact op performance.<br><br>';
-    echo 'De cache valt nu terug op trage file-based caching. Formulieren laden langzamer en API calls duren langer.<br><br>';
-    echo '<span class="cma-tool__strong">Oplossing:</span> Voeg toe aan php.ini:<br>';
-    echo '<code class="cache-opdracht">';
-    echo 'extension=apcu<br>';
-    echo 'apc.enabled=1<br>';
-    echo 'apc.shm_size=128M';
-    echo '</code>';
-    echo 'Herstart daarna IIS of PHP-FPM.';
-    echo '</lib-message>';
-}
-
-// ==================== OPCACHE CONFIG DIAGNOSIS ====================
-// Surface the OPcache ini settings that decide whether a reset actually works
-// and whether changed files get picked up. This is where a silent
-// opcache.restrict_api (the usual reason opcache_reset() returns false), a
-// disk-backed file_cache, or a disabled validate_timestamps becomes visible
-// instead of guessed. Read-only.
-if ($caches['OPcache']['available'] && function_exists('opcache_get_configuration')) {
-    $cfg = @opcache_get_configuration();
-    $dir = ($cfg && isset($cfg['directives'])) ? $cfg['directives'] : [];
-    $getDirective = function ($key) use ($dir) {
-        return array_key_exists($key, $dir) ? $dir[$key] : ini_get($key);
-    };
-    // Prefix comparison mirroring PHP's restrict_api check (case-insensitive on
-    // Windows); normalise separators so a backslashed setting still matches.
-    $normPath = function ($p) { return strtolower(str_replace('\\', '/', (string) $p)); };
-
-    $opcacheChecks = [];
-
-    // restrict_api — the classic reason opcache_reset() returns false from a tool.
-    $restrict = (string) $getDirective('opcache.restrict_api');
-    if ($restrict !== '') {
-        $blocked = strpos($normPath(__FILE__), $normPath($restrict)) !== 0;
-        $opcacheChecks[] = [
-            'label' => 'opcache.restrict_api',
-            'value' => $restrict,
-            'status' => $blocked ? 'fail' : 'warn',
-            'detail' => $blocked
-                ? 'Blokkeert opcache_reset() vanuit deze tool: het pad valt buiten de toegestane prefix. Dít is waarom de reset false teruggeeft. Verwijder de instelling in php.ini, of neem het CMA-pad op in de prefix.'
-                : 'Ingesteld, maar deze tool valt binnen de toegestane prefix — de reset mag draaien.',
-        ];
-    } else {
-        $opcacheChecks[] = [
-            'label' => 'opcache.restrict_api',
-            'value' => '(leeg)',
-            'status' => 'pass',
-            'detail' => 'Niet beperkt — opcache_reset() mag vanuit deze tool draaien.',
-        ];
-    }
-
-    // file_cache — disk-backed bytecode repopulates SHM after a recycle.
-    $fileCache = (string) $getDirective('opcache.file_cache');
-    $opcacheChecks[] = [
-        'label' => 'opcache.file_cache',
-        'value' => $fileCache !== '' ? $fileCache : '(uit)',
-        'status' => $fileCache !== '' ? 'warn' : 'pass',
-        'detail' => $fileCache !== ''
-            ? 'Bytecode wordt óók op schijf bewaard. Na een app-pool recycle vult OPcache zich meteen weer vanaf schijf, en opcache_reset() wist deze map niet — daardoor lijkt de cache nooit leeg.'
-            : 'Geen schijf-cache; een geslaagde reset/recycle leegt OPcache volledig.',
-    ];
-
-    // validate_timestamps — off means changed files need a manual reset.
-    $validate = (int) $getDirective('opcache.validate_timestamps');
-    $freq = (int) $getDirective('opcache.revalidate_freq');
-    $opcacheChecks[] = [
-        'label' => 'opcache.validate_timestamps',
-        'value' => $validate ? ('1 (revalidate_freq=' . $freq . 's)') : '0',
-        'status' => $validate ? ($freq > 5 ? 'warn' : 'pass') : 'fail',
-        'detail' => $validate
-            ? ($freq > 5
-                ? 'Gewijzigde bestanden worden pas na max. ' . $freq . ' s opgepikt. Zet revalidate_freq op 0–2 zodat deploys sneller doorwerken.'
-                : 'Gewijzigde bestanden worden vanzelf herkend — een handmatige reset is meestal niet nodig.')
-            : 'Uitgeschakeld: gewijzigde .php-bestanden worden NIET automatisch opgepikt; elke deploy vereist een reset of recycle.',
-    ];
-
-    // enable_cli — aan (=1) is de gewenste stand voor dit hulpmiddel: een CLI-reset
-    // raakt dan dezelfde cache als de web-server -> groen vinkje (pass). Uit (=0)
-    // betekent dat een `php`-reset de web-cache NIET raakt -> rood kruis (fail), zodat
-    // het meteen opvalt. Bewust geen blauwe/neutrale tussenstand.
-    $enableCli = (int) $getDirective('opcache.enable_cli');
-    $opcacheChecks[] = [
-        'label' => 'opcache.enable_cli',
-        'value' => $enableCli ? '1' : '0',
-        'status' => $enableCli ? 'pass' : 'fail',
-        'detail' => $enableCli
-            ? 'OPcache actief voor CLI — een reset via de commandline werkt op dezelfde cache.'
-            : 'OPcache UIT voor CLI — een `php`-reset raakt de web-cache niet. Zet opcache.enable_cli=1 om betrouwbaar via de commandline te kunnen legen.',
-    ];
-
-    echo '<h3>OPcache configuratie</h3>';
-    if ($caches['OPcache']['warn'] ?? false) {
-        echo '<lib-message class="cache-melding-krap" type="warning" closable="false">opcache_reset() gaf <span class="cma-tool__strong">false</span> terug. Onderstaande instellingen bepalen waarom; let vooral op restrict_api en file_cache.</lib-message>';
-    }
-    echo '<table class="tools-table opcache-config">';
-    echo '<tbody>';
-    foreach ($opcacheChecks as $c) {
-        $map = ['fail' => ['fail', '✗'], 'warn' => ['pending', '⚠'], 'pass' => ['ok', '✓'], 'info' => ['always', 'i']];
-        [$cls, $glyph] = $map[$c['status']] ?? ['na', '–'];
-        echo '<tr>';
-        echo '<td class="status ' . $cls . '">' . $glyph . '</td>';
-        echo '<td><code>' . htmlspecialchars($c['label']) . '</code> = ' . htmlspecialchars($c['value']) . '</td>';
-        echo '<td>' . htmlspecialchars($c['detail']) . '</td>';
-        echo '</tr>';
-    }
-    echo '</tbody>';
-    echo '</table>';
+// De stand van OPcache en APCu, hun instellingen en wat er in de cache staat: het scherm Cache (tools_cache.php).
+if (!$caches['OPcache']['available'] || ($caches['OPcache']['warn'] ?? false)) {
+    echo '<lib-message class="cache-melding" type="warning" closable="false">'
+        . (!$caches['OPcache']['available'] ? 'OPcache staat uit.' : 'opcache_reset() gaf false terug.')
+        . ' De instellingen die dat bepalen staan op het scherm <a href="tools_cache.php">Cache</a>.</lib-message>';
 }
 
 // ==================== DETAILS TABLE ====================

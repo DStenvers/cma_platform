@@ -248,9 +248,13 @@ body.tool-sqlite-repair .sqlite-melding-krap { margin-top: 10px; }
 body.tool-sqlite-repair .sqlite-wal-groot { color: var(--warning-color, orange); }
 body.tool-sqlite-repair th.sqlite-controle { width: 200px; }
 body.tool-sqlite-repair td.sqlite-status { text-align: center; }
+/* Cache: /cma/tools/tools_cache.php */
+body.tool-cache .cache-melding { margin-bottom: 15px; }
+body.tool-cache .cache-melding-krap { margin-bottom: 10px; }
+body.tool-cache .cache-opdracht { display: block; margin: 10px 0; padding: 10px; background: var(--bg-surface); border-radius: 4px; }
+body.tool-cache table.cache-stand th { width: 120px; text-align: left; }
+body.tool-cache table.cache-stand td { text-align: left; }
 body.tool-clearcache .cache-melding { margin-bottom: 15px; }
-body.tool-clearcache .cache-opdracht { display: block; margin: 10px 0; padding: 10px; background: var(--bg-surface); border-radius: 4px; }
-body.tool-clearcache .cache-melding-krap { margin-bottom: 10px; }
 body.tool-clearcache .cache-info { margin-top: 12px; }
 body.tool-clearcache .cache-boven { margin-top: 15px; }
 body.tool-clearcache .cache-stappen { font-size: var(--font-size-sm); border-collapse: collapse; width: 100%; }

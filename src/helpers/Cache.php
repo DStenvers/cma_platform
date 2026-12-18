@@ -600,6 +600,267 @@ class Cache
     }
 
     /**
+     * De mappen in de cachemap die van de cache zelf zijn (het platform maakt ze en bouwt ze weer op): die mag het Cache-scherm
+     * legen. De andere submappen zijn van de site (sync-hashes, slotbestanden, metingen, pdf's) en staan er alleen ter informatie.
+     */
+    private const EIGEN_CACHEMAPPEN = ['cma', 'twig', 'htmlpurifier'];
+
+    /**
+     * Het begin van een sleutel of bestandsnaam, om cache-items per soort te tellen: de delen tot het eerste deel met een cijfer
+     * (een id, datum of hash) of een leeg deel. login_context_49 → login_context; opl_menu__49_7873__0_07cd → opl_menu.
+     */
+    public static function sleutelVoorvoegsel(string $sleutel): string
+    {
+        $uit = [];
+        foreach (preg_split('/[_:\-.\/\s]/', $sleutel) ?: [] as $deel) {
+            if ($deel === '' || preg_match('/\d/', $deel) === 1) {
+                break;
+            }
+            $uit[] = $deel;
+        }
+        return $uit === [] ? '(zonder naam)' : implode('_', $uit);
+    }
+
+    /**
+     * Wat er in de cache staat, per soort (het Cache-scherm, cma/tools/tools_cache.php). Alleen lezen.
+     *
+     * Soorten (id):
+     * - item:<voorvoegsel>  Cache::set()/retrieve(): in de bestandsachterkant <map>/<2 hex>/<md5>.cache, anders uit APCu of Redis;
+     * - bestand:<voorvoegsel>  Cache::saveFile(): <map>/<naam>.cache (het menu, meldingen …);
+     * - map:<naam>  een submap van de cachemap, als geheel; legen alleen bij de eigen mappen van de cache (EIGEN_CACHEMAPPEN);
+     * - los:<naam>  een ander bestand in de cachemap (cache_invalidation.json …); alleen ter informatie.
+     *
+     * @param int $maxLezen zoveel cache-items worden hooguit geopend (sleutel en verloopmoment); de rest telt mee als "niet gelezen"
+     * @return array{map: string, backend: string, soorten: list<array{id: string, naam: string, aantal: int, bytes: int, verlopen: int, oudste: ?int, nieuwste: ?int, legen: bool}>, afgekapt: bool}
+     */
+    public static function inventaris(int $maxLezen = 20000): array
+    {
+        self::init();
+        $map = self::cacheMap();
+        $soorten = [];
+        $tel = static function (string $id, int $bytes, ?int $tijd, bool $verlopen = false) use (&$soorten): void {
+            $s = $soorten[$id] ?? ['id' => $id, 'naam' => substr($id, (int) strpos($id, ':') + 1), 'aantal' => 0, 'bytes' => 0, 'verlopen' => 0, 'oudste' => null, 'nieuwste' => null, 'legen' => true];
+            $s['aantal']++;
+            $s['bytes'] += $bytes;
+            $s['verlopen'] += $verlopen ? 1 : 0;
+            if ($tijd !== null) {
+                $s['oudste'] = $s['oudste'] === null ? $tijd : min($s['oudste'], $tijd);
+                $s['nieuwste'] = $s['nieuwste'] === null ? $tijd : max($s['nieuwste'], $tijd);
+            }
+            $soorten[$id] = $s;
+        };
+        $gelezen = 0;
+        $afgekapt = false;
+        $nu = time();
+
+        if (is_dir($map)) {
+            foreach (scandir($map) ?: [] as $naam) {
+                if ($naam === '.' || $naam === '..') {
+                    continue;
+                }
+                $pad = $map . '/' . $naam;
+                if (is_dir($pad)) {
+                    $hex = preg_match('/^[0-9a-f]{2}$/', $naam) === 1;
+                    foreach (self::bestandenIn($pad) as $f) {
+                        if ($hex && dirname($f) === $pad && preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) === 1) {
+                            if ($gelezen >= $maxLezen) {
+                                $afgekapt = true;
+                                $tel('item:(niet gelezen)', (int) @filesize($f), (int) @filemtime($f) ?: null);
+                                continue;
+                            }
+                            $gelezen++;
+                            $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
+                            $sleutel = is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : '(onleesbaar)';
+                            $tel('item:' . self::sleutelVoorvoegsel($sleutel), (int) @filesize($f), is_array($data) && isset($data['created']) ? (int) $data['created'] : ((int) @filemtime($f) ?: null),
+                                is_array($data) && isset($data['expires']) && (int) $data['expires'] < $nu);
+                        } else {
+                            $tel('map:' . $naam, (int) @filesize($f), (int) @filemtime($f) ?: null);
+                        }
+                    }
+                    if (!$hex && !isset($soorten['map:' . $naam])) {
+                        $soorten['map:' . $naam] = ['id' => 'map:' . $naam, 'naam' => $naam, 'aantal' => 0, 'bytes' => 0, 'verlopen' => 0, 'oudste' => null, 'nieuwste' => null, 'legen' => true];
+                    }
+                } elseif (str_ends_with($naam, '.cache') && preg_match('/^[0-9a-f]{32}\.cache$/', $naam) !== 1) {
+                    $tel('bestand:' . self::sleutelVoorvoegsel(substr($naam, 0, -6)), (int) @filesize($pad), (int) @filemtime($pad) ?: null);
+                } else {
+                    $tel('los:' . $naam, (int) @filesize($pad), (int) @filemtime($pad) ?: null);
+                }
+            }
+        }
+
+        if (self::$enabled && self::$backend === 'apcu') {
+            foreach (self::apcuSoorten() as $s) {
+                $soorten['item:' . $s['naam']] = ['id' => 'item:' . $s['naam']] + $s;
+            }
+        } elseif (self::$enabled && self::$backend === 'redis') {
+            $iterator = null;
+            do {
+                foreach (self::$redis->scan($iterator, '*', 500) ?: [] as $sleutel) {
+                    if (count($soorten) < 2000) {
+                        $tel('item:' . self::sleutelVoorvoegsel((string) $sleutel), 0, null);
+                    }
+                }
+            } while ($iterator > 0);
+        }
+
+        foreach ($soorten as $id => $s) {
+            $soorten[$id]['legen'] = !str_starts_with($id, 'los:') && $id !== 'item:(niet gelezen)'
+                && (!str_starts_with($id, 'map:') || in_array($s['naam'], self::EIGEN_CACHEMAPPEN, true));
+        }
+        $lijst = array_values($soorten);
+        usort($lijst, static fn(array $a, array $b): int => [$a['id'][0], -$a['bytes']] <=> [$b['id'][0], -$b['bytes']]);
+        return ['map' => $map, 'backend' => (string) self::$backend, 'soorten' => $lijst, 'afgekapt' => $afgekapt];
+    }
+
+    /**
+     * Wat er in APCu staat, per voorvoegsel van de sleutel (de geheugensteuntjes van dit php-proces, of de cache als die op APCu
+     * staat). Leeg als APCu niet geladen is.
+     *
+     * @return list<array{naam: string, aantal: int, bytes: int, verlopen: int, oudste: ?int, nieuwste: ?int, legen: bool}>
+     */
+    public static function apcuSoorten(): array
+    {
+        if (!function_exists('apcu_cache_info') || !function_exists('apcu_enabled') || !apcu_enabled()) {
+            return [];
+        }
+        $info = @apcu_cache_info(false);
+        $soorten = [];
+        $nu = time();
+        foreach (is_array($info) ? ($info['cache_list'] ?? []) : [] as $e) {
+            $naam = self::sleutelVoorvoegsel((string) ($e['info'] ?? $e['key'] ?? ''));
+            $s = $soorten[$naam] ?? ['naam' => $naam, 'aantal' => 0, 'bytes' => 0, 'verlopen' => 0, 'oudste' => null, 'nieuwste' => null, 'legen' => true];
+            $tijd = isset($e['creation_time']) ? (int) $e['creation_time'] : null;
+            $s['aantal']++;
+            $s['bytes'] += (int) ($e['mem_size'] ?? 0);
+            $s['verlopen'] += (!empty($e['ttl']) && $tijd !== null && $tijd + (int) $e['ttl'] < $nu) ? 1 : 0;
+            if ($tijd !== null) {
+                $s['oudste'] = $s['oudste'] === null ? $tijd : min($s['oudste'], $tijd);
+                $s['nieuwste'] = $s['nieuwste'] === null ? $tijd : max($s['nieuwste'], $tijd);
+            }
+            $soorten[$naam] = $s;
+        }
+        $lijst = array_values($soorten);
+        usort($lijst, static fn(array $a, array $b): int => $b['bytes'] <=> $a['bytes']);
+        return $lijst;
+    }
+
+    /**
+     * Leegt één soort uit inventaris() (item:, bestand:, map: van de cache zelf) of uit apcuSoorten() (apcu:<voorvoegsel>).
+     *
+     * @return int het aantal verwijderde items of bestanden
+     * @throws \InvalidArgumentException bij een soort die niet geleegd mag worden
+     */
+    public static function legenSoort(string $id): int
+    {
+        self::init();
+        [$soort, $naam] = array_pad(explode(':', $id, 2), 2, '');
+        $map = self::cacheMap();
+        $weg = 0;
+        if ($naam === '' || $naam === '(niet gelezen)') {
+            throw new \InvalidArgumentException('Deze soort kan niet apart geleegd worden: ' . $id);
+        }
+        switch ($soort) {
+            case 'item':
+                if (self::$backend === 'apcu') {
+                    return self::legenApcu($naam);
+                }
+                if (self::$backend === 'redis') {
+                    $iterator = null;
+                    do {
+                        $sleutels = array_values(array_filter(self::$redis->scan($iterator, '*', 500) ?: [], static fn($k): bool => self::sleutelVoorvoegsel((string) $k) === $naam));
+                        if ($sleutels) {
+                            $weg += (int) self::$redis->del($sleutels);
+                        }
+                    } while ($iterator > 0);
+                    return $weg;
+                }
+                foreach (glob($map . '/[0-9a-f][0-9a-f]/*.cache') ?: [] as $f) {
+                    if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) !== 1) {
+                        continue;
+                    }
+                    $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
+                    $sleutel = is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : '(onleesbaar)';
+                    if (self::sleutelVoorvoegsel($sleutel) === $naam && @unlink($f)) {
+                        $weg++;
+                    }
+                }
+                return $weg;
+            case 'bestand':
+                foreach (glob($map . '/*.cache') ?: [] as $f) {
+                    if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) !== 1 && self::sleutelVoorvoegsel(substr(basename($f), 0, -6)) === $naam && @unlink($f)) {
+                        $weg++;
+                    }
+                }
+                return $weg;
+            case 'map':
+                if (!in_array($naam, self::EIGEN_CACHEMAPPEN, true) || !is_dir($map . '/' . $naam)) {
+                    throw new \InvalidArgumentException('Deze map is van de site, niet van de cache: ' . $naam);
+                }
+                foreach (self::bestandenIn($map . '/' . $naam) as $f) {
+                    if (@unlink($f)) {
+                        $weg++;
+                    }
+                }
+                return $weg;
+            case 'apcu':
+                return self::legenApcu($naam);
+        }
+        throw new \InvalidArgumentException('Onbekende soort: ' . $id);
+    }
+
+    /** De cache-items in de bestandsachterkant die verlopen zijn (APCu en Redis ruimen die zelf op). @return int het aantal */
+    public static function verlopenOpruimen(): int
+    {
+        $map = self::cacheMap();
+        $weg = 0;
+        $nu = time();
+        foreach (glob($map . '/[0-9a-f][0-9a-f]/*.cache') ?: [] as $f) {
+            if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) !== 1) {
+                continue;
+            }
+            $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
+            if (is_array($data) && isset($data['expires']) && (int) $data['expires'] < $nu && @unlink($f)) {
+                $weg++;
+            }
+        }
+        return $weg;
+    }
+
+    /** De cachemap (Settings cache_directory), met / als scheidingsteken en zonder / aan het eind. */
+    private static function cacheMap(): string
+    {
+        return rtrim(str_replace('\\', '/', (string) Settings::get('cache_directory') ?: sys_get_temp_dir() . '/cma_cache'), '/');
+    }
+
+    private static function legenApcu(string $naam): int
+    {
+        $weg = 0;
+        $info = function_exists('apcu_cache_info') ? @apcu_cache_info(false) : false;
+        foreach (is_array($info) ? ($info['cache_list'] ?? []) : [] as $e) {
+            $sleutel = (string) ($e['info'] ?? $e['key'] ?? '');
+            if (self::sleutelVoorvoegsel($sleutel) === $naam && apcu_delete($sleutel)) {
+                $weg++;
+            }
+        }
+        return $weg;
+    }
+
+    /** @return \Generator<string> alle bestanden onder een map, ook in submappen */
+    private static function bestandenIn(string $map): \Generator
+    {
+        try {
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($map, \FilesystemIterator::SKIP_DOTS));
+            foreach ($it as $f) {
+                if ($f->isFile()) {
+                    yield str_replace('\\', '/', $f->getPathname());
+                }
+            }
+        } catch (\UnexpectedValueException $e) {
+            return;
+        }
+    }
+
+    /**
      * Get cache hit/miss statistics
      *
      * @return array Cache statistics with hits, misses, and hit ratio
@@ -898,16 +1159,35 @@ class Cache
      */
     private static function clearFileCache(): bool
     {
+        self::itemBestandenLegen();
+        return true;
+    }
+
+    /**
+     * Haalt de cache-items van de bestandsachterkant weg (<cachemap>/<2 hex>/<md5>.cache), ongeacht de gekozen achterkant: ook wat er
+     * nog staat van vóór een overstap naar APCu of Redis. Alleen die bestanden: de rest van de cachemap is van de site. Cache leegmaken
+     * (tools_clearcache.php) gebruikt dit.
+     *
+     * @return array{aantal: int, bytes: int, bestanden: list<array{naam: string, bytes: int}>}
+     */
+    public static function itemBestandenLegen(): array
+    {
+        $uit = ['aantal' => 0, 'bytes' => 0, 'bestanden' => []];
         $dirs = [];
         foreach (self::fileEntries() as $pad) {
-            @unlink($pad);
+            $bytes = (int) @filesize($pad);
+            if (@unlink($pad)) {
+                $uit['aantal']++;
+                $uit['bytes'] += $bytes;
+                $uit['bestanden'][] = ['naam' => basename(dirname($pad)) . '/' . basename($pad), 'bytes' => $bytes];
+            }
             $dirs[dirname($pad)] = true;
         }
         // Een submap waar cachebestanden uit weg zijn, mag weg als hij nu leeg is (een eigen map met dezelfde vorm, zoals db, blijft)
         foreach (array_keys($dirs) as $dir) {
             @rmdir($dir);
         }
-        return true;
+        return $uit;
     }
 
     /**
@@ -949,10 +1229,11 @@ class Cache
      */
     private static function fileEntryDirs(): array
     {
-        if (self::$cacheDir === null || !is_dir(self::$cacheDir)) {
+        $map = self::$cacheDir ?? self::cacheMap();
+        if (!is_dir($map)) {
             return [];
         }
-        $dirs = glob(rtrim(self::$cacheDir, '/\\') . '/[0-9a-f][0-9a-f]', GLOB_ONLYDIR);
+        $dirs = glob(rtrim($map, '/\\') . '/[0-9a-f][0-9a-f]', GLOB_ONLYDIR);
         return $dirs === false ? [] : $dirs;
     }
 
@@ -1176,10 +1457,15 @@ class Cache
      *
      * Maps VBScript lib_CacheFileLoad() function
      *
+     * Met $stand: het bestand telt alleen als het met die stand bewaard is (saveFile met dezelfde stand), anders null. Zo kan wat de
+     * inhoud laat verouderen (het uur, een codeversie) in het bestand staan in plaats van in de naam: één bestand dat wordt
+     * overschreven, in plaats van elk uur een nieuw dat niemand opruimt.
+     *
      * @param string $identifier Cache identifier
+     * @param string|null $stand de stand waarmee het bestand bewaard moet zijn; null = elke inhoud
      * @return string|null File content or null if not found
      */
-    public static function loadFile(string $identifier): ?string
+    public static function loadFile(string $identifier, ?string $stand = null): ?string
     {
         $filename = self::getCacheFilename($identifier);
 
@@ -1198,7 +1484,18 @@ class Cache
             $content = substr($content, 3);
         }
 
+        if ($stand !== null) {
+            $kop = self::standKop($stand);
+            return strncmp($content, $kop, strlen($kop)) === 0 ? substr($content, strlen($kop)) : null;
+        }
+
         return $content;
+    }
+
+    /** De eerste regel van een bestand met een stand (loadFile/saveFile). */
+    private static function standKop(string $stand): string
+    {
+        return 'stand:' . str_replace(["\r", "\n"], ' ', $stand) . "\n";
     }
 
     /**
@@ -1208,10 +1505,14 @@ class Cache
      *
      * @param string $identifier Cache identifier
      * @param string $content Content to save
+     * @param string|null $stand zie loadFile(): de stand komt als eerste regel in het bestand
      * @return bool True on success
      */
-    public static function saveFile(string $identifier, string $content): bool
+    public static function saveFile(string $identifier, string $content, ?string $stand = null): bool
     {
+        if ($stand !== null) {
+            $content = self::standKop($stand) . $content;
+        }
         $filename = self::getCacheFilename($identifier);
 
         // Ensure directory exists
