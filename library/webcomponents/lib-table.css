@@ -670,8 +670,11 @@ lib-table .dropdown-filter-icon .arrow-down {
 lib-table .dropdown-filter-icon.active .arrow-down,
 lib-table .dropdown-filter-icon.sorted .arrow-down { border-color: var(--color-primary, #077ab2); border-width: 0 2px 2px 0 }
 
-/* --- Filter content (dropdown panel) --- */
-lib-table .dropdown-filter-content {
+/* --- Het kolommenu (LibTable.kolomMenu) ---
+   Eén opmaak voor het menu in de kop van een lib-table en voor een menu dat een eigen blad los in body zet (het rooster van een site):
+   de klasse lib-kolommenu zet kolomMenu() zelf. Met :where() telt die klasse niet mee, dus weegt "body .x:where(.lib-kolommenu)" precies
+   evenveel als "lib-table .x": een regel van een site of scherm voor lib-table wint nog zoals voorheen. */
+body .dropdown-filter-content:where(.lib-kolommenu) {
     display: none;
     position: fixed;
     background-color: var(--bg-dropdown, #EFF2F4);
@@ -688,22 +691,25 @@ lib-table th .dropdown-filter-content {
     top: calc((var(--toolbar-height) * 2) + 0px);
 }
 
-lib-table .dropdown-filter-content.flip-up {
-    /* Position set dynamically via JavaScript */
+/* Een los menu (rechtstreeks in body) bestaat alleen zolang het open is; dat van een lib-table gaat open en dicht met display. */
+body > .dropdown-filter-content:where(.lib-kolommenu) {
+    display: block;
+    box-sizing: border-box;
+    max-width: 320px;
 }
 
-lib-table .dropdown-filter-content div {
+body .dropdown-filter-content:where(.lib-kolommenu) div {
     margin: 5px;
     font-weight: normal;
 }
 
-lib-table .dropdown-filter-content div.date-range-filter {
+body .dropdown-filter-content:where(.lib-kolommenu) div.date-range-filter {
     margin-left: 0;
     margin-right: 0;
 }
 
 /* Close button (X icon) */
-lib-table .dropdown-filter-content div.close {
+body .dropdown-filter-content:where(.lib-kolommenu) div.close {
     position: absolute;
     top: 0;
     right: 2px;
@@ -720,8 +726,8 @@ lib-table .dropdown-filter-content div.close {
     transition: background 0.15s ease;
 }
 
-lib-table .dropdown-filter-content div.close::before,
-lib-table .dropdown-filter-content div.close::after {
+body .dropdown-filter-content:where(.lib-kolommenu) div.close::before,
+body .dropdown-filter-content:where(.lib-kolommenu) div.close::after {
     content: '';
     position: absolute;
     height: 1px;
@@ -736,22 +742,22 @@ lib-table .dropdown-filter-content div.close::after {
     transition: background 0.15s ease;
 }
 
-lib-table .dropdown-filter-content div.close::before { transform: rotate(45deg) }
-lib-table .dropdown-filter-content div.close::after { transform: rotate(-45deg) }
-lib-table .dropdown-filter-content div.close:hover { background: #E01F3D }
-lib-table .dropdown-filter-content div.close:hover::before,
-lib-table .dropdown-filter-content div.close:hover::after { background: #fff }
+body .dropdown-filter-content:where(.lib-kolommenu) div.close::before { transform: rotate(45deg) }
+body .dropdown-filter-content:where(.lib-kolommenu) div.close::after { transform: rotate(-45deg) }
+body .dropdown-filter-content:where(.lib-kolommenu) div.close:hover { background: #E01F3D }
+body .dropdown-filter-content:where(.lib-kolommenu) div.close:hover::before,
+body .dropdown-filter-content:where(.lib-kolommenu) div.close:hover::after { background: #fff }
 
 /* --- Search input --- */
-lib-table .dropdown-filter-content div.dropdown-filter-search {
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-search {
     margin-bottom: 10px;
     margin-top: 10px;
 }
 
-lib-table .dropdown-filter-content div.dropdown-filter-search input { width: 100% }
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-search input { width: 100% }
 
 /* --- Sort options (A-Z, Z-A) --- */
-lib-table .dropdown-filter-content div.dropdown-filter-sort {
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-sort {
     display: inline-block;
     margin: 0;
     padding: 0;
@@ -760,10 +766,10 @@ lib-table .dropdown-filter-content div.dropdown-filter-sort {
     cursor: pointer;
 }
 
-lib-table .dropdown-filter-content div.dropdown-filter-sort:hover { background-color: transparent }
-lib-table .dropdown-filter-content div.dropdown-filter-sort span:hover { background-color: var(--bg-hover, #d0e8f8); border: 1px solid var(--color-header, #204496); border-radius: 4px }
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-sort:hover { background-color: transparent }
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-sort span:hover { background-color: var(--bg-hover, #d0e8f8); border: 1px solid var(--color-header, #204496); border-radius: 4px }
 
-lib-table .dropdown-filter-content div.dropdown-filter-sort span {
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-sort span {
     color: var(--text-primary, #000);
     padding: 3px 6px;
     margin: 1px;
@@ -771,82 +777,87 @@ lib-table .dropdown-filter-content div.dropdown-filter-sort span {
     border-radius: 4px;
 }
 
-lib-table .dropdown-filter-content div.dropdown-filter-sort span.active { color: var(--color-primary, #077ab2); background: var(--bg-hover, #d0e8f8); border-radius: 3px; box-shadow: inset 2px 2px 4px rgba(0, 80, 140, 0.35), inset -1px -1px 2px rgba(255, 255, 255, 0.5); border: 1px solid transparent }
+body .dropdown-filter-content:where(.lib-kolommenu) div.dropdown-filter-sort span.active { color: var(--color-primary, #077ab2); background: var(--bg-hover, #d0e8f8); border-radius: 3px; box-shadow: inset 2px 2px 4px rgba(0, 80, 140, 0.35), inset -1px -1px 2px rgba(255, 255, 255, 0.5); border: 1px solid transparent }
 
 /* --- Checkbox filter items --- */
-lib-table .dropdown-filter-item { height: 24px }
-lib-table .checkbox-container { overflow-y: auto }
+body :where(.lib-kolommenu) .dropdown-filter-item { height: 24px }
+body :where(.lib-kolommenu) .checkbox-container { overflow-y: auto }
 
-lib-table .checkbox-container input[type="checkbox"],
-lib-table .dropdown-filter-item input[type="checkbox"] {
+body :where(.lib-kolommenu) .checkbox-container input[type="checkbox"],
+body :where(.lib-kolommenu) .dropdown-filter-item input[type="checkbox"] {
     display: none;
 }
 
-lib-table .checkbox-container label,
-lib-table .dropdown-filter-item label {
+body :where(.lib-kolommenu) .checkbox-container label,
+body :where(.lib-kolommenu) .dropdown-filter-item label {
     position: relative;
     display: block;
-    padding-left: 22px;
+    /* 5px naar links, tot de rand van de lijst: het vakje valt binnen het label, zodat een lange waarde netjes wordt afgekapt */
+    margin-left: -5px;
+    padding-left: 27px;
     line-height: 24px;
     color: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-lib-table .checkbox-container label::before,
-lib-table .checkbox-container label::after,
-lib-table .dropdown-filter-item label::before,
-lib-table .dropdown-filter-item label::after {
+body :where(.lib-kolommenu) .checkbox-container label::before,
+body :where(.lib-kolommenu) .checkbox-container label::after,
+body :where(.lib-kolommenu) .dropdown-filter-item label::before,
+body :where(.lib-kolommenu) .dropdown-filter-item label::after {
     position: absolute;
     content: "";
     display: inline-block;
 }
 
-lib-table .checkbox-container label::before,
-lib-table .dropdown-filter-item label::before {
+body :where(.lib-kolommenu) .checkbox-container label::before,
+body :where(.lib-kolommenu) .dropdown-filter-item label::before {
     height: 16px;
     width: 16px;
     background-color: #ffffff;
-    left: -5px;
+    left: 0;
     top: 4px;
     border: 0px;
     border-radius: 3px;
 }
 
-lib-table .checkbox-container input[type="checkbox"] + label::after,
-lib-table .dropdown-filter-item input[type="checkbox"] + label::after {
+body :where(.lib-kolommenu) .checkbox-container input[type="checkbox"] + label::after,
+body :where(.lib-kolommenu) .dropdown-filter-item input[type="checkbox"] + label::after {
     content: none;
 }
 
-lib-table .checkbox-container input[type="checkbox"]:checked + label::after,
-lib-table .dropdown-filter-item input[type="checkbox"]:checked + label::after {
+body :where(.lib-kolommenu) .checkbox-container input[type="checkbox"]:checked + label::after,
+body :where(.lib-kolommenu) .dropdown-filter-item input[type="checkbox"]:checked + label::after {
     height: 4px;
     width: 9px;
     border-left: 2px solid;
     border-bottom: 2px solid;
     transform: rotate(-45deg);
-    left: -2px;
+    left: 3px;
     top: 8px;
     border-color: var(--color-primary, #e84f18);
     content: "";
 }
 
-lib-table .checkbox-container:hover label::before {
+body :where(.lib-kolommenu) .checkbox-container:hover label::before {
     border: 1px solid #666;
 }
 
 /* ==========================================================================
    14. Range filters (date, number, time)
    ========================================================================== */
-lib-table .date-range-filter { padding: 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px }
+body :where(.lib-kolommenu) .date-range-filter { padding: 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px }
 
-lib-table .date-range-filter label {
+body :where(.lib-kolommenu) .date-range-filter label {
     font-size: var(--font-size-sm);
     color: #333;
     white-space: nowrap;
 }
 
-lib-table .date-range-filter lib-datepicker { display: block; width: 100% }
+body :where(.lib-kolommenu) .date-range-filter lib-datepicker { display: block; width: 100% }
 
-lib-table .date-range-filter .date-filter-input:not(lib-datepicker) {
+body :where(.lib-kolommenu) .date-range-filter .date-filter-input:not(lib-datepicker) {
     width: 100%;
     padding: 4px 6px;
     border: 1px solid #ccc;
@@ -854,15 +865,15 @@ lib-table .date-range-filter .date-filter-input:not(lib-datepicker) {
     font-size: var(--font-size-sm);
 }
 
-lib-table .date-range-filter .date-filter-input:not(lib-datepicker):focus {
+body :where(.lib-kolommenu) .date-range-filter .date-filter-input:not(lib-datepicker):focus {
     border-color: #e84f18;
     outline: none;
 }
 
 /* --- Number range filter --- */
-lib-table .number-range-filter { padding: 8px }
+body :where(.lib-kolommenu) .number-range-filter { padding: 8px }
 
-lib-table .number-range-filter label {
+body :where(.lib-kolommenu) .number-range-filter label {
     display: block;
     font-size: var(--font-size-sm);
     color: #333;
@@ -870,9 +881,9 @@ lib-table .number-range-filter label {
     margin-top: 8px;
 }
 
-lib-table .number-range-filter label:first-child { margin-top: 0 }
+body :where(.lib-kolommenu) .number-range-filter label:first-child { margin-top: 0 }
 
-lib-table .number-range-filter .number-filter-input {
+body :where(.lib-kolommenu) .number-range-filter .number-filter-input {
     width: 100%;
     padding: 4px 6px;
     border: 1px solid #ccc;
@@ -881,23 +892,23 @@ lib-table .number-range-filter .number-filter-input {
     box-sizing: border-box;
 }
 
-lib-table .number-range-filter .number-filter-input:focus {
+body :where(.lib-kolommenu) .number-range-filter .number-filter-input:focus {
     border-color: #e84f18;
     outline: none;
 }
 
 /* --- Time range filter --- */
-lib-table .time-range-filter { padding: 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px }
+body :where(.lib-kolommenu) .time-range-filter { padding: 8px; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 6px }
 
-lib-table .time-range-filter label {
+body :where(.lib-kolommenu) .time-range-filter label {
     font-size: var(--font-size-sm);
     color: #333;
     white-space: nowrap;
 }
 
-lib-table .time-range-filter lib-timepicker { display: block; width: 100% }
+body :where(.lib-kolommenu) .time-range-filter lib-timepicker { display: block; width: 100% }
 
-lib-table .time-range-filter .time-filter-input {
+body :where(.lib-kolommenu) .time-range-filter .time-filter-input {
     width: 100%;
     padding: 4px 6px;
     border: 1px solid #ccc;
@@ -906,7 +917,7 @@ lib-table .time-range-filter .time-filter-input {
     box-sizing: border-box;
 }
 
-lib-table .time-range-filter .time-filter-input:focus {
+body :where(.lib-kolommenu) .time-range-filter .time-filter-input:focus {
     border-color: #e84f18;
     outline: none;
 }

@@ -68,6 +68,7 @@ class CacheTest extends TestCase
             'backend' => null,
             'redis' => null,
             'cacheDir' => null,
+            'opruimenBekeken' => false,
             'enabled' => true,
             'hits' => 0,
             'misses' => 0,
@@ -617,6 +618,40 @@ class CacheTest extends TestCase
             }
         }
         $this->assertEquals(5, $geweigerd, 'site-mappen, losse bestanden en onbekende soorten worden geweigerd');
+    }
+
+    public function testVerlopenItemsGaanEensPerEtmaalVanzelfWeg(): void
+    {
+        $opruimen = new \ReflectionProperty(Cache::class, 'opruimenBekeken');
+        $merk = $this->tmpDir . '/.verlopen_opgeruimd';
+        Cache::set('a_1', 'x', 3600);
+        $this->assertTrue(is_file($merk), 'het eerste bewaren zet het merkteken');
+        touch($merk, time() - 3600);
+        $opruimen->setValue(null, false);
+        Cache::set('a_2', 'x', 3600);
+        clearstatcache();
+        $this->assertTrue(filemtime($merk) < time() - 3000, 'binnen het etmaal niet opnieuw');
+        touch($merk, time() - 90000);
+        $opruimen->setValue(null, false);
+        Cache::set('a_3', 'x', 3600);
+        clearstatcache();
+        $this->assertTrue(filemtime($merk) > time() - 60, 'na een etmaal wel');
+        $namen = array_map(static fn(array $s): string => $s['id'], Cache::inventaris()['soorten']);
+        $this->assertEquals([], array_values(array_filter($namen, static fn(string $n): bool => str_contains($n, 'verlopen_opgeruimd'))), 'het merkteken is geen cache-soort');
+    }
+
+    public function testVerloopdatumUitHetEindVanHetBestand(): void
+    {
+        $verloopt = new \ReflectionMethod(Cache::class, 'fileVerloopt');
+        $pad = new \ReflectionMethod(Cache::class, 'getCacheFilepath');
+        // Een waarde die zelf op het eind van een cachebestand lijkt, mag de verloopdatum niet bepalen.
+        Cache::set('b_1', 's:7:"expires";i:1;s:7:"created";i:1;}', 3600);
+        $this->assertTrue($verloopt->invoke(null, $pad->invoke(null, 'b_1')) > time() + 3000);
+        $oud = $this->tmpDir . '/oud.cache';
+        file_put_contents($oud, serialize(['expires' => 5, 'value' => 'v']));
+        $this->assertEquals(5, $verloopt->invoke(null, $oud), 'een andere volgorde: het hele bestand');
+        file_put_contents($oud, 'onzin');
+        $this->assertNull($verloopt->invoke(null, $oud));
     }
 
     public function testItemBestandenLegenLaatDeSiteStaan(): void

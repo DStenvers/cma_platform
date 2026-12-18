@@ -22,6 +22,10 @@ $_envCacheDir = class_exists(\App\Library\Settings::class)
     ? ((string) \App\Library\Settings::get('cache_directory') ?: null)
     : (getenv('CACHE_DIRECTORY') ?: ($_ENV['CACHE_DIRECTORY'] ?? null));
 $_appCacheDir = $_envCacheDir ?: ($_siteRoot . '/cache');
+// De cachemap uit de instellingen, te vragen zodra de bootstrap de .env gelezen heeft; $anders als er geen is ingesteld.
+$_cachemap = static fn(string $anders): string => class_exists(\App\Library\Settings::class)
+    ? (rtrim(str_replace('\\', '/', (string) \App\Library\Settings::get('cache_directory')), '/') ?: $anders)
+    : $anders;
 $_cmaCacheDir = $_siteRoot . '/.cache/cma';
 $_formCacheDir = $_siteRoot . '/.cache/cma/forms';
 $_minifyDir = $_siteRoot . '/.cache/cma/minify';
@@ -42,9 +46,15 @@ $_todayStart = strtotime('today midnight');
 // Note: $_GET is used directly here because bootstrap is not yet loaded.
 // ============================================================================
 if (isset($_GET['api']) && $_GET['api'] === '1') {
+    // Zonder de bootstrap van de site is de .env nog niet gelezen: dan is de cachemap <site>/cache, niet de echte (CACHE_DIRECTORY).
+    if (!class_exists(\App\Library\Application::class, false) && is_file($_siteRoot . '/_bootstrap.php')) {
+        require_once $_siteRoot . '/_bootstrap.php';
+    }
+    $_appCacheDir = $_cachemap($_appCacheDir);
     header('Content-Type: application/json');
 
-    $cleared = 0;
+    // De cache-items zelf; de rest van de cachemap is van de site en blijft staan.
+    $cleared = class_exists(\App\Library\Cache::class) ? \App\Library\Cache::itemBestandenLegen()['aantal'] : 0;
 
     // Clear form cache
     if (is_dir($_formCacheDir)) {
@@ -140,7 +150,7 @@ require_once __DIR__ . '/../bootstrap.inc';
 $_sessionDir = ini_get('session.save_path') ?: sys_get_temp_dir();
 // Hetzelfde voor de cachemap: CACHE_DIRECTORY staat in de .env, en die is pas met de bootstrap geladen (de CMA krijgt _bootstrap.php
 // niet vooraf). Hierboven gaf Settings::get() nog de standaard (leeg), dus zocht de tool in <site>/cache en bleef de cache van de site staan.
-$_appCacheDir = rtrim(str_replace('\\', '/', (string) \App\Library\Settings::get('cache_directory')), '/') ?: $_appCacheDir;
+$_appCacheDir = $_cachemap($_appCacheDir);
 
 // Immediate visual feedback: everything below (the file clears AND the results
 // page) runs BEFORE the results page renders, which on a large cache takes

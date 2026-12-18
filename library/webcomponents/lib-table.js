@@ -3738,7 +3738,7 @@ LibTable._collator = new Intl.Collator();
  *       naam: 'Kolomnaam',     // voor de schermlezer (Ja/Nee)
  *       stand: { weg } | { tekst } | { janee } | { van, tot },   // het filter waarmee het menu opent
  *       extra: [element],      // na de sorteerknoppen (lib-table: het oog)
- *       klasse: 'eigen-klasse',
+ *       klasse: 'eigen-klasse',   // om het menu terug te vinden; de opmaak staat al in lib-table.css (.lib-kolommenu)
  *       opSorteer(richting),   // 'a---z' of 'z---a'
  *       opFilter(stand, { zoeken }),   // stand: zie hierboven, of null; zoeken: tijdelijk (zoeken in de lijst)
  *       opSluit()              // het kruisje, Esc, of Enter in een veld
@@ -3760,7 +3760,7 @@ LibTable.waardeVolgorde = function (a, b) {
 LibTable.kolomMenu = function (o) {
     const stand = o.stand || {};
     const content = document.createElement('div');
-    content.className = 'dropdown-filter-content' + (o.klasse ? ' ' + o.klasse : '');
+    content.className = 'dropdown-filter-content lib-kolommenu' + (o.klasse ? ' ' + o.klasse : '');   // lib-kolommenu: de opmaak in lib-table.css, ook buiten een lib-table
     const velden = { inputs: [], selectAllCheckbox: null, searchFilter: null, textFilter: null, isTextFilterMode: false, booleanRadio: null, van: null, tot: null };
     const metKolom = (el) => {
         if (o.kolom !== undefined) { el.dataset.column = o.kolom; el.dataset.index = o.index; }

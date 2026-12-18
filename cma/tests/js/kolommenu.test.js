@@ -36,6 +36,16 @@ test('de klasse staat op window, voor andere scripts', () => {
     assert.gelijk(typeof w.LibTable.plaatsKolomMenu, 'function');
 });
 
+test('de opmaak hangt aan het menu zelf, niet aan een lib-table eromheen', () => {
+    const w = venster();
+    const m = menu(w, { sorteren: 'tekst', soort: 'lijst', waarden: ['a'], klasse: 'eigen' });
+    assert.gelijk(m.content.className, 'dropdown-filter-content lib-kolommenu eigen');
+    // Een regel die een lib-table als voorouder vraagt, geldt niet voor het menu van een eigen blad (los in body): dan moet de site hem kopiëren.
+    const css = require('fs').readFileSync(require('path').join(__dirname, '../../../library/webcomponents/lib-table.css'), 'utf8');
+    const fout = css.split('\n').filter((r) => /^lib-table \.(dropdown-filter-(content|item|search|sort)|checkbox-container|(date|time|number)-range-filter)/.test(r));
+    assert.gelijk(fout.join('\n'), '');
+});
+
 test('lijst: Alles, de waarden gesorteerd (getallen als getal), leeg als (Leeg) onderaan; de stand begint ingevuld', () => {
     const w = venster();
     const m = menu(w, { sorteren: 'tekst', soort: 'lijst', waarden: ['b', '', '10', 'A', '9'], stand: { weg: { b: true } } });

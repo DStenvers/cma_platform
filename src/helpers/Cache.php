@@ -116,6 +116,11 @@ class Cache
     private static $cacheDir = null;
 
     /**
+     * @var bool Is in dit proces al gekeken of de verlopen items weg moeten (dagelijksOpruimen)?
+     */
+    private static $opruimenBekeken = false;
+
+    /**
      * @var bool Whether caching is enabled
      */
     private static $enabled = true;
@@ -682,7 +687,7 @@ class Cache
                     }
                 } elseif (str_ends_with($naam, '.cache') && preg_match('/^[0-9a-f]{32}\.cache$/', $naam) !== 1) {
                     $tel('bestand:' . self::sleutelVoorvoegsel(substr($naam, 0, -6)), (int) @filesize($pad), (int) @filemtime($pad) ?: null);
-                } else {
+                } elseif ($naam !== '.verlopen_opgeruimd') {   // het merkteken van dagelijksOpruimen()
                     $tel('los:' . $naam, (int) @filesize($pad), (int) @filemtime($pad) ?: null);
                 }
             }
@@ -818,12 +823,46 @@ class Cache
             if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) !== 1) {
                 continue;
             }
-            $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
-            if (is_array($data) && isset($data['expires']) && (int) $data['expires'] < $nu && @unlink($f)) {
+            $verloopt = self::fileVerloopt($f);
+            if ($verloopt !== null && $verloopt < $nu && @unlink($f)) {
                 $weg++;
             }
         }
         return $weg;
+    }
+
+    /**
+     * Wanneer een cachebestand verloopt. setFile() zet expires en created achteraan, dus volstaat het eind van het bestand; een ander
+     * eind (een ouder bestand): het hele bestand. null als het niet te lezen is.
+     */
+    private static function fileVerloopt(string $pad): ?int
+    {
+        $eind = (string) @file_get_contents($pad, false, null, max(0, (int) @filesize($pad) - 80));
+        if (preg_match('/s:7:"expires";i:(-?\d+);s:7:"created";i:-?\d+;\}$/', $eind, $m) === 1) {
+            return (int) $m[1];
+        }
+        $data = @unserialize((string) @file_get_contents($pad), ['allowed_classes' => false]);
+        return is_array($data) && isset($data['expires']) ? (int) $data['expires'] : null;
+    }
+
+    /**
+     * Eens per etmaal de verlopen items van de bestandsachterkant opruimen, na afloop van het verzoek dat toevallig iets bewaart: een
+     * verlopen item verdwijnt anders pas als iemand precies die sleutel weer leest. Het moment staat als tijdstempel van
+     * <cachemap>/.verlopen_opgeruimd, vooraf gezet, zodat één proces het doet.
+     */
+    private static function dagelijksOpruimen(): void
+    {
+        if (self::$opruimenBekeken) {
+            return;
+        }
+        self::$opruimenBekeken = true;
+        $merk = self::$cacheDir . '/.verlopen_opgeruimd';
+        clearstatcache(true, $merk);
+        $laatst = @filemtime($merk);
+        if (($laatst !== false && $laatst > time() - 86400) || !@touch($merk)) {
+            return;
+        }
+        register_shutdown_function([self::class, 'verlopenOpruimen']);
     }
 
     /** De cachemap (Settings cache_directory), met / als scheidingsteken en zonder / aan het eind. */
@@ -1125,6 +1164,7 @@ class Cache
             fwrite($fp, $serialized);
             flock($fp, LOCK_UN);
             fclose($fp);
+            self::dagelijksOpruimen();
             return true;
         }
 
