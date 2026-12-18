@@ -150,7 +150,7 @@ test('leeg blijft leeg', () => {
     assert.gelijk(verstuurd('submit-format="dd-mm-yyyy"').uit, '');
 });
 
-test('kiezen haalt de melding meteen weg: een rondje via zijn label en een datum in de kiezer', () => {
+test('kiezen haalt de melding meteen weg: een rondje via zijn label en een datum in de kiezer', async () => {
     const w = maakPagina('<form id="f"><span id="k">Geslacht</span><div role="radiogroup" aria-labelledby="k">' +
         '<input type="radio" name="g" id="m" value="m" required><label for="m">man</label><input type="radio" name="g" id="v" value="v" required><label for="v">vrouw</label></div>' +
         '<label for="d">Geboortedatum</label><lib-datepicker id="d" name="datum" data-required="J"></lib-datepicker></form>');
@@ -162,9 +162,11 @@ test('kiezen haalt de melding meteen weg: een rondje via zijn label en een datum
     const regel = (t) => Array.from(w.document.querySelectorAll('div.form_errors li')).find((li) => li.textContent.indexOf(t) > -1);
     assert.waar(!!(regel('Geslacht') && regel('Geboortedatum')), 'beide velden staan in het vlak: ' + vlakTekst(w));
     w.document.querySelector('label[for=v]').click();   // niet het rondje waar de melding aan hangt, en zonder focus
+    await new Promise((r) => setTimeout(r, 20));
     assert.onwaar(!!regel('Geslacht'), 'de regel van het gekozen veld is weg');
     assert.waar(!!regel('Geboortedatum'), 'het andere veld blijft staan');
     dp.value = '1975-04-12';
     dp.dispatchEvent(new w.CustomEvent('change', { bubbles: true, composed: true }));
+    await new Promise((r) => setTimeout(r, 20));
     assert.gelijk(vlak(w), null, 'alles hersteld: het vlak is weg');
 });

@@ -1057,9 +1057,8 @@ function form_field_blur( e ) {
 		if (fld.removeAttribute) { fld.removeAttribute("aria-invalid"); }
 	}
 	var form = form_field_form( fld );
-	if (form && form_errors_active( form )) {
-		form_errors_render( form, true );
-	}
+	// Na de andere controles van dit moment: een scherm met een eigen vormcontrole (focusout komt na blur) kan het veld alsnog afkeuren.
+	if (form && form_errors_active( form )) setTimeout( function() { form_errors_render( form, true ); }, 0 );
 }
 
 

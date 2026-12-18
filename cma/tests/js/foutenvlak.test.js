@@ -28,6 +28,7 @@ function maakPagina(body) {
     return dom.window;
 }
 const vlak = (w) => w.document.querySelector('div.form_errors');
+const even = () => new Promise((r) => setTimeout(r, 20));   // het vlak wordt bijgewerkt na de andere controles van het veld
 
 suite('Het foutenvlak: door de validatie gemaakt, boven de rij van het eerste invoerveld');
 
@@ -99,22 +100,39 @@ test('tijdens het eerste invullen verschijnt er niets', () => {
     assert.gelijk(vlak(w), null);
 });
 
-test('een hersteld veld: zijn regel verdwijnt, met de laatste regel het hele vlak', () => {
+test('een hersteld veld: zijn regel verdwijnt, met de laatste regel het hele vlak', async () => {
     const w = maakPagina('<form id="f"><p><input name="naam" data-required="J"></p><p><input name="plaats" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
     w.form_valid(form);
     form.elements.naam.value = 'Jansen';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    await even();
     assert.gelijk(Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent).join('|'), 'Plaats is niet ingevuld', 'alleen wat nog fout is');
     assert.gelijk(vlak(w).querySelector('p').textContent, w.form_errors_kop(1), 'de kop in het enkelvoud');
     form.elements.naam.value = '';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    await even();
     assert.gelijk(vlak(w).querySelectorAll('li').length, 1, 'weer leeg: het veld rood, de regel pas bij versturen');
     assert.gelijk(form.elements.naam.getAttribute('aria-invalid'), 'true');
     form.elements.naam.value = 'Jansen'; form.elements.plaats.value = 'Utrecht';
     form.elements.naam.dispatchEvent(new w.FocusEvent('blur'));
+    await even();
     form.elements.plaats.dispatchEvent(new w.FocusEvent('blur'));
+    await even();
     assert.gelijk(vlak(w), null, 'alles hersteld: het vlak is weg, ook zonder versturen');
+});
+
+test('een eigen controle van het scherm die het veld bij focusout alsnog afkeurt: de regel blijft staan', async () => {
+    const w = maakPagina('<form id="f"><p><input name="nr" value="12" data-label="Nummer"></p></form>');
+    const form = w.document.getElementById('f'), veld = form.elements.nr;
+    w.form_init(form);
+    const keurAf = () => w.form_valid_add_error(veld, 'Nummer: te kort', 'te kort');
+    keurAf(); w.form_errors_render(form);
+    veld.addEventListener('focusout', keurAf);
+    veld.dispatchEvent(new w.FocusEvent('blur'));
+    veld.dispatchEvent(new w.FocusEvent('focusout', { bubbles: true }));
+    await even();
+    assert.gelijk(vlak(w) && vlak(w).querySelectorAll('li').length, 1, 'nog steeds fout, dus de regel staat er nog');
 });
 
 test('tijdens een muisklik blijft het vlak staan (anders mist de klik de knop), direct erna verdwijnt de regel', async () => {
@@ -131,13 +149,14 @@ test('tijdens een muisklik blijft het vlak staan (anders mist de klik de knop), 
     assert.gelijk(vlak(w).querySelectorAll('li').length, 1, 'na de klik is de regel weg');
 });
 
-test('een andere fout in hetzelfde veld: zijn regel toont de nieuwe melding, geen oude ernaast', () => {
+test('een andere fout in hetzelfde veld: zijn regel toont de nieuwe melding, geen oude ernaast', async () => {
     const w = maakPagina('<form id="f"><p><label for="m">E-mail</label><input id="m" name="mail" data-required="J" data-validation-type="email"></p>' +
         '<p><input name="plaats" data-required="J"></p></form>');
     const form = w.document.getElementById('f');
     w.form_valid(form);
     form.elements.mail.value = 'geen-adres';
     form.elements.mail.dispatchEvent(new w.FocusEvent('blur'));
+    await even();
     const nu = Array.from(vlak(w).querySelectorAll('li')).map((li) => li.textContent);
     assert.waar(nu.length === 2 && nu[0].indexOf('geen geldig') > -1, 'de regel volgt het veld: ' + nu.join(' | '));
     assert.waar(vlak(w).querySelector('li button') !== null, 'nog steeds een knop naar het veld');
