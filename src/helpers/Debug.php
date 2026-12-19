@@ -26,7 +26,25 @@ class Debug
     {
         $env = Application::get('omgeving', '');
         static::$enabled = in_array(strtoupper((string) $env), ['L', 'O', 'T']); // Local, Ontwikkel, Test
-        static::$fileName = __DIR__ . '/../../debug.log';
+        static::$fileName = '';   // pas bij het schrijven bepaald (bestand()): dan is de logmap van de site bekend
+    }
+
+    /**
+     * Het logbestand: .logs/debug/debug_<datum>.log van de site (Bootstrap log_dir), net als de andere logs. Niet in de map van het
+     * platform: daar staat het bij een site in vendor/, en een onbekend bestand daar laat de volgende composer update afbreken
+     * ("uncommitted changes"). Zonder bekende site de tijdelijke map.
+     */
+    private static function bestand(): string
+    {
+        if (static::$fileName !== '') {
+            return static::$fileName;
+        }
+        $logs = (string) Bootstrap::getConfig('log_dir', '');
+        if ($logs === '') {
+            $root = Bootstrap::getRootDir();
+            $logs = $root !== '' ? $root . '/.logs' : sys_get_temp_dir();
+        }
+        return rtrim($logs, '/\\') . '/debug/debug_' . date('Y-m-d') . '.log';
     }
 
     /**
@@ -115,11 +133,12 @@ class Debug
     private static function writeToFile(string $message)
     {
         try {
-            $dir = dirname(static::$fileName);
+            $bestand = static::bestand();
+            $dir = dirname($bestand);
             if (!is_dir($dir)) {
                 mkdir($dir, 0755, true);
             }
-            file_put_contents(static::$fileName, date('Y-m-d H:i:s') . ' - ' . $message . "\n", FILE_APPEND);
+            file_put_contents($bestand, date('Y-m-d H:i:s') . ' - ' . $message . "\n", FILE_APPEND);
         } catch (\Exception $e) {
             // Silently fail if can't write to file
         }
@@ -331,7 +350,7 @@ class Debug
         if (static::$enabled) {
             echo 'Debug: ON ';
             if (static::$toFile) {
-                echo 'to file ' . static::$fileName;
+                echo 'to file ' . static::bestand();
             } else {
                 if (static::$toScreen) {
                     echo 'to screen';

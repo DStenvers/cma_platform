@@ -146,6 +146,43 @@ class DebugTest extends TestCase
         $this->assertStringContainsString('file-marker', file_get_contents($this->tempFile));
     }
 
+    // --- write(): het bestand staat in de logmap van de site, niet in het platform ---------------
+
+    public function testZonderBestandsnaamInDeLogmapVanDeSite(): void
+    {
+        $cfg = new ReflectionProperty(\App\Library\Bootstrap::class, 'config');
+        $cfg->setAccessible(true);
+        $oud = $cfg->getValue();
+        $map = sys_get_temp_dir() . '/debug_logs_' . uniqid();
+        $verwacht = $map . '/debug/debug_' . date('Y-m-d') . '.log';
+        $pakket = dirname(__DIR__, 2) . '/debug.log';
+        $pakketVoor = is_file($pakket) ? filesize($pakket) : null;
+        try {
+            $cfg->setValue(null, array_merge($oud, ['log_dir' => $map]));
+            Debug::setActive(true);
+            Debug::setToScreen(false);
+            Debug::setJsonMode(false);
+            Debug::setToFile(true);
+            $this->setProp('fileName', '');
+            Debug::write('logmap-marker');
+            $this->assertTrue(is_file($verwacht), 'in .logs/debug/ van de site');
+            $this->assertStringContainsString('logmap-marker', (string) file_get_contents($verwacht));
+            $this->assertSame($pakketVoor, is_file($pakket) ? filesize($pakket) : null,
+                'niet in de map van het platform: in een site is dat vendor/, en een bestand daar breekt composer update');
+        } finally {
+            $cfg->setValue(null, $oud);
+            @unlink($verwacht);
+            @rmdir($map . '/debug');
+            @rmdir($map);
+        }
+    }
+
+    public function testInitZetGeenPadInHetPlatform(): void
+    {
+        Debug::init();
+        $this->assertSame('', $this->getProp('fileName'), 'het pad volgt pas bij het schrijven, uit de logmap van de site');
+    }
+
     // --- write(): json mode redirects to file, suppresses screen --------
 
     public function testJsonModeSuppressesScreenAndWritesFile(): void
