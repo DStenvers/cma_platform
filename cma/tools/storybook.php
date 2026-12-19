@@ -84,6 +84,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-table', href: '#lib-table', icon: 'lnr-table' },
                 { label: 'lib-table: totalenrij', href: '#lib-table-sum', icon: 'lnr-table' },
                 { label: 'lib-table: onderliggende regels', href: '#lib-table-groep', icon: 'lnr-table' },
+                { label: 'lib-table: kaarten op een telefoon', href: '#lib-table-kaarten', icon: 'lnr-table' },
                 { label: 'lib-timepicker', href: '#lib-timepicker', icon: 'lnr-clock' },
                 { label: 'lib-tip', href: '#lib-tip', icon: 'lnr-question-circle' },
                 { label: 'lib-toaster', href: '#lib-toaster', icon: 'lnr-bubble' },
@@ -2464,6 +2465,52 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Een klik op de hoofdregel opent de link; alleen het pijltje klapt.</dd>
                     <dt>Totalen</dt>
                     <dd>De totalenrij telt alleen de hoofdregels en losse regels, niet de onderdelen.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="lib-table-kaarten">
+        <div class="component-header">
+            <h2>lib-table: kaarten op een telefoon</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Op een telefoon (smaller dan 768px en een aanraakscherm) wordt elke regel een kaart: de eerste ingevulde velden, met het eerste als kop, de andere onder het pijltje. Erboven de kolomkoppen als knoppen (sorteren en filteren) en een regel naar <span class="storybook__em">Kolommen kiezen</span>, waar je kiest welke velden vooraan staan. Bekijk het in de apparaatweergave van de browser (met aanraken); op de computer blijft het een tabel.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><lib-table id="storybook_kaarten" export="n" kaart-velden="3">
+    <table>
+        <thead>
+            <tr>
+                <th>Deelnemer</th>
+                <th>Groep</th>
+                <th>Uitkomst</th>
+                <th data-type="date">Datum verzoek</th>
+                <th>Beoordelaar</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr><td>Mark Bakker</td><td>GZ2025-E</td><td>Akkoord</td><td>12 maart 2026</td><td>Lisa Visser</td><td>Uitgevoerd</td></tr>
+            <tr><td>Sanne Jansen</td><td>GZ2025-M</td><td>Nog niet beoordeeld</td><td>4 augustus 2026</td><td></td><td></td></tr>
+            <tr><td></td><td>KP2026-A</td><td>Akkoord</td><td>5 december 2025</td><td>Anne de Vries</td><td>Uitgevoerd</td></tr>
+        </tbody>
+    </table>
+</lib-table></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>kaart-velden="3"</dt>
+                    <dd>Hoeveel velden er op de kaart staan, het eerste als kop (standaard 3). Een leeg veld telt niet: het volgende schuift op.</dd>
+                    <dt>geen-kaarten</dt>
+                    <dd>Ook op een telefoon een tabel die opzij schuift: voor een tabel waarin je kolommen vergelijkt, of een lijst met een eigen telefoonweergave.</dd>
+                    <dt>Kolommen kiezen</dt>
+                    <dd>Volgorde en zichtbaarheid van de kolommen bepalen welke velden vooraan op de kaart staan; een verborgen kolom staat er niet op, ook niet onder het pijltje.</dd>
+                    <dt>Met row-href</dt>
+                    <dd>Een tik op de kaart opent de link; het pijltje klapt alleen open.</dd>
                 </dl>
             </div>
         </div>

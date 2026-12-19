@@ -753,14 +753,20 @@ class LibTable
                 // deed. Het bestand blijft bestaan; wie de scrollende tabel weer wil, roept
                 // makeScrollableTable() aan en zet het laden hier terug.
             }
-            $tabelScripts .= '<script>var intActiveRowID=' . ($this->TableActiveRowID != '' ? $this->TableActiveRowID : '-1') . ';' . PHP_EOL . 'function row_act' . $Table_CtrlID . '(id){' . PHP_EOL . 'if (intActiveRowID!=id){' . PHP_EOL . '
-            if (intActiveRowID!=-1){' . PHP_EOL . "    var row=document.getElementById('lt_row_' + intActiveRowID.toString());" . PHP_EOL . "
-                if (row) {row.className='" . $this->TableTRClass . "'}" . PHP_EOL . '  }' . PHP_EOL . '}' . PHP_EOL . "row=document.getElementById('lt_row_' + id.toString() );
-                " . PHP_EOL . 'if (row) {' . PHP_EOL . "  row.className='" . $this->TableTRClass . "_active';
-                " . PHP_EOL . '  intActiveRowID=id;' . PHP_EOL . '}' . PHP_EOL . '}' . PHP_EOL;
-                $tabelScripts .= 'function row_hover' . $Table_CtrlID . '(id, bOn){' . PHP_EOL . '
-                if (id!=intActiveRowID) {' . PHP_EOL . "    var x=document.getElementById('lt_row_'+id.toString());" . PHP_EOL . "
-                    if(x){x.className=(bOn?'" . $this->TableTRClass . "_hover':'libTableTR')}" . PHP_EOL . '  }' . PHP_EOL . '}</script>' . PHP_EOL;
+            // Aanwijzen en aanklikken wisselen alleen de eigen klasse van de regel (libTableTR, _hover, _active); de andere klassen blijven
+            // staan: een rijklasse uit TableRowClassField, en wat lib-table erop zet (lt-kaart-open van een opengeklapte kaart).
+            $c = $this->TableTRClass;
+            $tabelScripts .= '<script>var intActiveRowID=' . ($this->TableActiveRowID != '' ? $this->TableActiveRowID : '-1') . ';' . PHP_EOL
+                . "function row_klasse" . $Table_CtrlID . "(row, k){if(!row)return;row.classList.remove('" . $c . "','" . $c . "_hover','" . $c . "_active');row.classList.add(k);}" . PHP_EOL
+                . 'function row_act' . $Table_CtrlID . '(id){' . PHP_EOL
+                . 'if (intActiveRowID!=id){' . PHP_EOL
+                . "  if (intActiveRowID!=-1){row_klasse" . $Table_CtrlID . "(document.getElementById('lt_row_' + intActiveRowID.toString()), '" . $c . "');}" . PHP_EOL
+                . "  var row=document.getElementById('lt_row_' + id.toString());" . PHP_EOL
+                . "  if (row) {row_klasse" . $Table_CtrlID . "(row, '" . $c . "_active'); intActiveRowID=id;}" . PHP_EOL
+                . '}' . PHP_EOL . '}' . PHP_EOL;
+            $tabelScripts .= 'function row_hover' . $Table_CtrlID . '(id, bOn){' . PHP_EOL
+                . "if (id!=intActiveRowID) {row_klasse" . $Table_CtrlID . "(document.getElementById('lt_row_'+id.toString()), bOn ? '" . $c . "_hover' : '" . $c . "');}" . PHP_EOL
+                . '}</script>' . PHP_EOL;
                     if (!$this->TableIsChild) {
                         echo '<lib-table resizable'
                             . ($this->TableSum ? ' sum' : '')

@@ -1681,6 +1681,9 @@ class LibTable extends HTMLElement {
         if (this._columnManager && typeof this._columnManager.destroy === 'function') {
             this._columnManager.destroy();
         }
+        if (this._kaartMq && this._kaartMqHandler) {
+            this._kaartMq.removeEventListener('change', this._kaartMqHandler);
+        }
     }
 
     /**
@@ -1690,6 +1693,9 @@ class LibTable extends HTMLElement {
     _hervat() {
         this._initStickyShadow();
         document.addEventListener('click', this._documentClickHandler);
+        if (this._kaartMq && this._kaartMqHandler) {
+            this._kaartMq.addEventListener('change', this._kaartMqHandler);
+        }
         if (this._columnManager && typeof this._columnManager.initResizeHandles === 'function') {
             this._columnManager.initResizeHandles();
         }
@@ -1738,6 +1744,8 @@ class LibTable extends HTMLElement {
 
         // Re-apply the last saved column filters for this list (if any)
         this._restoreFilters();
+        // Op een telefoon kaarten in plaats van regels (vóór de verborgen kolommen: die bepalen wat er op de kaart staat).
+        this._initKaarten();
         this._restoreHiddenColumns();
 
         // Initialize export menu
@@ -2685,6 +2693,7 @@ class LibTable extends HTMLElement {
                 && (knoop.classList.contains('row-menu-trigger')
                     || knoop.classList.contains('menutrigger')
                     || knoop.classList.contains('lt-groep-knop')
+                    || knoop.classList.contains('lt-kaart-meer')
                     || knoop.classList.contains('dropdown-filter-dropdown'))) {
                 continue;
             }
@@ -3328,6 +3337,103 @@ class LibTable extends HTMLElement {
         this._table.classList.toggle('lib-table-one-col', kolommen.length - verborgen <= 1);
         this._placeExportMenu();
         this._updateHiddenColumnsNotice(verborgen);
+        this._kaartenBijwerken();
+    }
+
+    /**
+     * Kaarten op een telefoon (smaller dan 768px én een aanraakscherm, dezelfde voorwaarde als het telefoonblok van de site): elke
+     * regel een kaart in plaats van een regel die opzij schuift. Op de kaart de eerste ingevulde velden in de volgorde van de kolommen
+     * (kaart-velden, standaard 3; het eerste is de kop van de kaart), de andere onder het pijltje rechtsboven; lege velden vallen weg, elk veld met zijn
+     * kolomnaam ervoor (data-kop). Welke velden vooraan staan, kies je met Kolommen kiezen (volgorde en zichtbaarheid); daar wijst de
+     * regel boven de kaarten naar. De kolomkoppen staan als een rij knoppen boven de kaarten: daarmee sorteer en filter je zoals
+     * altijd. Uit met het attribuut geen-kaarten (een tabel om kolommen te vergelijken, of een lijst met een eigen telefoonweergave).
+     */
+    _initKaarten() {
+        if (this._kaartMq !== undefined) return;
+        this._kaartMq = window.matchMedia ? window.matchMedia('(max-width: 767.98px) and (pointer: coarse)') : null;
+        if (!this._kaartMq) return;
+        this._kaartMqHandler = () => this._kaartenBijwerken();
+        this._kaartMq.addEventListener('change', this._kaartMqHandler);
+        // Het pijltje: openklappen zonder de regel te openen (een button telt in _initializeRowLinks als eigen gedrag).
+        this._table.addEventListener('click', (e) => {
+            const knop = e.target.closest('.lt-kaart-meer');
+            if (!knop || !this._table.contains(knop)) return;
+            e.preventDefault();
+            e.stopPropagation();
+            const tr = knop.closest('tr');
+            const open = tr.classList.toggle('lt-kaart-open');
+            knop.setAttribute('aria-expanded', open ? 'true' : 'false');
+            knop.setAttribute('aria-label', open ? 'Minder velden' : 'Alle velden');
+            knop.dataset.tooltip = open ? 'Minder velden' : 'Alle velden';
+        });
+    }
+
+    _kaartenBijwerken() {
+        if (!this._table) return;
+        const aan = !!(this._kaartMq && this._kaartMq.matches) && !this.hasAttribute('geen-kaarten');
+        this.classList.toggle('lt-kaarten', aan);
+        if (!aan) {
+            if (this._kaartHint) this._kaartHint.hidden = true;
+            return;
+        }
+        const verborgen = this._hiddenCols || [];
+        const kolommen = this._columnInfo();
+        const kop = new Map(kolommen.map(c => [c.column, c.caption]));
+        const zichtbaar = kolommen.filter(c => !verborgen.includes(c.id)).map(c => c.column).sort((a, b) => a - b);
+        const aantal = Math.max(1, parseInt(this.getAttribute('kaart-velden'), 10) || 3);
+        const leeg = (td) => !this._tekstZonderBediening(td).trim()
+            && !td.querySelector('img, svg, input, select, textarea, button:not(.lt-kaart-meer), lib-switch, .lib-bool, [class*="lnr-"]:not(.lt-kaart-meer)');
+        this._table.querySelectorAll(':scope > tbody > tr, :scope > tfoot > tr').forEach((tr) => {
+            // Per regel: de eerste ingevulde velden in de volgorde van de kolommen. Is een veld leeg, dan schuift het volgende op, zodat
+            // een kaart nooit leeg is als er verderop wél iets staat.
+            const cellen = Array.from(tr.cells);
+            cellen.forEach((td) => {
+                td.dataset.kop = kop.get(td.cellIndex) || '';
+                td.classList.toggle('lt-leeg', leeg(td));
+            });
+            const gevuld = cellen.filter(td => zichtbaar.includes(td.cellIndex) && !td.classList.contains('lt-leeg'))
+                .sort((a, b) => a.cellIndex - b.cellIndex);
+            const voor = new Set(gevuld.slice(0, aantal));
+            const kopCel = gevuld[0] || cellen.find(td => td.cellIndex === zichtbaar[0]) || cellen[0];
+            cellen.forEach((td) => {
+                td.classList.toggle('lt-kaart-kop', td === kopCel);
+                td.classList.toggle('lt-kaart-voor', voor.has(td));
+            });
+            const meer = gevuld.length > voor.size;
+            // Het pijltje staat in de kop van de kaart (die staat er altijd, ook leeg): een cel die verborgen is, verbergt ook zijn knop.
+            let knop = tr.querySelector(':scope > td > .lt-kaart-meer');
+            if (meer && kopCel) {
+                if (!knop) {
+                    knop = document.createElement('button');
+                    knop.type = 'button';
+                    knop.className = 'lt-kaart-meer lnr lnr-chevron-down';
+                    knop.setAttribute('aria-expanded', 'false');
+                    knop.setAttribute('aria-label', 'Alle velden');
+                    knop.dataset.tooltip = 'Alle velden';
+                }
+                if (knop.parentElement !== kopCel) kopCel.appendChild(knop);
+            } else if (knop) {
+                knop.remove();
+                tr.classList.remove('lt-kaart-open');
+            }
+        });
+        // De regel boven de kaarten: wat er op de kaart staat, met de weg naar Kolommen kiezen. Alleen als er iets te kiezen valt.
+        if (!this._kaartHint || !this._kaartHint.isConnected) {
+            const hint = document.createElement('p');
+            hint.className = 'lt-kaart-hint toelichting';
+            const tekst = document.createElement('span');
+            const knop = document.createElement('button');
+            knop.type = 'button';
+            knop.className = 'lib-table-cols-link';
+            knop.textContent = 'Kolommen kiezen';
+            knop.addEventListener('click', () => this.openFieldChooser());
+            hint.append(tekst, document.createTextNode(' '), knop);
+            this._table.insertAdjacentElement('beforebegin', hint);
+            this._kaartHint = hint;
+        }
+        const opKaart = Math.min(aantal, zichtbaar.length);
+        this._kaartHint.querySelector('span').textContent = (opKaart === 1 ? 'Het eerste ingevulde veld staat' : 'De eerste ' + opKaart + ' ingevulde velden staan') + ' op de kaart.';
+        this._kaartHint.hidden = kolommen.length <= 1;
     }
 
     // Under the table: how many columns are hidden, with a way back.

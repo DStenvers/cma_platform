@@ -1081,6 +1081,52 @@ lib-table .lib-table-cols-notice button.lib-table-cols-link {
     text-decoration: underline;
 }
 
+/* Kaarten op een telefoon (lib-table.js, _kaartenBijwerken: de klasse lt-kaarten op lib-table, alleen smaller dan 768px met een
+   aanraakscherm). Elke regel een kaart: de kop (de eerste zichtbare kolom), de volgende kolommen tot kaart-velden, de rest onder het
+   pijltje rechtsboven; lege velden niet. De kolomkoppen een rij knoppen erboven die opzij schuift (sorteren en filteren zoals altijd).
+   Verborgen kolommen (Kolommen kiezen) blijven weg: die regel is !important. */
+lib-table .lt-kaart-hint { margin: 0 0 8px; font-size: 12px; color: var(--text-muted, #666) }
+lib-table .lt-kaart-hint[hidden], lib-table:not(.lt-kaarten) .lt-kaart-hint, lib-table:not(.lt-kaarten) .lt-kaart-meer { display: none }
+lib-table .lt-kaart-hint button.lib-table-cols-link { cursor: pointer; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline }
+lib-table.lt-kaarten { overflow-x: visible }
+lib-table.lt-kaarten > table.listtable,
+lib-table.lt-kaarten > table.listtable > thead,
+lib-table.lt-kaarten > table.listtable > tbody,
+lib-table.lt-kaarten > table.listtable > tfoot { display: block; width: 100%; min-width: 0 }
+lib-table.lt-kaarten > table.listtable > thead { height: auto }
+lib-table.lt-kaarten > table.listtable > thead > tr { display: flex; align-items: center; gap: 6px; overflow-x: auto; height: auto; padding: 6px 0 8px; background: transparent }
+lib-table.lt-kaarten > table.listtable > thead > tr > th {
+    display: flex; flex: 0 0 auto; align-items: center; width: auto !important; min-width: 0 !important; max-width: none;
+    height: auto; min-height: 32px; box-sizing: border-box; padding: 4px 12px; border: 1px solid var(--border-color, #ddd); border-radius: 999px; white-space: nowrap;
+    position: relative;
+}
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr {
+    display: block; position: relative; padding: 10px 44px 10px var(--kader-binnen, 16px);
+    border-bottom: 1px solid var(--border-color, #ddd); background: var(--bg-surface, #fff);
+}
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr > td { display: none }
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr > td:is(.lt-kaart-kop, .lt-kaart-voor:not(.lt-leeg)),
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr.lt-kaart-open > td:not(.lt-leeg),
+lib-table.lt-kaarten > table.listtable > tbody > tr > td.no-data {
+    display: flex; gap: 8px; width: auto !important; min-width: 0 !important; max-width: none; padding: 1px 0; border: 0;
+    white-space: normal; text-align: left; line-height: 1.4; background: none; box-shadow: none;
+}
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr > td:not(.lt-kaart-kop, .no-data)::before {
+    content: attr(data-kop); flex: 0 0 38%; min-width: 0; color: var(--text-muted, #666);
+}
+lib-table.lt-kaarten > table.listtable > :is(tbody, tfoot) > tr > td.lt-kaart-kop { display: block; position: static; padding-bottom: 4px; font-weight: 600 }
+/* Het exportmenu (de drie puntjes) staat in de eerste kolomknop, vóór de naam (niet eroverheen, zoals in de kopregel). */
+lib-table.lt-kaarten > table.listtable > thead > tr > th:has(.menutrigger) { padding-left: calc(var(--lib-table-kebab-ruimte, 16px) + 8px) }
+lib-table.lt-kaarten > table.listtable > thead > tr > th .menutrigger { left: 4px; top: 0; bottom: 0; height: auto; display: flex; align-items: center }
+/* In een kolomknop staan naam en pijltje op het midden van de knop (in de kopregel corrigeren marges ze voor de hoogte van de regel). */
+lib-table.lt-kaarten > table.listtable > thead > tr > th .th-header-wrapper { align-items: center }
+lib-table.lt-kaarten > table.listtable > thead > tr > th .clicker { margin-top: 0; margin-bottom: 0 }
+lib-table.lt-kaarten .lt-kaart-meer {
+    position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
+    font-size: 16px; line-height: 32px; text-align: center; color: var(--color-primary, #2563eb); transition: transform .15s;
+}
+lib-table.lt-kaarten tr.lt-kaart-open .lt-kaart-meer { transform: rotate(180deg) }
+
 /* Field chooser (inside <lib-dialog>): a toolbar with "Alles" and the move arrows, then flat rows with a drag handle. */
 .lt-chooser-toolbar { display: flex; align-items: center; gap: 8px; margin: 0; padding: 6px 8px; border-bottom: 1px solid var(--border-color, #ddd); background: var(--bg-surface-alt, #f8f8f8) }
 .lt-chooser-toolbar label { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; cursor: pointer }
