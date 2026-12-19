@@ -1142,7 +1142,8 @@ class JsonFormLoader
             }
         }
 
-        return $cache + $zonderBronId;
+        $cache += $zonderBronId; // in de static zelf: de tweede aanroep geeft dezelfde kaart
+        return $cache;
     }
 
     /**

@@ -80,6 +80,7 @@ class JsonFormLoaderAlleFormulierenTest extends TestCase
     {
         JsonFormLoader::clearCache();
         $kaart = JsonFormLoader::getTableToFormMap();
+        $this->assertSame($kaart, JsonFormLoader::getTableToFormMap(), 'de tweede aanroep (uit het geheugen) geeft dezelfde kaart');
         foreach (['TBLUSERS' => 'users', 'TBLGROUPS' => 'groups', 'TBLCMAMARKETINGURL' => 'marketingurl'] as $tabel => $formulier) {
             $this->assertSame($formulier, $kaart[$tabel] ?? null, "$tabel heeft het formulier $formulier, zonder sourceFormId");
         }
