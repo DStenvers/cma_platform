@@ -81,3 +81,18 @@ test('zonder open record zeggen verwijderen en kopiëren dat er niets gebeurd is
     assert.gelijk(window.__opgehaald.length, 0);
     assert.gelijk(window.__meldingen.join(' | '), 'Er staat geen opgeslagen record open, dus er is niets verwijderd. | Er staat geen opgeslagen record open, dus er is niets gekopieerd.');
 });
+
+test('een paneel met record 0 (het getal): /form/groups/0 in het adres, niet /new', () => {
+    const { window } = new JSDOM('<!doctype html><body></body>', { runScripts: 'dangerously', url: 'http://localhost/cma/form/groups' });
+    const laad = (code) => { const s = window.document.createElement('script'); s.textContent = code; window.document.body.appendChild(s); };
+    const js = (naam) => fs.readFileSync(path.join(path.dirname(CONTROLLER), naam), 'utf8');
+    laad(`var cmaLog = { log() {}, warn() {}, error() {} }, geopend = [];
+        function lib_IsOpenUrl() { return false; }
+        function lib_OpenSidePanel(url) { geopend.push(url); } function lib_OpenWindowCentered(url) { geopend.push(url); }`);
+    laad(js('url-manager.js'));
+    laad(js('cma-utils.js'));
+    window.CMA.utils.openFormPopup({ formId: 'groups', recordId: 0, title: 'Groep' });
+    assert.gelijk(window.location.pathname, '/cma/form/groups/0');
+    assert.waar(/form=groups&id=0/.test(window.geopend[0]), `geopend: ${window.geopend[0]}`);
+    window.close();
+});

@@ -589,7 +589,7 @@ CMA.utils.cancelPopupWatch = null;
         // Update the browser URL to include the record id (bookmarking/refresh
         // persistence). Not for copies: the URL would deep-link to the source record.
         if (!isCopy) {
-            syncUrl(formId, hasRecordId ? recordId : null, parentId);
+            syncUrl(formId, hasRecordId ? String(recordId) : null, parentId);   // text: the number 0 would count as a new record
         }
 
         // Clear any previous popup check interval to prevent leaks

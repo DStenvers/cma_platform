@@ -1514,13 +1514,11 @@ class CmaFormController {
                         // hidden (CSS: body.mode-table .detail-panel{display:none}),
                         // so open the record as a sidepanel — the same way clicking a
                         // table row does — otherwise the deep link stays invisible.
-                        if (recordIdToLoad) {
-                            if (recordViewMode === 'table') {
-                                this.openFormPopup(recordIdToLoad);
-                            } else {
-                                const loadResult = await this.loadRecord(recordIdToLoad);
-                                // cmaLog.log('[FormController] loadRecord result:', loadResult);
-                            }
+                        // Never null here, but it can be the number 0 (group "Iedereen").
+                        if (recordViewMode === 'table') {
+                            this.openFormPopup(recordIdToLoad);
+                        } else {
+                            await this.loadRecord(recordIdToLoad);
                         }
                         // cmaLog.log('[FormController] view+ID mode complete');
                         this.toonLaadtijd(performance.now());
