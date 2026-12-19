@@ -5435,6 +5435,8 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
                 </dl>
                 <h4>CSS variabelen</h4>
                 <dl>
+                    <dt>--lib-table-kebab-ruimte</dt>
+                    <dd>Inspringing van de eerste kolom voor de drie puntjes (exportmenu in de kop, menu per rij); de puntjes staan in die ruimte, links van de tekst (default: <code>16px</code>)</dd>
                     <dt>--table-header-bg</dt>
                     <dd>Header achtergrond (default: <code>#e8ecf0</code>)</dd>
                     <dt>--table-row-hover</dt>

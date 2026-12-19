@@ -305,13 +305,17 @@ lib-table th:first-child .menutrigger .clicker {
    ========================================================================== */
 /* Room for the kebab: a table WITH an export menu insets its whole first column
    — header and data — by the same amount, so the two line up and the three dots
-   sit inside the cell instead of hanging outside the table. Without an export
-   menu nothing is reserved and the column starts at the normal padding. The
-   24px matches the inset the row menu already uses on .listtable, so a list with
+   sit inside that inset, left of the text, instead of hanging outside the table.
+   Without an export menu nothing is reserved and the column starts at the normal
+   padding. One width (--lib-table-kebab-ruimte, default 16px: the usual inset of
+   text in a box) for this menu and the row menu on .listtable, so a list with
    both keeps one left edge. */
+lib-table {
+    --lib-table-kebab-ruimte: 16px;
+}
 lib-table:has(.menutrigger) table th:first-child,
 lib-table:has(.menutrigger) table td:first-child {
-    padding-left: 24px;
+    padding-left: var(--lib-table-kebab-ruimte);
 }
 
 /* Out of the header's flex flow, so the label position does not depend on the
@@ -320,10 +324,10 @@ lib-table:has(.menutrigger) table td:first-child {
    size of the cell, and lets the menu below open at exactly the cell's bottom
    edge (top:100%). */
 lib-table div.menutrigger {
-    width: 20px;
+    width: var(--lib-table-kebab-ruimte);
     line-height: 24px;
     position: absolute;
-    left: 2px;
+    left: 0;
     top: -4px;
     bottom: 0;
     cursor: pointer;
@@ -413,14 +417,14 @@ lib-table .cma-context-menu li .lnr::before { width: 16px; height: 16px; line-he
 
 /* Padding for row menu trigger icon */
 lib-table .listtable tbody tr td:first-child:has(.row-menu-trigger) {
-    padding-left: 24px !important;
+    padding-left: var(--lib-table-kebab-ruimte) !important;
 }
 
 /* Row menu trigger in table (shown on hover in first cell) */
 .listtable .row-menu-trigger {
     display: none;
     position: absolute;
-    left: 2px;
+    left: 0;
     top: 50%;
     transform: translateY(-50%);
     cursor: pointer;
@@ -433,7 +437,7 @@ lib-table .listtable tbody tr td:first-child:has(.row-menu-trigger) {
     background-color: transparent;
     border-radius: 50%;
     height: 20px;
-    width: 20px;
+    width: var(--lib-table-kebab-ruimte);
     text-align: center;
     z-index: 10;
 }
