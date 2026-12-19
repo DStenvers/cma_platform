@@ -70,4 +70,43 @@ class JsonFormLoaderAlleFormulierenTest extends TestCase
         $this->assertSame($verwacht, JsonFormLoader::formNaamPerBronId());
         $this->assertSame($verwacht, JsonFormLoader::formNaamPerBronId(), 'tweede keer uit het geheugen, gelijk');
     }
+
+    /**
+     * getTableToFormMap() geeft per tabel het formulier dat er records aan toevoegt, op NAAM, ook als het formulier geen sourceFormId
+     * heeft. De oude kaart sloeg die formulieren over (sleutel was het nummer): op een site met alleen JSON-formulieren (leeromgeving)
+     * kreeg geen enkele keuzelijst een +. users, groups en marketingurl hebben geen sourceFormId.
+     */
+    public function testTabelNaarFormulierOokZonderBronId(): void
+    {
+        JsonFormLoader::clearCache();
+        $kaart = JsonFormLoader::getTableToFormMap();
+        foreach (['TBLUSERS' => 'users', 'TBLGROUPS' => 'groups', 'TBLCMAMARKETINGURL' => 'marketingurl'] as $tabel => $formulier) {
+            $this->assertSame($formulier, $kaart[$tabel] ?? null, "$tabel heeft het formulier $formulier, zonder sourceFormId");
+        }
+        foreach ($kaart as $tabel => $formulier) {
+            $this->assertTrue(is_string($formulier) && $formulier !== '', "$tabel: een formuliernaam, geen nummer");
+            $def = JsonFormLoader::loadRaw($formulier);
+            $this->assertSame($tabel, strtoupper((string) ($def['table'] ?? '')), "$formulier bewerkt $tabel");
+            $this->assertTrue((bool) ($def['allowAdd'] ?? true), "$formulier staat toevoegen toe");
+        }
+        // Waar de oude kaart (alleen formulieren met sourceFormId) een formulier had, blijft dat het formulier achter de +.
+        foreach (JsonFormLoader::formNaamPerBronId() as $formulier) {
+            $def = JsonFormLoader::loadRaw($formulier);
+            if ($def === null || empty($def['table']) || !($def['allowAdd'] ?? true)) {
+                continue;
+            }
+            $gekozen = $kaart[strtoupper((string) $def['table'])] ?? null;
+            $this->assertTrue(isset(JsonFormLoader::loadRaw((string) $gekozen)['sourceFormId']),
+                "{$def['table']}: een genummerd formulier gaat voor ($gekozen)");
+        }
+    }
+
+    /** De + opent nooit het formulier zelf, en zonder brontabel of zonder formulier is er geen +. */
+    public function testFormulierAchterDePlus(): void
+    {
+        require_once dirname(__DIR__) . '/classes/CmaRepository.php';
+        $this->assertNull(\Cma\CmaRepository::getAddFormForSourceTable('', null, 1), 'lege brontabel');
+        $this->assertNull(\Cma\CmaRepository::getAddFormForSourceTable('tblBestaatNiet', null, 1), 'tabel zonder formulier');
+        $this->assertNull(\Cma\CmaRepository::getAddFormForSourceTable('tblUsers', 'Users', 1), 'het formulier zelf (hoofdletters tellen niet)');
+    }
 }

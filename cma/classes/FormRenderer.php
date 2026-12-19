@@ -398,7 +398,7 @@ class FormRenderer
         $isDynamic = $config['isDynamic'] ?? false;
         $ajaxUrl = $config['ajaxUrl'] ?? '';
         $sourceTable = $config['sourceTable'] ?? '';
-        $currentFormId = $config['currentFormId'] ?? null;
+        $currentFormName = isset($config['currentFormName']) && $config['currentFormName'] !== '' ? (string) $config['currentFormName'] : null;
         $caption = $config['caption'] ?? '';
 
         $filterByField = $config['filterByField'] ?? '';
@@ -433,26 +433,9 @@ class FormRenderer
                 $required ? '' : ' placeholder=" "'
             );
 
-            // Add "new" button if applicable (same logic as static combos below)
-            $addButton = '';
-            if (!$readonly && !empty($sourceTable)) {
-                $addFormId = CmaRepository::getFormIdBySourceTable($sourceTable, $currentFormId);
-                if ($addFormId !== null) {
-                    $addFormName = JsonFormLoader::getFormNameBySourceId($addFormId);
-                    if ($addFormName !== null) {
-                        $addButton = sprintf(
-                            '<a href="javascript:void(0)" class="btn-add-related btn-icon" data-field="%s" data-form-name="%s" title="Nieuw toevoegen">' .
-                            '+</a>',
-                            self::escape($name),
-                            self::escape($addFormName)
-                        );
-                    }
-                }
-            }
-
             // Always the same box, with or without the add button: a bare combo in
             // a table cell took the whole cell, a wrapped one the control width.
-            return '<span class="input-group">' . $html . $addButton . '</span>';
+            return '<span class="input-group">' . $html . self::addRelatedButton((string) $name, (string) $sourceTable, (bool) $readonly, $currentFormName) . '</span>';
         }
 
         // Static combos render as lib-combo with option children
@@ -484,26 +467,25 @@ class FormRenderer
 
         $html .= '</lib-combo>';
 
-        // Add "new" button if a form exists that can edit records in the source table
-        $addButton = '';
-        if (!$readonly && !empty($sourceTable)) {
-            $addFormId = CmaRepository::getFormIdBySourceTable($sourceTable, $currentFormId);
-            if ($addFormId !== null) {
-                // Get form name from form ID - needed for the form.php?form=xxx URL
-                $addFormName = JsonFormLoader::getFormNameBySourceId($addFormId);
-                if ($addFormName !== null) {
-                    $addButton = sprintf(
-                        '<a href="javascript:void(0)" class="btn-add-related btn-icon" data-field="%s" data-form-name="%s" title="Nieuw toevoegen">' .
-                        '+</a>',
-                        self::escape($name),
-                        self::escape($addFormName)
-                    );
-                }
-            }
-        }
-
         // Always the same box, with or without the add button (see above).
-        return '<span class="input-group">' . $html . $addButton . '</span>';
+        return '<span class="input-group">' . $html . self::addRelatedButton((string) $name, (string) $sourceTable, (bool) $readonly, $currentFormName) . '</span>';
+    }
+
+    /**
+     * De + achter een keuzelijst: een nieuw record in de brontabel toevoegen, in het formulier dat die tabel bewerkt
+     * (CmaRepository::getAddFormForSourceTable()). Leeg als het veld alleen-lezen is of er geen passend formulier is.
+     */
+    private static function addRelatedButton(string $name, string $sourceTable, bool $readonly, ?string $currentFormName): string
+    {
+        $formName = $readonly ? null : CmaRepository::getAddFormForSourceTable($sourceTable, $currentFormName);
+        if ($formName === null) {
+            return '';
+        }
+        return sprintf(
+            '<a href="javascript:void(0)" class="btn-add-related btn-icon" data-field="%s" data-form-name="%s" title="Nieuw toevoegen">+</a>',
+            self::escape($name),
+            self::escape($formName)
+        );
     }
 
     /**

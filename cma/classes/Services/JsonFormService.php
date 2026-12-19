@@ -977,18 +977,15 @@ class JsonFormService extends BaseFormService
         $addRelatedForms = [];
         if ($hasFullAccess && !empty($rawFormDef)) {
             $rawFields = $rawFormDef['fields'] ?? [];
-            $currentFormId = $sourceFormId ? (int)$sourceFormId : null;
+            $currentFormName = isset($rawFormDef['name']) ? (string) $rawFormDef['name'] : null;
             foreach ($rawFields as $field) {
                 $fieldName = $field['name'] ?? '';
                 $fieldType = $field['type'] ?? '';
-                $sourceTable = $field['sourceTable'] ?? '';
-                if ($fieldName && $sourceTable && in_array($fieldType, ['combobox', 'userlist'])) {
-                    $addFormId = CmaRepository::getFormIdBySourceTable($sourceTable, $currentFormId);
-                    if ($addFormId !== null) {
-                        $addFormName = JsonFormLoader::getFormNameBySourceId($addFormId);
-                        if ($addFormName !== null) {
-                            $addRelatedForms[$fieldName] = $addFormName;
-                        }
+                $sourceTable = (string) ($field['sourceTable'] ?? '');
+                if ($fieldName && $sourceTable !== '' && in_array($fieldType, ['combobox', 'userlist'])) {
+                    $addFormName = CmaRepository::getAddFormForSourceTable($sourceTable, $currentFormName);
+                    if ($addFormName !== null) {
+                        $addRelatedForms[$fieldName] = $addFormName;
                     }
                 }
             }

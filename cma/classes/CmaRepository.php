@@ -583,46 +583,25 @@ class CmaRepository
     }
 
     /**
-     * Find a form ID that edits records for a given source table
+     * Het formulier achter de + bij een keuzelijst: waarmee de gebruiker een nieuw record in de brontabel van die keuzelijst
+     * toevoegt (JsonFormLoader::getTableToFormMap()). Null als er geen is, als het het formulier zelf is (zo opent de + niet
+     * hetzelfde formulier nog eens) of als de gebruiker er geen rechten op heeft.
      *
-     * Used for the plus icon next to comboboxes to allow adding related records.
-     *
-     * @param string $sourceTable Source table name (e.g., 'tblCategories')
-     * @param int|null $currentFormId Current form ID to exclude from results
-     * @param int|null $userId User ID for access rights check (uses cookie if null)
-     * @return int|null Form ID or null if no suitable form found
+     * @param string      $sourceTable     de brontabel van de keuzelijst (bv. 'tblDeelnemers')
+     * @param string|null $currentFormName het formulier waarin de keuzelijst staat
+     * @param int|null    $userId          voor de rechtencontrole (null: de ingelogde gebruiker)
      */
-    public static function getFormIdBySourceTable(string $sourceTable, ?int $currentFormId = null, ?int $userId = null): ?int
+    public static function getAddFormForSourceTable(string $sourceTable, ?string $currentFormName = null, ?int $userId = null): ?string
     {
-        if (empty($sourceTable)) {
+        if (trim($sourceTable) === '') {
             return null;
         }
-
-        // Use JSON-based table-to-form mapping instead of repository query
-        $tableToFormMap = JsonFormLoader::getTableToFormMap();
-        $tableKey = strtoupper($sourceTable);
-
-        if (!isset($tableToFormMap[$tableKey])) {
+        $formName = JsonFormLoader::getTableToFormMap()[strtoupper(trim($sourceTable))] ?? null;
+        if ($formName === null || ($currentFormName !== null && strcasecmp($formName, $currentFormName) === 0)) {
             return null;
         }
-
-        $formId = $tableToFormMap[$tableKey];
-
-        // Don't return the same form as the current form
-        if ($currentFormId !== null && $formId === $currentFormId) {
-            return null;
-        }
-
-        // Check user access rights
-        if ($userId === null) {
-            $userId = (int)SecurityHelper::getCurrentUserId();
-        }
-
-        if (!SecurityHelper::checkFormRights($userId, $formId)) {
-            return null;
-        }
-
-        return $formId;
+        $userId ??= (int) SecurityHelper::getCurrentUserId();
+        return SecurityHelper::checkFormRightsByName($userId, $formName) > SecurityHelper::ACCESS_NONE ? $formName : null;
     }
 
 }

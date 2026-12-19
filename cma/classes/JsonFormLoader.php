@@ -1103,10 +1103,13 @@ class JsonFormLoader
     }
 
     /**
-     * Get table-to-form mapping from JSON definitions
-     * Used to find which form handles a specific database table
+     * Welk formulier records van een tabel toevoegt: voor de + achter een keuzelijst (FormRenderer, de inline-tabel).
+     * Op naam, niet op sourceFormId: een formulier dat alleen als JSON bestaat (zonder nummer uit de oude repository) telt ook mee;
+     * met het nummer als sleutel kreeg zo'n site nergens een +. Alleen formulieren die toevoegen toestaan (allowAdd, standaard aan);
+     * bij meer formulieren voor dezelfde tabel gaat een formulier met sourceFormId voor, daarna het eerste (platform, app, site; binnen een
+     * map op bestandsvolgorde).
      *
-     * @return array Map of [tableName (uppercase) => formId]
+     * @return array<string,string> [TABELNAAM (hoofdletters) => formuliernaam]
      */
     public static function getTableToFormMap(): array
     {
@@ -1115,31 +1118,31 @@ class JsonFormLoader
             return $cache;
         }
 
+        // Twee rondes: eerst de formulieren met een sourceFormId (de hoofdformulieren; zo koos de kaart altijd), daarna de rest, die alleen
+        // een tabel krijgt die nog geen formulier had. Zo blijft de + gaan naar het formulier van vroeger, en krijgen alleen de tabellen
+        // zonder genummerd formulier er een bij.
         $cache = [];
         $directories = [self::INTERNAL_DEFINITIONS_DIR, self::APP_DEFINITIONS_DIR, self::EXTERNAL_DEFINITIONS_DIR];
+        $zonderBronId = [];
 
         foreach ($directories as $dir) {
             $files = self::getJsonFilesInDir($dir);
             foreach ($files as $file) {
                 $formName = basename($file, '.json');
                 $def = self::loadRaw($formName);
-                if ($def === null || !isset($def['sourceFormId']) || !isset($def['table'])) {
+                if ($def === null || empty($def['table']) || !($def['allowAdd'] ?? true)) {
                     continue;
                 }
-
-                // Only include forms that allow adding new records
-                $allowAdd = $def['allowAdd'] ?? true;
-                if ($allowAdd) {
-                    $tableName = strtoupper($def['table']);
-                    // Store first match (forms are processed in file order)
-                    if (!isset($cache[$tableName])) {
-                        $cache[$tableName] = (int)$def['sourceFormId'];
-                    }
+                $tableName = strtoupper((string) $def['table']);
+                if (!isset($def['sourceFormId'])) {
+                    $zonderBronId[$tableName] ??= $formName;
+                } elseif (!isset($cache[$tableName])) {
+                    $cache[$tableName] = $formName; // de naam van het bestand: die staat in /cma/form/<naam>
                 }
             }
         }
 
-        return $cache;
+        return $cache + $zonderBronId;
     }
 
     /**

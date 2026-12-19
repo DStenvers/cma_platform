@@ -1985,12 +1985,6 @@ class FormTemplate
                 if (!empty($jsonField['filterByField'])) {
                     $config['filterByField'] = $jsonField['filterByField'];
                 }
-
-                // Lookup related form for "add new" button (only for regular combobox)
-                // DISABLED: Feature not fully implemented - see todo.md
-                // if ($controlType === FormRenderer::TYPE_COMBOBOX && !empty($config['sourceTable'])) {
-                //     $config['addFormId'] = $this->getRelatedFormId($config['sourceTable']);
-                // }
                 break;
 
             case FormRenderer::TYPE_MEMO:
@@ -2083,46 +2077,6 @@ class FormTemplate
         }
 
         return '';
-    }
-
-    /**
-     * Get related form ID for a source table (for combo "add new" button)
-     * Cached per source table to avoid repeated queries
-     *
-     * @param string $sourceTable Source table name
-     * @return int|null Form ID if found, null otherwise
-     */
-    private function getRelatedFormId(string $sourceTable): ?int
-    {
-        static $cache = [];
-
-        $sourceTable = strtoupper(trim($sourceTable));
-        if ($sourceTable === '') {
-            return null;
-        }
-
-        if (isset($cache[$sourceTable])) {
-            return $cache[$sourceTable];
-        }
-
-        // Use JSON-based table-to-form mapping instead of repository query
-        $tableToFormMap = JsonFormLoader::getTableToFormMap();
-
-        if (isset($tableToFormMap[$sourceTable])) {
-            $formId = $tableToFormMap[$sourceTable];
-            // Don't show add button if it's the same form
-            if ($formId !== $this->sourceFormId) {
-                // Check if current user has access to add form
-                $userId = (int) SecurityHelper::getCurrentUserId();
-                if (SecurityHelper::checkFormRights($userId, $formId)) {
-                    $cache[$sourceTable] = $formId;
-                    return $formId;
-                }
-            }
-        }
-
-        $cache[$sourceTable] = null;
-        return null;
     }
 
     /**
