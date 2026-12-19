@@ -13078,7 +13078,7 @@ class CmaFormController {
 
     /**
      * A record edited in a subform popup is shown in a list that belongs to the
-     * parent form, not to this one. Ask that form to reload the subform tab so
+     * parent form, not to this one. Ask the nearest form with that tab to reload it, so
      * the change is visible right away, without waiting for the popup to close.
      * @returns {boolean} true when the parent refreshed a subform list
      */
@@ -13087,11 +13087,9 @@ class CmaFormController {
             return false;
         }
         try {
-            const parentCmaForm = this.findParentController();
-            if (!parentCmaForm || typeof parentCmaForm.refreshSubformList !== 'function') {
-                return false;
-            }
-            return parentCmaForm.refreshSubformList(this.jsonForm || this.formId);
+            return this.formLayersBelow().some(layout => layout._cmaController &&
+                typeof layout._cmaController.refreshSubformList === 'function' &&
+                layout._cmaController.refreshSubformList(this.jsonForm || this.formId));
         } catch (e) {
             cmaLog.warn('refreshParentSubformList error:', e);
             return false;
@@ -13106,17 +13104,15 @@ class CmaFormController {
      */
     refreshParentList(recordId = null, deleted = false) {
         try {
-            // Find the parent's cmaForm instance
-            const parentCmaForm = this.findParentController();
-
             // A subform record lives in a subform tab of the parent, not in the
             // parent's own list — refreshRow() there would look up an id from a
             // different table, and the changed row would stay as it was.
-            if (this.parentID && parentCmaForm &&
-                typeof parentCmaForm.refreshSubformList === 'function' &&
-                parentCmaForm.refreshSubformList(this.jsonForm || this.formId)) {
+            if (this.refreshParentSubformList()) {
                 return;
             }
+
+            // Find the parent's cmaForm instance
+            const parentCmaForm = this.findParentController();
 
             // If we found cmaForm, refresh the list
             if (parentCmaForm) {
@@ -13165,23 +13161,31 @@ class CmaFormController {
     }
 
     /**
-     * The .form-layout whose plus button opened this form. Every sidepanel hangs in the top document, so "parent" is the same window for each
-     * layer: look through the panels from the top one down, and in the host document itself last.
-     * @returns {HTMLElement|null}
+     * The .form-layout of every other form on screen, the layer just below this one first. Every sidepanel hangs in the top document, so
+     * "parent" is the same window for each layer: the panels from the top one down, and the host document itself last.
+     * @returns {HTMLElement[]}
      */
-    findAddRelatedOpener() {
-        const vensters = Array.from(parent.document.getElementsByTagName('iframe')).reverse().map(f => f.contentWindow);
-        for (const venster of [...vensters, parent]) {
+    formLayersBelow() {
+        const host = window.opener || parent;
+        const vensters = Array.from(host.document.getElementsByTagName('iframe')).reverse().map(f => f.contentWindow);
+        const layouts = [];
+        for (const venster of [...vensters, host]) {
             try {
                 const layout = venster && venster !== window ? venster.document.querySelector('.form-layout') : null;
-                if (layout && typeof layout._addRelatedCallback === 'function') {
-                    return layout;
-                }
+                if (layout) layouts.push(layout);
             } catch (e) {
                 // Cross-origin iframe: not a form of the CMA
             }
         }
-        return null;
+        return layouts;
+    }
+
+    /**
+     * The .form-layout whose plus button opened this form.
+     * @returns {HTMLElement|null}
+     */
+    findAddRelatedOpener() {
+        return this.formLayersBelow().find(layout => typeof layout._addRelatedCallback === 'function') || null;
     }
 
     /**

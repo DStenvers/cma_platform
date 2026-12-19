@@ -120,12 +120,13 @@ class JsonFormLoaderApcuBronTest extends TestCase
     public function testOngewijzigdeBronKomtUitApcu(): void
     {
         $this->vereisApcu();
-        $this->schrijf('Oud', time() - 100);
+        $mtime = time() - 100;
+        $this->schrijf('Oud', $mtime);
         JsonFormLoader::load(self::FORM);
 
         // Inhoud veranderen maar de mtime gelijk houden: dan hoort APCu te antwoorden.
         $this->vergeetGeheugen();
-        $this->schrijf('Nieuw', time() - 100);
+        $this->schrijf('Nieuw', $mtime);
         $this->assertSame('Oud', JsonFormLoader::load(self::FORM)['Caption'][0] ?? null);
     }
 }
