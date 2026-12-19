@@ -2,7 +2,8 @@
  * lib-table op een telefoon: elke regel een kaart (lib-table.js, _kaartenBijwerken). Op de kaart de eerste ingevulde velden in de
  * volgorde van de kolommen (kaart-velden, standaard 3; het eerste is de kop), lege velden niet, de andere onder het pijltje; het
  * pijltje opent de regel niet. Verborgen kolommen (Kolommen kiezen) staan niet op de kaart; de regel boven de kaarten zegt wat er op
- * de kaart staat en opent Kolommen kiezen. Op de computer en met geen-kaarten verandert er niets.
+ * de kaart staat en opent Kolommen kiezen. In het menu (drie puntjes) zet Kaartweergave de kaarten uit en aan, onthouden in localStorage.
+ * Op de computer en met geen-kaarten verandert er niets.
  *
  * Run: node tests/js/run.js lib-table-kaarten
  */
@@ -17,7 +18,7 @@ const RIJEN = '<tr data-id="1"><td>GZ2025-E</td><td>Mark Bakker</td><td>Voorbeel
     + '<tr data-id="2"><td></td><td> </td><td>Tweede instelling</td><td>Nog niet beoordeeld</td><td></td></tr>'
     + '<tr data-id="3"><td>KP2026-A</td><td>Sanne Jansen</td><td></td><td></td><td></td></tr>';
 
-function tabel({ telefoon = true, attrs = '', verborgen = null } = {}) {
+function tabel({ telefoon = true, attrs = '', verborgen = null, opslag = null } = {}) {
     const dom = new JSDOM('<!doctype html><html><head></head><body><lib-table row-href="detail.php?id=[id]"' + attrs + '><table id="dispensaties">' + KOP
         + '<tbody>' + RIJEN + '</tbody></table></lib-table></body></html>', { runScripts: 'dangerously', pretendToBeVisual: true, url: 'http://localhost/rapport.php' });
     const w = dom.window;
@@ -33,6 +34,7 @@ function tabel({ telefoon = true, attrs = '', verborgen = null } = {}) {
         lt._table = null;
         w.localStorage.setItem(sleutel, JSON.stringify(verborgen));
     }
+    if (opslag) Object.entries(opslag).forEach(([k, v]) => w.localStorage.setItem(k, v));
     let geopend = 0;
     lt.openFieldChooser = () => { geopend++; };
     lt._initialize();
@@ -95,4 +97,35 @@ test('op de computer en met geen-kaarten verandert er niets; draait de telefoon,
     pc.mq.matches = true;
     pc.luisteraars.forEach((f) => f());
     assert.waar(pc.lt.classList.contains('lt-kaarten') && !!pc.rij(1).querySelector('.lt-kaart-meer'), 'na de wissel naar telefoonformaat wel');
+});
+
+test('het menu (drie puntjes): na de export een scheidingslijn, dan Kolommen kiezen en op een telefoon Kaartweergave', () => {
+    const t = tabel();
+    const items = [...t.w.document.querySelectorAll('lib-table .export-menu ul > li')];
+    const namen = items.filter((li) => !li.hidden).map((li) => (li.classList.contains('separator') ? '—' : li.textContent.trim()));
+    const sep = namen.indexOf('—');
+    assert.waar(sep > 0, 'er is een scheidingslijn: ' + namen.join(' | '));
+    assert.waar(namen.slice(sep + 1).includes('Kolommen kiezen') && namen[namen.length - 1] === 'Kaartweergave', 'na de lijn Kolommen kiezen en Kaartweergave: ' + namen.join(' | '));
+    assert.waar(namen.slice(0, sep).every((n) => n !== 'Kolommen kiezen' && n !== 'Kaartweergave'), 'vóór de lijn alleen de export');
+    const keuze = t.w.document.querySelector('lib-table li.lt-kaart-keuze');
+    assert.gelijk(keuze.getAttribute('aria-checked'), 'true', 'de kaarten staan aan');
+    const pc = tabel({ telefoon: false });
+    const pcKeuze = pc.w.document.querySelector('lib-table li.lt-kaart-keuze');
+    assert.waar(!pcKeuze || pcKeuze.hidden, 'op de computer geen Kaartweergave');
+});
+
+test('Kaartweergave uitzetten: een gewone tabel, onthouden in localStorage, ook na opnieuw laden; weer aan haalt de keuze weg', () => {
+    const t = tabel();
+    t.w.document.querySelector('lib-table li.lt-kaart-keuze').click();
+    assert.waar(!t.lt.classList.contains('lt-kaarten'), 'na de tik geen kaarten');
+    assert.gelijk(t.w.document.querySelector('lib-table li.lt-kaart-keuze').getAttribute('aria-checked'), 'false');
+    const sleutel = Object.keys(t.w.localStorage).find((k) => k.startsWith('cma_tableKaarten_'));
+    assert.waar(!!sleutel && t.w.localStorage.getItem(sleutel) === '0', 'de keuze staat in localStorage');
+    // Opnieuw laden: dezelfde pagina leest de keuze terug
+    const weer = tabel({ opslag: { [sleutel]: '0' } });
+    assert.waar(!weer.lt.classList.contains('lt-kaarten'), 'na opnieuw laden nog steeds een tabel');
+    assert.gelijk(weer.w.document.querySelector('lib-table li.lt-kaart-keuze').getAttribute('aria-checked'), 'false', 'en het vinkje staat uit');
+    t.w.document.querySelector('lib-table li.lt-kaart-keuze').click();
+    assert.waar(t.lt.classList.contains('lt-kaarten'), 'weer kaarten');
+    assert.gelijk(t.w.localStorage.getItem(sleutel), null, 'aan is de standaard: de sleutel is weg');
 });

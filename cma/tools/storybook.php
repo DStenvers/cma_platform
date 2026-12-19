@@ -2479,7 +2479,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
         <div class="component-body">
             <div class="component-content">
                 <div class="playground">
-                    <textarea><lib-table id="storybook_kaarten" export="n" kaart-velden="3">
+                    <textarea><lib-table id="storybook_kaarten" kaart-velden="3">
     <table>
         <thead>
             <tr>
@@ -2509,6 +2509,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Ook op een telefoon een tabel die opzij schuift: voor een tabel waarin je kolommen vergelijkt, of een lijst met een eigen telefoonweergave.</dd>
                     <dt>Kolommen kiezen</dt>
                     <dd>Volgorde en zichtbaarheid van de kolommen bepalen welke velden vooraan op de kaart staan; een verborgen kolom staat er niet op, ook niet onder het pijltje.</dd>
+                    <dt>Kaartweergave</dt>
+                    <dd>In het menu achter de drie puntjes, onder een lijn na de export en na Kolommen kiezen, alleen op een telefoon: zet de kaarten uit (een tabel die opzij schuift) en weer aan. De keuze geldt per tabel en wordt onthouden (localStorage).</dd>
                     <dt>Met row-href</dt>
                     <dd>Een tik op de kaart opent de link; het pijltje klapt alleen open.</dd>
                 </dl>

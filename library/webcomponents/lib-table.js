@@ -2933,6 +2933,7 @@ class LibTable extends HTMLElement {
         // first: it moves to the first visible column when its own column is hidden (_placeExportMenu).
         if (this._table.querySelector(':scope > thead .menutrigger, :scope > thead .export-menu, :scope > thead .cma-context-menu')) {
             this._placeExportMenu();
+            this._kaartenBijwerken();
             return;
         }
 
@@ -2946,6 +2947,7 @@ class LibTable extends HTMLElement {
                     <li class="exportXLS"><span class="lnr lnr-excel"></span>Export naar Excel</li>
                     <li class="exportCSV"><span class="lnr lnr-csv"></span>Export naar CSV</li>
                     <li class="exportDOC"><span class="lnr lnr-word"></span>Export naar Word</li>
+                    <li class="separator" role="separator"></li>
                     <li class="chooseColumns"><span class="lnr lnr-eye"></span>Kolommen kiezen</li>
                 </ul>
             </div>
@@ -3036,6 +3038,7 @@ class LibTable extends HTMLElement {
             firstTh.insertBefore(trigger, firstTh.firstChild);
         }
         this._placeExportMenu();
+        this._kaartenBijwerken();   // het vinkje Kaartweergave in het menu
     }
 
     /**
@@ -3368,9 +3371,62 @@ class LibTable extends HTMLElement {
         });
     }
 
+    // De keuze Kaartweergave in het exportmenu, per lijst in localStorage ('0' = als tabel). Zonder keuze: kaarten.
+    _kaartStorageKey() {
+        const key = this._filterStorageKey();
+        return key ? key.replace('cma_tableFilter_', 'cma_tableKaarten_') : null;
+    }
+
+    _kaartKeuze() {
+        const key = this._kaartStorageKey();
+        try { return !(key && localStorage.getItem(key) === '0'); } catch (e) { return true; }
+    }
+
+    _kaartKeuzeBewaren(aan) {
+        const key = this._kaartStorageKey();
+        if (!key) return;
+        try {
+            if (aan) localStorage.removeItem(key); else localStorage.setItem(key, '0');
+        } catch (e) { /* geen opslag (privévenster): de keuze geldt tot de pagina opnieuw laadt */ }
+    }
+
+    // Het vinkje Kaartweergave onder Kolommen kiezen, alleen op een telefoon.
+    _kaartMenuBijwerken(telefoon) {
+        const lijst = this._table.querySelector(':scope > thead .export-menu ul');
+        if (!lijst) return;
+        let item = lijst.querySelector(':scope > li.lt-kaart-keuze');
+        if (!item && telefoon) {
+            item = document.createElement('li');
+            item.className = 'lt-kaart-keuze';
+            item.setAttribute('role', 'menuitemcheckbox');
+            const vinkje = document.createElement('input');
+            vinkje.type = 'checkbox';
+            vinkje.tabIndex = -1;
+            vinkje.setAttribute('aria-hidden', 'true');
+            item.append(vinkje, document.createTextNode('Kaartweergave'));
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const aan = !this._kaartKeuze();
+                this._kaartKeuzeBewaren(aan);
+                this._kaartUit = !aan;
+                this._closeExportMenu();
+                this._kaartenBijwerken();
+            });
+            lijst.appendChild(item);
+        }
+        if (!item) return;
+        item.hidden = !telefoon;
+        const aan = !this._kaartUit && this._kaartKeuze();
+        item.setAttribute('aria-checked', aan ? 'true' : 'false');
+        item.querySelector('input').checked = aan;
+    }
+
     _kaartenBijwerken() {
         if (!this._table) return;
-        const aan = !!(this._kaartMq && this._kaartMq.matches) && !this.hasAttribute('geen-kaarten');
+        const telefoon = !!(this._kaartMq && this._kaartMq.matches) && !this.hasAttribute('geen-kaarten');
+        this._kaartMenuBijwerken(telefoon);
+        const aan = telefoon && !this._kaartUit && this._kaartKeuze();
         this.classList.toggle('lt-kaarten', aan);
         if (!aan) {
             if (this._kaartHint) this._kaartHint.hidden = true;

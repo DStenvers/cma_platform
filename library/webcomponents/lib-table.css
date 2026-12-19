@@ -405,6 +405,12 @@ lib-table .cma-context-menu ul { list-style: none; margin: 0; padding: 5px 0 }
 lib-table .cma-context-menu li { padding: 4px 15px; margin: 0; cursor: pointer; display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: inherit; font-family: inherit; font-weight: inherit; color: #333 }
 lib-table .cma-context-menu li:hover { background: var(--table-header-bg, #e8ecf0) }
 lib-table .cma-context-menu li .lnr { width: 16px; height: 16px; margin-top: -6px; font-size: var(--font-size-md) }
+/* Een scheidingslijn tussen de export en de weergave (Kolommen kiezen, op een telefoon Kaartweergave). */
+lib-table .cma-context-menu li.separator { padding: 0; margin: 5px 0; border-top: 1px solid var(--border-color, #ddd); cursor: default; pointer-events: none }
+lib-table .cma-context-menu li.separator:hover { background: none }
+lib-table .cma-context-menu li[hidden] { display: none }
+/* Kaartweergave: een vinkje op de plaats van het icoon, de hele regel klikbaar. */
+lib-table .cma-context-menu li.lt-kaart-keuze input { width: 16px; height: 16px; margin: 0; cursor: pointer; flex: 0 0 auto; accent-color: var(--color-primary, #2563eb) }
 lib-table .cma-context-menu li .lnr::before { width: 16px; height: 16px; line-height: 16px; font-size: var(--font-size-md) }
 
 /* ==========================================================================
