@@ -177,27 +177,15 @@ controller-pointer `_cmaFormController`; en de drie mechanismen achter "staat di
 al open" (twee met een klok) vervangen door `lib_IsOpenUrl()`, dat het aan de DOM
 vraagt. Getest: `cd cma && npm run test:js` — 20 tests, draait zonder site.
 
-### `CMA.formConfig` — bevinding, nog niet afgerond
+### `CMA.formConfig` — wat er nog van over is
 
-`main.js` bewaart hele pagina's. `cacheCurrentPage()` (regel 72-95) haalt de
-wrapper mét `.form-layout` en de controller uit de DOM; de herstelroute (regel
-115-127) hangt hem terug en roept `resume()` aan. Intussen heb je een ander
-formulier bezocht, dus `window.CMA.formConfig` hoort dan bij dát formulier.
+`main.js` bewaart hele pagina's en zet ze later terug; `window.CMA.formConfig` hoort dan bij het formulier dat je
+intussen bezocht. `verifyIdentity()` en de editor-instellingen lezen daarom `this.config`
+(`FormConfigPerFormulierTest` bewaakt het). Deze plekken lezen de globale nog:
 
-`verifyIdentity()` vergeleek `this.config` met die globale en nam bij verschil de
-globale over — een teruggezette pagina kreeg zo de rechten en knoppen van het
-laatst bezochte formulier (`accessLevel`, `canAdd`/`canDelete`/`canCopy`,
-`filterIdName`, `formName`), en schreef ook terug in dat globale object. Een
-tripwire die de drift veroorzaakte die hij moest vangen.
-
-- [ ] **Besluit nodig:** in de werkmap ligt ongecommit
-      `cma/assets/js/form-controller.js` (+16/−33) waarin die globale lezing en
-      beide resyncs uit `verifyIdentity()` zijn gehaald. Meenemen of terugdraaien.
-- [ ] `form-controller.js:3421` leest de editor-instellingen nog uit
-      `CMA.formConfig.editorConfig` in plaats van `this.config.editorConfig`.
-      Zelfde fout; `extraPlugins` bepaalt daar of de literatuur-plugin meekomt.
-- [ ] Broncontrole-test in de stijl van `SchemaHelperTest` en
-      `ClearCacheBootstrapVolgordeTest`, die aantoonbaar faalt op de oude code.
+- [ ] `form-controller.js` `executeOnLoadJS()`: valt terug op `CMA.formConfig.onLoadJS` als het eigen formulier er
+      geen heeft, dus mogelijk de code van een ander formulier.
+- [ ] `blockedit.js:1300` (`customCSS`) en `cma/webcomponents/cma-htmledit.js:138` (`editorConfig`).
 
 ## Openstaand van 2026-08-03/04
 
@@ -215,13 +203,6 @@ tripwire die de drift veroorzaakte die hij moest vangen.
       open het formulier, F12 → tabblad Netwerk, filter op CSS, en kijk welk
       bestand onder `/cma/ckeditor/skins/` een 404 geeft — of welke fout er in de
       console staat.
-- [x] **Gedaan (v1.29.231): session-warnings bij Cache leegmaken.** De tool
-      sloot élke output-buffer om de "even geduld"-melding meteen te tonen, en
-      laadde de bootstrap pas daarna — dus draaide het sessieblok met de headers
-      al verstuurd. De sessie belandde daardoor ook op het standaardpad in plaats
-      van de sessiemap van de site, waardoor de tool de verkeerde map telde en
-      opruimde. Bootstrap gaat nu vóór de eerste uitvoer;
-      `ClearCacheBootstrapVolgordeTest` bewaakt de volgorde.
 
 ### Geleverd maar door niemand bekeken
 
@@ -238,17 +219,6 @@ scherm gezien. Waar het misgaat, gaat het zichtbaar mis.
 - [ ] Bewaar- en verlaatstroom (v1.29.228): na opslaan hoort er géén waarschuwing
       meer te komen, en bij een echte wijziging hoort "Toon 1 wijziging" te
       verschijnen met veld, oude en nieuwe waarde.
-
-### Sitewerk (mijnRINO, niet dit repo)
-
-- [ ] **De deprecatie van `literatuuroverzicht` is halverwege.** De verplaatsing
-      naar `.deprecated/` is teruggedraaid om de site overeind te krijgen. Wie
-      hem afmaakt: eerst de aanroep van `OpleidingWriteLiteratuuroverzicht()` in
-      `src/opleiding/opleiding_draaiboek_digitaal.inc:169` opruimen, dán pas het
-      `require_once` uit `index.php`. Andersom valt de draaiboekpagina om.
-- [ ] **Verloren `index.php`-werk.** Twee takken waren eruit gehaald en zijn niet
-      hersteld: `evaluatie_zalencentrum` → `EvaluatieRapportZalencentrum()` en
-      `evaluatie_bnsmanrapdoc` → `EvaluatieBNSManRapDoc()`.
 
 ## Dubbele componenten samenvoegen
 
@@ -459,28 +429,6 @@ by `FormRenderer::renderMemo()`).
 **Risk:** this touches stored content and every form using a rich/HTML memo field —
 plan a data migration and a staged rollout, not a drop-in swap.
 
-## Refactor `cma/assets/js/form-controller.js` — it is unmaintainable
-
-**Problem:** `form-controller.js` is ~12,900 lines in a single file (the whole form
-runtime: record load/save, list + infinite scroll, subforms, checklists, combos,
-custom renderers, popups, column selector, dirty tracking, block-editor wiring, …).
-One file this size is hard to navigate, review, and test, and it is the recurring
-source of hard-to-localise bugs (e.g. the duplicate-form render and the premature
-"records X van Y (laden…)" stall both live here).
-
-**Goal:** split it into cohesive modules with clear responsibilities, e.g.
-- `form-record.js` — load/populate/collect/save a single record
-- `form-list.js` — list rendering + infinite-scroll pager (`hasMore`/`loadMore`)
-- `form-subforms.js` — subform panels + stacking/layout
-- `form-fields/` — checklists, combos, custom renderers, block-editor wiring
-- `form-popups.js` — popup/cascade window management
-- a thin `form-controller.js` orchestrator that wires them together
-
-**Constraints:** it is bundled + minified (`.min.js`) and served via `minify.php`;
-keep the public entry points (`window.loadRecord`, `formInit`, `collectFormData`,
-etc.) stable, migrate incrementally behind those, and bump the asset version. Add
-unit/Cypress coverage per module as it is extracted, since there is almost none today.
-
 ## Test-plan: dekking uitbreiden voor features sinds de laatste test-update
 
 **Context:** de PHP-suite dekt de helpers goed af, maar een aantal
@@ -489,11 +437,6 @@ logica afdekken, unit-first (deterministisch), dan Cypress. Draai
 `php cma/tests/TestRunner.php` voor de actuele stand.
 
 ### A. Unit-tests (pure logica — snel, hoge waarde)
-- [ ] `JsonFormService::renderImageCell` — absolute/CDN-URL wordt as-is gebruikt
-      (geen `/https%3A%2F%2F…`-mangling); relatieve bestandsnaam krijgt pad +
-      rawurlencode. Regressie van de CloudFront-bug.
-- [ ] `JsonFormService::formatNumber` — trailing-zero decimalen strippen
-      (12.5000→12.5, 12.0000→12, 0.0000→0); niet-numeriek/komma/leeg ongemoeid.
 - [ ] MigratieService: `backupAffectedDatabases`-diagnostiek (welke databases.json,
       welke logische namen) + `runPhp`/`runSqlScript`-padresolutie voor extra sources.
       (Aanvulling op MigrationScriptPathTest / DropIndexIdempotentTest / MigrationVersionWarningsTest.)
@@ -511,9 +454,6 @@ logica afdekken, unit-first (deterministisch), dan Cypress. Draai
 - [ ] Contentblocks-form: html + omschrijving verplicht, variabelen optioneel.
 - [ ] Tools-routing/launcher: `tools?tool=<alias>` en `tools?form=<form>` tonen het
       Menu (launcher) — uitbreiding van `routing-variants.cy.js`.
-- [x] **Gedaan:** `cypress/e2e/auth/login-layout.cy.js` — 8 asserties over desktop-
-      en telefoonbreedte, icoon-vrije padding en het wachtwoord-vergeten-veld. De
-      diagnostische `diag/login-width.cy.js` (die niets assertte) is vervallen.
 - [ ] Externe-afbeelding-thumbnails in de lijst (na de webp-feature).
 
 ### Aanpak
@@ -539,37 +479,6 @@ Eerst A (in de custom runner `cma/tests/TestRunner.php`), dan B gefaseerd.
 - Let op: `tools.php` staat in het platform; de site-tools staan in de
       consumer-repo. De koppeling moet dus data-gedreven zijn (geen platform-code
       die karaat-bestandsnamen kent).
-
-## `library/json/JSON.inc` naar `library/.deprecated/` verplaatsen
-
-**Context (2026-07-27):** `JSON.inc` is de PHP-wrapper voor de legacy `aspJSON`-class
-uit de ASP-conversie. De class doet zelf niets meer dan `json_decode`/`json_encode`
-aanroepen, dus er is geen reden meer om hem te leveren. In het platform is hij al
-nergens in gebruik (nul verwijzingen buiten het bestand zelf); karaat gebruikt hem
-ook niet. mijnRINO was de enige consumer: ~30 `require_once` + 38 call-sites in 15
-bestanden, en die zijn op 2026-07-27 omgezet naar `json_decode($x, true, 512,
-JSON_THROW_ON_ERROR)` (branch `twig-implementation`, nog niet gecommit/uitgerold).
-
-**Waarom dit nog niet gedaan is:** de *gedeployde* mijnRINO (main) requiret het
-bestand nog. Zodra het pad in `Installer.php::REMOVED_PATHS` staat, wist een
-`composer update` het van de site — dat is een gegarandeerde fatal op elke pagina
-die het nog inlaadt. Dus: pas verplaatsen nadat de mijnRINO-conversie gecommit én
-uitgerold is.
-
-### Work items
-- [ ] Verifieer dat de mijnRINO-conversie live staat: `grep -rn "AspJSON\|JSON.inc"`
-      op de site levert niets meer op (behalve het bestand zelf).
-- [ ] `git mv library/json/JSON.inc library/.deprecated/JSON.inc` (de map bestaat nog
-      niet; mijnRINO gebruikt dezelfde `.deprecated/`-conventie, het platform tot nu
-      toe `*_DEPRECATED.php` — hiermee wordt `.deprecated/` de conventie voor hele
-      mappen).
-- [ ] Voeg `'library/json/JSON.inc'` toe aan `Installer.php::REMOVED_PATHS` met een
-      regel uitleg, anders houden consumer-sites het dode bestand voor altijd.
-- [ ] Let op: de Installer synct heel `library/`, dus na de verplaatsing wordt
-      `library/.deprecated/JSON.inc` alsnog naar sites gekopieerd. Wil je dat niet,
-      sluit `.deprecated/` dan uit in de sync (en documenteer die uitzondering), of
-      verwijder het bestand meteen helemaal in plaats van te verplaatsen.
-- [ ] Bump de versie + tag, en meld in de commit dat de aspJSON-compat weg is.
 
 ## Lijstcellen: booleans als gewone elementen in plaats van `<lib-switch>`
 
@@ -687,14 +596,14 @@ Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 - **`openRS`**: `error_log` bij elke `SELECT *` (ook door de CMA zelf gegenereerd); de Before/After-tekst voor debug wordt altijd gebouwd.
 - **Eigen codepaden naast de centrale**: `Cache::executeQuery`, `lib_openRS`, `safeExec`, `getFieldValue` (geen lock-retry, geen
   codering voor ODBC); `executeWithRetry` vangt de verkeerde uitzondering; native ODBC staat twee keer in `Database.php`.
-- **`SQL::guidEquals`** plakt een niet-gecontroleerde waarde in de SQL; `quoteIdentifier` geeft voor Access een string in plaats van [naam].
+- **`Database::quoteIdentifier()`** geeft voor Access `"naam"` (een string) in plaats van `[naam]`. Niemand roept hem aan (`FormDataProvider` en
+  `QueryBuilder` hebben een eigen, goede versie); ook `Database::executeWithRetry()` heeft geen aanroepers. Weghalen of samenvoegen.
 - **Bestandscache** (`cache_directory` leeg) staat in de gedeelde TEMP-map zonder siteprefix.
 - **lib-combo**: bouwt bij het laden en bij elke toets de hele lijst met DOM-escaping; de MutationObserver bouwt per parserblok opnieuw.
 - **lib-table**: celwaarden 3 tot 4 keer gelezen bij de opbouw; groepen zoeken per hoofdregel in alle kinderen; sorteren verplaatst rij voor rij.
 - **lib-data-table**: scrollen tekent bij elke gebeurtenis opnieuw en mist de laatste; escaping via de DOM.
-- **lib-table verplaatsen** in de DOM: na opnieuw koppelen zijn de luisteraars weg (`_initialize` stopt bij `_initialized`).
 - **class_table.inc**: drie inline handlers per rij, hover zet `className` opnieuw (wist extra klassen).
-- **formval_nl.js**: impliciete globals (`objfield`, `strfieldname`, `pClassname`) en foutstatus gedeeld door alle formulieren.
+- **formval_nl.js**: foutstatus (`strValidationError`, `arrValidationErrors`) gedeeld door alle formulieren op de pagina.
 - **lib_xmlsnippets.inc**: de cache-id gebruikt `Request::query($param)` met de waarde als sleutel (pagina's met andere parameters delen een snippet).
 - **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, HTML-escaping
-  op twaalf plekken; `TODO.md` en `todo.md` naast elkaar (op Windows hetzelfde bestand).
+  op twaalf plekken.

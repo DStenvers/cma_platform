@@ -528,12 +528,28 @@ class SQLTest extends TestCase
 
     public function testGuidEqualsAccessUsesLike(): void
     {
-        $this->assertEquals("Guid LIKE '%abc-123%'", SQL::guidEquals('Guid', '{abc-123}', $this->access));
+        $g = '2DE3AAA7-CDFB-486B-8A37-EF4DE48514D7';
+        $this->assertEquals("Guid LIKE '%$g%'", SQL::guidEquals('Guid', '{' . $g . '}', $this->access));
+        $this->assertEquals("Guid LIKE '%$g%'", SQL::guidEquals('Guid', $g, $this->access));
     }
 
     public function testGuidEqualsSqlServerUsesEquals(): void
     {
-        $this->assertEquals("Guid = 'abc-123'", SQL::guidEquals('Guid', '{abc-123}', $this->sqlserver));
+        $g = '2de3aaa7-cdfb-486b-8a37-ef4de48514d7';
+        $this->assertEquals("Guid = '$g'", SQL::guidEquals('Guid', '{' . $g . '}', $this->sqlserver));
+    }
+
+    /** De waarde komt uit een link zonder login: geen SQL erin, en een lege of halve waarde mag via de LIKE geen andere rijen treffen. */
+    public function testGuidEqualsOngeldigeWaardeVindtNiets(): void
+    {
+        $g = '2DE3AAA7-CDFB-486B-8A37-EF4DE48514D7';
+        $ongeldig = ['', '{}', '0', '%', '2DE3AAA7', 'abc-123', $g . "' OR '1'='1", $g . "%' OR 1=1 OR Guid LIKE '%", "x' OR '1'='1", $g . 'X',
+            str_replace('-', '_', $g), $g . "\n; DELETE FROM t"];
+        foreach ([$this->access, $this->sqlserver, 'sqlite:/x'] as $verbinding) {
+            foreach ($ongeldig as $waarde) {
+                $this->assertEquals('1=0', SQL::guidEquals('Guid', $waarde, $verbinding), 'waarde: ' . $waarde);
+            }
+        }
     }
 
     // ========================================================================

@@ -49,6 +49,7 @@ if (window.addEventListener){
 function form_valid(form) {
 	var tel;
 	var objfield;
+	var strfieldname;
 	var objFocus=null;
 	var pSubmit="Verstuur";
 
@@ -70,7 +71,6 @@ function form_valid(form) {
 		if (pSubmit+""=="" || pSubmit+""=="undefined" ) {	
 			pSubmit    = 'Verstuur';
 		}		
-		pClassname = 'forgotten';
 
 		strValidationError='';
 		arrValidationErrors=[];
@@ -572,11 +572,12 @@ function form_field_disabled( fld ) {
 
 function form_valid_field( objfield ) {
 	var bfld_error  = false;
+	var regs;
 	if (form_field_disabled( objfield )) return true;
 
 	if (objfield.name) {
-		strfieldname = objfield.name;		
-		sNiceField = objfield.getAttribute("data-label");
+		var strfieldname = objfield.name;
+		var sNiceField = objfield.getAttribute("data-label");
 		
 		// reset error (ook de lijst met meldingen van dit veld, zie form_valid_add_error)
 		objfield.setAttribute("data-error", "")
@@ -1172,6 +1173,7 @@ function form_init_container(container) {
 //	Initialises form
 //
 function form_init( form ) {
+	var objfield;
 	var strfieldname;
 	var blnRequired;
 	var flds_arr;
@@ -1407,7 +1409,7 @@ var lib_clear_elt_name = "lib_clear_editbutton"
 // 2do: scrolling breaks link between control and clear button
 //
 function form_create_clearcontrol( elt ) {
-	library_clear_control_elt = $(lib_clear_elt_name);
+	var library_clear_control_elt = $(lib_clear_elt_name);
 	if (!library_clear_control_elt) {
 		library_clear_control_elt = document.getElementsByTagName("body")[0].appendChild(document.createElement("a"));
 	}

@@ -269,6 +269,9 @@ class Installer
         // Cma\Services\DirectoryUrlService). Kept in the platform repo under .deprecated/library/.
         'library/404.php',
         'library/lib_404.inc',
+        // Retired: library/json/JSON.inc, the aspJSON class of the ASP conversion (a wrapper around json_decode/json_encode). No site
+        // uses it any more. Kept under .deprecated/library/json/.
+        'library/json/JSON.inc',
         // Retired: <lib-fileuploader>, the older upload component; <lib-uploader> does the same (same attributes, events and
         // upload protocol) in the standard look, and the only user (cma/imageupload_crop.php) moved to it. Kept under .deprecated/library/webcomponents/.
         'library/webcomponents/lib-fileuploader.js',

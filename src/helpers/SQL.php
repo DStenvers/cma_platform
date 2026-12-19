@@ -179,16 +179,23 @@ class SQL
      * The = operator fails silently (returns no rows). LIKE forces text comparison
      * and works correctly. SQL Server handles = normally.
      *
+     * The value often comes from a link that works without a login. Anything that is not a complete GUID gives a
+     * condition that is never true ("1=0"): it cannot change the SQL, and an empty or partial value does not match
+     * other rows through the LIKE.
+     *
      * Usage: $sql .= ' WHERE ' . SQL::guidEquals('Guid', $userGuid);
      *
      * @param string $column The column name
      * @param string $guid The GUID value to compare
      * @param string|null $connectionString Connection string to determine database type
-     * @return string Complete comparison clause, e.g. "Guid LIKE '%...%'" or "Guid = '...'"
+     * @return string Complete comparison clause, e.g. "Guid LIKE '%...%'" or "Guid = '...'"; "1=0" for an invalid GUID
      */
     public static function guidEquals(string $column, string $guid, ?string $connectionString = null): string
     {
-        $cleanGuid = str_replace('}', '', str_replace('{', '', $guid));
+        $cleanGuid = trim(str_replace(['{', '}'], '', $guid));
+        if (!preg_match('/\A[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\z/i', $cleanGuid)) {
+            return '1=0';
+        }
 
         // Only Access needs the LIKE: it is a workaround for the Jet/ACE ODBC driver,
         // and everywhere else it costs a full table scan for a comparison '=' handles.

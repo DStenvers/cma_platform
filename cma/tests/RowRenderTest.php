@@ -57,6 +57,7 @@ class RowRenderTest extends TestCase
                 ['name' => 'prijs',        'type' => 'number',   'caption' => 'Prijs', 'dataType' => '5'],
                 ['name' => 'actief',       'type' => 'checkbox', 'caption' => 'Actief'],
                 ['name' => 'omschrijving', 'type' => 'memo',     'caption' => 'Omschrijving'],
+                ['name' => 'foto',         'type' => 'image',    'caption' => 'Foto', 'path' => '/uploads/foto/'],
             ],
         ]];
         TestHarness::injectFormDef('row_form', $def);
@@ -209,5 +210,55 @@ class RowRenderTest extends TestCase
         $result = JsonFormService::forSite()->getRowHtml('does_not_exist', '1', 2, ['naam']);
         $this->assertFalse($result['success'] ?? true, 'unknown form must fail cleanly');
         $this->assertNotEmpty($result['error'] ?? '', 'a failure message must be present');
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Getallen en afbeeldingen
+    // ------------------------------------------------------------------
+
+    /** De cel van één kolom in de rij, zonder het rijmenu van de eerste kolom. */
+    private function cel(string $veld, $waarde): string
+    {
+        $this->conn->enqueueResult([['ID' => 3, 'naam' => 'Peer', $veld => $waarde]]);
+        $result = JsonFormService::forSite()->getRowHtml('row_form', '3', 2, ['naam', $veld]);
+        $this->assertTrue($result['success'] ?? false, 'rij opbouwen mislukt: ' . ($result['error'] ?? ''));
+        $gevonden = preg_match('#<td data-field="' . $veld . '"[^>]*>(.*?)</td>#s', $result['html'] ?? '', $m);
+        $this->assertEquals(1, $gevonden, 'de cel van ' . $veld . ' staat in de rij');
+        return $m[1] ?? '';
+    }
+
+    public function testGetalZonderOverbodigeNullen(): void
+    {
+        $verwacht = ['12.5000' => '12.5', '12.0000' => '12', '0' => '0', '0.00' => '0', '-3.10' => '-3.1', '100' => '100', '1200.00' => '1200',
+            '0.05' => '0.05', '' => '', 'n.v.t.' => 'n.v.t.', '1.234,50' => '1.234,50'];
+        foreach ($verwacht as $waarde => $tekst) {
+            $this->assertEquals((string) $tekst, $this->cel('prijs', (string) $waarde), 'waarde: ' . $waarde);
+        }
+        $this->assertEquals('', $this->cel('prijs', null));
+    }
+
+    public function testAfbeeldingMetMapUitHetVeld(): void
+    {
+        $html = $this->cel('foto', 'mijn foto&1.jpg');
+        $this->assertStringContainsString('src="/uploads/foto/mijn%20foto%261.jpg"', $html);
+        $this->assertStringContainsString('data-full="/uploads/foto/mijn%20foto%261.jpg"', $html);
+        $this->assertStringContainsString('loading="lazy"', $html);
+    }
+
+    public function testAfbeeldingMetVolledigAdresEnLegeWaarde(): void
+    {
+        $this->assertStringContainsString('src="https://voorbeeld.nl/a.jpg?x=1&amp;y=2"', $this->cel('foto', 'https://voorbeeld.nl/a.jpg?x=1&y=2'));
+        $this->assertEquals('', $this->cel('foto', 'https://abc.cloudfront.net/a.jpg'), 'verlopen cloudfront-adres: geen afbeelding');
+        $this->assertEquals('', $this->cel('foto', ''));
+        $this->assertEquals('', $this->cel('foto', null));
+    }
+
+    public function testAfbeeldingsnaamKanGeenHtmlToevoegen(): void
+    {
+        foreach (['x" onerror="alert(1)', '//voorbeeld.nl/x" onerror="alert(1)'] as $naam) {
+            $html = $this->cel('foto', $naam);
+            $this->assertEquals(1, substr_count($html, '<img '));
+            $this->assertFalse(strpos($html, '" onerror="') !== false, 'de naam sluit het attribuut niet af');
+        }
     }
 }

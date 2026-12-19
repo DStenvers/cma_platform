@@ -404,8 +404,8 @@ class SqliteDialectTest extends TestCase
     {
         // De LIKE-omweg is een Access-ODBC-pleister; op SQLite is het een tabelscan.
         $access = 'odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=/site/db/data.mdb';
-        $this->assertStringContainsString('=', SQL::guidEquals('guid', '{ABC}', 'sqlite:/x'));
-        $this->assertStringContainsString('LIKE', SQL::guidEquals('guid', '{ABC}', $access));
+        $this->assertStringContainsString("guid = '", SQL::guidEquals('guid', '{2DE3AAA7-CDFB-486B-8A37-EF4DE48514D7}', 'sqlite:/x'));
+        $this->assertStringContainsString('LIKE', SQL::guidEquals('guid', '{2DE3AAA7-CDFB-486B-8A37-EF4DE48514D7}', $access));
     }
 
     // ---- De afspraak met de migraties ----------------------------------------

@@ -1573,6 +1573,11 @@ class LibTable extends HTMLElement {
     }
 
     connectedCallback() {
+        // Verplaatst in de pagina: alles staat er nog, alleen wat disconnectedCallback() losmaakte moet terug.
+        if (this._initialized) {
+            this._hervat();
+            return;
+        }
         LibTable._ensureStyles();
         LibTable._ensureDependencies();
         // Wait for slotted content
@@ -1675,7 +1680,18 @@ class LibTable extends HTMLElement {
         }
         if (this._columnManager && typeof this._columnManager.destroy === 'function') {
             this._columnManager.destroy();
-            this._columnManager = null;
+        }
+    }
+
+    /**
+     * Na verplaatsen in de DOM (disconnected, daarna weer connected): de luisteraars op document en de sleepgrepen van de kolommen.
+     * De kolombeheerder zelf blijft bestaan: een nieuwe zou de sleepluisteraars op de kolomkoppen een tweede keer zetten.
+     */
+    _hervat() {
+        this._initStickyShadow();
+        document.addEventListener('click', this._documentClickHandler);
+        if (this._columnManager && typeof this._columnManager.initResizeHandles === 'function') {
+            this._columnManager.initResizeHandles();
         }
     }
 
