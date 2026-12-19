@@ -218,7 +218,11 @@ class PerformanceLogger
      *
      * Met $perRol telt elke rol apart ("naam [rol]"), voor een site die de rol meegeeft (phaseContext(['rol' => …])).
      *
-     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float,mem_mb:float,extern_ms:float}>
+     * extern_ms is de mediaan van alle externe tijd samen; extern geeft die per host (of per naam die de site aan extern() geeft):
+     * in hoeveel requests hij voorkwam, het aantal aanroepen, en de mediaan en p90 van de tijd per request (alleen de requests waarin hij
+     * voorkwam), de host met de meeste tijd samen eerst. Zo is te zien op welke andere server een pagina wacht.
+     *
+     * @return array<string,array{n:int,total_med:float,total_p90:float,phases:array<string,float>,connect_ms:float,query_ms:float,queries:float,mem_mb:float,extern_ms:float,extern:array<string,array{requests:int,n:int,med:float,p90:float}>}>
      */
     public static function phaseSummary(?string $date = null, bool $perRol = false): array
     {
@@ -242,6 +246,20 @@ class PerformanceLogger
                     $fases[$f][] = (float) $ms;
                 }
             }
+            $perHost = [];
+            foreach ($rows as $r) {
+                foreach (($r['ctx']['extern'] ?? []) as $host => $x) {
+                    $perHost[(string) $host]['ms'][] = (float) ($x['ms'] ?? 0);
+                    $perHost[(string) $host]['n'] = ($perHost[(string) $host]['n'] ?? 0) + (int) ($x['n'] ?? 1);
+                }
+            }
+            $extern = [];
+            foreach ($perHost as $host => $h) {
+                $v = $h['ms'];
+                sort($v);
+                $extern[$host] = ['requests' => count($v), 'n' => $h['n'], 'med' => $med($v), 'p90' => (float) $v[min(count($v) - 1, (int) (count($v) * 0.9))]];
+            }
+            uksort($extern, static fn($a, $b) => array_sum($perHost[$b]['ms']) <=> array_sum($perHost[$a]['ms']));   // de meeste tijd samen eerst
             $out[$name] = [
                 'n' => count($rows),
                 'total_med' => $med($totals),
@@ -252,6 +270,7 @@ class PerformanceLogger
                 'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
                 'mem_mb' => $med(array_map(static fn($r) => (float) ($r['ctx']['mem_mb'] ?? 0), $rows)),
                 'extern_ms' => $med(array_map(static fn($r) => (float) array_sum(array_column($r['ctx']['extern'] ?? [], 'ms')), $rows)),
+                'extern' => $extern,
                 'cache_hits' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['hits'] ?? 0), $rows)),
                 'cache_misses' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['misses'] ?? 0), $rows)),
             ];

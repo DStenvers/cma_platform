@@ -290,6 +290,28 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertEquals(['n' => 1, 'ms' => 1], $c['rights'], 'de bak rights blijft');
         $s = PerformanceLogger::phaseSummary(date('Y-m-d'));
         $this->assertSame(155.5, array_values($s)[0]['extern_ms']);
+        $this->assertEquals(['crm.example.nl' => ['requests' => 1, 'n' => 2, 'med' => 150.5, 'p90' => 150.5], '?' => ['requests' => 1, 'n' => 1, 'med' => 5.0, 'p90' => 5.0]],
+            array_values($s)[0]['extern'], 'per host: requests, aanroepen, mediaan en p90 per request; de duurste eerst');
+    }
+
+    public function testDeSamenvattingGeeftExternPerHost(): void
+    {
+        $dag = date('Y-m-d');
+        $regels = [];
+        // Vier requests: de database van de CRM in elk, het verbinden alleen in de eerste twee (daarna bleef de verbinding staan), de API in één.
+        foreach ([[300, 5], [250, 4], [2, 3], [1, 6]] as $i => [$verbinden, $query]) {
+            $extern = ['crm-db' => ['n' => 2, 'ms' => $query], 'crm-db-verbinden' => ['n' => 1, 'ms' => $verbinden]] + ($i === 0 ? ['api.example.nl' => ['n' => 1, 'ms' => 900]] : []);
+            $regels[] = json_encode(['ts' => '10:00:0' . $i, 'req' => 'r' . $i, 'type' => 'phase', 'name' => 'mijn_tab', 'ms' => 400, 'ctx' => ['phases' => ['handler' => 400], 'extern' => $extern]]);
+        }
+        $regels[] = json_encode(['ts' => '10:00:09', 'req' => 'r9', 'type' => 'phase', 'name' => 'zonder', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10]]]);
+        file_put_contents($this->dir . "/perf_$dag.log", implode("\n", $regels) . "\n");
+        $s = PerformanceLogger::phaseSummary($dag);
+        $e = $s['mijn_tab']['extern'];
+        $this->assertSame(['api.example.nl', 'crm-db-verbinden', 'crm-db'], array_keys($e), 'de meeste tijd samen eerst');
+        $this->assertSame(['requests' => 4, 'n' => 4, 'med' => 2.0, 'p90' => 300.0], $e['crm-db-verbinden'], 'mediaan laag, p90 hoog: meestal hergebruikt');
+        $this->assertSame(['requests' => 4, 'n' => 8, 'med' => 4.0, 'p90' => 6.0], $e['crm-db']);
+        $this->assertSame(1, $e['api.example.nl']['requests']);
+        $this->assertSame([], $s['zonder']['extern'], 'zonder externe aanroepen: een lege lijst');
     }
 
     public function testCurlMeetTijdEnHost(): void
