@@ -17,6 +17,17 @@ class MaintenancePageBerichtTest extends TestCase
         return (string) ob_get_clean();
     }
 
+    public function testTelefoonKleinereLetters(): void
+    {
+        // Op een telefoon vulde de melding het hele scherm: kleinere letters onder 30rem, en de telefoon vergroot de tekst niet zelf.
+        $html = $this->render('Even geduld');
+        $this->assertStringContainsString('text-size-adjust: 100%', $html);
+        $this->assertSame(1, preg_match('~@media \(max-width: 30rem\) \{(.*?)\n  \}~s', $html, $m));
+        $this->assertStringContainsString('h1 { font-size: 1.1rem; }', $m[1]);
+        $this->assertStringContainsString('.wacht { font-size: .8rem; }', $m[1]);
+        $this->assertStringContainsString('font-size: .82rem', $m[1]);
+    }
+
     public function testNieuweRegelWordtEenRegelafbreking(): void
     {
         $html = $this->render("Wij zijn druk bezig om\nmijn•RINO nog beter te maken.");

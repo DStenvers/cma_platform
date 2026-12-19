@@ -173,7 +173,7 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
 <title>Even geduld<?= $cmaMaintName !== '' ? ' — ' . $h($cmaMaintName) : '' ?></title>
 <style>
   :root { color-scheme: light; --accent: <?= $h($cmaMaintAccent) ?>; }
-  html { height: 100%; }
+  html { height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* een telefoon vergroot de tekst niet zelf */
   body {
     margin: 0; min-height: 100%; box-sizing: border-box; /* de opvulling binnen de 100%: anders 3rem hoger dan het venster en de melding te laag */
     display: flex; align-items: center; justify-content: center; padding: 1.5rem;
@@ -203,10 +203,15 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
   a { color: var(--accent); font-weight: 600; text-decoration: none; }
   a:hover { text-decoration: underline; }
   .wacht { margin-top: 0; font-size: .92rem; color: #7a7064; display: flex; align-items: center; justify-content: center; gap: .55rem; }
+  /* Telefoon: kleinere letters, anders vult de melding het hele scherm. */
   @media (max-width: 30rem) {
-    .content { padding: 2rem 1.25rem; }
-    .art img { width: 5.5rem; height: 5.5rem; }
-    h1 { font-size: 1.3rem; }
+    .content { padding: 1.75rem 1.25rem; }
+    .art { margin-bottom: 1.1rem; }
+    .art img { width: 4.5rem; height: 4.5rem; }
+    h1 { font-size: 1.1rem; }
+    p { line-height: 1.45; }
+    .wacht { font-size: .8rem; }
+    .help { margin-top: 1.25rem; font-size: .82rem; }
   }
 </style>
 </head>
