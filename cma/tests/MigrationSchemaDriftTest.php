@@ -65,4 +65,38 @@ class MigrationSchemaDriftTest extends TestCase
         ]]);
         $this->assertEquals(["$db.tblUsers.prefMenuStyle"], $res);
     }
+
+    /**
+     * Haalt een migratie een kolom weg die een andere migratie toevoegt, dan ziet missingColumns() die andere weer als
+     * openstaand, en zet de volgende deploy de kolom terug. Zo gebeurde het met prefSqlThreshold (6.5.0 erbij, 7.4.0 weg).
+     */
+    public function testGeenMigratieHaaltEenToegevoegdeKolomWeg(): void
+    {
+        $root = dirname(__DIR__);
+        $def = json_decode((string) file_get_contents($root . '/config/migrations.json'), true);
+        $erbij = [];
+        $weg = [];
+        foreach ($def['migrations'] ?? [] as $m) {
+            foreach ($m['changes'] ?? [] as $c) {
+                $sleutel = strtolower(($c['table'] ?? '') . '.' . ($c['column'] ?? ''));
+                if (($c['type'] ?? '') === 'addColumn') {
+                    $erbij[$sleutel] = $m['version'];
+                } elseif (($c['type'] ?? '') === 'dropColumn') {
+                    $weg[$sleutel] = $m['version'];
+                }
+            }
+        }
+        foreach (glob($root . '/migrations/*.php') ?: [] as $script) {
+            preg_match_all("/dropColumnPDO\\(\\s*\\$\\w+\\s*,\\s*'(\\w+)'\\s*,\\s*'(\\w+)'/", (string) file_get_contents($script), $t, PREG_SET_ORDER);
+            foreach ($t as $x) {
+                $weg[strtolower($x[1] . '.' . $x[2])] = basename($script);
+            }
+        }
+        $botsing = [];
+        foreach (array_intersect_key($erbij, $weg) as $kolom => $versie) {
+            $botsing[] = "$kolom: erbij in $versie, weg in {$weg[$kolom]}";
+        }
+        $this->assertEquals([], $botsing);
+        $this->assertTrue(count($erbij) > 10, 'de addColumn-wijzigingen zijn gelezen');
+    }
 }

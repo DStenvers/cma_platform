@@ -1,9 +1,11 @@
 <?php
 /**
- * Migration 7.4.0: SQL drempelwaarde vervangen door SQL logging schakelaar
+ * Migration 7.4.0: SQL logging schakelaar
  *
  * - Voegt prefSqlLogging kolom toe aan tblUsers (INTEGER, default 0)
- * - Verwijdert prefSqlThreshold kolom uit tblUsers
+ * - Laat prefSqlThreshold staan: UserPreferences leest en bewaart hem (de drempel bleef), en migratie 6.5.0 voegt hem toe.
+ *   Weghalen maakte 6.5.0 weer openstaand (schema drift) en liet het CMA tot de volgende deploy een fout melden bij het lezen
+ *   van de voorkeuren. MigrationSchemaDriftTest bewaakt dat geen migratie een kolom weghaalt die een andere toevoegt.
  */
 
 use App\Library\Database;
@@ -24,14 +26,6 @@ try {
         return ['success' => false, 'error' => 'Kan prefSqlLogging niet toevoegen: ' . ($result['error'] ?? '')];
     }
 
-    // Drop prefSqlThreshold column (dropColumnPDO handles "not exists" gracefully)
-    $result = Database::dropColumnPDO($conn, 'tblUsers', 'prefSqlThreshold');
-    if ($result['success']) {
-        $messages[] = $result['message'] ?? 'Kolom prefSqlThreshold verwijderd';
-    } else {
-        // Not critical - column just won't be used anymore
-        $messages[] = 'Kolom prefSqlThreshold niet verwijderd: ' . ($result['error'] ?? '');
-    }
 
     return [
         'success' => true,
