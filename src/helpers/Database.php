@@ -1413,6 +1413,74 @@ class Database
         return $params;
     }
 
+    /** Longest text (in bytes, as sent) that PDO_ODBC binds to Access unharmed. */
+    private const ODBC_MAX_PARAM = 4000;
+
+    /**
+     * The SQL and the parameters as this driver must get them.
+     *
+     * A text longer than ODBC_MAX_PARAM goes into the SQL as a literal instead of a bound parameter: PDO_ODBC stores a longer one in Access
+     * as exactly 8000 characters, cut off or filled up with other contents of the memory, and reports no error. A literal has no such limit.
+     *
+     * @return array{0: string, 1: array}
+     */
+    private static function sqlEnParamsForDriver(PDO $conn, string $sql, array $params): array
+    {
+        $sql = self::forDriver($conn, $sql);
+        $params = self::paramsForDriver($conn, $params);
+        return $conn->getAttribute(PDO::ATTR_DRIVER_NAME) === 'odbc' ? self::langeParamsInSql($sql, $params) : [$sql, $params];
+    }
+
+    /**
+     * Replaces the placeholders of texts longer than ODBC_MAX_PARAM by a literal; the other parameters stay bound. No database, so testable.
+     *
+     * @return array{0: string, 1: array}
+     */
+    public static function langeParamsInSql(string $sql, array $params): array
+    {
+        $lang = array_filter($params, static fn($v): bool => is_string($v) && strlen($v) > self::ODBC_MAX_PARAM);
+        if ($lang === []) {
+            return [$sql, $params];
+        }
+        $opNaam = !array_is_list($params);
+        $nr = 0;
+        $vervangen = [];
+        // Quoted texts and [names] are skipped whole: a ? or : in there is no placeholder.
+        $sql = preg_replace_callback('/\'(?:[^\']++|\'\')*+\'|"(?:[^"]++|"")*+"|\[[^\]]*\]|\?|(?<!:):[a-z_]\w*/i', static function (array $m) use ($lang, $opNaam, &$nr, &$vervangen): string {
+            $sleutel = null;
+            if ($m[0] === '?' && !$opNaam) {
+                $sleutel = $nr++;
+            } elseif ($m[0][0] === ':' && $opNaam) {
+                $sleutel = array_key_exists($m[0], $lang) ? $m[0] : substr($m[0], 1);
+            }
+            if ($sleutel === null || !array_key_exists($sleutel, $lang)) {
+                return $m[0];
+            }
+            $vervangen[$sleutel] = true;
+            return self::odbcLiteral($lang[$sleutel]);
+        }, $sql);
+        if ($sql === null || count($vervangen) !== count($lang)) {
+            throw new \RuntimeException('Een tekst van meer dan ' . self::ODBC_MAX_PARAM . ' tekens is niet in de SQL te zetten: geen plaats gevonden voor parameter '
+                . implode(', ', array_keys(array_diff_key($lang, $vervangen))));
+        }
+        $params = array_diff_key($params, $vervangen);
+        return [$sql, $opNaam ? $params : array_values($params)];
+    }
+
+    /**
+     * A text as an Access literal. Before PHP 8.4 the parser of PDO takes a quote after a backslash for an escaped one and then loses track
+     * of where the text ends; there such backslashes go in as String(n, Chr(92)). Access refuses more than about a hundred of those in one
+     * statement ("te complex"), so PHP 8.4 and later get the plain literal.
+     */
+    public static function odbcLiteral(string $tekst, int $phpVersie = PHP_VERSION_ID): string
+    {
+        $literal = str_replace("'", "''", $tekst) . "'";
+        if ($phpVersie < 80400) {
+            $literal = preg_replace_callback("/\\\\+(?=')/", static fn(array $m): string => "' & String(" . strlen($m[0]) . ", Chr(92)) & '", $literal);
+        }
+        return "'" . $literal;
+    }
+
     /**
      * Convert Windows-1252 encoded strings to UTF-8 in fetch results
      *
@@ -2237,8 +2305,9 @@ SQL: " . $sql);
         }
         $teStart = hrtime(true);
         try {
-            $stmt = $conn->prepare(self::forDriver($conn, $sql));
-            $uitvoer = (bool)$stmt->execute(self::paramsForDriver($conn, $params));
+            [$driverSql, $driverParams] = self::sqlEnParamsForDriver($conn, (string) $sql, $params);
+            $stmt = $conn->prepare($driverSql);
+            $uitvoer = (bool)$stmt->execute($driverParams);
             self::naUitvoeren($conn, $stmt);
             self::countQuery($teStart, (string) $sql);
             return $uitvoer;
@@ -2663,8 +2732,9 @@ SQL: " . $sql);
         try {
             return self::withLockRetry(static function () use ($conn, $sql, $params) {
                 [$sql, $skip] = self::splitOffset($conn, $sql);
-                $stmt = $conn->prepare(self::forDriver($conn, $sql));
-                $stmt->execute(self::paramsForDriver($conn, $params));
+                [$sql, $params] = self::sqlEnParamsForDriver($conn, $sql, $params);
+                $stmt = $conn->prepare($sql);
+                $stmt->execute($params);
                 self::naUitvoeren($conn, $stmt);
                 self::skipRows($stmt, $skip);
                 return $stmt;

@@ -339,6 +339,8 @@ if (php_sapi_name() === 'cli' && realpath($argv[0]) === realpath(__FILE__)) {
         exit(2);
     }
     require_once $autoload;
+    // The Cma\ classes, as bootstrap.inc and index.php load them; without it a test only passes when an earlier one loaded its classes.
+    require_once $baseDir . '/autoload.php';
 
     $filter = null;
     $specificTest = null;

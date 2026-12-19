@@ -3230,6 +3230,7 @@ function render_doc_security(): void
         <li><span class="cma-tool__strong">Hoofdlettergevoelig.</span> Een wachtwoord in tekst van vóór de migratie werd hoofdletterongevoelig vergeleken; de migratie maakt er een hash van de kleine letters van (<code>k1$</code>). Bij de eerstvolgende goede login wordt dat een hash van precies wat er getypt is (<code>h1$</code>), en vanaf dan telt de hoofdletter.</li>
         <li><span class="cma-tool__strong">Geen wachtwoord, geen login.</span> Een gebruiker zonder wachtwoord (SSO, inlogcode) kan niet met een leeg wachtwoord inloggen.</li>
         <li><span class="cma-tool__strong">Inloggegevens vergeten</span> stuurt een inlogcode naar het e-mailadres van de gebruiker (<code>LoginCodeService</code>, dezelfde code als bij een SSO die down is). Na inloggen met de code komt de gebruiker op <span class="cma-tool__em">Wachtwoord instellen</span> (<code>password.php</code>): zonder het oude wachtwoord, want dat kent hij niet. Dat mag tot <code>GELDIG_MIN</code> minuten na de code, één keer; daarna vervalt de code. Het scherm zegt nooit of een adres bekend is. Bij verplichte SSO is er geen "vergeten".</li>
+        <li><span class="cma-tool__strong">Inlogcodes voor eigen accounts van een site</span> (bijvoorbeeld deelnemers): <code>LoginCodeService::geefCode($rij, 'data', 'tblDeelnemers')</code> legt een code vast en geeft hem terug om te mailen (<code>null</code> als de vorige korter dan <code>HERZEND_SEC</code> geleden is), <code>verbruikCode($rij, $code, $reden, 'data', 'tblDeelnemers')</code> controleert hem. Geldigheid en aantal pogingen zijn dezelfde als bij het CMA. De tabel heeft de kolommen <code>ID</code>, <code>login_code_hash</code>, <code>login_code_verstuurd</code>, <code>login_code_gebruikt</code> en <code>login_code_fout</code>; het account opzoeken en mailen doet de site.</li>
         <li><span class="cma-tool__strong">Wachtwoord resetten</span> (beheerder) geeft een tijdelijk wachtwoord van 12 willekeurige tekens, één keer in beeld.</li>
         <li><span class="cma-tool__strong">Geen accounts met een bekend wachtwoord.</span> De laatste administrator of developer kan niet verwijderd of omlaag gezet worden; het inlogscherm en het gebruikersformulier maken zelf nooit een account aan. Een IP-beperking (<code>cma_ip_protect</code>) geldt voor elke naam.</li>
         <li><span class="cma-tool__strong">De eerste beheerder van een nieuwe site</span> maak je op de server, na de migraties:
@@ -4196,6 +4197,15 @@ try {
     </ol>
     <p>Een deploy of <code>composer update</code> zet dezelfde vlag en recyclet ook; ook dan zijn de databases dus vrij tijdens de update.</p>
 
+    <h2>Lange teksten in Access</h2>
+    <p>De ODBC-driver van PHP bewaart een gebonden tekst (<code>?</code> of <code>:naam</code>) van meer dan 4000 tekens beschadigd in Access: er komen precies 8000 tekens in de database, afgekapt of aangevuld met andere inhoud uit het geheugen, zonder foutmelding. De Database-class zet zo'n tekst daarom zelf als letterlijke waarde in de SQL; de andere parameters blijven gebonden. Dat geldt voor alle helpers (<code>query()</code>, <code>execute()</code>, <code>executeOn()</code>, <code>fetchOne()</code>, <code>safe*</code>, …).</p>
+    <ul>
+        <li><span class="cma-tool__strong">Niet zelf <code>$pdo-&gt;prepare()</code> gebruiken</span> voor een memoveld op Access: dan geldt deze bescherming niet. Gebruik <code>Database::executeOn($conn, $sql, $params)</code>; die neemt ook een PDO-verbinding aan.</li>
+        <li><span class="cma-tool__strong">Beschadigde teksten herkennen:</span> een memoveld van precies 8000 tekens (<code>LEN([veld]) = 8000</code>), vaak met een nulteken erin (<code>INSTR([veld], CHR(0)) &gt; 0</code>). Wat ontbreekt staat niet meer in de database en is alleen uit de bron te halen.</li>
+        <li><span class="cma-tool__strong">Grens:</span> een tekst van 600.000 tekens gaat goed; bij enkele miljoenen weigert Access de query met een foutmelding.</li>
+    </ul>
+    <p>Test: <code>DatabaseLangeTekstTest</code>; met <code>CMA_TEST_ACCESS_MDB=&lt;pad naar een .mdb&gt;</code> op Windows ook het rondje door Access, op een kopie van dat bestand.</p>
+
     <h2>Vergrendelde database: opnieuw proberen</h2>
     <p>Access is soms even niet te openen: hij wordt gecomprimeerd of gekopieerd (back-up), of een ander proces heeft hem exclusief open. De melding is dan bijvoorbeeld <span class="cma-tool__em">"The database has been placed in a state by user 'Admin' on machine … that prevents it from being opened or locked"</span>. Dat duurt meestal kort, dus de Database-class wacht en probeert het opnieuw in plaats van de request te laten falen:</p>
     <ul>
@@ -4812,12 +4822,13 @@ function render_doc_web_components(): void
     <h2>Een site bijkleuren zonder het platform aan te raken</h2>
     <p>Zet je overschrijfregels in <code>assets/css/cma-overrides.css</code> op de site-root. Bestaat dat bestand, dan plakt <code>cma_css_bundle()</code> het als <span class="cma-tool__strong">laatste</span> aan de CMA-bundel: het wint dus van alle platformregels, zit in dezelfde request en krijgt dezelfde cache-busting. De Installer raakt het nooit aan, dus een <code>composer update</code> overschrijft je huisstijl niet.</p>
     <p>Houd het bij kleuren en maatvoering. Gedrag hoort in het platform: een site die functionaliteit overschrijft loopt stil uit de pas en dat merk je pas bij de volgende update.</p>
-    <p>Twee dingen zijn niet met een gewone regel te overschrijven en hebben daarom een variabele:</p>
+    <p>Drie dingen zijn niet met een gewone regel te overschrijven en hebben daarom een variabele:</p>
     <table class="listtable">
         <thead><tr class="listheader"><th class="docs-kol-280">Variabele</th><th>Waarvoor</th></tr></thead>
         <tbody>
             <tr><td><code>--table-kebab-color</code></td><td>De drie puntjes van het exportmenu in een kolomkop. Ze zijn getekend met <code>radial-gradient</code>, dus een <code>color</code>-regel doet niets. Standaard <code>#2196F3</code>.</td></tr>
             <tr><td><code>--table-kebab-hover-color</code></td><td>Diezelfde puntjes bij hover. Standaard <code>#e84f18</code>.</td></tr>
+            <tr><td><code>--login-bg</code></td><td>De achtergrond van het inlogscherm, een kleur of een verloop. Logo en kopkleur van het inlogscherm en het menu komen uit <code>data/cma_branding.json</code>, de kleuren van het menu uit de variabelen <code>--sidebar-*</code> in <code>main.css</code>.</td></tr>
         </tbody>
     </table>
     <p>Let bij de kopregel van een lijst op het verloop: <code>lib-table table thead</code> heeft een <code>linear-gradient</code>, en die schildert over elke <code>background-color</code> heen. Wil je een egale kleur, zet er dan ook <code>background-image: none</code> bij.</p>

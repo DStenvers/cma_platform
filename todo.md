@@ -607,3 +607,10 @@ Uitgevoerd in 1.59.273 (zie de commit). Nog te doen, elk eerst nagaan en meten:
 - **lib_xmlsnippets.inc**: de cache-id gebruikt `Request::query($param)` met de waarde als sleutel (pagina's met andere parameters delen een snippet).
 - **Dubbele onderdelen**: drie meldingen (Lib_ToonTopNotificatie, lib-toaster, lib-message), drie tooltips, HTML-escaping
   op twaalf plekken.
+
+## Veldtype `hidden` wordt wél getoond
+
+Het schema (`cma/config/schema/form-definition.schema.json`) zegt dat `hidden` een waarde post zonder hem te tonen, maar `FormRenderer` kent
+type 104 niet: het veld valt terug op een zichtbaar, uitgeschakeld tekstvak en wordt niet gepost. Gebruikt in `recept_ingredienten`,
+`recept_stappen`, `login_subform`, `toetsen_per_deelnemer` en `_menu_items`. Bij het herstel opletten: zodra het veld echt gepost wordt, mag
+een leeg of niet geladen veld een bestaande koppeling (`login_subform` heeft er zes) niet wissen.

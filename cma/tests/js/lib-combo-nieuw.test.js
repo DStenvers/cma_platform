@@ -42,7 +42,7 @@ async function typ(window, combo, tekst, ms) {
     const input = combo.shadowRoot.querySelector('.combo-search input');
     input.value = tekst;
     input.dispatchEvent(new window.Event('input', { bubbles: true }));
-    await wacht(ms || 80);
+    if (ms !== 0) await wacht(ms || 80);   // 0: meteen verder, terwijl het zoeken nog onderweg is
     return [...combo.shadowRoot.querySelectorAll('.combo-option')].map((o) => o.textContent.trim());
 }
 

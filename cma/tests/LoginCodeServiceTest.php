@@ -72,6 +72,42 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(str_contains($svc, "'users'"), 'tblUsers staat in de users-database, niet in data');
     }
 
+    /** Een site met eigen accounts: dezelfde regels op een eigen tabel in een eigen database. */
+    public function testGeefEnVerbruikCodeOpEenEigenTabel(): void
+    {
+        $pdo = new \PDO('sqlite::memory:', null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec('CREATE TABLE tblLeden (ID INTEGER, login_code_hash TEXT, login_code_verstuurd TEXT, login_code_gebruikt INTEGER, login_code_fout INTEGER)');
+        $pdo->exec('INSERT INTO tblLeden VALUES (1, NULL, NULL, 0, 0)');
+        $pdo->exec('INSERT INTO tblLeden VALUES (2, NULL, NULL, 0, 0)');
+        $rij = static fn(int $id): array => $pdo->query("SELECT * FROM tblLeden WHERE ID = $id")->fetch(\PDO::FETCH_ASSOC);
+        $reden = '';
+
+        $code = LoginCodeService::geefCode($rij(1), $pdo, 'tblLeden');
+        $this->assertTrue(preg_match('/^\d{6}$/', (string) $code) === 1, 'een nieuwe code');
+        $this->assertNull(LoginCodeService::geefCode($rij(1), $pdo, 'tblLeden'), 'een tweede aanvraag binnen een minuut geeft geen code');
+        $this->assertNull($rij(2)['login_code_hash'], 'een andere rij blijft zoals hij was');
+
+        $this->assertFalse(LoginCodeService::verbruikCode($rij(1), $code === '123456' ? '654321' : '123456', $reden, $pdo, 'tblLeden'));
+        $this->assertSame(['onjuist', 1], [$reden, (int) $rij(1)['login_code_fout']]);
+        $oud = $rij(1);
+        for ($i = 1; $i <= LoginCodeService::MAX_GEBRUIK; $i++) {
+            $this->assertTrue(LoginCodeService::verbruikCode($rij(1), (string) $code, $reden, $pdo, 'tblLeden'), "gebruik $i");
+        }
+        $this->assertFalse(LoginCodeService::verbruikCode($oud, (string) $code, $reden, $pdo, 'tblLeden'), 'ook een verzoek met een eerder gelezen rij krijgt geen extra beurt');
+        $this->assertSame('opgebruikt', $reden);
+    }
+
+    public function testEenTabelnaamMetVreemdeTekensWordtGeweigerd(): void
+    {
+        $fout = null;
+        try {
+            LoginCodeService::geefCode(['ID' => 1], null, 'tblLeden; DROP TABLE x');
+        } catch (\InvalidArgumentException $e) {
+            $fout = $e;
+        }
+        $this->assertNotNull($fout, 'geweigerd voordat er een query draait');
+    }
+
     public function testSsoDownLeestAlleenDeVlag(): void
     {
         $svc = $this->src('classes/Services/SsoService.php');

@@ -278,7 +278,7 @@ function main()
     echo '</head>';
     // Use flexbox for vertical centering when showing login form only
     if ($blnShowForm && $intUserID == '') {
-        echo '<body class="login-page" style="display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:linear-gradient(135deg, #1e1e2d 0%, #434372 100%);">';
+        echo '<body class="login-page" style="display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;background:var(--login-bg, linear-gradient(135deg, #1e1e2d 0%, #434372 100%));">';
         echo '<div>';
     } else {
         echo '<body class="' . ($blnShowForm ? '' : 'blockselect') . '" style="margin-top:35px">';
@@ -393,7 +393,7 @@ function main()
                     echo '<div class="login-row">We sturen een inlogcode naar je e-mailadres.<br>&nbsp;</div>';
                 }
                 echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=text class=email id=codeemail_id data-validation-type=email data-required=Y maxlength=100 name=codeemail placeholder="email adres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
-                echo '<div class="login-row login-actions"><a class="btn-primary" href="javascript:if (form_valid(document.forms.login_vergeten_frm)){document.forms.login_vergeten_frm.submit()}" id="go">Verstuur inlogcode</a><span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span></div>';
+                echo '<div class="login-row login-actions"><a class="btn btn-primary" href="javascript:if (form_valid(document.forms.login_vergeten_frm)){document.forms.login_vergeten_frm.submit()}" id="go">Verstuur inlogcode</a><span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span></div>';
                 if ($bShowForgotten) {
                     // De code hoort bij het formulier onderaan (form=); stopPropagation: Enter hier vraagt geen nieuwe code aan.
                     echo '<div onkeydown="event.stopPropagation()">';

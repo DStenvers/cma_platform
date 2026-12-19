@@ -1009,12 +1009,12 @@ class Bootstrap
     /**
      * Latest applied migration version from the platform's _cma_version
      * tracking table in the 'data' database, or '0.0.0' when the table is
-     * absent (fresh install) or unreadable. Mirrors the read in
+     * absent (fresh install). Mirrors the read in
      * Cma\Services\MigrationService::getLatestVersion() so the boot-time check
      * needs no CMA-layer class; ORDER BY + first-row fetch is driver-portable
      * (no TOP/LIMIT). Reads 'data' only — never the deprecated 'rep'.
      */
-    private static function appliedMigrationVersion(): string
+    private static function appliedMigrationVersion(?\PDO $conn = null): string
     {
         // "Applied version" is the HIGHEST version ever recorded (semver), NOT the
         // most recently inserted row. Re-running an older migration inserts a fresh
@@ -1022,7 +1022,17 @@ class Bootstrap
         // version back down and make every later migration look pending again — a
         // false-positive "migration needed" banner. Mirrors MigrationService::
         // getLatestVersion(); the two must stay in agreement.
-        $rows = \App\Library\Database::executeQuery('SELECT version FROM _cma_version');
+        $conn ??= \App\Library\Database::getConnection('data');
+        try {
+            $rows = \App\Library\Database::fetchAll('SELECT version FROM _cma_version', [], $conn);
+        } catch (\Throwable $e) {
+            // A new site has no tracking table yet: migrate.php creates it, and it loads this bootstrap first. A locked or unreadable
+            // database is not a new site, and must not look like one: then every migration would seem to be pending.
+            if (\App\Library\Database::isLockError($e->getMessage()) || \App\Library\Database::tableExistsPDO($conn, '_cma_version')) {
+                throw $e;
+            }
+            return '0.0.0';
+        }
         $latest = '0.0.0';
         foreach ($rows as $row) {
             $v = is_array($row) ? (string)($row['version'] ?? '') : '';

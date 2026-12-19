@@ -23,6 +23,10 @@ use Cma\SecurityHelper;
  *  - een nieuwe aanvraag vervangt de vorige en mag pas HERZEND_SEC seconden na de vorige;
  *  - de aanvraag geeft nooit prijs of het adres bestaat.
  * Kolommen: migratie 9.28.0. Alleen gebruikers met een e-mailadres in tblUsers.
+ *
+ * Een site met eigen accounts (bv. deelnemers) gebruikt dezelfde regels op een eigen tabel: geefCode() en verbruikCode() nemen een
+ * verbinding en tabel, met de kolommen ID, login_code_hash, login_code_verstuurd, login_code_gebruikt en login_code_fout. De mail en
+ * het opzoeken van het account doet de site zelf.
  */
 class LoginCodeService
 {
@@ -111,6 +115,54 @@ class LoginCodeService
         Database::executeOn('users', 'UPDATE tblUsers SET login_code_hash = NULL WHERE ID = ?', [$id]);
     }
 
+    /**
+     * Legt een nieuwe code vast voor deze rij en geeft hem terug om te mailen. Null als de vorige code korter dan HERZEND_SEC geleden is gemaakt.
+     */
+    public static function geefCode(array $rij, $verbinding = 'users', string $tabel = 'tblUsers'): ?string
+    {
+        $vorig = strtotime((string) ($rij['login_code_verstuurd'] ?? ''));
+        if ($vorig !== false && (string) ($rij['login_code_hash'] ?? '') !== '' && time() - $vorig < self::HERZEND_SEC) {
+            return null;
+        }
+        $code = self::maakCode();
+        Database::executeOn($verbinding, 'UPDATE ' . self::tabelnaam($tabel)
+            . ' SET login_code_hash=?, login_code_verstuurd=?, login_code_gebruikt=0, login_code_fout=0 WHERE ID=?',
+            [self::hash($code, self::zout($rij)), date('Y-m-d H:i:s'), (int) $rij['ID']]);
+        return $code;
+    }
+
+    /** Controleert de code van deze rij en telt het gebruik of de foute poging op. De reden gaat in $reden, alleen voor de log. */
+    public static function verbruikCode(array $rij, string $code, string &$reden = '', $verbinding = 'users', string $tabel = 'tblUsers'): bool
+    {
+        $tabel = self::tabelnaam($tabel);
+        $id = (int) $rij['ID'];
+        $reden = self::beoordeel($rij, $code, time());
+        if ($reden === 'onjuist') {
+            Database::executeOn($verbinding, "UPDATE $tabel SET login_code_fout=login_code_fout+1 WHERE ID=?", [$id]);
+            return false;
+        }
+        if ($reden !== 'ok') {
+            return false;
+        }
+        // Voorwaardelijk ophogen: twee gelijktijdige requests kunnen zo niet beide de laatste beurt pakken.
+        $geraakt = Database::executeOn($verbinding, "UPDATE $tabel SET login_code_gebruikt=login_code_gebruikt+1 WHERE ID=? AND login_code_gebruikt<?",
+            [$id, self::MAX_GEBRUIK]);
+        if ($geraakt < 1) {
+            $reden = 'opgebruikt';
+            return false;
+        }
+        return true;
+    }
+
+    /** De tabelnaam gaat letterlijk in de SQL: alleen letters, cijfers en onderstrepingstekens. */
+    private static function tabelnaam(string $tabel): string
+    {
+        if (!preg_match('/^\w+$/', $tabel)) {
+            throw new \InvalidArgumentException('Ongeldige tabelnaam voor een inlogcode: ' . $tabel);
+        }
+        return $tabel;
+    }
+
     /** CMA-gebruiker met dit e-mailadres (userEMail), of null. */
     public static function zoekGebruiker(string $email): ?array
     {
@@ -141,14 +193,10 @@ class LoginCodeService
         if ($rij === null) {
             return false;
         }
-        $vorig = strtotime((string) ($rij['login_code_verstuurd'] ?? ''));
-        if ($vorig !== false && (string) ($rij['login_code_hash'] ?? '') !== '' && time() - $vorig < self::HERZEND_SEC) {
+        $code = self::geefCode($rij);
+        if ($code === null) {
             return false;
         }
-
-        $code = self::maakCode();
-        Database::executeOn('users', 'UPDATE tblUsers SET login_code_hash=?, login_code_verstuurd=?, login_code_gebruikt=0, login_code_fout=0 WHERE ID=?',
-            [self::hash($code, self::zout($rij)), date('Y-m-d H:i:s'), (int) $rij['ID']]);
 
         $host = str_replace('www.', '', strtolower((string) Request::server('SERVER_NAME', '')));
         $naam = htmlspecialchars((string) ($rij['userFullName'] ?? ''), ENT_QUOTES, 'UTF-8');
@@ -177,20 +225,7 @@ class LoginCodeService
             $reden = 'onbekend';
             return null;
         }
-        $reden = self::beoordeel($rij, $code, time());
-        $id = (int) $rij['ID'];
-        if ($reden === 'onjuist') {
-            Database::executeOn('users', 'UPDATE tblUsers SET login_code_fout=login_code_fout+1 WHERE ID=?', [$id]);
-            return null;
-        }
-        if ($reden !== 'ok') {
-            return null;
-        }
-        // Voorwaardelijk ophogen: twee gelijktijdige requests kunnen zo niet beide de laatste beurt pakken.
-        $geraakt = Database::executeOn('users', 'UPDATE tblUsers SET login_code_gebruikt=login_code_gebruikt+1 WHERE ID=? AND login_code_gebruikt<?',
-            [$id, self::MAX_GEBRUIK]);
-        if ($geraakt < 1) {
-            $reden = 'opgebruikt';
+        if (!self::verbruikCode($rij, $code, $reden)) {
             return null;
         }
         return $rij;

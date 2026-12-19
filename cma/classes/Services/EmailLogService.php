@@ -7,6 +7,7 @@ namespace Cma\Services;
 require_once __DIR__ . '/../../autoload.php';   // dit bestand wordt ook rechtstreeks geladen (de mail-hook van App\Library\Bootstrap), zonder CMA-bootstrap
 
 use App\Library\Arr;
+use App\Library\Database;
 use App\Library\Email;
 use Cma\Context;
 
@@ -82,8 +83,7 @@ final class EmailLogService
 
             $sql = "INSERT INTO tblEmailLog (datestamp, mail_to, mail_cc, mail_bcc, mail_from, mail_from_name, mail_subject, mail_body, mail_attachments, mail_status, mail_error, mail_environment, mail_user) VALUES (Now(), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
-            $stmt = $conn->prepare($sql);
-            $stmt->execute([
+            Database::executeOn($conn, $sql, [
                 $to,
                 $cc,
                 $bcc,

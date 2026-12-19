@@ -13165,12 +13165,40 @@ class CmaFormController {
     }
 
     /**
+     * The .form-layout whose plus button opened this form. Every sidepanel hangs in the top document, so "parent" is the same window for each
+     * layer: look through the panels from the top one down, and in the host document itself last.
+     * @returns {HTMLElement|null}
+     */
+    findAddRelatedOpener() {
+        const vensters = Array.from(parent.document.getElementsByTagName('iframe')).reverse().map(f => f.contentWindow);
+        for (const venster of [...vensters, parent]) {
+            try {
+                const layout = venster && venster !== window ? venster.document.querySelector('.form-layout') : null;
+                if (layout && typeof layout._addRelatedCallback === 'function') {
+                    return layout;
+                }
+            } catch (e) {
+                // Cross-origin iframe: not a form of the CMA
+            }
+        }
+        return null;
+    }
+
+    /**
      * Refresh a specific combobox in the parent page after adding a related record
      * @param {string} fieldName - Field name of the combobox to refresh
      * @param {string} newRecordId - ID of the newly created record to select
      */
     refreshParentCombobox(fieldName, newRecordId) {
         try {
+            // The form (or inline row) with the plus button left a callback on its own .form-layout: that is the one to refresh.
+            const opener = this.findAddRelatedOpener();
+            if (opener) {
+                cmaLog.log('[refreshParentCombobox] Using formLayout._addRelatedCallback, newRecordId:', newRecordId);
+                opener._addRelatedCallback(newRecordId);
+                return;
+            }
+
             // Find the parent's cmaForm instance (same logic as refreshParentList)
             let parentCmaForm = null;
 
@@ -13204,15 +13232,6 @@ class CmaFormController {
                         // cmaLog.log('[refreshParentCombobox] Cross-origin iframe skipped:', e.message);
                     }
                 }
-            }
-
-            // Check for inline edit callback first (set by CmaInlineEdit.openAddRelatedPopup)
-            // This takes priority because the inline combobox is in the table, not in the detail form
-            const parentFormLayout = parent.document.querySelector('.form-layout');
-            if (parentFormLayout && typeof parentFormLayout._addRelatedCallback === 'function') {
-                cmaLog.log('[refreshParentCombobox] Using formLayout._addRelatedCallback, newRecordId:', newRecordId);
-                parentFormLayout._addRelatedCallback(newRecordId);
-                return;
             }
 
             // If we found cmaForm, refresh the combobox (detail form context)
