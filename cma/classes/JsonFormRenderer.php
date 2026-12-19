@@ -739,6 +739,11 @@ class JsonFormRenderer
      */
     private static function renderGroupMembers(string $fieldName, array $config, $recordId): string
     {
+        // saveGroupMembers() keeps no list for this group, so there is nothing to tick
+        if ((string)$recordId === (string)SecurityHelper::GROUP_EVERYONE) {
+            return '<div class="small">Iedereen die inlogt, hoort vanzelf bij deze groep. De rechten hierboven gelden dus voor alle gebruikers.</div>';
+        }
+
         // Get users database connection
         $usersConn = Database::getConnection('users');
 

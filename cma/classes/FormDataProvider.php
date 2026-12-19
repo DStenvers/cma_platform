@@ -1508,7 +1508,7 @@ class FormDataProvider
 
             // Check if record is protected
             if (in_array((int)$recordId, $protectedRecords) || in_array($recordId, $protectedRecords)) {
-                return self::error('Dit record kan niet worden verwijderd');
+                return self::error('Dit record hoort bij het systeem en kan niet worden verwijderd');
             }
 
             // Get complete record data BEFORE deleting (for audit log)

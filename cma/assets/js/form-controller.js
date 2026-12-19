@@ -2178,7 +2178,7 @@ class CmaFormController {
             formLayoutEl.classList.remove('is-creating');
 
             // Set data attributes for ID/GUID/GUID2 for data-driven button URLs
-            formLayoutEl.dataset.recordId = recordId || '';
+            cmaSetRecordId(recordId, formLayoutEl);   // 0 is a record too (group "Iedereen")
             // Look for guid/guid2 in fields (case-insensitive)
             if (data.fields) {
                 const fieldsLower = {};
@@ -4612,8 +4612,8 @@ class CmaFormController {
                         // Static combo - rebuild all options
                         const currentValue = combo.value;
                         const mappedOptions = data.options.map(opt => ({
-                            value: String(opt.value || opt.id || ''),
-                            label: opt.label || opt.text || String(opt.value || opt.id || '')
+                            value: String(opt.value ?? opt.id ?? ''),
+                            label: opt.label || opt.text || String(opt.value ?? opt.id ?? '')
                         }));
                         cmaLog.log('[refreshComboOptions] Static: setting', mappedOptions.length, 'options, newRecordId:', newRecordId);
                         combo.setOptions(mappedOptions);
@@ -7358,7 +7358,7 @@ class CmaFormController {
      * @param {string} recordId - The record ID to refresh
      */
     async refreshRow(recordId) {
-        if (!recordId) {
+        if (recordId === null || recordId === undefined || recordId === '') {
             cmaLog.warn('refreshRow: no recordId provided, falling back to loadList');
             return this.loadList();
         }
@@ -7446,7 +7446,7 @@ class CmaFormController {
      * @param {string} recordId - The record ID to remove
      */
     removeRowFromList(recordId) {
-        if (!recordId) {
+        if (recordId === null || recordId === undefined || recordId === '') {
             cmaLog.warn('removeRowFromList: no recordId provided');
             return;
         }
@@ -10672,7 +10672,10 @@ class CmaFormController {
      */
     async deleteRecord() {
         this.verifyIdentity('deleteRecord');
-        if (!cmaGetRecordId(this.formLayout)) return;
+        if (!cmaGetRecordId(this.formLayout)) {
+            this.showTopNotification('Er staat geen opgeslagen record open, dus er is niets verwijderd.', 'info');
+            return;
+        }
 
         const confirmed = await libConfirm('Wil je dit record verwijderen?', {
             title: 'Verwijderen',
@@ -10768,7 +10771,10 @@ class CmaFormController {
      */
     copyRecord() {
         this.verifyIdentity('copyRecord');
-        if (!cmaGetRecordId(this.formLayout)) return;
+        if (!cmaGetRecordId(this.formLayout)) {
+            this.showTopNotification('Er staat geen opgeslagen record open, dus er is niets gekopieerd.', 'info');
+            return;
+        }
 
         // Keep data but clear ID - this creates a new record with copied data
         cmaSetRecordId(null, this.formLayout);
