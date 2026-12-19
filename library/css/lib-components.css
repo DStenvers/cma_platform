@@ -1422,11 +1422,12 @@ lib-scale:not(:defined) > option {
 
 /* ============================================================
    data-tooltip — de standaardtooltip, ook op de front-end
-   data-tooltip="Tekst" op een element; data-tooltip-pos="bottom" (standaard), "top", "left" of "right".
+   data-tooltip="Tekst" op een element; data-tooltip-pos="bottom" (standaard), "top", "left" of "right". Met JavaScript
+   krijgt ook een gewone title deze tooltip (libTooltip).
    Een input, select of textarea heeft geen ::after: zet de tooltip op een <span class="tooltip-wrap"> eromheen.
    Met JavaScript toont libTooltip (library.js) de tekst in een eigen element met position:fixed en een z-index boven
    de hoogste op de pagina (.lib-tooltip hieronder): een ::after komt niet boven een stapelcontext van een voorouder
-   uit. Deze ::after-regels zijn de terugval zonder JavaScript. De CMA heeft dezelfde regels in cma/assets/css/style.css
+   uit, en wordt afgesneden aan de rand van een popup. Deze ::after-regels zijn de terugval zonder JavaScript. De CMA heeft dezelfde regels in cma/assets/css/style.css
    (voor schermen die lib-components.css niet laden).
    ============================================================ */
 [data-tooltip] {
@@ -1481,26 +1482,31 @@ lib-scale:not(:defined) > option {
     position: relative;
 }
 
-/* libTooltip neemt het over: de ::after van het element zelf weg */
-[data-tooltip].js-tooltip-active:hover::after {
+/* libTooltip neemt het over: de ::after van het element zelf weg (ook tijdens de pauze voor hij verschijnt) */
+[data-tooltip].js-tooltip-active:hover::after,
+html.lib-tooltip-js [data-tooltip]:hover::after {
     display: none !important;
 }
 
-/* De tooltip van libTooltip: één element in body, position:fixed. De z-index zet libTooltip (de hoogste die er bestaat,
-   als laatste element in body); white-space zet hij op pre-line bij een tekst met regels. */
+/* De tooltip van libTooltip (library.js): één element in body, position:fixed, voor data-tooltip én title. De z-index en de
+   plaats zet libTooltip; pos-top/-bottom/-left/-right is de kant waar hij staat, --lib-tooltip-pijl de plaats van het
+   pijltje. Kleur: --lib-tooltip-bg en --lib-tooltip-color (een site kan ze zetten). Een lange tekst loopt terug. */
 .lib-tooltip {
     position: fixed;
     top: 0;
     left: 0;
+    box-sizing: border-box;
+    max-width: min(320px, calc(100vw - 12px));
     padding: 6px 10px;
-    background: var(--text-primary);
-    color: var(--text-inverse);
+    background: var(--lib-tooltip-bg, var(--text-primary));
+    color: var(--lib-tooltip-color, var(--text-inverse));
     border-radius: 4px;
     font-size: var(--font-size-sm);
     font-weight: normal;
     line-height: 1.4;
-    white-space: nowrap;
-    max-width: calc(100vw - 10px);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
     pointer-events: none;
     box-shadow: var(--shadow-md);
     opacity: 0;
@@ -1508,6 +1514,53 @@ lib-scale:not(:defined) > option {
 }
 .lib-tooltip.visible {
     opacity: 1;
+}
+/* Met een link erin: aan te wijzen en aan te klikken */
+.lib-tooltip.interactief.visible {
+    pointer-events: auto;
+}
+.lib-tooltip__tekst > :first-child { margin-top: 0; }
+.lib-tooltip__tekst > :last-child { margin-bottom: 0; }
+.lib-tooltip__tekst p { margin: 0 0 6px; }
+.lib-tooltip__tekst ul,
+.lib-tooltip__tekst ol { margin: 0 0 6px; padding-left: 18px; }
+/* De inhoud neemt de kleur en letter van de tooltip over: een site kan span, div of p een eigen kleur geven (rinoportal.css
+   maakt elke span zwart), en dan viel de tekst weg tegen de donkere achtergrond. */
+.lib-tooltip .lib-tooltip__tekst, .lib-tooltip .lib-tooltip__tekst * { color: inherit; font-family: inherit; font-size: inherit; }
+.lib-tooltip__tekst a { color: inherit; text-decoration: underline; }
+.lib-tooltip__pijl {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: 6px solid transparent;
+}
+.lib-tooltip.pos-bottom .lib-tooltip__pijl {
+    bottom: 100%;
+    left: var(--lib-tooltip-pijl, 50%);
+    transform: translateX(-50%);
+    border-top-width: 0;
+    border-bottom-color: var(--lib-tooltip-bg, var(--text-primary));
+}
+.lib-tooltip.pos-top .lib-tooltip__pijl {
+    top: 100%;
+    left: var(--lib-tooltip-pijl, 50%);
+    transform: translateX(-50%);
+    border-bottom-width: 0;
+    border-top-color: var(--lib-tooltip-bg, var(--text-primary));
+}
+.lib-tooltip.pos-right .lib-tooltip__pijl {
+    right: 100%;
+    top: var(--lib-tooltip-pijl, 50%);
+    transform: translateY(-50%);
+    border-left-width: 0;
+    border-right-color: var(--lib-tooltip-bg, var(--text-primary));
+}
+.lib-tooltip.pos-left .lib-tooltip__pijl {
+    left: 100%;
+    top: var(--lib-tooltip-pijl, 50%);
+    transform: translateY(-50%);
+    border-right-width: 0;
+    border-left-color: var(--lib-tooltip-bg, var(--text-primary));
 }
 
 /* ============================================================

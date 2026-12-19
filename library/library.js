@@ -139,105 +139,406 @@ function lib_AssetUrl(pad) {
 })();
 
 // =========================================================================
-// libTooltip — de tooltip van data-tooltip, altijd bovenop
+// libTooltip — de tooltip van site en CMA: voor data-tooltip én title
 // -------------------------------------------------------------------------
-// data-tooltip="tekst" (en data-tooltip-pos top/right/left/bottom) op een element. Een ::after uit CSS kan niet boven
-// een stapelcontext van een voorouder uitkomen (een dialoog, een kolom met z-index, overflow:hidden), hoe hoog zijn
-// z-index ook is. Daarom één element met position:fixed in body (.lib-tooltip, opmaak in lib-components.css), met
-// een z-index boven de hoogste op de pagina (lib_getMaxZIndex). De CSS-regels in lib-components.css blijven de terugval
-// zonder JavaScript; met .js-tooltip-active verbergt het element zijn eigen ::after.
-// Regels in de tekst (\n) blijven regels; een ::after met white-space pre (van de site) wordt overgenomen.
-// De CMA (cmaTooltips in cma-utils.js) gebruikt deze tooltip.
+// Elk element met data-tooltip="tekst" of title="tekst" krijgt deze tooltip in plaats van die van de browser: één element
+// met position:fixed (.lib-tooltip, opmaak in lib-components.css), altijd bovenop. data-tooltip-pos: bottom (standaard),
+// top, left of right.
+//  - Plaats: de gevraagde kant; past hij daar niet, dan de andere kant (of de kant met de meeste ruimte), en langs de rand
+//    geschoven tot hij in beeld is. Het pijltje blijft naar het element wijzen.
+//  - In een iframe van dezelfde site (een popup, een zijpaneel) tekent hij zich in het bovenste venster dat zijn opmaak
+//    heeft, op de plek van het element: zo valt hij niet weg aan de rand van de popup.
+//  - Muis: na een korte pauze (meteen als er net een tooltip stond), weg bij het verlaten. Staat er een link in, dan blijft
+//    hij staan zolang de muis erin is. Toetsenbord: bij focus met Tab; Esc sluit; Enter of spatie op een element met
+//    role="button" dat zelf niets doet, toont of sluit hem. Aanraken (geen hover): een tik op een element dat zelf niets
+//    doet (geen link, knop, veld of onclick) toont hem, een tik ernaast, nog een tik of scrollen sluit hem; een tik op een
+//    knop doet gewoon wat de knop doet.
+//  - Inhoud: tekst (regels blijven regels), of eenvoudige HTML (b, strong, i, em, u, small, br, p, ul, ol, li, a); andere
+//    tags worden tekst, een link opent in een nieuw tabblad. Met data-tooltip-tekst altijd als tekst (wat iemand zelf typte).
+//  - title: alleen zolang de tooltip staat is title weg (anders toont de browser hem ook), daarna staat hij er weer. Code die
+//    in die tijd title leest of zet (el.title, get-/set-/has-/removeAttribute), werkt met de bewaarde waarde, en een nieuwe
+//    title staat meteen in de tooltip. Een klik met de muis op iets met een gewone title sluit de tooltip, zoals bij de
+//    browser, tot de muis het element verlaat. Niet voor webcomponenten (een tag met '-'): die lezen hun title zelf.
+// De regels voor [data-tooltip]::after in lib-components.css zijn de terugval zonder JavaScript. De CMA gebruikt deze
+// tooltip ook (cmaTooltips in cma-utils.js geeft door).
 window.libTooltip = window.libTooltip || (function () {
-    var tip = null, actief = null, verbergTimer = null, gestart = false;
-    // Een tooltip ligt altijd bovenop, ook boven een dialoog of venster: de hoogste z-index die er bestaat. De pagina doorzoeken naar
-    // de hoogste in gebruik (lib_getMaxZIndex, getComputedStyle op elk element) kostte bij een grote tabel 40 tot 150 ms per hover.
-    // Het element wordt bij het tonen de laatste in body, zodat het ook wint van een dialoog met dezelfde z-index.
-    function hoogsteZ() {
-        return 2147483647;
+    var PAUZE = 250, WEG = 60, WEG_INTERACTIEF = 250, GAT = 9, RAND = 6, NA_TIK = 800;
+    var BRON = '[data-tooltip], [title], [data-lib-titel]';
+    var DOET = 'a[href], button, input, select, textarea, summary, [onclick], [contenteditable=""], [contenteditable="true"]';
+    var HTML = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, SMALL: 1, BR: 1, P: 1, UL: 1, OL: 1, LI: 1, A: 1, SPAN: 1, DIV: 1 };
+    var tip = null, tekst = null, tekenWin = null, vreemd = null;
+    var actief = null, wacht = null, vast = false, interactief = false;
+    var toonTimer = null, verbergTimer = null, laatstWeg = 0, laatsteTik = 0, tikBegin = null, gestart = false, geklikt = null;
+    var EP = Element.prototype, ATTR = ['getAttribute', 'hasAttribute', 'setAttribute', 'removeAttribute'];
+
+    // Het element met de tooltip bij een doel, of null.
+    function bron(doel) {
+        if (!doel || typeof doel.closest !== 'function') { return null; }
+        var el = doel.closest(BRON);
+        if (!el || el === document.documentElement || el === document.body) { return null; }
+        if (el.tagName.indexOf('-') > -1 || el.tagName === 'IFRAME') { return null; }
+        return tekstVan(el) ? el : null;
+    }
+    function attr(el, n) { return EP.getAttribute.call(el, n); }
+    function tekstVan(el) {
+        return attr(el, 'data-tooltip') || attr(el, 'data-lib-titel') || attr(el, 'title') || '';
+    }
+    // De title gaat weg zolang de tooltip staat (anders toont de browser er een tweede naast), en daarna terug. Code die in die tijd
+    // de title leest of zet (el.title, getAttribute, setAttribute, hasAttribute, removeAttribute), werkt met de bewaarde waarde;
+    // een nieuwe title staat meteen in de tooltip.
+    function isTitel(n) { return String(n).toLowerCase() === 'title'; }
+    function zetTitel(el, v) {
+        EP.setAttribute.call(el, 'data-lib-titel', String(v));
+        if (el === actief) {
+            if (tekstVan(el)) { vul(tekstVan(el), '', EP.hasAttribute.call(el, 'data-tooltip-tekst')); plaats(el, tekenWin || window); }
+            else { verberg(true); }
+        }
+    }
+    function neem(el) {
+        if (el._libTitel || !EP.hasAttribute.call(el, 'title')) { return; }
+        EP.setAttribute.call(el, 'data-lib-titel', attr(el, 'title'));
+        EP.removeAttribute.call(el, 'title');
+        el._libTitel = true;
+        try {
+            Object.defineProperty(el, 'title', { configurable: true, get: function () { return attr(el, 'data-lib-titel') || ''; },
+                set: function (v) { zetTitel(el, v); } });
+        } catch (e) { /* dan alleen de attributen */ }
+        el.getAttribute = function (n) { return isTitel(n) ? attr(this, 'data-lib-titel') : EP.getAttribute.apply(this, arguments); };
+        el.hasAttribute = function (n) { return isTitel(n) ? EP.hasAttribute.call(this, 'data-lib-titel') : EP.hasAttribute.apply(this, arguments); };
+        el.setAttribute = function (n, v) { if (isTitel(n)) { zetTitel(this, v); } else { EP.setAttribute.apply(this, arguments); } };
+        el.removeAttribute = function (n) {
+            if (!isTitel(n)) { return EP.removeAttribute.apply(this, arguments); }
+            EP.removeAttribute.call(this, 'data-lib-titel');
+            if (this === actief && !tekstVan(this)) { verberg(true); }
+        };
+    }
+    function geef(el) {
+        if (!el) { return; }
+        if (el._libTitel) {
+            el._libTitel = false;
+            delete el.title;
+            ATTR.forEach(function (m) { delete el[m]; });
+            if (EP.hasAttribute.call(el, 'data-lib-titel')) {
+                if (!EP.hasAttribute.call(el, 'title')) { EP.setAttribute.call(el, 'title', attr(el, 'data-lib-titel')); }
+                EP.removeAttribute.call(el, 'data-lib-titel');
+            }
+        }
+        el.classList.remove('js-tooltip-active');
+        if (el._libTooltipAria) { el.removeAttribute('aria-describedby'); el._libTooltipAria = false; }
+    }
+    // Doet een tik op doel zelf iets: een link, knop, veld of onclick (ook eromheen), of een label tussen doel en het
+    // element met de tooltip (een uitleg-icoon in een label toont zijn uitleg)?
+    function doet(doel, el) {
+        if (doel.closest(DOET)) { return true; }
+        for (var n = doel; n && n !== el.parentNode; n = n.parentNode) {
+            if (n.nodeType === 1 && n.tagName === 'LABEL') { return true; }
+        }
+        return false;
     }
 
-    function maak() {
-        if (tip && tip.isConnected) { return; }
-        tip = document.createElement('div');
+    // Het venster waarin de tooltip komt: het bovenste van dezelfde site dat de opmaak van .lib-tooltip heeft.
+    function opgemaakt(doc) {
+        if (doc.__libTooltipOpmaak) { return true; }
+        var proef = doc.createElement('div');
+        proef.className = 'lib-tooltip';
+        doc.body.appendChild(proef);
+        var ok = doc.defaultView.getComputedStyle(proef).position === 'fixed';
+        proef.parentNode.removeChild(proef);
+        if (ok) { doc.__libTooltipOpmaak = true; }
+        return ok;
+    }
+    function tekenVenster() {
+        var w = window;
+        try {
+            while (w.parent && w.parent !== w && w.parent.document && w.parent.document.body && opgemaakt(w.parent.document)) {
+                w = w.parent;
+            }
+        } catch (e) { /* een venster van een andere site: hier tekenen */ }
+        return w;
+    }
+    // De rechthoek van het element in het tekenvenster (door de iframes heen).
+    function rechthoek(el, w) {
+        var r = el.getBoundingClientRect(), x = r.left, y = r.top, v = window;
+        try {
+            while (v !== w && v.frameElement) {
+                var f = v.frameElement, fr = f.getBoundingClientRect();
+                x += fr.left + f.clientLeft;
+                y += fr.top + f.clientTop;
+                v = v.parent;
+            }
+        } catch (e) { /* hoort niet: tekenVenster gaat niet verder dan dezelfde site */ }
+        return { left: x, top: y, right: x + r.width, bottom: y + r.height, width: r.width, height: r.height };
+    }
+
+    function maak(w) {
+        var doc = w.document;
+        if (tip && tip.isConnected && tip.ownerDocument === doc) { return; }
+        if (tip && tip.parentNode) { tip.parentNode.removeChild(tip); }
+        tip = doc.createElement('div');
         tip.className = 'lib-tooltip';
+        tip.id = 'lib-tooltip-' + Math.random().toString(36).slice(2, 9);
         tip.setAttribute('role', 'tooltip');
-        document.body.appendChild(tip);
+        tekst = doc.createElement('div');
+        tekst.className = 'lib-tooltip__tekst';
+        var pijl = doc.createElement('span');
+        pijl.className = 'lib-tooltip__pijl';
+        tip.appendChild(tekst);
+        tip.appendChild(pijl);
+        tip.addEventListener('mouseenter', function () { clearTimeout(verbergTimer); });
+        tip.addEventListener('mouseleave', function () { if (!vast) { verberg(); } });
+        doc.body.appendChild(tip);
+        tekenWin = w;
+        luisterIn(w);
+    }
+    // In een ander venster (de popup staat in het hoofdvenster): ook daar sluiten bij scrollen, ernaast tikken of Esc.
+    function luisterIn(w) {
+        if (vreemd && vreemd.w !== w) { vreemd.uit(); vreemd = null; }
+        if (w === window || vreemd) { return; }
+        var doc = w.document;
+        var opScroll = function (e) { if (!(tip && tip.contains(e.target))) { verberg(true); } };
+        var opNeer = function (e) { if (!(tip && tip.contains(e.target))) { verberg(true); } };
+        var opToets = function (e) { if (e.key === 'Escape') { verberg(true); } };
+        doc.addEventListener('scroll', opScroll, true);
+        doc.addEventListener('pointerdown', opNeer, true);
+        doc.addEventListener('keydown', opToets, true);
+        vreemd = { w: w, uit: function () {
+            doc.removeEventListener('scroll', opScroll, true);
+            doc.removeEventListener('pointerdown', opNeer, true);
+            doc.removeEventListener('keydown', opToets, true);
+        } };
+    }
+
+    function veiligeLink(h) {
+        if (!h) { return ''; }
+        try {
+            var u = new URL(h, document.baseURI);
+            return /^(https?|mailto|tel):$/.test(u.protocol) ? u.href : '';
+        } catch (e) { return ''; }
+    }
+    function kopieer(van, naar) {
+        var doc = naar.ownerDocument;
+        Array.prototype.forEach.call(van.childNodes, function (n) {
+            if (n.nodeType === 3) { naar.appendChild(doc.createTextNode(n.nodeValue)); return; }
+            if (n.nodeType !== 1) { return; }
+            var tag = n.tagName.toUpperCase();
+            if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'TEMPLATE') { return; }
+            if (!HTML[tag]) { kopieer(n, naar); return; }
+            var kopie = doc.createElement(tag);
+            if (tag === 'A') {
+                var href = veiligeLink(n.getAttribute('href'));
+                if (href) {
+                    kopie.setAttribute('href', href);
+                    kopie.setAttribute('target', '_blank');
+                    kopie.setAttribute('rel', 'noopener');
+                    interactief = true;
+                }
+            }
+            kopieer(n, kopie);
+            naar.appendChild(kopie);
+        });
+    }
+    function vul(t, ws, alsTekst) {
+        tekst.textContent = '';
+        tekst.style.whiteSpace = '';
+        interactief = false;
+        if (!alsTekst && /<\/?[a-z][^>]*>/i.test(t)) {
+            var sjabloon = tekst.ownerDocument.createElement('template');
+            sjabloon.innerHTML = t;
+            kopieer(sjabloon.content, tekst);
+        } else {
+            tekst.textContent = t;
+            // Een site kan de ::after op white-space pre zetten (meer regels); anders regels bij \n.
+            tekst.style.whiteSpace = /^pre/.test(ws || '') ? ws : (t.indexOf('\n') > -1 ? 'pre-line' : '');
+        }
+    }
+
+    function plaats(el, w) {
+        var r = rechthoek(el, w), vb = w.innerWidth, vh = w.innerHeight;
+        tip.style.left = '0px';
+        tip.style.top = '0px';
+        var t = tip.getBoundingClientRect();
+        var wens = el.getAttribute('data-tooltip-pos') || 'bottom';
+        if (!/^(top|bottom|left|right)$/.test(wens)) { wens = 'bottom'; }
+        var ruimte = { top: r.top - RAND, bottom: vh - r.bottom - RAND, left: r.left - RAND, right: vb - r.right - RAND };
+        var nodig = { top: t.height + GAT, bottom: t.height + GAT, left: t.width + GAT, right: t.width + GAT };
+        var tegen = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+        var pos = wens;
+        if (ruimte[pos] < nodig[pos]) {
+            if (ruimte[tegen[pos]] >= nodig[tegen[pos]]) { pos = tegen[pos]; }
+            else if (ruimte.bottom >= nodig.bottom) { pos = 'bottom'; }
+            else if (ruimte.top >= nodig.top) { pos = 'top'; }
+            else { pos = ruimte.bottom >= ruimte.top ? 'bottom' : 'top'; }
+        }
+        var left, top, pijl;
+        if (pos === 'top' || pos === 'bottom') {
+            top = pos === 'top' ? r.top - t.height - GAT : r.bottom + GAT;
+            left = r.left + (r.width - t.width) / 2;
+            left = Math.max(RAND, Math.min(left, vb - t.width - RAND));
+            top = Math.max(RAND, Math.min(top, vh - t.height - RAND));
+            pijl = Math.max(10, Math.min(r.left + r.width / 2 - left, t.width - 10));
+        } else {
+            left = pos === 'left' ? r.left - t.width - GAT : r.right + GAT;
+            top = r.top + (r.height - t.height) / 2;
+            top = Math.max(RAND, Math.min(top, vh - t.height - RAND));
+            pijl = Math.max(8, Math.min(r.top + r.height / 2 - top, t.height - 8));
+        }
+        tip.className = 'lib-tooltip visible pos-' + pos + (interactief ? ' interactief' : '');
+        tip.style.setProperty('--lib-tooltip-pijl', Math.round(pijl) + 'px');
+        tip.style.left = Math.round(left) + 'px';
+        tip.style.top = Math.round(top) + 'px';
     }
 
     function toon(el) {
-        var tekst = el.getAttribute('data-tooltip');
-        if (!tekst || !document.body) { return; }
-        maak();
+        if (!el || !document.body) { return; }
+        neem(el);
+        var t = tekstVan(el);
+        if (!t) { geef(el); return; }
         clearTimeout(verbergTimer);
-        if (actief && actief !== el) { actief.classList.remove('js-tooltip-active'); }
-
-        // Witruimte: een site kan de ::after op white-space pre zetten (meer regels); anders regels bij \n.
+        clearTimeout(toonTimer);
+        if (wacht && wacht !== el) { geef(wacht); }
+        wacht = null;
+        if (actief && actief !== el) { geef(actief); }
+        vast = false;
+        var w = tekenVenster();
+        maak(w);
         var ws = '';
         try { ws = getComputedStyle(el, '::after').whiteSpace; } catch (e) { ws = ''; }
-        tip.style.whiteSpace = /^pre/.test(ws || '') ? ws : (tekst.indexOf('\n') > -1 ? 'pre-line' : '');
-        tip.textContent = tekst;
-
-        var pos = el.getAttribute('data-tooltip-pos') || 'bottom';
-        tip.className = 'lib-tooltip pos-' + pos;
-        tip.style.zIndex = String(hoogsteZ());
-        if (tip.parentNode && tip !== tip.parentNode.lastElementChild) { tip.parentNode.appendChild(tip); }   // na een later geopende dialoog
+        vul(t, ws, el.hasAttribute('data-tooltip-tekst'));
+        // Altijd bovenop: de hoogste z-index, en als laatste in body (ook na een later geopende dialoog).
+        tip.style.zIndex = '2147483647';
+        if (tip !== tip.parentNode.lastElementChild) { tip.parentNode.appendChild(tip); }
         tip.style.visibility = 'hidden';
         tip.classList.add('visible');
-
-        var r = el.getBoundingClientRect(), t = tip.getBoundingClientRect(), gat = 10;
-        var top, left;
-        if (pos === 'top')        { top = r.top - t.height - gat; left = r.left + (r.width - t.width) / 2; }
-        else if (pos === 'right') { top = r.top + (r.height - t.height) / 2; left = r.right + gat; }
-        else if (pos === 'left')  { top = r.top + (r.height - t.height) / 2; left = r.left - t.width - gat; }
-        else                      { top = r.bottom + gat; left = r.left + (r.width - t.width) / 2; }
-
-        // Binnen het venster; past hij boven of onder niet, dan aan de andere kant.
-        var vb = window.innerWidth, vh = window.innerHeight;
-        if (left < 5) { left = 5; }
-        if (left + t.width > vb - 5) { left = Math.max(5, vb - t.width - 5); }
-        if (top < 5) { top = pos === 'top' ? r.bottom + gat : 5; }
-        if (top + t.height > vh - 5) { top = pos === 'bottom' ? r.top - t.height - gat : Math.max(5, vh - t.height - 5); }
-
-        tip.style.top = top + 'px';
-        tip.style.left = left + 'px';
+        plaats(el, w);
         tip.style.visibility = '';
         el.classList.add('js-tooltip-active');
+        if (tip.ownerDocument === el.ownerDocument && !el.hasAttribute('aria-describedby')) {
+            el.setAttribute('aria-describedby', tip.id);
+            el._libTooltipAria = true;
+        }
         actief = el;
     }
 
-    function verberg() {
-        if (!tip) { return; }
-        if (actief) { actief.classList.remove('js-tooltip-active'); }
-        verbergTimer = setTimeout(function () {
+    function verberg(direct) {
+        clearTimeout(toonTimer);
+        if (wacht) { geef(wacht); wacht = null; }
+        if (!actief) { return; }
+        clearTimeout(verbergTimer);
+        var weg = function () {
             if (tip) { tip.classList.remove('visible'); }
+            geef(actief);
             actief = null;
-        }, 50);
+            vast = false;
+            laatstWeg = Date.now();
+        };
+        if (direct === true) { weg(); } else { verbergTimer = setTimeout(weg, interactief ? WEG_INTERACTIEF : WEG); }
+    }
+
+    // Muis
+    function overMuis(e) {
+        if (Date.now() - laatsteTik < NA_TIK) { return; }   // de nagebootste muis na een tik
+        var el = bron(e.target);
+        if (!el) { return; }
+        if (el === actief) { clearTimeout(verbergTimer); return; }
+        if (el === wacht || el === geklikt) { return; }
+        wacht = null;
+        clearTimeout(toonTimer);
+        var meteen = (actief && tip && tip.classList.contains('visible')) || Date.now() - laatstWeg < 300;
+        if (meteen) { toon(el); return; }
+        wacht = el;
+        toonTimer = setTimeout(function () { if (wacht === el) { toon(el); } }, PAUZE);
+    }
+    function uitMuis(e) {
+        if (Date.now() - laatsteTik < NA_TIK) { return; }
+        var el = bron(e.target);
+        if (!el) { return; }
+        var naar = e.relatedTarget;
+        if (naar && naar.nodeType === 1 && el.contains(naar)) { return; }   // naar een kind
+        if (el === geklikt) { geklikt = null; }
+        if (el === wacht) { clearTimeout(toonTimer); wacht = null; }
+        if (el === actief && !vast) { verberg(); }
+    }
+
+    // Aanraken en klikken
+    function neer(e) {
+        var tik = e.pointerType === 'touch' || e.pointerType === 'pen';
+        if (tik) { laatsteTik = Date.now(); tikBegin = { x: e.clientX, y: e.clientY }; } else { tikBegin = null; }
+        // Met de muis geklikt tijdens de pauze, op een knop of op iets met een gewone title: zoals bij de browser geen tooltip
+        // meer tot de muis het element verlaat (de knop doet zijn werk, en code kan de title meteen bijwerken).
+        var klik = function (el) { return !tik && (doet(e.target, el) || !EP.hasAttribute.call(el, 'data-tooltip')); };
+        if (wacht && wacht.contains(e.target) && klik(wacht)) { clearTimeout(toonTimer); geklikt = wacht; wacht = null; }
+        if (!actief) { return; }
+        if (tip && tip.contains(e.target)) { return; }
+        if (!actief.contains(e.target)) { verberg(true); return; }
+        if (doet(e.target, actief)) { if (!tik) { geklikt = actief; } verberg(true); return; }   // een knop doet zijn werk
+        if (klik(actief)) { geklikt = actief; verberg(true); }
+    }
+    function op(e) {
+        if (!tikBegin || (e.pointerType !== 'touch' && e.pointerType !== 'pen')) { return; }
+        laatsteTik = Date.now();
+        var bewogen = Math.abs(e.clientX - tikBegin.x) > 10 || Math.abs(e.clientY - tikBegin.y) > 10;
+        tikBegin = null;
+        if (bewogen) { return; }
+        var el = bron(e.target);
+        if (!el || doet(e.target, el)) { return; }
+        if (el === actief && vast) { verberg(true); return; }
+        toon(el);
+        vast = true;
+    }
+
+    // Toetsenbord
+    function focusIn(e) {
+        var el = bron(e.target);
+        if (!el || el !== e.target || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) { return; }
+        var zichtbaar = true;
+        try { zichtbaar = el.matches(':focus-visible'); } catch (x) { zichtbaar = true; }
+        if (zichtbaar) { toon(el); }
+    }
+    function focusUit(e) {
+        if (actief && e.target === actief) { verberg(true); }
+    }
+    function toets(e) {
+        if (e.key === 'Escape' || e.key === 'Esc') { if (actief) { verberg(true); } return; }
+        if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button') {
+            var el = bron(e.target);
+            if (el !== e.target || doet(e.target, el)) { return; }
+            e.preventDefault();
+            if (el === actief && vast) { verberg(true); } else { toon(el); vast = true; }
+        }
     }
 
     function start() {
         if (gestart) { return; }
         gestart = true;
-        document.addEventListener('mouseenter', function (e) {
-            if (!e.target || typeof e.target.closest !== 'function') { return; }
-            var el = e.target.closest('[data-tooltip]');
-            if (el && el.getAttribute('data-tooltip')) { toon(el); }
-        }, true);
-        document.addEventListener('mouseleave', function (e) {
-            if (!e.target || typeof e.target.closest !== 'function') { return; }
-            var el = e.target.closest('[data-tooltip]');
-            if (el && el === actief && e.target === el) { verberg(); }
-        }, true);
-        // Scrollen of klikken: weg, anders blijft hij op de oude plek hangen.
-        document.addEventListener('scroll', verberg, true);
-        document.addEventListener('mousedown', verberg, true);
+        // De ::after van de terugval niet ook tonen (ook niet tijdens de pauze): lib-components.css.
+        if (document.documentElement) { document.documentElement.classList.add('lib-tooltip-js'); }
+        document.addEventListener('mouseover', overMuis, true);
+        document.addEventListener('mouseout', uitMuis, true);
+        document.addEventListener('pointerdown', neer, true);
+        document.addEventListener('pointerup', op, true);
+        document.addEventListener('focusin', focusIn, true);
+        document.addEventListener('focusout', focusUit, true);
+        document.addEventListener('keydown', toets, true);
+        // Scrollen (niet in de tooltip zelf): weg, anders blijft hij op de oude plek hangen. Ook bij een andere maat.
+        document.addEventListener('scroll', function (e) { if (!(tip && tip.contains(e.target))) { verberg(true); } }, true);
+        window.addEventListener('resize', function () { verberg(true); });
+        // Deze pagina gaat weg (een popup sluit): een tooltip in het hoofdvenster gaat mee.
+        window.addEventListener('pagehide', function () {
+            verberg(true);
+            if (vreemd) { vreemd.uit(); vreemd = null; }
+            if (tip && tekenWin !== window && tip.parentNode) { tip.parentNode.removeChild(tip); }
+        });
     }
 
     if (typeof document !== 'undefined') {
         if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); }
         else { start(); }
     }
-    return { init: start, show: toon, hide: verberg };
+    return {
+        init: start,
+        show: function (el) { toon(el); },
+        hide: function () { verberg(true); }
+    };
 })();
 
 // =========================================================================

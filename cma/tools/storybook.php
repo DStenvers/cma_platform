@@ -5452,7 +5452,7 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
         <div class="component-header">
             <h2>Tooltips</h2>
             <span class="tag">Ontwerp</span>
-            <p class="component-description">Tooltip via het attribuut <code>data-tooltip</code>, in CMA en front-end. <code>libTooltip</code> (<code>library.js</code>) toont de tekst in één element met <code>position:fixed</code> in body, met een z-index boven de hoogste op de pagina (<code>lib_getMaxZIndex()</code>): altijd bovenop, ook in een dialoog, een kolom met z-index of een container met <code>overflow:hidden</code>, en ook op invoervelden. Een tekst met regels (<code>&amp;#10;</code>) blijft in regels. De CSS-regels in <code>library/css/lib-components.css</code> zijn de terugval zonder JavaScript; een site hoeft ze niet zelf te hebben.</p>
+            <p class="component-description">De tooltip van CMA en front-end: <code>libTooltip</code> (<code>library.js</code>), voor <code>data-tooltip</code> én een gewone <code>title</code>. Eén element met <code>position:fixed</code>, altijd bovenop, ook in een dialoog, een kolom met z-index of een container met <code>overflow:hidden</code>. Hij blijft in beeld (omslaan en langs de rand schuiven, het pijltje wijst naar het element) en tekent zich vanuit een popup in het hoofdvenster. Muis na een korte pauze, Tab en Esc, en op een telefoon een tik op een element dat zelf niets doet. Tekst met regels (<code>&amp;#10;</code>) of eenvoudige HTML. De CSS-regels in <code>library/css/lib-components.css</code> zijn de terugval zonder JavaScript.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
@@ -5474,6 +5474,18 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
                     </div>
                     <div class="sb-rel-z5-bgwarning-bg-p12-20">Blok met z-index 5</div>
                     <div class="sb-p10-20"><span class="sb-border1-dotted-cursorhelp" data-tooltip="Eerste regel&#10;Tweede regel">Tooltip met twee regels</span></div>
+                </div>
+
+                <div class="component-example">
+                    <h3>Een gewone title, langere uitleg, en aan de rand</h3>
+                    <p class="sb-fsfssm-kleurmuted-mb15">Op een telefoon: tik op het vraagteken. De knop rechts staat tegen de rand: de tooltip schuift naar links en het pijltje blijft op de knop.</p>
+                    <div class="sb-flex-gap20-wrap-ac-p30-20">
+                        <a href="#" title="Een gewone title krijgt dezelfde tooltip" onclick="return false;">Link met een title</a>
+                        <span class="lnr lnr-question-circle sb-fsfs2xl-cursorpointer" role="button" tabindex="0" aria-label="Uitleg" data-tooltip="Een langere uitleg loopt terug in regels van hoogstens 320px breed, met &lt;b&gt;vet&lt;/b&gt;, een lijst:&lt;ul&gt;&lt;li&gt;eerste punt&lt;/li&gt;&lt;li&gt;tweede punt&lt;/li&gt;&lt;/ul&gt;en een &lt;a href=&quot;https://www.example.org&quot;&gt;link&lt;/a&gt;, die aan te klikken is."></span>
+                    </div>
+                    <div class="sb-flex-gap20-wrap-ac-p30-20 sb-rechts">
+                        <button class="btn" data-tooltip="Tegen de rechterrand: deze tooltip schuift naar links, het pijltje blijft op de knop">Rechts</button>
+                    </div>
                 </div>
 
                 <div class="component-example">

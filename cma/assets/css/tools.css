@@ -2295,6 +2295,7 @@ body.tool-storybook .sb-rel-z5-bgwarning-bg-p12-20 { position: relative; z-index
 body.tool-storybook .sb-p10-20 { padding: 10px 20px; }
 body.tool-storybook .sb-border1-dotted-cursorhelp { border-bottom: 1px dotted; cursor: help; }
 body.tool-storybook .sb-flex-gap20-wrap-ac-p30-20 { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; padding: 30px 20px; }
+body.tool-storybook .sb-flex-gap20-wrap-ac-p30-20.sb-rechts { justify-content: flex-end; }
 body.tool-storybook .sb-fsfs2xl-cursorpointer { font-size: var(--font-size-2xl); cursor: pointer; }
 body.tool-storybook .sb-flex-gap20-wrap-ac-p20 { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; padding: 20px; }
 body.tool-storybook .sb-overflowhidden-rand2-das-04fd1 { overflow: hidden; border: 2px dashed var(--border-color); padding: 20px; border-radius: 4px; }

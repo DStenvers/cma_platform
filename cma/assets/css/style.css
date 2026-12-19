@@ -1339,35 +1339,34 @@ body.contentbody.reportdetails:has(> .toolbar-top) .listtable thead {
    ::before — hiding it on hover made the preview look empty, the tooltip "replacing"
    the picture). */
 [data-tooltip].js-tooltip-active:not(.lnr):not(.icon):not(.t):not(.image-preview-btn):hover::before,
-[data-tooltip].js-tooltip-active:hover::after {
+[data-tooltip].js-tooltip-active:hover::after,
+html.lib-tooltip-js [data-tooltip]:not(.lnr):not(.icon):not(.t):not(.image-preview-btn):hover::before,
+html.lib-tooltip-js [data-tooltip]:hover::after {
     display: none !important;
 }
 
-/* Enhanced tooltips (JS-created, position:fixed for clipping issues). .lib-tooltip is die van library.js (libTooltip);
-   dezelfde opmaak staat in lib-components.css, hier voor schermen die dat blad niet laden. De z-index zet libTooltip
-   zelf, boven de hoogste op de pagina. */
-.cma-tooltip,
+/* De tooltip van libTooltip (library.js) voor data-tooltip én title: de opmaak staat in lib-components.css. Hier de kern
+   voor schermen die dat blad niet laden; lange tekst loopt terug. */
 .lib-tooltip {
     position: fixed;
+    box-sizing: border-box;
+    max-width: min(320px, calc(100vw - 12px));
     padding: 6px 10px;
-    background: var(--text-primary);
-    color: var(--text-inverse);
+    background: var(--lib-tooltip-bg, var(--text-primary));
+    color: var(--lib-tooltip-color, var(--text-inverse));
     border-radius: 4px;
     font-size: var(--font-size-sm);
     font-weight: normal;
-    white-space: nowrap;
-    z-index: 100000;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: break-word;
     pointer-events: none;
     box-shadow: var(--shadow-md);
     opacity: 0;
     transition: opacity 0.15s ease;
 }
-.cma-tooltip.visible,
 .lib-tooltip.visible {
     opacity: 1;
-}
-.cma-tooltip-arrow {
-    display: none;
 }
 
 /* Record count display in list toolbar */
