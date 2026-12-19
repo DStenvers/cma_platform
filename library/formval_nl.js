@@ -595,6 +595,8 @@ function form_valid_field( objfield ) {
 		
 		form_set_field_label( objfield );
 		
+		// Een webcomponent die pas na form_init() geladen is (lib-switch): required telt ook dan.
+		if (objfield.hasAttribute && objfield.hasAttribute("required") && !objfield.hasAttribute("data-required")) objfield.setAttribute("data-required","J");
 		var reqAttr = (objfield.getAttribute("data-required") || '').toUpperCase();
 		if (reqAttr && reqAttr !== 'N' && reqAttr !== 'FALSE' && reqAttr !== '0' && reqAttr !== 'NO') {
 			if (objfield.type) {
@@ -611,8 +613,9 @@ function form_valid_field( objfield ) {
 						
 					default:
 						// Met een gemelde ongeldige invoer is het veld niet leeg (er staat iets, alleen fout): niet ook "niet ingevuld".
-						if (objfield.value=='' && !objfield.formval_eigen) {
-							form_valid_add_error( objfield, '<span class="libval__strong">'+sNiceField+'</span> is niet ' + (/^(select-one|select-multiple|lib-combo|lib-radio-group)$/.test(objfield.type)?'geselecteerd':'ingevuld'), 'Een waarde is vereist' );
+						// Een lib-switch zonder antwoord (unanswered) is leeg; zijn value is altijd die van de stand aan.
+						if ((objfield.type=='lib-switch' ? objfield.unanswered : objfield.value=='') && !objfield.formval_eigen) {
+							form_valid_add_error( objfield, '<span class="libval__strong">'+sNiceField+'</span> is niet ' + (/^(select-one|select-multiple|lib-combo|lib-radio-group|lib-switch)$/.test(objfield.type)?'geselecteerd':'ingevuld'), 'Een waarde is vereist' );
 							bfld_error = true;
 						}
 						break;

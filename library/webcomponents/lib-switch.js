@@ -9,13 +9,19 @@
  *   <lib-switch name="active" disabled></lib-switch>
  *   <lib-switch name="enabled" value="J"></lib-switch>
  *   <lib-switch name="field" labels="on:off"></lib-switch>
+ *   <lib-switch name="lid" value="Ja" value-off="Nee" labels="Ja:Nee" show-labels required unanswered></lib-switch>
  *
  * Attributes:
  *   - name: Field name for form submission
  *   - checked: Boolean state (presence = true)
  *   - disabled: Prevent interaction
  *   - value: Value when checked (default: "J")
+ *   - value-off: Value when not checked (default: "N")
  *   - labels: Custom labels as "on:off" (default: "Ja:Nee")
+ *   - show-labels: Show the current label inside the switch; --lib-switch-width sets the width (default 52px)
+ *   - unanswered: No answer yet: the thumb is in the middle between both labels and nothing is submitted. A click on the
+ *     left half answers "off", on the right half "on"; after that it is an ordinary switch
+ *   - required: With unanswered: form_valid() (formval_nl.js) reports "… is niet geselecteerd"
  *   - data-field: Field name for inline editing (same as name if not set)
  *
  * Events:
@@ -26,7 +32,7 @@ if (!customElements.get('lib-switch')) {
 
 class LibSwitch extends HTMLElement {
     static get observedAttributes() {
-        return ['checked', 'disabled', 'readonly', 'name', 'value', 'labels'];
+        return ['checked', 'disabled', 'readonly', 'name', 'value', 'value-off', 'labels', 'unanswered'];
     }
 
     static formAssociated = true;
@@ -43,7 +49,7 @@ class LibSwitch extends HTMLElement {
         // itself: toggle as a checkbox does. A click on the switch stops at the switch (see render()), so never twice.
         this.addEventListener('click', (e) => {
             if (e.target !== this) return;
-            this.toggle();
+            if (!this.unanswered) this.toggle();   // a click on the text does not choose an answer, it only moves the focus
             const switchEl = this.querySelector('.lib-switch');
             if (switchEl && !this.disabled && !this.readonly) switchEl.focus();
         });
@@ -59,10 +65,8 @@ class LibSwitch extends HTMLElement {
     }
 
     attributeChangedCallback(name, oldValue, newValue) {
-        if (name === 'checked') {
-            this._checked = newValue !== null;
-            this.updateFormValue();
-        }
+        if (name === 'checked') this._checked = newValue !== null;
+        if (name !== 'disabled' && name !== 'readonly') this.updateFormValue();
         if (oldValue !== newValue && this._rendered) {
             this.updateClasses();
         }
@@ -113,6 +117,46 @@ class LibSwitch extends HTMLElement {
         return this.getAttribute('value') || 'J';
     }
 
+    /** The value when the switch is off. */
+    get valueOff() {
+        return this.hasAttribute('value-off') ? this.getAttribute('value-off') : 'N';
+    }
+
+    /** No answer yet (attribute unanswered, see above). */
+    get unanswered() {
+        return this.hasAttribute('unanswered');
+    }
+
+    set unanswered(val) {
+        this.toggleAttribute('unanswered', !!val);
+    }
+
+    /** What the form submits: value, value-off, or '' without an answer. */
+    get answer() {
+        return this.unanswered ? '' : (this._checked ? this.value : this.valueOff);
+    }
+
+    /** Only for a required switch: form_valid_field() (formval_nl.js) checks a field that has a type. */
+    get type() {
+        return this.hasAttribute('required') ? 'lib-switch' : undefined;
+    }
+
+    focus(options) {
+        const switchEl = this.querySelector('.lib-switch');
+        if (switchEl) switchEl.focus(options);
+    }
+
+    /** Disabled by a <fieldset disabled> around it. */
+    formDisabledCallback(disabled) {
+        this._formDisabled = disabled;
+        if (this._rendered) this.updateClasses();
+    }
+
+    /** Disabled, also through the fieldset around it. */
+    get isDisabled() {
+        return this.disabled || !!this._formDisabled;
+    }
+
     get disabled() {
         return this.hasAttribute('disabled');
     }
@@ -143,18 +187,24 @@ class LibSwitch extends HTMLElement {
 
     updateFormValue() {
         if (this._internals && typeof this._internals.setFormValue === 'function') {
-            this._internals.setFormValue(this._checked ? this.value : 'N');
+            this._internals.setFormValue(this.unanswered ? null : this.answer);
         }
     }
 
     toggle() {
-        if (this.disabled || this.readonly) return;
-        this.checked = !this._checked;
+        this.choose(!this._checked);
+    }
+
+    /** The user chooses on (true) or off (false); also the first answer of an unanswered switch. */
+    choose(on) {
+        if (this.isDisabled || this.readonly || (!this.unanswered && this._checked === !!on)) return;
+        this.unanswered = false;
+        this.checked = on;
         this.dispatchEvent(new CustomEvent('change', {
             bubbles: true,
             detail: {
                 checked: this._checked,
-                value: this._checked ? this.value : 'N',
+                value: this.answer,
                 field: this.field
             }
         }));
@@ -172,38 +222,33 @@ class LibSwitch extends HTMLElement {
         const switchEl = this.querySelector('.lib-switch');
         if (!switchEl) return;
 
-        const checked = this._checked;
-        const disabled = this.disabled;
+        const unanswered = this.unanswered;
+        const checked = this._checked && !unanswered;
+        const disabled = this.isDisabled;
         const readonly = this.readonly;
         const { on, off } = this.labels;
 
         // Update switch classes
+        switchEl.classList.toggle('lib-switch--unanswered', unanswered);
+        switchEl.setAttribute('data-on', on);
+        switchEl.setAttribute('data-off', off);
         switchEl.classList.toggle('lib-switch--checked', checked);
         switchEl.classList.toggle('lib-switch--disabled', disabled);
         switchEl.classList.toggle('lib-switch--readonly', readonly);
         switchEl.setAttribute('aria-checked', String(checked));
-        switchEl.setAttribute('aria-label', checked ? on : off);
+        switchEl.setAttribute('aria-label', unanswered ? `${off} / ${on}` : (checked ? on : off));
         switchEl.setAttribute('aria-readonly', String(readonly));
         switchEl.setAttribute('tabindex', (disabled || readonly) ? '-1' : '0');
     }
 
     render() {
-        const disabled = this.disabled;
-        const readonly = this.readonly;
-        const checked = this._checked;
-        const { on, off } = this.labels;
-
         this.innerHTML = `
-            <span class="lib-switch${checked ? ' lib-switch--checked' : ''}${disabled ? ' lib-switch--disabled' : ''}${readonly ? ' lib-switch--readonly' : ''}"
-                  role="switch"
-                  tabindex="${(disabled || readonly) ? -1 : 0}"
-                  aria-checked="${checked}"
-                  aria-readonly="${readonly}"
-                  aria-label="${checked ? on : off}">
+            <span class="lib-switch" role="switch">
                 <span class="lib-switch__track"></span>
                 <span class="lib-switch__thumb"></span>
             </span>
         `;
+        this.updateClasses();
 
         // Add event listeners
         const switchEl = this.querySelector('.lib-switch');
@@ -211,20 +256,22 @@ class LibSwitch extends HTMLElement {
             switchEl.addEventListener('click', (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                this.toggle();
+                if (!this.unanswered) { this.toggle(); return; }
+                const box = switchEl.getBoundingClientRect();
+                this.choose(e.clientX >= box.left + box.width / 2);
             });
             switchEl.addEventListener('keydown', (e) => {
                 if (e.key === ' ' || e.key === 'Enter') {
                     e.preventDefault();
-                    this.toggle();
+                    if (this.unanswered) this.choose(true); else this.toggle();
                 } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
                     // Arrow right/up = check (on)
                     e.preventDefault();
-                    if (!this._checked) this.toggle();
+                    this.choose(true);
                 } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
                     // Arrow left/down = uncheck (off)
                     e.preventDefault();
-                    if (this._checked) this.toggle();
+                    this.choose(false);
                 }
             });
         }
