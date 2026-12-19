@@ -106,15 +106,15 @@ label.lib-switch-label:has(lib-switch[disabled], lib-switch[readonly]) {
 }
 
 .lib-switch {
-    box-shadow: var(--lib-switch-shadow, inset 0 2px 3px rgba(0,0,0,.25));
-    background: var(--lib-switch-off, #f9f8f8);
-    border: 1px solid var(--lib-switch-border, #f9f8f8);
+    box-shadow: inset 0 2px 3px rgba(0,0,0,.25);
+    background: #f9f8f8;
+    border: 1px solid #f9f8f8;
     user-select: none;
     position: relative;
     display: inline-block;
     box-sizing: content-box;
     overflow: visible;
-    width: var(--lib-switch-width, 52px);
+    width: 52px;
     height: 19px;
     padding: 0;
     margin: 0;
@@ -124,56 +124,9 @@ label.lib-switch-label:has(lib-switch[disabled], lib-switch[readonly]) {
 }
 
 .lib-switch--checked {
-    background: var(--lib-switch-on, #64bd63);
-    border-color: var(--lib-switch-on, #64bd63);
+    background: #64bd63;
+    border-color: #64bd63;
 }
-
-/* Met de stand in de schakelaar (attribuut show-labels): aan links, uit rechts van de knop. Nog niet beantwoord (unanswered): de knop
-   in het midden, met beide antwoorden aan weerszijden. Een app kiest de breedte (--lib-switch-width) en de kleuren (--lib-switch-on ...). */
-lib-switch[required] {
-    --lib-switch-width: 76px;
-}
-
-lib-switch[show-labels] .lib-switch::before,
-lib-switch[show-labels] .lib-switch::after,
-.lib-switch--unanswered::before,
-.lib-switch--unanswered::after {
-    position: absolute;
-    top: 0;
-    width: calc(var(--lib-switch-width, 52px) - 19px);
-    text-align: center;
-    line-height: 18px;
-    font-size: 11px;
-    white-space: nowrap;
-    pointer-events: none;
-}
-
-lib-switch[show-labels] .lib-switch:not(.lib-switch--checked)::before,
-.lib-switch.lib-switch--unanswered::before {
-    content: attr(data-off);
-    right: 0;
-    color: var(--lib-switch-off-text, #6b6b6b);
-}
-
-lib-switch[show-labels] .lib-switch--checked::after,
-.lib-switch.lib-switch--unanswered::after {
-    content: attr(data-on);
-    left: 0;
-    color: #fff;
-}
-
-lib-switch .lib-switch.lib-switch--unanswered::before,
-lib-switch .lib-switch.lib-switch--unanswered::after {
-    width: calc((var(--lib-switch-width, 52px) - 19px) / 2);
-    color: var(--lib-switch-off-text, #6b6b6b);
-}
-
-lib-switch .lib-switch.lib-switch--unanswered::before { left: 0; right: auto; }
-lib-switch .lib-switch.lib-switch--unanswered::after { left: auto; right: 0; }
-/* Niet beantwoord bij het versturen: de rode rand van een ongeldig veld volgt de ronde vorm, niet een kader eromheen. */
-lib-switch.invalid { border: 0 !important; box-shadow: none !important; }
-lib-switch.invalid .lib-switch { border-color: var(--lib-switch-invalid, #dc3545); }
-.lib-switch--unanswered .lib-switch__thumb { left: calc((var(--lib-switch-width, 52px) - 19px) / 2); }
 
 .lib-switch--disabled {
     opacity: 0.5;
@@ -195,7 +148,7 @@ lib-switch.invalid .lib-switch { border-color: var(--lib-switch-invalid, #dc3545
 }
 
 .lib-switch__thumb {
-    background: var(--lib-switch-thumb, linear-gradient(#f9f9f7, #a9a9a3));
+    background: linear-gradient(#f9f9f7, #a9a9a3);
     border-radius: 100%;
     width: 19px;
     height: 19px;
@@ -211,7 +164,7 @@ lib-switch.invalid .lib-switch { border-color: var(--lib-switch-invalid, #dc3545
 }
 
 .lib-switch--checked .lib-switch__thumb {
-    left: calc(var(--lib-switch-width, 52px) - 19px);
+    left: 33px;
 }
 
 .lib-switch--disabled .lib-switch__thumb {

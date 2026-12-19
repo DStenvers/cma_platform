@@ -1899,17 +1899,6 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <label class="lib-switch-label"><lib-switch name="switch5"></lib-switch> Kopiëren toegestaan</label>
 </div>
 
-<div class="demo-row">
-    <span class="demo-label">Met de stand erin:</span>
-    <lib-switch name="switch6" show-labels></lib-switch>
-    <lib-switch name="switch7" show-labels checked></lib-switch>
-    <lib-switch name="switch8" show-labels checked labels="Ik kan:Ik kan niet" style="--lib-switch-width:80px"></lib-switch>
-</div>
-<div class="demo-row">
-    <span class="demo-label">Verplichte vraag, nog niet beantwoord:</span>
-    <lib-switch name="switch9" value="Ja" value-off="Nee" show-labels required unanswered></lib-switch>
-</div>
-
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
     <span class="demo-label">Methode demo:</span>
@@ -1936,15 +1925,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dt>readonly</dt>
                     <dd>Alleen lezen modus</dd>
                     <dt>value</dt>
-                    <dd>Waarde bij aan (default: "J")</dd>
-                    <dt>value-off</dt>
-                    <dd>Waarde bij uit (default: "N")</dd>
-                    <dt>show-labels</dt>
-                    <dd>Toont de stand in de schakelaar. De breedte met <code>--lib-switch-width</code> (default 52px); kleuren per app met <code>--lib-switch-on</code>, <code>--lib-switch-off</code>, <code>--lib-switch-border</code>, <code>--lib-switch-off-text</code>, <code>--lib-switch-thumb</code> en <code>--lib-switch-shadow</code>.</dd>
-                    <dt>unanswered</dt>
-                    <dd>Nog geen antwoord: de knop staat in het midden tussen beide antwoorden en het formulier verstuurt niets. Een klik op de linkerhelft kiest uit, op de rechterhelft aan; daarna is het een gewone schakelaar.</dd>
-                    <dt>required</dt>
-                    <dd>Voor een vraag die beantwoord moet worden, samen met <code>unanswered</code>: <code>form_valid()</code> meldt dan <span class="storybook__strong">… is niet geselecteerd</span>.</dd>
+                    <dd>Waarde bij checked (default: "J", unchecked: "N")</dd>
                     <dt>labels</dt>
                     <dd>Labels formaat "aan:uit" (default: "Ja:Nee")</dd>
                     <dt>data-field</dt>
