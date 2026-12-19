@@ -34,7 +34,10 @@ regel komt hier, niet in een losse CLAUDE.md.
 - **Doorwerken tot klaar.** Bij "tot klaar" of een loop niet tussendoor stoppen of vragen; ontbrekende kennis (oude code, database) zelf
   uitzoeken.
 - **Tussenstand.** Bij lang werk regelmatig kort en concreet melden waar je mee bezig bent.
-- **Afsluiten met de open punten.** Een klus eindigt met een korte lijst van wat nog openstaat, of uitdrukkelijk "alles is af".
+- **Afsluiten met de open punten van deze klus.** Een klus eindigt met wat er van díé klus nog openstaat (wat niet lukte, niet is
+  nagekeken of op een antwoord wacht), of uitdrukkelijk "alles is af". Niet steeds de hele lijst van eerdere, lopende punten herhalen
+  (besloten 19 december 2026: "het vertroebelt de chat"): die staan in `todo.md` van het project en komen alleen terug als de
+  gebruiker ernaar vraagt of als ze met de klus te maken hebben.
 
 ## Zelf doen, en niet te veel doen
 
