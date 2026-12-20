@@ -1579,6 +1579,14 @@ html.dark-mode .webp-voorbeeld__origineel { background-color: #2a2a2a; }
 /* "Los op"-knop in de check-tabel: op een eigen regel onder de fix-tekst. */
 .tool-docs .docs-fix-btn { display: inline-block; margin-top: 6px; white-space: nowrap; }
 .tool-docs .docs-content .seealso { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-color, #e0e0e0); color: var(--text-muted, #6c757d); font-size: var(--font-size-sm); }
+/* Op een telefoon: de inhoudsopgave boven de tekst (hoogstens 40% van het scherm, met een eigen schuifbalk), de tekst over de volle
+   breedte (een brede tabel schuift met de tekst opzij: .docs-content heeft overflow auto). */
+@media (max-width: 768px) {
+    .tool-docs .docs-layout { flex-direction: column; }
+    .tool-docs .docs-layout > cma-fold { display: none; }
+    .tool-docs .docs-sidebar { flex: 0 0 auto; max-height: 40vh; padding: 12px; border-right: 0; border-bottom: 1px solid var(--border-color, #e0e0e0); }
+    .tool-docs .docs-content { padding: 12px; }
+}
 
 /* Generic copy button — injected on every <pre> block by the script below.
    Top-right, fades in on hover/focus, copies the block as plain text. */

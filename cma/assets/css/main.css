@@ -576,6 +576,7 @@ a.cma-menu-item.active .cma-menu-icon::before {
 
 .cma-main {
     flex: 1;
+    min-width: 0;   /* een flexvak groeit anders mee met zijn breedste inhoud: op een telefoon werd de hele CMA zo breed als een lijst */
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -1013,12 +1014,56 @@ a.cma-menu-item.active .cma-menu-icon::before {
         margin-left: 40px;
     }
 
+    /* Het logo heeft een vaste maat uit de huisstijl (style op de img); naast het kruisje schaalt het mee, anders valt het half weg. */
+    .cma-sidebar-header .cma-logo img {
+        width: auto !important;
+        max-width: 100% !important;
+        height: auto !important;
+        max-height: 40px;
+    }
+
     .cma-sidebar-backdrop {
         display: none !important;
     }
 
     .cma-header {
         padding-left: 4px;
+        gap: 8px;
+    }
+
+    /* De kop op een telefoon: de titel breekt af met een beletselteken, het label van de omgeving staat in de regel (niet over de
+       naam heen) en de naam wordt een icoon; het menu eronder blijft hetzelfde. */
+    .cma-breadcrumb {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .cma-header lib-label {
+        position: static;
+        flex: 0 0 auto;
+        padding: 2px 8px;
+        border-radius: 4px;
+        box-shadow: none;
+    }
+
+    .cma-user-info {
+        flex: 0 0 auto;
+        margin-right: 0;
+    }
+
+    .cma-user-name {
+        font-size: 0;
+        padding: 6px;
+    }
+
+    .cma-user-name::before {
+        content: "\e71e";   /* lnr-user */
+        font-family: 'Linearicons';
+        font-size: 18px;
+        vertical-align: middle;
     }
 
     /* Allow horizontal scroll to propagate for table view */

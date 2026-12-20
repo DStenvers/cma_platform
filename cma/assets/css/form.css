@@ -1967,6 +1967,71 @@ lib-table .subform-section table thead {
         white-space: normal;
         word-break: break-word;
     }
+
+    /* Het formulier op een telefoon: het label boven het veld, elk veld over de volle breedte, ook een teksteditor (CKEditor zet
+       zijn eigen breedte). Rijen die verborgen zijn (dichtgeklapte groep, hidden, een lege groep) blijven verborgen. */
+    #maintable,
+    #maintable > tbody {
+        display: block;
+        width: 100% !important;
+    }
+    #maintable > tbody > tr:not(.groupbox-hidden, [hidden], .groupbox-row:has(+ tr.groupbox-end), .groupbox-row:has(+ tr.groupbox-end) + tr.groupbox-end) {
+        display: block;
+    }
+    #maintable > tbody > tr > td {
+        display: block;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        box-sizing: border-box;
+    }
+    #maintable > tbody > tr > :is(td.c1, td.c1_g) {
+        padding-top: 8px;
+        padding-bottom: 2px;
+    }
+    /* In een groep: de rand links en rechts om label én veld, de tekst 12px binnen de rand. */
+    #maintable > tbody > tr > :is(td.c1_g, td.c2_g) {
+        margin-left: 0;
+        padding-left: 12px;
+        padding-right: 12px;
+        border-left: 1px solid var(--border-color);
+        border-right: 1px solid var(--border-color);
+    }
+    /* Een toelichting naast een veld loopt door op de volgende regel in plaats van rechts van het scherm af. */
+    #maintable .postcaption-inline {
+        white-space: normal;
+        line-height: 1.4;
+    }
+    #maintable td:is(.c2, .c2_g):has(.postcaption-inline) {
+        white-space: normal;
+    }
+    /* Een lange groepstitel loopt door op een tweede regel (de cel van de kop heeft regelhoogte 0: de regels lagen over elkaar). */
+    cma-groupbox .groupbox-title {
+        line-height: 1.3;
+    }
+    /* Een lijst als kaarten (lib-table op een telefoon, ook in een subformulier): de regel Kolommen kiezen en de kolomknoppen op de
+       lijn van de tekst in de kaarten. */
+    lib-table.lt-kaarten > p.lt-kaart-hint,
+    lib-table.lt-kaarten > table.listtable > thead > tr {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+    /* Een bestandsveld: de naam van het bestand wordt afgekort, de knoppen blijven op het scherm. */
+    #maintable .file-input-group {
+        max-width: 100%;
+        box-sizing: border-box;
+    }
+    #maintable .file-display-input {
+        min-width: 0;
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    #maintable > tbody > tr > :is(td.c2, td.c2_g) :is(input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=hidden]), select, textarea, .cke, .select2-container) {
+        width: 100% !important;
+        max-width: 100%;
+        box-sizing: border-box;
+    }
 }
 
 /* Rights matrix table */
@@ -3329,7 +3394,8 @@ a.migration-link:hover {
         overflow: auto !important;
     }
 
-    #leftlist table.listtable {
+    /* Een tabel schuift opzij in zijn eigen vak; als kaarten (lib-table op een telefoon) is hij zo breed als het scherm. */
+    #leftlist lib-table:not(.lt-kaarten) > table.listtable {
         min-width: max-content;
     }
 
@@ -3575,6 +3641,19 @@ a.migration-link:hover {
 
     .lib-modal-btn {
         width: 100%;
+    }
+}
+
+/* Een telefoon (smal en bediend met een vinger): invoervelden in 16px. Kleiner, en Safari op een iPhone zoomt in zodra je een veld
+   aantikt (en niet meer uit). Ook op het inlogscherm, dat een kaart met wat ruimte tot de rand krijgt. */
+@media screen and (max-width: 768px) and (pointer: coarse) {
+    input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=hidden], [type=file], [type=range], [type=color]),
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+    body.login-page > div {
+        margin: 0 16px;
     }
 }
 

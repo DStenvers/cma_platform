@@ -1093,7 +1093,7 @@ lib-table .lib-table-cols-notice button.lib-table-cols-link {
    Verborgen kolommen (Kolommen kiezen) blijven weg: die regel is !important. */
 lib-table .lt-kaart-hint { margin: 0 0 8px; font-size: 12px; color: var(--text-muted, #666) }
 lib-table .lt-kaart-hint[hidden], lib-table:not(.lt-kaarten) .lt-kaart-hint, lib-table:not(.lt-kaarten) .lt-kaart-meer { display: none }
-lib-table .lt-kaart-hint button.lib-table-cols-link { cursor: pointer; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-decoration: underline }
+lib-table .lt-kaart-hint button.lib-table-cols-link { cursor: pointer; border: 0; background: none; box-shadow: none; padding: 0; font: inherit; color: inherit; text-decoration: underline }
 lib-table.lt-kaarten { overflow-x: visible }
 lib-table.lt-kaarten > table.listtable,
 lib-table.lt-kaarten > table.listtable > thead,
@@ -1130,6 +1130,7 @@ lib-table.lt-kaarten > table.listtable > thead > tr > th .clicker { margin-top: 
 lib-table.lt-kaarten .lt-kaart-meer {
     position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer;
     font-size: 16px; line-height: 32px; text-align: center; color: var(--color-primary, #2563eb); transition: transform .15s;
+    box-shadow: none; border-radius: 0;   /* geen knopvorm van de algemene button-regel (CMA) */
 }
 lib-table.lt-kaarten tr.lt-kaart-open .lt-kaart-meer { transform: rotate(180deg) }
 
