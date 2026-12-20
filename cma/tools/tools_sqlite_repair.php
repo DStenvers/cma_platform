@@ -248,8 +248,8 @@ if ($action === 'rebuild') {
         echo '• Bovenstaande controle een fout gaf';
         echo '</lib-message>';
         echo '<p class="sqlite-knoppen">';
+        echo '<a href="?" class="btn btn-cancel">Annuleren</a>';
         echo '<a href="?action=rebuild&confirm=ja" class="btn btn-primary" onclick="event.preventDefault(); var href=this.href; libConfirm(\'Het noodherstel uitvoeren?\', {title: \'Noodherstel\', confirmText: \'Noodherstel uitvoeren\', cancelText: \'Annuleren\', type: \'danger\'}).then(function(ok){if(ok){window.location.href=href}})"><span class="lnr lnr-warning"></span> Noodherstel uitvoeren</a> ';
-        echo '<a href="?" class="btn btn-secondary">Annuleren</a>';
         echo '</p>';
         echo '</div></body></html>';
         exit;
@@ -509,7 +509,7 @@ if (file_exists($dbPath)) {
             $flagPath = dirname(__DIR__, 2) . '/db/sqlite_emergency_recovery.flag';
             if (file_exists($flagPath)) {
                 echo '<lib-message type="info">Herstel is al ingepland. Herstart de server om uit te voeren.</lib-message>';
-                echo '<a href="?action=cancel_recovery" class="btn btn-secondary"><span class="lnr lnr-cross"></span> Annuleren</a>';
+                echo '<a href="?action=cancel_recovery" class="btn btn-cancel"><span class="lnr lnr-cross"></span> Annuleren</a>';
             } else {
                 echo '<a href="?action=schedule_recovery" class="btn btn-primary"><span class="lnr lnr-clock"></span> Inplannen</a>';
             }
@@ -544,7 +544,7 @@ if (file_exists($dbPath)) {
         $flagPath = dirname(__DIR__, 2) . '/db/sqlite_emergency_recovery.flag';
         if (file_exists($flagPath)) {
             echo '<lib-message type="info">Herstel is al ingepland. Herstart de server om uit te voeren.</lib-message>';
-            echo '<a href="?action=cancel_recovery" class="btn btn-secondary"><span class="lnr lnr-cross"></span> Annuleren</a>';
+            echo '<a href="?action=cancel_recovery" class="btn btn-cancel"><span class="lnr lnr-cross"></span> Annuleren</a>';
         } else {
             echo '<a href="?action=schedule_recovery" class="btn btn-primary"><span class="lnr lnr-clock"></span> Inplannen</a>';
         }

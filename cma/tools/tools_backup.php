@@ -703,8 +703,8 @@ echo '<div id="tabManage"' . ($tab === 'manage' ? '' : ' hidden') . '>';
             echo '<label for="preRestoreDescription">Omschrijving huidige versie (vóór herstel):</label>';
             echo '<input type="text" name="preRestoreDescription" id="preRestoreDescription" value="' . htmlspecialchars($preRestoreDesc) . '" class="backup-input">';
             echo '</div>';
+            echo '<a href="?tab=manage" class="btn btn-cancel">Annuleren</a> ';
             echo '<button type="submit" class="btn btn-primary"><span class="lnr lnr-undo"></span> Backup herstellen</button>';
-            echo ' <a href="?tab=manage" class="btn">Annuleren</a>';
             echo '</form>';
         } else {
             echo '<lib-message type="error">Backup bestand niet gevonden: ' . htmlspecialchars($selectedFile) . '</lib-message>';

@@ -2481,8 +2481,8 @@ $appBasePath = Application::get('base_path', '/');
 
             const actions = document.createElement('div');
             actions.className = 'crop-actions';
-            let actionsHtml = '<button type="button" class="btn btn-primary" onclick="applyCrop()">Bijsnijden</button> '
-                            + '<button type="button" class="btn" onclick="cancelCrop()">Annuleren</button>';
+            let actionsHtml = '<button type="button" class="btn btn-cancel" onclick="cancelCrop()">Annuleren</button> '
+                            + '<button type="button" class="btn btn-primary" onclick="applyCrop()">Bijsnijden</button>';
             if (ratio > 0) {
                 // The required size is mandatory — no free-crop override.
                 actionsHtml += ' <span class="crop-target">Vaste maat: ' + targetW + '×' + targetH + ' px</span>';

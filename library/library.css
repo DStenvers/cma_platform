@@ -91,8 +91,10 @@ button:not([class]) {
     color: var(--text-primary, #333) !important;
 }
 
-/* Cancel button - neutral gray style */
+/* Cancel button - neutral gray style, and everywhere the first (leftmost) button of its row: order -1 places it there in a
+   flex row; in a row without flex it is the first button in the HTML. */
 .btn-cancel {
+    order: -1;
     background-color: var(--bg-button-cancel, #c4c4c4);
     color: var(--text-primary, #333) !important;
 }

@@ -9,7 +9,7 @@ function main()
     echo '<HTML><HEAD> ';
 
     cma_error_handler();
-    echo '<link rel="stylesheet" href="/cma/minify.php?f=assets/css/style.css,assets/css/form.css">';
+    cma_css();   // the CMA bundle: without lib-variables.css every var(--…) is empty
     echo '<script src="/cma/minify.php?f=wizards/wizard.js,../library/library.js,../library/colorpicker.js,../library/layoutpicker.js"></script>';
 
     echo '<script>
@@ -88,7 +88,7 @@ function main()
     echo '</table>';
 
     echo '<div style="margin-top:16px;text-align:right">';
-    echo '<button type="button" class="button" onclick="closeDialog()">Annuleren</button> ';
+    echo '<button type="button" class="btn-cancel" onclick="closeDialog()">Annuleren</button> ';
     echo '<button type="button" class="button" onclick="save()">Opslaan</button>';
     echo '</div>';
 

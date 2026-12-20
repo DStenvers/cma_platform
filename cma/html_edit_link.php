@@ -17,7 +17,7 @@ if ($uploadBase === '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $mode === 'edit' ? 'Link bewerken' : 'Link invoegen'; ?></title>
     <?php cma_error_handler(); ?>
-    <link rel="stylesheet" href="/cma/minify.php?f=assets/css/style.css,assets/css/form.css">
+    <?php cma_css(); // the CMA bundle: without lib-variables.css every var(--…) below is empty ?>
     <style>
         body {
             margin: 0;
@@ -27,27 +27,31 @@ if ($uploadBase === '') {
         .link-form {
             max-width: 500px;
         }
-        .form-row {
+        .link-form .form-row {
             display: flex;
+            flex-direction: row;
             align-items: flex-start;
             margin-bottom: 12px;
         }
-        .form-row label {
+        .link-form .form-row > label {
             width: 100px;
             flex-shrink: 0;
             padding-top: 6px;
             color: var(--text-muted);
         }
-        .form-row .input-group {
+        .link-form .input-group {
+            display: block;
             flex: 1;
+            min-width: 0;
         }
-        .form-row input[type="text"] {
+        .link-form .input-group > input[type="text"] {
+            box-sizing: border-box;
             width: 100%;
             padding: 6px 8px;
             border: 1px solid var(--border-color);
             border-radius: 4px;
         }
-        .form-row .help-text {
+        .link-form .help-text {
             font-size: var(--font-size-xs);
             color: var(--text-muted);
             margin-top: 4px;
@@ -77,6 +81,33 @@ if ($uploadBase === '') {
             padding: 4px 6px;
             border: 1px solid var(--border-color);
             border-radius: 4px;
+        }
+        .link-bestand {
+            margin-bottom: 4px;
+        }
+        .link-bestand .btn-primary {
+            height: 36px;
+            padding: 0 18px;
+        }
+        .link-of {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 18px 0 14px;
+            color: var(--text-muted);
+        }
+        .link-of::before,
+        .link-of::after {
+            content: "";
+            flex: 1;
+            border-top: 1px solid var(--border-color);
+        }
+        .link-fout {
+            margin-top: 16px;
+            padding: 8px 12px;
+            border-radius: 4px;
+            background: var(--message-error-bg);
+            color: var(--color-error-text);
         }
         .form-actions {
             display: flex;
@@ -114,6 +145,7 @@ if ($uploadBase === '') {
         if (e.origin !== window.location.origin || !e.data || e.data.type !== 'file-browser-select') return;
         var value = String(e.data.value || '').replace(/^\/+/, '');
         document.getElementById('href').value = '/' + UPLOAD_BASE + value;
+        toonGekozen();
         if (browserOpen) toggleFileBrowser();
         if (IMAGE_RE.test(value)) document.getElementById('zoom').checked = true;
         updateSubjectRow();
@@ -162,8 +194,18 @@ if ($uploadBase === '') {
         } else {
             document.getElementById("target0").checked = true;
         }
-        document.getElementById("href").focus();
+        toonGekozen();
         updateSubjectRow();
+    }
+
+    // Under the file button: which file the link points to, when it is one of the site.
+    function toonGekozen() {
+        var href = document.getElementById('href').value.trim();
+        if (href !== '') document.getElementById('leegMelding').hidden = true;
+        var eigen = href.charAt(0) === '/' && href.charAt(1) !== '/';
+        var tekst = document.getElementById('gekozen');
+        tekst.textContent = eigen ? 'Gekozen: ' + decodeURIComponent(href.split('/').pop()) : 'Een document, geluidsfragment of afbeelding van de site.';
+        document.getElementById('kiesBestand').lastChild.textContent = eigen ? ' Ander bestand kiezen' : ' Bestand kiezen of uploaden';
     }
 
     // E-mail link builder (old link-pages.asp "email adres" wizard): a bare address
@@ -180,13 +222,15 @@ if ($uploadBase === '') {
     }
     document.addEventListener('DOMContentLoaded', function() {
         document.getElementById("href").addEventListener('input', updateSubjectRow);
+        document.getElementById("href").addEventListener('input', toonGekozen);
         updateSubjectRow();
     });
 
     function save() {
         var href = document.getElementById("href").value.trim();
         if (href === '') {
-            if (typeof libAlert === 'function') { libAlert('Vul een URL in.'); } else { alert('Vul een URL in.'); }
+            // Said in the dialog itself: this page loads no lib-dialog, and a native alert() is not used in the CMA.
+            document.getElementById('leegMelding').hidden = false;
             document.getElementById("href").focus();
             return;
         }
@@ -224,11 +268,17 @@ if ($uploadBase === '') {
 <body onload="init()" onkeydown="if(event.keyCode===13){event.preventDefault();save();}">
     <div id="page1">
         <form name="linkForm" class="link-form" onsubmit="return false;">
+            <div class="link-bestand">
+                <button type="button" class="btn-primary" id="kiesBestand" onclick="toggleFileBrowser()"><span class="lnr lnr-upload"></span> Bestand kiezen of uploaden</button>
+                <div class="help-text" id="gekozen">Een document, geluidsfragment of afbeelding van de site.</div>
+            </div>
+
+            <div class="link-of"><span>of een link naar een webadres</span></div>
+
             <div class="form-row">
-                <label for="href">URL:</label>
+                <label for="href">Adres:</label>
                 <div class="input-group">
-                    <input type="text" name="href" id="href" maxlength="256">
-                    <div class="help-text">Inclusief https:// of mailto: &mdash; of <a href="#" onclick="toggleFileBrowser();return false;">bestand kiezen / uploaden</a></div>
+                    <input type="text" name="href" id="href" maxlength="256" placeholder="https://… of een e-mailadres">
                 </div>
             </div>
 
@@ -277,14 +327,15 @@ if ($uploadBase === '') {
                 </div>
             </div>
 
+            <div class="link-fout" id="leegMelding" role="alert" hidden>Kies een bestand, of vul een webadres of e-mailadres in.</div>
             <div class="form-actions">
-                <button type="button" class="button" onclick="closeDialog()">Annuleren</button>
-                <button type="button" class="button" onclick="save()"><?php echo $mode === 'edit' ? 'Opslaan' : 'Invoegen'; ?></button>
+                <button type="button" class="btn-cancel" onclick="closeDialog()">Annuleren</button>
+                <button type="button" class="btn-primary" onclick="save()"><?php echo $mode === 'edit' ? 'Opslaan' : 'Invoegen'; ?></button>
             </div>
         </form>
     </div>
     <div id="fileBrowserWrap" style="display:none">
-        <div class="form-actions" style="margin:6px 0"><button type="button" class="button" onclick="toggleFileBrowser()">&larr; Terug naar de link</button></div>
+        <div class="form-actions" style="margin:6px 0"><button type="button" class="btn-cancel" onclick="toggleFileBrowser()">&larr; Terug naar de link</button></div>
         <iframe id="fileBrowserFrame" title="Bestand kiezen" style="width:100%;height:calc(100vh - 70px);border:0"></iframe>
     </div>
 </body>

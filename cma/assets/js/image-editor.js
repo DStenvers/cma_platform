@@ -371,8 +371,8 @@
 
             var actions = document.createElement('div');
             actions.className = 'crop-actions';
-            var html = '<button type="button" class="btn btn-primary" onclick="imgEditor.applyCrop()">Bijsnijden</button> '
-                     + '<button type="button" class="btn btn-secondary" onclick="imgEditor.cancelCrop()">Annuleren</button>';
+            var html = '<button type="button" class="btn btn-cancel" onclick="imgEditor.cancelCrop()">Annuleren</button> '
+                     + '<button type="button" class="btn btn-primary" onclick="imgEditor.applyCrop()">Bijsnijden</button>';
             if (label) html += ' <span class="crop-target">' + label + '</span>';
             actions.innerHTML = html;
             wrap.parentNode.insertBefore(actions, wrap.nextSibling);

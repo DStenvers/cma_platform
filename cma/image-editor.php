@@ -192,7 +192,7 @@ $ieJs = minify_asset('../library/assets/js/error-handler.js,../library/webcompon
                 <label class="ie-rgb-row"><span class="ie-rgb-lbl ie-rgb-lbl--g">G</span><input type="range" id="ieRgbG" min="-100" max="100" value="0" oninput="imgEditor.previewRgb()"><span class="ie-rgb-val" id="ieRgbGv">0</span></label>
                 <label class="ie-rgb-row"><span class="ie-rgb-lbl ie-rgb-lbl--b">B</span><input type="range" id="ieRgbB" min="-100" max="100" value="0" oninput="imgEditor.previewRgb()"><span class="ie-rgb-val" id="ieRgbBv">0</span></label>
                 <div class="ie-rgb-actions">
-                    <button type="button" class="btn btn-secondary" onclick="imgEditor.cancelRgb()">Annuleren</button>
+                    <button type="button" class="btn btn-cancel" onclick="imgEditor.cancelRgb()">Annuleren</button>
                     <button type="button" class="btn btn-primary" onclick="imgEditor.applyRgb()">Toepassen</button>
                 </div>
             </div>
@@ -213,7 +213,7 @@ $ieJs = minify_asset('../library/assets/js/error-handler.js,../library/webcompon
         </div>
 
         <div class="image-editor-footer">
-            <button type="button" class="btn btn-secondary" onclick="imgEditor.cancel()">Annuleren</button>
+            <button type="button" class="btn btn-cancel" onclick="imgEditor.cancel()">Annuleren</button>
             <button type="button" class="btn btn-primary" onclick="imgEditor.finish()">Klaar</button>
         </div>
     </div>
