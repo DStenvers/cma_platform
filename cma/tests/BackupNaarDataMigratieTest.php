@@ -156,4 +156,66 @@ class BackupNaarDataMigratieTest extends TestCase
 
         $this->ruimOp($site);
     }
+
+    // --- 9.32.0: copies made before a change, from the web root to data/.backup/bestanden
+
+    private function draaiKopieMigratie(string $siteRoot): string
+    {
+        ob_start();
+        include __DIR__ . '/../migrations/9.32.0_kopieen_naar_backup.php';   // uses $siteRoot from this scope
+        return (string) ob_get_clean();
+    }
+
+    public function testKopieenUitDeWebrootGaanNaarDataBackupBestanden(): void
+    {
+        $site = $this->maakSite();
+        $namen = ['web.config.cma-routes-backup-20261219154421', 'web.config.bak-20260101-120000', 'app.php.bak_retire_global', '.env.bak_retire_global'];
+        foreach ($namen as $naam) {
+            file_put_contents($site . '/' . $naam, 'kopie ' . $naam);
+        }
+        file_put_contents($site . '/data/databases.json.bak', '{}');
+        file_put_contents($site . '/web.config', '<configuration/>');
+        file_put_contents($site . '/data/databases.json', '{}');
+
+        $uit = $this->draaiKopieMigratie($site);
+
+        foreach ($namen as $naam) {
+            $this->assertFalse(file_exists($site . '/' . $naam), "$naam staat niet meer in de webroot");
+            $this->assertEquals('kopie ' . $naam, @file_get_contents($site . '/data/.backup/bestanden/' . $naam), "$naam staat ongewijzigd in data/.backup/bestanden");
+        }
+        $this->assertTrue(is_file($site . '/data/.backup/bestanden/databases.json.bak'), 'de kopie uit data/ gaat mee');
+        $this->assertTrue(is_file($site . '/web.config') && is_file($site . '/data/databases.json'), 'de bestanden zelf blijven staan');
+        $this->assertStringContainsString('Verplaatst: 5', $uit);
+        $this->assertStringContainsString('Overgeslagen', $this->draaiKopieMigratie($site), 'een tweede keer is er niets te doen');
+        $this->ruimOp($site);
+    }
+
+    public function testEenKopieDieErAlIsWordtNietOverschreven(): void
+    {
+        $site = $this->maakSite();
+        mkdir($site . '/data/.backup/bestanden', 0777, true);
+        file_put_contents($site . '/data/.backup/bestanden/app.php.bak_retire_global', 'eerder');
+        file_put_contents($site . '/app.php.bak_retire_global', 'nu');
+
+        $uit = $this->draaiKopieMigratie($site);
+
+        $this->assertEquals('eerder', file_get_contents($site . '/data/.backup/bestanden/app.php.bak_retire_global'), 'de bestaande kopie blijft');
+        $this->assertEquals('nu', file_get_contents($site . '/app.php.bak_retire_global'), 'de andere blijft staan');
+        $this->assertStringContainsString('LET OP', $uit);
+        $this->ruimOp($site);
+    }
+
+    public function testBewaarKopieZetHemInDataBackupBestanden(): void
+    {
+        require_once __DIR__ . '/../../src/helpers/File.php';
+        $site = $this->maakSite();
+        file_put_contents($site . '/.env', 'GEHEIM=1');
+
+        $kopie = \App\Library\File::bewaarKopie($site . '/.env', 'bak', $site);
+
+        $this->assertEquals($site . '/data/.backup/bestanden/.env.bak', $kopie);
+        $this->assertEquals('GEHEIM=1', file_get_contents($kopie));
+        $this->assertNull(\App\Library\File::bewaarKopie($site . '/bestaat-niet', 'bak', $site), 'zonder bestand geen kopie, en dat zegt de uitkomst');
+        $this->ruimOp($site);
+    }
 }

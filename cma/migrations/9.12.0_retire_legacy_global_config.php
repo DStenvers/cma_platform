@@ -40,7 +40,7 @@ foreach ([$appPhp, $bootstrap] as $f) {
         continue;
     }
     if (strpos($src, $needle) !== false && strpos($src, $guard) === false) {
-        @copy($f, $f . '.bak_retire_global');
+        \App\Library\File::bewaarKopie($f, 'bak_retire_global', $basePath);
         file_put_contents($f, str_replace($needle, $guard, $src));
         echo "  Afgeschermd: global.asa.php-require in " . basename($f) . " met file_exists-guard\n";
     } else {
@@ -116,7 +116,7 @@ if (is_file($globalPhp)) {
             echo "  Verplaatst naar " . basename($envFile) . ": " . $envKey . " (uit global.php)\n";
         }
         if ($changed) {
-            @copy($envFile, $envFile . '.bak_retire_global');
+            \App\Library\File::bewaarKopie($envFile, 'bak_retire_global', $basePath);
             file_put_contents($envFile, $env);
         }
     } else {

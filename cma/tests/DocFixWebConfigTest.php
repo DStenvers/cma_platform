@@ -36,8 +36,8 @@ class DocFixWebConfigTest extends TestCase
 
     public function tearDown(): void
     {
-        foreach (glob($this->tmpDir . '/*') ?: [] as $f) { @unlink($f); }
-        @rmdir($this->tmpDir);
+        foreach (array_merge(glob($this->tmpDir . '/data/.backup/bestanden/*') ?: [], glob($this->tmpDir . '/*') ?: []) as $f) { @unlink($f); }
+        foreach (['/data/.backup/bestanden', '/data/.backup', '/data', ''] as $map) { @rmdir($this->tmpDir . $map); }
     }
 
     /** A minimal but realistic parent web.config with its own rewrite rule. */
@@ -408,8 +408,9 @@ XML);
         $before = file_get_contents($path);
         $this->assertTrue($this->apply('cma_doc_check_parent_nosniff', $path)['ok']);
 
-        $backups = glob($this->tmpDir . '/web.config.bak-*');
+        $backups = glob($this->tmpDir . '/data/.backup/bestanden/web.config.bak-*');
         $this->assertEquals(1, count($backups));
+        $this->assertEquals([], glob($this->tmpDir . '/web.config.bak*'), 'no copy next to web.config in the web root');
         $this->assertEquals($before, file_get_contents($backups[0]), 'backup holds the pre-fix content');
     }
 

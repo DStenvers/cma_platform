@@ -333,7 +333,7 @@ class ConfigLoader
 
     /**
      * Write via a temp file + rename, so a failing write cannot leave a
-     * truncated config behind, and keep the previous version as .bak. Falls
+     * truncated config behind, and keep the previous version as <name>.json.bak in data/.backup/bestanden. Falls
      * back to writing in place when the rename is refused (a locked target),
      * because losing the change is worse than losing atomicity.
      */
@@ -345,7 +345,8 @@ class ConfigLoader
         }
 
         if (is_file($file)) {
-            @copy($file, $file . '.bak');
+            // The config folder is <site>/data/, so its parent is the site.
+            \App\Library\File::bewaarKopie($file, 'bak', dirname(rtrim(self::getConfigPath(), '/\\')));
         }
 
         if (@rename($tmp, $file)) {

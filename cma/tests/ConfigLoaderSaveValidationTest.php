@@ -18,10 +18,23 @@ class ConfigLoaderSaveValidationTest extends TestCase
 
     private function sandbox(): string
     {
-        $this->dir = sys_get_temp_dir() . '/cfgsave-' . bin2hex(random_bytes(6));
+        // <site>/data, like a real site: the previous version goes to <site>/data/.backup/bestanden.
+        $this->dir = sys_get_temp_dir() . '/cfgsave-' . bin2hex(random_bytes(6)) . '/data';
         mkdir($this->dir, 0755, true);
         ConfigLoader::setConfigPath($this->dir);
         return $this->dir;
+    }
+
+    public function tearDown(): void
+    {
+        if ($this->dir === '') {
+            return;
+        }
+        $root = dirname($this->dir);
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS), \RecursiveIteratorIterator::CHILD_FIRST) as $f) {
+            $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+        }
+        @rmdir($root);
     }
 
     private function stored(string $name = 'databases'): array
@@ -107,8 +120,9 @@ class ConfigLoaderSaveValidationTest extends TestCase
         ConfigLoader::save('databases', ['databases' => [$this->entry(6, 'data')]]);
         ConfigLoader::save('databases', ['databases' => [$this->entry(6, 'data'), $this->entry(7, 'users')]]);
 
-        $bak = $this->dir . '/databases.json.bak';
+        $bak = $this->dir . '/.backup/bestanden/databases.json.bak';
         $this->assertTrue(file_exists($bak), '.bak should hold the version before the last save');
+        $this->assertFalse(file_exists($this->dir . '/databases.json.bak'), 'no copy next to the config file');
         $previous = json_decode((string)file_get_contents($bak), true);
         $this->assertCount(1, $previous['databases']);
         $this->assertCount(2, $this->stored()['databases']);

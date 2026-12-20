@@ -553,9 +553,12 @@ EOT;
     private static function safeWrite(string $webConfig, string $patched, array &$errors)
     {
         $stamp  = date('YmdHis');
-        $backup = $webConfig . '.cma-routes-backup-' . $stamp;
-        if (!@copy($webConfig, $backup)) {
-            $errors[] = 'kan geen backup maken naar ' . $backup;
+        if (!class_exists(File::class)) {
+            require_once __DIR__ . '/File.php';   // composer time: the package autoload may not be warm yet
+        }
+        $backup = File::bewaarKopie($webConfig, 'cma-routes-backup-' . $stamp, dirname($webConfig));
+        if ($backup === null) {
+            $errors[] = 'kan geen backup maken in ' . dirname($webConfig) . '/' . File::BACKUP_MAP . '/bestanden';
             return false;
         }
 

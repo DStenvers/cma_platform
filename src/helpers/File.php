@@ -22,6 +22,27 @@ namespace App\Library;
  * Path mapping is handled automatically via Server::mapPath()
  */
 class File {
+    /** Where a site keeps its backups, relative to the site root. BackupService puts its database copies here too. */
+    public const BACKUP_MAP = 'data/.backup';
+
+    /**
+     * Keep a copy of a file before it is changed: in data/.backup/bestanden of the site, never next to the file.
+     * A copy beside web.config, app.php or .env would sit in the web root, and a copy of .env holds the secrets.
+     *
+     * @param string $bestand       Absolute path of the file to copy.
+     * @param string $achtervoegsel Added to the file name: "bak" (always the last version) or one with a time stamp.
+     * @param string $siteRoot      Absolute path of the site the file belongs to.
+     * @return string|null Path of the copy, or null when it could not be made (the caller then must not change the file).
+     */
+    public static function bewaarKopie(string $bestand, string $achtervoegsel, string $siteRoot): ?string {
+        $map = rtrim($siteRoot, '/\\') . '/' . self::BACKUP_MAP . '/bestanden';
+        if (!is_dir($map) && !@mkdir($map, 0755, true) && !is_dir($map)) {
+            return null;
+        }
+        $kopie = $map . '/' . basename($bestand) . '.' . $achtervoegsel;
+        return @copy($bestand, $kopie) ? $kopie : null;
+    }
+
     /**
      * Check if a file exists
      *

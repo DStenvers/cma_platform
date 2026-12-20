@@ -1362,6 +1362,17 @@
                     "note": "Hetzelfde script als 9.28.0 (idempotent: een bestaande kolom blijft). Een users-database die van een andere omgeving is gekopieerd, mist de kolommen terwijl 9.28.0 als gedaan staat (de registratie staat in de data-database). Sinds 9.31.0 gebruikt Inloggegevens vergeten de inlogcode, dus zonder deze kolommen faalt dat scherm."
                 }
             ]
+        },
+        {
+            "version": "9.32.0",
+            "description": "Kopieen van web.config, app.php, .env en data/*.json naar data/.backup/bestanden",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.32.0_kopieen_naar_backup.php",
+                    "note": "Een kopie van voor een wijziging stond naast het bestand, in de webroot (web.config.cma-routes-backup-*, web.config.bak-*, *.bak_retire_global, ook van .env) of in data/ (*.json.bak). File::bewaarKopie() zet ze nu in data/.backup/bestanden; dit script verhuist de bestaande. Overschrijft nooit; wat al bestaat blijft staan en wordt gemeld. Idempotent."
+                }
+            ]
         }
     ]
 }

@@ -277,9 +277,10 @@ function cma_doc_apply_fix(string $check, ?string $path = null): array {
     }
 
     // Backup BEFORE the write, so a bad result is always recoverable by hand.
-    $backup = $path . '.bak-' . date('Ymd-His');
-    if (@copy($path, $backup) === false) {
-        return ['ok' => false, 'message' => 'Kan geen backup maken naast <code>web.config</code> — niets gewijzigd.'];
+    // The copy goes to data/.backup/bestanden, not next to web.config in the web root.
+    $backup = \App\Library\File::bewaarKopie($path, 'bak-' . date('Ymd-His'), dirname($path));
+    if ($backup === null) {
+        return ['ok' => false, 'message' => 'Kan geen backup maken in <code>data/.backup/bestanden</code> — niets gewijzigd.'];
     }
 
     $xml = $doc->saveXML();

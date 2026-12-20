@@ -18,7 +18,7 @@
  * daar twee IIS-only stappen aan toe (appcmd schema-check + live HTTP
  * smoke-test) die alleen zin hebben met een draaiende IIS + HTTP-context.
  *
- * Backup wordt gemaakt naar web.config.cma-routes-backup-{timestamp}
+ * Backup wordt gemaakt naar data/.backup/bestanden/web.config.cma-routes-backup-{timestamp}
  * voor de wijziging zodat handmatige rollback mogelijk blijft.
  */
 

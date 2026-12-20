@@ -52,7 +52,7 @@ class BackupService
      */
     public static function bepaalBackupDir(string $siteRoot): string
     {
-        $nieuw = $siteRoot . '/data/.backup';
+        $nieuw = $siteRoot . '/' . \App\Library\File::BACKUP_MAP;
         $oud   = $siteRoot . '/.backup';
         if (!is_dir($nieuw) && is_dir($oud)) {
             $inhoud = glob($oud . '/*') ?: [];

@@ -118,6 +118,8 @@ class WebConfigCmaRoutesTest extends TestCase
         $this->assertNotEmpty($res['messages'], 'a success message should be reported');
         $this->assertNotNull($res['backup'], 'a backup path should be returned');
         $this->assertTrue(is_file($res['backup']), 'the backup file should exist on disk');
+        $this->assertStringContainsString('/data/.backup/bestanden/web.config.cma-routes-backup-', str_replace('\\', '/', $res['backup']), 'the copy is kept in data/.backup, not in the web root');
+        $this->assertEquals([], glob($this->tmpRoot . '/web.config.cma-routes-backup-*'), 'no copy next to web.config');
 
         $after = file_get_contents($this->configPath);
         // Marker + the actual CMA rules landed.
