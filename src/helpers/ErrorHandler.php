@@ -1578,6 +1578,7 @@ class ErrorHandler
                 .container.error header {
                     box-shadow: none;
                     background-color: var(--color-error, var(--red, #d9534f));
+                    padding-left: 8px;
                 }
 
                 .exception-message,
@@ -1589,6 +1590,8 @@ class ErrorHandler
                     color: #ffffff;
                     font-size: 18px;
                     padding-top: 0;
+                    padding-left: 0;
+                    border: 0;
                 }
 
                 header.error h1::before {
