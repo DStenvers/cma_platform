@@ -1,257 +1,259 @@
 <?php
+declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.inc';
 
-/**
-* Main
-*/
-function main()
-{
-    echo '<HTML><HEAD> ';
-    echo '<STYLE>.tab_elt{background-color:white;padding-left:8px}</STYLE>';
-    echo '<script src="/cma/minify.php?f=wizards/wizard.js,../library/library.js,../library/colorpicker.js,../library/layoutpicker.js,webcomponents/cma-tabs.js"></script>';
-    echo '<script >;
-    var selectedTable = window.parent.window.dialogArguments["table"] ;
-    var selectedRow   = window.parent.window.dialogArguments["table_row"];
-    var selectedCell  = window.parent.window.dialogArguments["table_cell"];
-    var blnNowrap ;
-    var tableForm;
-    /**
-    * Init
-    */
-    function init()
-    {
-        blnNowrap = selectedCell.noWrap;
-        tableForm = document.getElementById(\'tableForm\');
-        tableForm.table_padding.value = selectedTable.cellPadding;
-        if (tableForm.table_padding.value == "") tableForm.table_padding.value = 1;
-        tableForm.table_border.value = selectedTable.style.borderWidth.replace("px","");
-        if (tableForm.table_border == "") tableForm.table_border = 0;
-        tableForm.table_width.value = selectedTable.style.width;
-        tableForm.table_height.value = selectedTable.style.height;
-        tableForm.table_bordercolor.value = selectedTable.style.borderColor;
-        //	if (tableForm.table_bordercolor.value+\'\'==\'\') {
-            //		tableForm.table_bordercolor.value = selectedTable.borderColor)
-            //
-        }
-        tableForm.row_height.value = selectedRow.style.height;
-        tableForm.cell_width.value  = selectedCell.style.width;
-        tableForm.nowrap.checked = selectedCell.noWrap;
-        this.focus();
-    }
-    /**
-    * Call Wizardgetnextpage
-    */
-    function call_WizardGetNextPage( current_page )
-    {
-        return 1;
-    }
-    /**
-    * Call Wizardfinishpressed
-    */
-    function call_WizardFinishPressed()
-    {
-        var arr = new Array();
-        var error = 0;
-        if (tableForm.table_padding.value == "") {
-            tableForm.table_padding.value="2";
-        }
-        if (tableForm.table_border.value == "") {
-            tableForm.table_border.value="0";
-        }
-        if ( tableForm.table_width.value == "0") {
-            changeNavMenu(0)
-            libAlert("Breedte mag geen 0 zijn")
-            error = 1;
-            tableForm.table_width.select()
-            tableForm.table_width.focus()
-        } else if ( tableForm.table_height.value == "0") {
-            changeNavMenu(0)
-            libAlert("Hoogte mag geen 0 zijn")
-            error = 1;
-            tableForm.table_height.select()
-            tableForm.table_height.focus()
-        }
-        if (tableForm.row_height.value=="0") {
-            changeNavMenu(1)
-            libAlert("Minimale hoogte mag geen 0 zijn!");
-            error = 1;
-            tableForm.row_height.select()
-            tableForm.row_height.focus()
-        }
-        if (tableForm.cell_width.value=="0") {
-            changeNavMenu(2)
-            libAlert("Minimale breedte mag geen 0 zijn!");
-            error = 1;
-            tableForm.cell_width.select()
-            tableForm.cell_width.focus()
-        }
-        if (error != 1) {
-            selectedTable.cellPadding = tableForm.table_padding.value;
-            //		selectedTable.cellSpacing = tableForm.table_spacing.value
-            if (document.getElementById("table_border").value!="") {
-                selectedTable.setAttribute("border", document.getElementById("table_border").value);
-            } else {
-                selectedTable.clearAttribute("border");
-            }
-            selectedTable.style.borderWidth = tableForm.table_border.value+"px";
-            selectedTable.style.borderStyle = (tableForm.table_border.value!="" ? "solid" : "");
-            selectedTable.style.width = tableForm.table_width.value;
-            selectedTable.style.height = tableForm.table_height.value ;
-            selectedTable.style.backgroundColor = tableForm.table_bgColor.value;
-            if (tableForm.table_align.value != "") {
-                selectedTable.align = tableForm.table_align.value;
-            } else {
-                selectedTable.removeAttribute(\'align\',0)
-            }
-            selectedTable.style.marginTop    = (tableForm.table_margin_t.value!="") ? tableForm.table_margin_t.value +"px":"";
-            selectedTable.style.marginLeft   = (tableForm.table_margin_l.value!="") ? tableForm.table_margin_l.value +"px":"";
-            selectedTable.style.marginBottom = (tableForm.table_margin_b.value!="") ? tableForm.table_margin_b.value +"px":"";
-            selectedTable.style.marginRight  = (tableForm.table_margin_r.value!="") ? tableForm.table_margin_r.value +"px":"";
-            if (tableForm.table_bordercolor.value != "") {
-                selectedTable.style.borderColor = tableForm.table_bordercolor.value;
-                selectedTable.setAttribute(\'borderColor\',tableForm.table_bordercolor.value)
-            } else {
-                selectedTable.removeAttribute(\'borderColor\',0)
-            }
-            selectedRow.style.height = tableForm.row_height.value;
-            selectedRow.style.backgroundColor = tableForm.row_bgColor.value;
-            if (tableForm.row_valign.value != "") {
-                selectedRow.vAlign = tableForm.row_valign.value;
-            } else {
-                selectedRow.removeAttribute(\'vAlign\',0)
-            }
-            selectedCell.style.width = tableForm.cell_width.value;
-            selectedCell.style.backgroundColor = tableForm.cell_bgColor.value;
-            if (tableForm.cell_align.value != "") {
-                selectedCell.align = tableForm.cell_align.value;
-            } else {
-                selectedCell.removeAttribute(\'align\',0)
-            }
-            if (tableForm.cell_valign.value != "") {
-                selectedCell.vAlign = tableForm.cell_valign.value;
-            } else {
-                selectedCell.removeAttribute(\'vAlign\',0)
-            }
-            selectedCell.noWrap = tableForm.nowrap.checked;
-            selectedCell.style.paddingTop    = (tableForm.cell_padding_t.value!="") ? tableForm.cell_padding_t.value +"px":"";
-            selectedCell.style.paddingLeft   = (tableForm.cell_padding_l.value!="") ? tableForm.cell_padding_l.value +"px":"";
-            selectedCell.style.paddingBottom = (tableForm.cell_padding_b.value!="") ? tableForm.cell_padding_b.value +"px":"";
-            selectedCell.style.paddingRight  = (tableForm.cell_padding_r.value!="") ? tableForm.cell_padding_r.value +"px":"";
-            return arr;
-        } else {
-            return false;
-        }
-    }
-    /**
-    * Call Wizardgetshowfinish
-    */
-    function call_WizardGetShowFinish( current_page )
-    {
-        return (current_page==1);
-    }
-    </script>';
-    echo '</head>';
-    echo '<BODY class=wizardcontent style="margin:8 0 0 0" onload="init();if(window.parent && typeof window.parent.WizardActivatePage===\'function\')window.parent.WizardActivatePage(1)" onkeypress="if(window.parent && typeof window.parent.WizardButtonPressed===\'function\')window.parent.WizardButtonPressed(event.keyCode);return true;">';
-    echo '<table height=100% width=100% cellpadding=0 cellspacing=0>';
-    echo '<tr valign=top><td style="border-left:1px solid #949C9C;border-right:1px solid #949C9C;border-bottom:1px solid #949C9C;height:99%;width:400px">';
-    echo '<DIV ID=page1>';
-    echo '<form id=tableForm style=margin:0px>';
-    echo '<cma-tabs tabs=\'["Tabel", "Rij", "Cel"]\'>';
-    echo '<div id=form0 slot=tab-0 class=tab_elt>';
-    echo '<table cellspacing=0 cellpadding=0 width=100% >';
-    echo '<tr height=35>';
-    echo '<td>Achtergrond kleur:&nbsp;</td>';
-    echo '<td><script>ColorPicker("table_bgColor", selectedTable.style.backgroundColor)</script></td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Cel ruimte:&nbsp;</td>';
-    echo '<td><input type="text" id="table_padding" ONKEYPRESS="event.returnValue=IsDigit()" size="2" maxlength="2"></td>';
-    echo '<td nowrap>Extra ruimte <span class="cma-page__strong">in</span> cellen</td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Rand dikte:&nbsp;</td>';
-    echo '<td><input type="text" id="table_border" ONKEYPRESS="event.returnValue=IsDigit()" size="2" value="1" maxlength="2"></td>';
-    echo '<td>Beeldpunten</td></tr>';
-    echo '<tr><td>Rand kleur:</td>';
-    echo '<td><script>ColorPicker("table_bordercolor", selectedTable.borderColor)</script></td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Horizontale positie:&nbsp;</td>';
-    echo '<td><script>LayoutPicker( "table_align", selectedTable.align, "left", "center", "right");</script></td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Marges:&nbsp;</td>';
-    echo '<td><script>PickMargins( "table_margin", selectedTable.style.marginTop, selectedTable.style.marginLeft, selectedTable.style.marginBottom, selectedTable.style.marginRight);</script></td>';
-    echo '<td>Beeldpunten</td></tr>';
-    echo '<tr height=35><td>Breedte:</td>';
-    echo '<td><input type="text" name="table_width" size="6" value="" maxlength="6"></td>';
-    echo '<td nowrap>Percentage t.o.v. de pagina (%)<br>of een vaste waarde in punten (px)</td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Hoogte:</td>';
-    echo '<td><input type="text" name="table_height" size="6" value="" maxlength="6"></td>';
-    echo '<td nowrap>Percentage t.o.v. de pagina (%)<br>of een vaste waarde in punten (px)</td>';
-    echo '</tr>';
-    echo '</table>';
-    echo '</div>';
-    echo '<div id=form1 slot=tab-1 class=tab_elt>';
-    echo '<table cellspacing=0 cellpadding=0 width=100% >';
-    echo '<tr height=35>';
-    echo '<td>Achtergrond kleur:&nbsp;</td>';
-    echo '<td>';
-    echo '  <script>ColorPicker("row_bgColor", selectedRow.style.backgroundColor)</script>';
-    echo '</td>';
-    echo '</tr>';
-    echo '<tr height=35><td>Minimale hoogte:</td>';
-    echo '<td><input type="text" name="row_height" size="6" value="" maxlength="6"></td>';
-    echo '<td nowrap>Percentage t.o.v. de pagina (%)<br>of een vaste waarde in punten (px)</td>';
-    echo '</tr>';
-    echo '<tr height=35>';
-    echo '<td>Verticale positie inhoud:&nbsp;</td>';
-    echo '<td>';
-    echo '	<script>LayoutPicker( "row_valign", selectedRow.vAlign, "top", "middle", "bottom");</script>';
-    echo '</td>';
-    echo '</tr>';
-    echo '</table>';
-    echo '</div>';
-    echo '<div id=form2 slot=tab-2 class=tab_elt>';
-    echo '<table cellspacing=0 cellpadding=0 width=100% >';
-    echo '<tr height=35>';
-    echo '<td>Achtergrond kleur:&nbsp;</td>';
-    echo '<td>';
-    echo '  <script>ColorPicker("cell_bgColor", selectedCell.style.backgroundColor);</script>';
-    echo '</td>';
-    echo '</tr>';
-    echo '	<tr height=35>';
-    echo '	<td>Minimale breedte:&nbsp;</td>';
-    echo '	<td><input type="text" name="cell_width" size="6" maxlength="6" ONKEYPRESS="event.returnValue=IsDigit();" ></td>';
-    echo '   	<td nowrap>Percentage t.o.v. de pagina (%)<br>of een vaste waarde in punten (px)</td>';
-    echo '	</tr>';
-    echo '	<tr height=35>';
-    echo '	<td>Horizontale positie inhoud:&nbsp;</td>';
-    echo '	<td>';
-    echo '	    <script>LayoutPicker( "cell_align", selectedCell.align, "left", "center", "right");</script>';
-    echo '	</td>';
-    echo '	</tr>';
-    echo '	<tr height=35>';
-    echo '	<td>Verticale positie inhoud:&nbsp;</td>';
-    echo '	<td>';
-    echo '	<script>LayoutPicker( "cell_valign", selectedCell.vAlign, "top", "middle", "bottom");</script>';
-    echo '	</td>';
-    echo '	</tr>';
-    echo '<tr height=35><td>Marges:&nbsp;</td>';
-    echo '<td><script>PickMargins( "cell_padding", selectedCell.style.paddingTop, selectedCell.style.paddingLeft, selectedCell.style.paddingBottom, selectedCell.style.paddingRight);</script></td>';
-    echo '<td>In beeldpunten</td>';
-    echo '</tr>';
-    echo '	<tr height=35>';
-    echo '	<td>Tekst altijd op één regel:&nbsp;</td>';
-    echo '	<td><input type=CHECKBOX NAME=nowrap></td>';
-    echo '	</tr>';
-    echo '</table>';
-    echo '</div>';
-    echo '</cma-tabs>';
-    echo '</td></tr></table>';
-    echo '</form>';
-    echo '</div>';
-    echo '</body>';
-    echo '</html>';
-}
-// Call main function
-main();
+use App\Library\Request;
+
+// Tabel invoegen (mode=insert) and Tabeleigenschappen (mode=edit) of the text editor. CMA.editor sets window.top.activeEditor
+// and, for edit, window.top.selectedTable/selectedRow/selectedCell before this dialog opens; the result goes back through
+// CMA.editor.applyTable, which makes every change to the editor's content.
+$mode = (Request::query('mode', 'insert') === 'edit') ? 'edit' : 'insert';
 ?>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?php echo $mode === 'edit' ? 'Tabeleigenschappen' : 'Tabel invoegen'; ?></title>
+    <?php cma_error_handler(); ?>
+    <?php cma_css('assets/css/editor-dialog.css'); ?>
+    <?php cma_script('assets/js/editor-dialog.js'); ?>
+    <?php cma_script('webcomponents/cma-tabs.js'); ?>
+    <style>
+        .ed-form { --ed-label: 150px; }
+        .ed-form cma-tabs { display: block; margin-bottom: 4px; }
+        .ed-form .ed-paneel { padding-top: 16px; }
+    </style>
+    <script>
+    var MODE = <?php echo json_encode($mode); ?>;
+    var EDITWIN = window.top;
+    var MAAT_RE = /^\d+(\.\d+)?(px|%)?$/i;
+
+    function node(x) { return x ? (x.$ || x) : null; }
+    function waarde(id) { return document.getElementById(id).value.trim(); }
+
+    function init() {
+        var editor = EDITWIN.activeEditor;
+        var table = node(EDITWIN.selectedTable);
+        if (!editor || (MODE === 'edit' && !table)) {
+            document.getElementById('tableForm').hidden = true;
+            EdDialog.fout(MODE === 'edit'
+                ? 'Er is geen tabel geselecteerd. Klik in de tekst eerst in een cel van de tabel.'
+                : 'Het tekstvak is niet meer beschikbaar. Sluit dit venster en klik opnieuw in de tekst.');
+            return;
+        }
+        if (MODE === 'insert') {
+            // The same defaults as the quick table under the table button (editor config qt*)
+            var c = editor.config;
+            document.getElementById('table_rows').value = 3;
+            document.getElementById('table_cols').value = 3;
+            document.getElementById('table_border').value = c.qtBorder || '1';
+            document.getElementById('table_padding').value = c.qtCellPadding || '1';
+            document.getElementById('table_width').value = c.qtWidth || '500px';
+            EdDialog.zetKleur('table_bgColor', '');
+            EdDialog.zetKleur('table_borderColor', '');
+            document.getElementById('table_rows').focus();
+            return;
+        }
+        var row = node(EDITWIN.selectedRow), cell = node(EDITWIN.selectedCell);
+        EdDialog.zetKleur('table_bgColor', table.style.backgroundColor);
+        document.getElementById('table_padding').value = table.getAttribute('cellpadding') || '';
+        document.getElementById('table_border').value = EdDialog.px(table.style.borderWidth) || table.getAttribute('border') || '0';
+        EdDialog.zetKleur('table_borderColor', table.style.borderColor);
+        document.getElementById('table_align').value = (table.getAttribute('align') || '').toLowerCase();
+        EdDialog.zetMarges('table_margin', table.style, 'margin');
+        document.getElementById('table_width').value = table.style.width || table.getAttribute('width') || '';
+        document.getElementById('table_height').value = table.style.height || '';
+        if (row) {
+            EdDialog.zetKleur('row_bgColor', row.style.backgroundColor);
+            document.getElementById('row_height').value = row.style.height || '';
+            document.getElementById('row_valign').value = (row.getAttribute('valign') || '').toLowerCase();
+        }
+        if (cell) {
+            EdDialog.zetKleur('cell_bgColor', cell.style.backgroundColor);
+            document.getElementById('cell_width').value = cell.style.width || '';
+            document.getElementById('cell_align').value = (cell.getAttribute('align') || '').toLowerCase();
+            document.getElementById('cell_valign').value = (cell.getAttribute('valign') || '').toLowerCase();
+            EdDialog.zetMarges('cell_padding', cell.style, 'padding');
+            document.getElementById('cell_nowrap').checked = cell.hasAttribute('nowrap') || cell.style.whiteSpace === 'nowrap';
+        }
+        document.getElementById('table_border').focus();
+    }
+
+    // A width or height: a number (px) or a percentage; empty is allowed, 0 is not
+    function maat(id, naam, tab) {
+        var v = waarde(id);
+        if (v === '') return '';
+        if (!MAAT_RE.test(v) || parseFloat(v) === 0) {
+            if (tab != null) document.querySelector('cma-tabs').selectTab(tab);
+            throw { veld: document.getElementById(id), tekst: naam + ': vul een getal in, in px of %, bijvoorbeeld 100% of 500px. Leeg is ook goed.' };
+        }
+        return /^\d+(\.\d+)?$/.test(v) ? v + 'px' : v.toLowerCase();
+    }
+
+    function save() {
+        var data;
+        try {
+            data = {
+                mode: MODE,
+                table: {
+                    backgroundColor: EdDialog.kleur('table_bgColor'),
+                    cellPadding: waarde('table_padding'),
+                    border: waarde('table_border'),
+                    borderColor: EdDialog.kleur('table_borderColor'),
+                    align: document.getElementById('table_align').value,
+                    margin: EdDialog.marges('table_margin'),
+                    width: maat('table_width', 'Breedte', MODE === 'edit' ? 0 : null),
+                    height: maat('table_height', 'Hoogte', MODE === 'edit' ? 0 : null)
+                }
+            };
+            if (MODE === 'insert') {
+                var rijen = parseInt(waarde('table_rows'), 10), kolommen = parseInt(waarde('table_cols'), 10);
+                if (!(rijen >= 1 && rijen <= 100)) throw { veld: document.getElementById('table_rows'), tekst: 'Rijen: vul een aantal in van 1 tot en met 100.' };
+                if (!(kolommen >= 1 && kolommen <= 30)) throw { veld: document.getElementById('table_cols'), tekst: 'Kolommen: vul een aantal in van 1 tot en met 30.' };
+                data.rows = rijen;
+                data.cols = kolommen;
+            } else {
+                data.row = {
+                    backgroundColor: EdDialog.kleur('row_bgColor'),
+                    height: maat('row_height', 'Minimale hoogte', 1),
+                    valign: document.getElementById('row_valign').value
+                };
+                data.cell = {
+                    backgroundColor: EdDialog.kleur('cell_bgColor'),
+                    width: maat('cell_width', 'Minimale breedte', 2),
+                    align: document.getElementById('cell_align').value,
+                    valign: document.getElementById('cell_valign').value,
+                    padding: EdDialog.marges('cell_padding'),
+                    nowrap: document.getElementById('cell_nowrap').checked
+                };
+            }
+        } catch (e) {
+            if (!e || !e.tekst) throw e;
+            EdDialog.fout(e.tekst, e.veld);
+            return;
+        }
+        EDITWIN.CMA.editor.applyTable(data);
+        EdDialog.sluit();
+    }
+    </script>
+</head>
+<body class="ed-venster" data-venster="passend" onload="init()">
+    <form id="tableForm" class="ed-form" novalidate onsubmit="save(); return false;">
+<?php
+// The fields of the table itself: in insert mode the whole form, in edit mode the first tab
+$tabelVelden = <<<'HTML'
+        <div class="form-row">
+            <label for="table_width">Breedte:</label>
+            <div class="input-group"><input type="text" class="ed-maat" id="table_width" maxlength="8"><div class="help-text">In px of %, bijvoorbeeld 100% of 500px. Leeg: zo breed als de inhoud.</div></div>
+        </div>
+        <div class="form-row">
+            <label for="table_height">Hoogte:</label>
+            <div class="input-group"><input type="text" class="ed-maat" id="table_height" maxlength="8"><div class="help-text">Leeg: zo hoog als de inhoud.</div></div>
+        </div>
+        <div class="form-row">
+            <label for="table_border">Rand:</label>
+            <div class="input-group"><input type="number" id="table_border" min="0" max="99"><span class="ed-eenheid">px dik</span></div>
+        </div>
+        <div class="form-row">
+            <span class="ed-label">Randkleur:</span>
+            <div class="input-group"><span data-ed-kleur="table_borderColor"></span></div>
+        </div>
+        <div class="form-row">
+            <label for="table_padding">Ruimte in de cellen:</label>
+            <div class="input-group"><input type="number" id="table_padding" min="0" max="99"><span class="ed-eenheid">px</span></div>
+        </div>
+        <div class="form-row">
+            <span class="ed-label">Achtergrondkleur:</span>
+            <div class="input-group"><span data-ed-kleur="table_bgColor"></span></div>
+        </div>
+        <div class="form-row">
+            <label for="table_align">Plaats:</label>
+            <div class="input-group">
+                <select id="table_align">
+                    <option value="">Standaard</option>
+                    <option value="left">Links, tekst eromheen</option>
+                    <option value="center">Midden</option>
+                    <option value="right">Rechts, tekst eromheen</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <span class="ed-label">Marges (px):</span>
+            <div class="input-group"><span data-ed-marges="table_margin"></span></div>
+        </div>
+HTML;
+$verticaal = '<option value="">Standaard</option><option value="top">Boven</option><option value="middle">Midden</option><option value="bottom">Onder</option>';
+if ($mode === 'insert') {
+    ?>
+        <div class="form-row">
+            <label for="table_rows">Rijen:</label>
+            <div class="input-group"><input type="number" id="table_rows" min="1" max="100"></div>
+        </div>
+        <div class="form-row">
+            <label for="table_cols">Kolommen:</label>
+            <div class="input-group"><input type="number" id="table_cols" min="1" max="30"></div>
+        </div>
+<?php
+    echo $tabelVelden;
+} else {
+    ?>
+        <cma-tabs tabs='["Tabel", "Rij", "Cel"]'>
+            <div slot="tab-0" class="ed-paneel">
+<?php echo $tabelVelden; ?>
+            </div>
+            <div slot="tab-1" class="ed-paneel">
+                <div class="form-row">
+                    <span class="ed-label">Achtergrondkleur:</span>
+                    <div class="input-group"><span data-ed-kleur="row_bgColor"></span></div>
+                </div>
+                <div class="form-row">
+                    <label for="row_height">Minimale hoogte:</label>
+                    <div class="input-group"><input type="text" class="ed-maat" id="row_height" maxlength="8"><div class="help-text">In px of %.</div></div>
+                </div>
+                <div class="form-row">
+                    <label for="row_valign">Inhoud verticaal:</label>
+                    <div class="input-group"><select id="row_valign"><?php echo $verticaal; ?></select></div>
+                </div>
+            </div>
+            <div slot="tab-2" class="ed-paneel">
+                <div class="form-row">
+                    <span class="ed-label">Achtergrondkleur:</span>
+                    <div class="input-group"><span data-ed-kleur="cell_bgColor"></span></div>
+                </div>
+                <div class="form-row">
+                    <label for="cell_width">Minimale breedte:</label>
+                    <div class="input-group"><input type="text" class="ed-maat" id="cell_width" maxlength="8"><div class="help-text">In px of %.</div></div>
+                </div>
+                <div class="form-row">
+                    <label for="cell_align">Inhoud horizontaal:</label>
+                    <div class="input-group">
+                        <select id="cell_align"><option value="">Standaard</option><option value="left">Links</option><option value="center">Midden</option><option value="right">Rechts</option></select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <label for="cell_valign">Inhoud verticaal:</label>
+                    <div class="input-group"><select id="cell_valign"><?php echo $verticaal; ?></select></div>
+                </div>
+                <div class="form-row">
+                    <span class="ed-label">Ruimte in de cel (px):</span>
+                    <div class="input-group"><span data-ed-marges="cell_padding"></span></div>
+                </div>
+                <div class="form-row">
+                    <span class="ed-label"></span>
+                    <div class="input-group"><label class="ed-vink"><input type="checkbox" id="cell_nowrap"> Tekst altijd op één regel</label></div>
+                </div>
+            </div>
+        </cma-tabs>
+<?php
+}
+?>
+        <div class="form-actions">
+            <button type="button" class="btn-cancel" onclick="EdDialog.sluit()">Annuleren</button>
+            <button type="submit" class="btn-primary"><?php echo $mode === 'edit' ? 'Opslaan' : 'Invoegen'; ?></button>
+        </div>
+    </form>
+    <div class="ed-fout" id="edFout" role="alert" hidden></div>
+</body>
+</html>

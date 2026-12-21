@@ -473,6 +473,23 @@ class LibDialog extends HTMLElement {
             }
         };
         this._keydownDoc.addEventListener('keydown', this._keydownHandler);
+
+        // An Escape typed in a page shown in an iframe in this dialog (the image upload, a form) stays in that page's document.
+        // Listen there too, for Escape only, each time an iframe loads (load does not bubble, so capture). Decided after the
+        // page's own handlers: an Escape that closed something in the page (a libAlert, a lib-combo list) is left alone.
+        this._iframeKeydown = (e) => {
+            if (e.key !== 'Escape') return;
+            setTimeout(() => { if (!e.defaultPrevented && this._isOpen && this.isClosable && LibDialog._isTop(this)) this.close(false); }, 0);
+        };
+        if (!this._iframeLoadBound) {
+            this._iframeLoadBound = true;
+            this.addEventListener('load', (e) => {
+                if (e.target.tagName !== 'IFRAME') return;
+                try {
+                    e.target.contentDocument.addEventListener('keydown', (k) => this._iframeKeydown(k));
+                } catch (err) { /* another origin: its keys are not ours to read */ }
+            }, true);
+        }
     }
 
     _bindMaximize() {

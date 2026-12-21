@@ -17,45 +17,8 @@ if ($uploadBase === '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo $mode === 'edit' ? 'Link bewerken' : 'Link invoegen'; ?></title>
     <?php cma_error_handler(); ?>
-    <?php cma_css(); // the CMA bundle: without lib-variables.css every var(--…) below is empty ?>
+    <?php cma_css('assets/css/editor-dialog.css'); // the CMA bundle plus the look shared by the editor dialogs ?>
     <style>
-        body {
-            margin: 0;
-            padding: 20px;
-            background: var(--bg-body);
-        }
-        .link-form {
-            max-width: 500px;
-        }
-        .link-form .form-row {
-            display: flex;
-            flex-direction: row;
-            align-items: flex-start;
-            margin-bottom: 12px;
-        }
-        .link-form .form-row > label {
-            width: 100px;
-            flex-shrink: 0;
-            padding-top: 6px;
-            color: var(--text-muted);
-        }
-        .link-form .input-group {
-            display: block;
-            flex: 1;
-            min-width: 0;
-        }
-        .link-form .input-group > input[type="text"] {
-            box-sizing: border-box;
-            width: 100%;
-            padding: 6px 8px;
-            border: 1px solid var(--border-color);
-            border-radius: 4px;
-        }
-        .link-form .help-text {
-            font-size: var(--font-size-xs);
-            color: var(--text-muted);
-            margin-top: 4px;
-        }
         .radio-group {
             display: flex;
             flex-direction: column;
@@ -102,19 +65,6 @@ if ($uploadBase === '') {
             flex: 1;
             border-top: 1px solid var(--border-color);
         }
-        .link-fout {
-            margin-top: 16px;
-            padding: 8px 12px;
-            border-radius: 4px;
-            background: var(--message-error-bg);
-            color: var(--color-error-text);
-        }
-        .form-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 8px;
-            margin-top: 20px;
-        }
     </style>
     <script>
     var MODE = <?php echo json_encode($mode); ?>;
@@ -122,35 +72,24 @@ if ($uploadBase === '') {
     var ZOOM_RE = /^javascript:lib_window_ImageZoom\('([^']*)'(?:,\s*'([^']*)')?\)$/i;
     var IMAGE_RE = /\.(jpe?g|png|gif|webp)(\?.*)?$/i;
 
-    // "Bestand kiezen / uploaden": the file browser in an iframe inside this dialog
-    // (old link-pages.asp embedded file_frameset.asp the same way). It posts
-    // {type:'file-browser-select', value} to its parent, which is this window.
-    var browserOpen = false;
-    function toggleFileBrowser() {
-        var wrap = document.getElementById('fileBrowserWrap');
-        var frame = document.getElementById('fileBrowserFrame');
-        browserOpen = !browserOpen;
-        if (browserOpen && !frame.getAttribute('src')) {
-            frame.setAttribute('src', 'wizards/file-browser.php?layout=0&fieldname=cma_link_file&basepath=' + encodeURIComponent(UPLOAD_BASE));
-        }
-        wrap.style.display = browserOpen ? '' : 'none';
-        document.getElementById('page1').style.display = browserOpen ? 'none' : '';
-        if (window.parent && typeof window.parent.lib_OpenWindowCenteredMax === 'function') {
-            window.parent.lib_OpenWindowCenteredMax();
-        }
+    // "Bestand kiezen of uploaden": the file browser in its own window on top of this one, so its cross, Annuleren and Selecteren
+    // close only the file browser. It posts {type:'file-browser-select', fieldName, value} to the window that opened it (its
+    // parent, the top window), so the choice is heard there.
+    var KEUZE_VELD = 'cma_link_file';
+    function openBestandKeuze() {
+        window.parent.lib_OpenWindowCentered('/cma/wizards/file-browser.php?layout=0&fieldname=' + KEUZE_VELD + '&basepath=' + encodeURIComponent(UPLOAD_BASE), 'fileSelect', 1100, 700, 'Bestand kiezen');
     }
-    // The embedded browser closes "its popup" through this on select/cancel
-    window.lib_OpenWindowCenteredClose = function() { if (browserOpen) toggleFileBrowser(); };
-    window.addEventListener('message', function(e) {
-        if (e.origin !== window.location.origin || !e.data || e.data.type !== 'file-browser-select') return;
+    function bestandGekozen(e) {
+        if (e.origin !== window.location.origin || !e.data || e.data.type !== 'file-browser-select' || e.data.fieldName !== KEUZE_VELD) return;
         var value = String(e.data.value || '').replace(/^\/+/, '');
         document.getElementById('href').value = '/' + UPLOAD_BASE + value;
         toonGekozen();
-        if (browserOpen) toggleFileBrowser();
         if (IMAGE_RE.test(value)) document.getElementById('zoom').checked = true;
         updateSubjectRow();
         document.getElementById('title').focus();
-    });
+    }
+    window.parent.addEventListener('message', bestandGekozen);
+    window.addEventListener('pagehide', function () { window.parent.removeEventListener('message', bestandGekozen); });
 
     // Image links open in the zoom window (lib_window_ImageZoom) as the old wizard did
     function updateZoomRow() {
@@ -265,11 +204,11 @@ if ($uploadBase === '') {
     }
     </script>
 </head>
-<body onload="init()" onkeydown="if(event.keyCode===13){event.preventDefault();save();}">
+<body class="ed-venster" onload="init()" onkeydown="if(event.keyCode===13){event.preventDefault();save();}">
     <div id="page1">
-        <form name="linkForm" class="link-form" onsubmit="return false;">
+        <form name="linkForm" class="ed-form" onsubmit="return false;">
             <div class="link-bestand">
-                <button type="button" class="btn-primary" id="kiesBestand" onclick="toggleFileBrowser()"><span class="lnr lnr-upload"></span> Bestand kiezen of uploaden</button>
+                <button type="button" class="btn-primary" id="kiesBestand" onclick="openBestandKeuze()"><span class="lnr lnr-upload"></span> Bestand kiezen of uploaden</button>
                 <div class="help-text" id="gekozen">Een document, geluidsfragment of afbeelding van de site.</div>
             </div>
 
@@ -327,16 +266,12 @@ if ($uploadBase === '') {
                 </div>
             </div>
 
-            <div class="link-fout" id="leegMelding" role="alert" hidden>Kies een bestand, of vul een webadres of e-mailadres in.</div>
+            <div class="ed-fout" id="leegMelding" role="alert" hidden>Kies een bestand, of vul een webadres of e-mailadres in.</div>
             <div class="form-actions">
                 <button type="button" class="btn-cancel" onclick="closeDialog()">Annuleren</button>
                 <button type="button" class="btn-primary" onclick="save()"><?php echo $mode === 'edit' ? 'Opslaan' : 'Invoegen'; ?></button>
             </div>
         </form>
-    </div>
-    <div id="fileBrowserWrap" style="display:none">
-        <div class="form-actions" style="margin:6px 0"><button type="button" class="btn-cancel" onclick="toggleFileBrowser()">&larr; Terug naar de link</button></div>
-        <iframe id="fileBrowserFrame" title="Bestand kiezen" style="width:100%;height:calc(100vh - 70px);border:0"></iframe>
     </div>
 </body>
 </html>

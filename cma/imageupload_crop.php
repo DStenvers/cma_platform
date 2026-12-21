@@ -39,7 +39,7 @@ function main()
     echo '	<link rel="shortcut icon" href="/favicon.ico">';
     if ($intStep == '1') {
     }
-    echo '	<link rel="stylesheet" href="/cma/minify.php?f=../library/css/lib-variables.css,assets/css/colors.css,../library/library.css,assets/css/style.css" type="text/css">';
+    cma_css();
     echo '	<script src="//ajax.googleapis.com/ajax/libs/jquery/' . STRJQUERYVERSION . '/jquery.' . ((Application::get('local')) ? "" : "min.") . 'js"></script>';
     echo '	<script src="../library/formval_nl.js"></script>';
     // libAlert voor de uitleg over het beeldformaat en de meldingen van kiezen, draaien, helderheid en verscherpen
@@ -152,10 +152,19 @@ function main()
     /**
     * Doclose
     */
+    // Annuleren: close the dialog around this page without placing anything.
+    function Annuleer()
+    {
+        if (window.parent && window.parent !== window) {
+            window.parent.postMessage({ type: "image-crop-cancel" }, window.location.origin);
+        } else {
+            window.close();
+        }
+    }
     function DoClose( sFilename )
     {
-        var sPath = \'' . Request::query('path', '') . '\';
-        var sControl = \'' . Request::query('control', '') . '\';
+        var sPath = ' . json_encode((string) Request::query('path', ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ';
+        var sControl = ' . json_encode((string) Request::query('control', ''), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) . ';
 
         if (window.parent && window.parent !== window) {
             // Inside iframe (lib-dialog): hand the result back via postMessage. The
@@ -215,7 +224,7 @@ function main()
         echo '><span class="bullet active">1</span></a>';
         echo '					<span class="bullet dimmed">2</span><span class="bullet dimmed">3</span>Beeld selecteren';
         echo '					<span class="GenButton" style="float:right">';
-        echo '						<a class="button"   href="javascript:next()">Volgende stap</a>';
+        echo '						<a class="btn-cancel" href="javascript:Annuleer()">Annuleren</a> <a class="button"   href="javascript:next()">Volgende stap</a>';
         echo '					</span>';
         echo '				</h2>';
         echo '				<div class="explain">';
@@ -254,7 +263,7 @@ function main()
         echo '><span class="bullet">1</span></a><span class="bullet active">2</span><span class="bullet dimmed">3</span>';
         echo '					Beeld bewerken';
         echo '					<span class="GenButton" style="float:right">';
-        echo '						<a class="button"    href="javascript:document.forms[0].submit()">Volgende stap</a>';
+        echo '						<a class="btn-cancel" href="javascript:Annuleer()">Annuleren</a> <a class="button"    href="javascript:document.forms[0].submit()">Volgende stap</a>';
         echo '					</span>';
         echo '				</h2>';
         echo '				<div class="explain">';
@@ -514,7 +523,7 @@ function main()
         echo '						<span class="bullet active">3</span>';
         echo '						Beeld plaatsen';
         echo '						<span class="GenButton" style="float:right">';
-        echo '							<a class="button" href="javascript:DoClose(\'';
+        echo '							<a class="btn-cancel" href="javascript:Annuleer()">Annuleren</a> <a class="button" href="javascript:DoClose(\'';
         echo $displayFilename;
         echo '\')">Plaats beeld</a>';
         echo '						</span>';

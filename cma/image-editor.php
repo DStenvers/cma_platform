@@ -34,7 +34,7 @@ Response::noCache();
 
 // CSS bundle is shared with the page chrome; needed for both the guard message and
 // the editor itself.
-$ieCss = minify_asset('../library/css/lib-variables.css,assets/css/colors.css,../library/library.css,assets/css/style.css,assets/css/image-editor.css');
+$ieCss = minify_asset(array_merge(cma_css_bundle(), ['assets/css/image-editor.css']));
 
 // ── Login guard ──────────────────────────────────────────────────────────────
 // Front-end visitors without a valid CMA session get an inline message (no

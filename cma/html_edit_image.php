@@ -1,107 +1,97 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/bootstrap.inc';
 
-/**
-* Main
-*/
-function main()
-{
-    echo '<HTML><HEAD> ';
-
-    cma_error_handler();
-    cma_css();   // the CMA bundle: without lib-variables.css every var(--…) is empty
-    echo '<script src="/cma/minify.php?f=wizards/wizard.js,../library/library.js,../library/colorpicker.js,../library/layoutpicker.js"></script>';
-
-    echo '<script>
-    // The editor and selected image live on the top window (set by CMA.editor before
-    // this dialog opened). Same-origin iframe, so read them directly.
-    var EDITWIN = window.top;
-    var selectedImage = EDITWIN.selectedImage ? (EDITWIN.selectedImage.$ || EDITWIN.selectedImage) : null;
-
-    function init()
-    {
-        if (selectedImage) {
-            document.getElementById("title_id").value = selectedImage.getAttribute("title") || "";
-            document.getElementById("border_id").value = (selectedImage.style.borderWidth || "").replace("px","") || "0";
-            document.getElementById("image_margin_t").value = (selectedImage.style.marginTop    || "").replace("px","");
-            document.getElementById("image_margin_l").value = (selectedImage.style.marginLeft   || "").replace("px","");
-            document.getElementById("image_margin_b").value = (selectedImage.style.marginBottom || "").replace("px","");
-            document.getElementById("image_margin_r").value = (selectedImage.style.marginRight  || "").replace("px","");
-
-            var align = selectedImage.getAttribute("align") || "";
-            if (align != "") {
-                layout_switch( "image_align", align);
-            }
-            if (selectedImage.style.borderColor != "") {
-                setColor( selectedImage.style.borderColor );
-            }
-        } else if (typeof libAlert === "function") {
-            libAlert("Kan gegevens plaatje niet uitlezen!");
-        }
-    }
-
-    function closeDialog()
-    {
-        if (window.parent && typeof window.parent.lib_OpenWindowCenteredClose === "function") {
-            window.parent.lib_OpenWindowCenteredClose(true);
-        }
-    }
-
-    function save()
-    {
-        if (selectedImage && EDITWIN.CMA && EDITWIN.CMA.editor) {
-            EDITWIN.CMA.editor.applyImageProps({
-                title:        document.getElementById("title_id").value,
-                border:       document.getElementById("border_id").value,
-                borderColor:  document.getElementById("borderColor").value,
-                align:        document.getElementById("image_align").value,
-                marginTop:    document.getElementById("image_margin_t").value,
-                marginLeft:   document.getElementById("image_margin_l").value,
-                marginBottom: document.getElementById("image_margin_b").value,
-                marginRight:  document.getElementById("image_margin_r").value
-            });
-        }
-        closeDialog();
-    }
-    </script>';
-
-    echo '</head>';
-
-    echo '<BODY style="margin:8px" onload="init()" onkeydown="if(event.keyCode===13){event.preventDefault();save();}">';
-
-    echo '<DIV ID=page1>';
-
-    echo '<form name=imageForm>';
-
-    echo '<table cellspacing=0 cellpadding=0>';
-
-    echo '<tr height=35><td>Omschrijving:&nbsp;</td><td colspan=2><input id=title_id name=title size=50 maxlength=128></td></tr>';
-
-    echo '<tr height=35><td>Rand dikte:&nbsp;</td><td><input type="text" name="border" id=border_id ONKEYPRESS="event.returnValue=IsDigit()" size="2" value="1" maxlength="2"></td><td>Beeldpunten</td></td></tr>';
-
-    echo '<tr height=35><td>Rand kleur:&nbsp;</td><td><script>ColorPicker("borderColor", "");</script></td></tr>';
-
-    echo '<tr height=35><td>Horizontale positie:&nbsp;</td><td><script>LayoutPicker( "image_align", "", "left", "center", "right");</script></td></tr>';
-
-    echo '<tr height=35><td>Marges:&nbsp;</td><td><script>PickMargins( "image_margin", "","","","");</script></td><td>Beeldpunten</td></tr>';
-
-    echo '</table>';
-
-    echo '<div style="margin-top:16px;text-align:right">';
-    echo '<button type="button" class="btn-cancel" onclick="closeDialog()">Annuleren</button> ';
-    echo '<button type="button" class="button" onclick="save()">Opslaan</button>';
-    echo '</div>';
-
-    echo '</form>';
-
-    echo '</div>';
-
-    echo '</body>';
-
-    echo '</html>';
-
-}
-
-// Call main function
-main();
+// Afbeeldingseigenschappen: the image selected in the text editor (window.top.selectedImage, set by CMA.editor before this
+// dialog opened). The result goes back through CMA.editor.applyImageProps.
 ?>
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Afbeeldingseigenschappen</title>
+    <?php cma_error_handler(); ?>
+    <?php cma_css('assets/css/editor-dialog.css'); ?>
+    <?php cma_script('assets/js/editor-dialog.js'); ?>
+    <style>
+        .ed-form { --ed-label: 130px; }
+    </style>
+    <script>
+    var EDITWIN = window.top;
+
+    function init() {
+        var img = EDITWIN.selectedImage ? (EDITWIN.selectedImage.$ || EDITWIN.selectedImage) : null;
+        if (!img) {
+            // Nothing to change: say so instead of an empty form
+            document.getElementById('imageForm').hidden = true;
+            EdDialog.fout('Er is geen afbeelding geselecteerd. Klik in de tekst eerst op de afbeelding.');
+            return;
+        }
+        document.getElementById('title_id').value = img.getAttribute('title') || '';
+        document.getElementById('border_id').value = EdDialog.px(img.style.borderWidth) || '0';
+        EdDialog.zetKleur('borderColor', img.style.borderColor);
+        document.getElementById('image_align').value = (img.getAttribute('align') || '').toLowerCase();
+        EdDialog.zetMarges('image_margin', img.style, 'margin');
+        document.getElementById('title_id').focus();
+    }
+
+    function save() {
+        var m = EdDialog.marges('image_margin');
+        EDITWIN.CMA.editor.applyImageProps({
+            title:        document.getElementById('title_id').value.trim(),
+            border:       document.getElementById('border_id').value,
+            borderColor:  EdDialog.kleur('borderColor'),
+            align:        document.getElementById('image_align').value,
+            marginTop:    m.top,
+            marginRight:  m.right,
+            marginBottom: m.bottom,
+            marginLeft:   m.left
+        });
+        EdDialog.sluit();
+    }
+    </script>
+</head>
+<body class="ed-venster" data-venster="passend" onload="init()">
+    <form id="imageForm" class="ed-form" novalidate onsubmit="save(); return false;">
+        <div class="form-row">
+            <label for="title_id">Omschrijving:</label>
+            <div class="input-group">
+                <input type="text" id="title_id" maxlength="128">
+                <div class="help-text">Verschijnt als je met de muis over de afbeelding gaat.</div>
+            </div>
+        </div>
+        <div class="form-row">
+            <label for="border_id">Rand:</label>
+            <div class="input-group">
+                <input type="number" id="border_id" min="0" max="99"><span class="ed-eenheid">px dik</span>
+            </div>
+        </div>
+        <div class="form-row">
+            <span class="ed-label">Randkleur:</span>
+            <div class="input-group"><span data-ed-kleur="borderColor"></span></div>
+        </div>
+        <div class="form-row">
+            <label for="image_align">Plaats:</label>
+            <div class="input-group">
+                <select id="image_align">
+                    <option value="">In de tekst</option>
+                    <option value="left">Links, tekst eromheen</option>
+                    <option value="center">Midden</option>
+                    <option value="right">Rechts, tekst eromheen</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-row">
+            <span class="ed-label">Marges (px):</span>
+            <div class="input-group"><span data-ed-marges="image_margin"></span></div>
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn-cancel" onclick="EdDialog.sluit()">Annuleren</button>
+            <button type="submit" class="btn-primary">Opslaan</button>
+        </div>
+    </form>
+    <div class="ed-fout" id="edFout" role="alert" hidden></div>
+</body>
+</html>

@@ -418,6 +418,7 @@
             const editor = window.top.activeEditor;
             if (!img) { cmaLog.error('[CMA.editor] applyImageProps: no selected image'); return; }
             const node = img.$ || img;
+            if (editor) editor.fire('saveSnapshot');
             if (data.title) { node.setAttribute('title', data.title); } else { node.removeAttribute('title'); }
             node.style.borderWidth = data.border ? (data.border + 'px') : '';
             node.style.borderStyle = data.border ? 'solid' : '';
@@ -429,6 +430,84 @@
             node.style.marginRight = data.marginRight ? (data.marginRight + 'px') : '';
             if (editor) editor.fire('change');
             window.top.selectedImage = null;
+        }
+
+        // Px for a bare number; '' stays '' (the style is removed)
+        function cssPx(v) {
+            v = String(v == null ? '' : v).trim();
+            return v === '' ? '' : (/^\d+(\.\d+)?$/.test(v) ? v + 'px' : v);
+        }
+        function setAttr(node, name, value) {
+            if (value === '' || value == null || value === false) { node.removeAttribute(name); } else { node.setAttribute(name, value === true ? name : value); }
+        }
+        function setSides(node, prop, sides) {
+            node.style[prop + 'Top'] = cssPx(sides.top);
+            node.style[prop + 'Right'] = cssPx(sides.right);
+            node.style[prop + 'Bottom'] = cssPx(sides.bottom);
+            node.style[prop + 'Left'] = cssPx(sides.left);
+        }
+        function setTableProps(node, t) {
+            setAttr(node, 'cellpadding', t.cellPadding);
+            setAttr(node, 'border', t.border);
+            node.style.borderWidth = cssPx(t.border);
+            node.style.borderStyle = (t.border !== '' && t.border !== '0') ? 'solid' : '';
+            node.style.borderColor = t.borderColor || '';
+            node.style.backgroundColor = t.backgroundColor || '';
+            setAttr(node, 'align', t.align);
+            setSides(node, 'margin', t.margin);
+            node.removeAttribute('width');
+            node.style.width = t.width || '';
+            node.style.height = t.height || '';
+        }
+
+        // Insert a table (html_edit_table.php?mode=insert) or change the selected table, row and cell (mode=edit).
+        function applyTable(data) {
+            const editor = window.top.activeEditor;
+            if (!editor) { cmaLog.error('[CMA.editor] applyTable: no active editor'); return; }
+            editor.fire('saveSnapshot');
+            if (data.mode === 'insert') {
+                editor.focus();
+                try {
+                    if (window.top.activeEditorBookmark) editor.getSelection().selectBookmarks(window.top.activeEditorBookmark);
+                } catch (e) { /* fall back to current selection */ }
+                const doc = editor.document;
+                const table = new CKEDITOR.dom.element('table', doc);
+                const tbody = table.append(new CKEDITOR.dom.element('tbody', doc));
+                for (let i = 0; i < data.rows; i++) {
+                    const tr = tbody.append(new CKEDITOR.dom.element('tr', doc));
+                    for (let j = 0; j < data.cols; j++) tr.append(new CKEDITOR.dom.element('td', doc)).appendBogus();
+                }
+                // The quick table's look (config qt*), so both ways of inserting give the same table
+                const c = editor.config;
+                if (c.qtCellSpacing != null) table.setAttribute('cellspacing', c.qtCellSpacing);
+                if (c.qtClass) table.setAttribute('class', c.qtClass);
+                if (c.qtStyle) table.setStyles(c.qtStyle);
+                setTableProps(table.$, data.table);
+                editor.insertElement(table);
+                window.top.activeEditorBookmark = null;
+            } else {
+                const table = window.top.selectedTable, row = window.top.selectedRow, cell = window.top.selectedCell;
+                if (!table) { cmaLog.error('[CMA.editor] applyTable: no selected table'); return; }
+                setTableProps(table.$ || table, data.table);
+                if (row && data.row) {
+                    const tr = row.$ || row;
+                    tr.style.backgroundColor = data.row.backgroundColor || '';
+                    tr.style.height = data.row.height || '';
+                    setAttr(tr, 'valign', data.row.valign);
+                }
+                if (cell && data.cell) {
+                    const td = cell.$ || cell;
+                    td.style.backgroundColor = data.cell.backgroundColor || '';
+                    td.style.width = data.cell.width || '';
+                    setAttr(td, 'align', data.cell.align);
+                    setAttr(td, 'valign', data.cell.valign);
+                    setSides(td, 'padding', data.cell.padding);
+                    setAttr(td, 'nowrap', data.cell.nowrap);
+                }
+            }
+            editor.fire('saveSnapshot');
+            editor.fire('change');
+            window.top.selectedTable = window.top.selectedRow = window.top.selectedCell = null;
         }
 
         // Insert an uploaded/cropped image (from imageupload_crop.php) into the editor.
@@ -457,22 +536,28 @@
         }
 
         function insertTable(editor) {
-            const winWidth = 460;
+            const winWidth = 520;
             const winHeight = 380;
             top.activeEditor = editor;
+            top.selectedTable = null;
+            top.selectedRow = null;
+            top.selectedCell = null;
+            captureSelection(editor);
             lib_OpenWindowCentered('html_edit_table.php?mode=insert', 'table', winWidth, winHeight, 'Tabel invoegen');
         }
 
         function tableProperties(editor) {
-            const winWidth = 460;
+            const winWidth = 520;
             const winHeight = 380;
             top.activeEditor = editor;
             top.selectedTable = selectedTable;
+            top.selectedRow = selectedTR;
+            top.selectedCell = selectedTD;
             lib_OpenWindowCentered('html_edit_table.php?mode=edit', 'table', winWidth, winHeight, 'Tabeleigenschappen');
         }
 
         function imageProperties(editor) {
-            const winWidth = 500;
+            const winWidth = 520;
             const winHeight = 400;
             top.activeEditor = editor;
             top.selectedImage = selectedImage;
@@ -511,6 +596,7 @@
             insertLink: insertLink,
             insertImage: insertImage,
             insertTable: insertTable,
+            applyTable: applyTable,
             tableProperties: tableProperties,
             imageProperties: imageProperties,
             anchorProperties: anchorProperties,
@@ -1210,12 +1296,16 @@
             var iframe = document.getElementById('image-crop-iframe');
             iframe.src = url + (url.indexOf('?') !== -1 ? '&' : '?') + '_=' + Date.now();
 
-            // Listen for completion via postMessage from the iframe
+            // Listen for completion (or Annuleren) via postMessage from the iframe. One listener per dialog: the one of an
+            // earlier opening, closed with the cross or Escape, would otherwise also place the image, a second time.
+            if (dialog._cropHandler) window.removeEventListener('message', dialog._cropHandler);
             var messageHandler = function(e) {
                 if (e.origin !== window.location.origin) return;
-                if (!e.data || e.data.type !== 'image-crop-complete') return;
+                if (!e.data || (e.data.type !== 'image-crop-complete' && e.data.type !== 'image-crop-cancel')) return;
                 window.removeEventListener('message', messageHandler);
+                dialog._cropHandler = null;
                 dialog.close();
+                if (e.data.type === 'image-crop-cancel') return;
                 // Handle the result: a named control fills an image field; no control
                 // means the image is being inserted into the active HTML editor.
                 if (e.data.control && e.data.filename) {
@@ -1224,6 +1314,7 @@
                     CMA.editor.applyEditorImage(e.data);
                 }
             };
+            dialog._cropHandler = messageHandler;
             window.addEventListener('message', messageHandler);
 
             dialog.open();

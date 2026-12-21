@@ -58,10 +58,11 @@ test('geen <style>, style="…" of el.style.x = in cma/tools (behalve de uitzond
     assert.gelijk(JSON.stringify(treffers(), null, 1), '[]');
 });
 
-test('tools.css zit in de CMA-bundel, na main.css', () => {
+test('tools.css zit in de CMA-bundel, na main.css (één lijst)', () => {
     const boot = fs.readFileSync(path.join(__dirname, '..', '..', 'bootstrap.inc'), 'utf8');
     const lijsten = boot.match(/'assets\/css\/main\.css',\s*(\/\/[^\n]*\n\s*)?'assets\/css\/tools\.css'/g) || [];
-    assert.gelijk(lijsten.length, 2, 'CMA_CSS_FILES én cma_css_bundle() noemen tools.css direct na main.css');
+    assert.gelijk(lijsten.length, 1, 'cma_css_bundle() noemt tools.css direct na main.css');
+    assert.gelijk(/define\("CMA_CSS_FILES", implode\(',', cma_css_bundle\(\)\)\);/.test(boot), true, 'CMA_CSS_FILES komt uit cma_css_bundle(), de ene lijst');
 });
 
 test('elke regel in tools.css is gescoped (body.tool-…, .tool-docs, #c.documentatie, .webp-voorbeeld; @font-face en @keyframes los)', () => {

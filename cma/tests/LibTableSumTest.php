@@ -19,7 +19,7 @@ class LibTableSumTest extends TestCase
     {
         $js = $this->lees('library/webcomponents/lib-table.js');
         $this->assertStringContainsString('_updateSumRow()', $js);
-        $this->assertStringContainsString("return ['sum', 'data-sum'];", $js);
+        $this->assertMatchesRegularExpression("/return \\['sum', 'data-sum'[,\\]]/", $js, 'sum en data-sum worden gevolgd');
         $this->assertTrue(strpos($js, "this._updateSumRow();\n        const totalCells") !== false || strpos($js, "this._updateSumRow();\r\n        const totalCells") !== false);
     }
 

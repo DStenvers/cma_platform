@@ -4212,6 +4212,8 @@ class CmaFormController {
                 this.setImageFileValue(fieldName, filename, width, height);
                 delete formLayout._fileSelectCallback;
             };
+            // Which field it is for: a file browser opened for another field (the link dialog of the text editor) leaves it alone
+            formLayout._fileSelectCallback.fieldName = fieldName;
         }
 
         lib_OpenWindowCentered(popupUrl, 'fileSelect', 1100, 700, 'Bestand selecteren');

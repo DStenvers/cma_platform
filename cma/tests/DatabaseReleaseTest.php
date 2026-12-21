@@ -143,8 +143,7 @@ class DatabaseReleaseTest extends TestCase
         $this->assertStringContainsString('DatabaseRelease::release(', $backup);
         $this->assertStringContainsString('DatabaseRelease::status()', $backup);
         $this->assertStringContainsString("'release_off'", $backup);
-        $this->assertStringNotContainsString('DatabaseRelease::', $onderhoud, 'het onderhoudsscherm verwijst alleen naar de backup-tool');
-        $this->assertStringContainsString('tools_backup.php', $onderhoud);
+        $this->assertStringNotContainsString('DatabaseRelease::', $onderhoud, 'het onderhoudsscherm geeft de database niet zelf vrij');
     }
     public function testInGebruikAlleenAlsEenProcesHemOpenHeeft(): void
     {

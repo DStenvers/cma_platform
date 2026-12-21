@@ -1,0 +1,118 @@
+/* The dialogs of the text editor (html_edit_link.php, html_edit_image.php, html_edit_table.php): one look for all three.
+   Loaded after the CMA bundle via cma_css('assets/css/editor-dialog.css'). Scoped on .ed-form, because form.css lays out
+   .form-row and .input-group for the record forms (label above the field, flex column). */
+body.ed-venster {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg-body);
+}
+.ed-form {
+    --ed-label: 100px;
+    max-width: 520px;
+}
+.ed-form .form-row {
+    display: flex;
+    flex-direction: row;
+    align-items: flex-start;
+    margin-bottom: 12px;
+}
+.ed-form .form-row > label,
+.ed-form .form-row > .ed-label {
+    width: var(--ed-label);
+    flex-shrink: 0;
+    padding-top: 6px;
+    color: var(--text-muted);
+}
+.ed-form .input-group {
+    display: block;
+    flex: 1;
+    min-width: 0;
+}
+.ed-form input[type="text"],
+.ed-form input[type="number"],
+.ed-form select {
+    box-sizing: border-box;
+    padding: 6px 8px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-input, #fff);
+    color: inherit;
+    font: inherit;
+}
+.ed-form .input-group > input[type="text"] {
+    width: 100%;
+}
+.ed-form input[type="number"] {
+    width: 76px;
+}
+.ed-form .input-group > input.ed-maat {
+    width: 110px;
+}
+.ed-form .ed-eenheid {
+    margin-left: 6px;
+    color: var(--text-muted);
+}
+.ed-form .help-text {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+/* A colour: the swatch plus "Geen", because a native colour input cannot be empty. */
+.ed-form .ed-kleur {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.ed-form .ed-kleur input[type="color"] {
+    width: 44px;
+    height: 32px;
+    padding: 2px;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background: var(--bg-input, #fff);
+    cursor: pointer;
+}
+.ed-form .ed-kleur input[type="color"]:disabled {
+    opacity: .35;
+    cursor: default;
+}
+.ed-form .ed-kleur label,
+.ed-form .ed-vink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+}
+/* Four margins (top, right, bottom, left), each with its own label. */
+.ed-form .ed-marges {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    column-gap: 10px;
+    row-gap: 2px;
+}
+.ed-form .ed-marges label {
+    font-size: var(--font-size-xs);
+    color: var(--text-muted);
+}
+.ed-form .ed-marges input[type="number"] {
+    width: 64px;
+}
+.ed-form .ed-kop {
+    margin: 4px 0 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+}
+.ed-fout {
+    margin-top: 16px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: var(--message-error-bg);
+    color: var(--color-error-text);
+}
+.ed-venster .form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+}

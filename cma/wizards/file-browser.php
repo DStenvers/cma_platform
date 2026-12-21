@@ -1094,7 +1094,7 @@ $appBasePath = Application::get('base_path', '/');
     <title>Bestanden</title>
     <?php
     // Combined CSS via minify.php
-    $fbCss = minify_asset('../library/css/lib-variables.css,assets/css/colors.css,../library/library.css,assets/css/style.css,assets/css/form.css');
+    $fbCss = cma_css_url();   // the CMA bundle, with the site's cma-overrides.css
     echo '<link rel="stylesheet" href="' . $fbCss . '">' . PHP_EOL;
     ?>
     <!-- Cropper.js for image editing -->
@@ -2823,7 +2823,8 @@ $appBasePath = Application::get('base_path', '/');
             function updateFieldInDoc(doc) {
                 // Try callback mechanism first (set by form-controller)
                 const formLayout = doc.querySelector('.form-layout');
-                if (formLayout && typeof formLayout._fileSelectCallback === 'function') {
+                const callback = formLayout && formLayout._fileSelectCallback;
+                if (typeof callback === 'function' && (!callback.fieldName || callback.fieldName === CONFIG.fieldName)) {
                     console.log('[file-browser] Using callback mechanism');
                     formLayout._fileSelectCallback(relativePath);
                     return true;

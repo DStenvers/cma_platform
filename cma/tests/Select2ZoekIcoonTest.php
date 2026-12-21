@@ -17,7 +17,7 @@ class Select2ZoekIcoonTest extends TestCase
     {
         $css = (string) file_get_contents(dirname(__DIR__, 2) . '/library/library.css');
         $this->assertTrue(preg_match('/\.select2-search::after\s*\{[^}]*content:\s*"\\\\e922";[^}]*font-family:\s*\'Linearicons\'/s', $css) === 1, 'het vergrootglas als ::after met Linearicons');
-        $this->assertTrue(str_contains($css, '.select2-search input:not(.select2-active) { background-image: none; }'), 'het plaatje verdwijnt, het wieltje (select2-active) blijft');
+        $this->assertTrue(str_contains($css, '.select2-search input:not(.select2-active) { background-image: none !important; }'), 'het plaatje verdwijnt, het wieltje (select2-active) blijft');
         $min = (string) file_get_contents(dirname(__DIR__, 2) . '/library/library.min.css');
         $this->assertTrue(str_contains($min, '.select2-search:after') || str_contains($min, '.select2-search::after'), 'ook in library.min.css');
     }

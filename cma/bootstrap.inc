@@ -225,21 +225,9 @@ if (!defined('JQUERYVERSION')) { define("JQUERYVERSION", STRJQUERYVERSION); }
 define("STRCHARSET", 'utf-8');
 define("CMA_FILTER_COOKIE", 'CMAfilter');
 
-// Legacy constants - kept for backwards compatibility, but use cma_css_url()/cma_js_url() for new code
-// These are now generated from the bundle arrays to ensure consistency
-define("CMA_CSS_FILES", implode(',', [
-    '../library/css/lib-variables.css',
-    'assets/css/colors.css',
-    '../library/library.css',
-    '../library/css/lib-components.css',
-    'assets/css/style.css',
-    '../library/select2/select2.css',
-    '../library/webcomponents/lib-table.css',
-    'assets/css/form.css',
-    'assets/css/inline-edit.css',
-    'assets/css/main.css',
-    'assets/css/tools.css'
-]));
+// Legacy constant - kept for backwards compatibility, but use cma_css()/cma_css_url() for new code.
+// Generated from cma_css_bundle(), the one list, so it cannot drift from it.
+define("CMA_CSS_FILES", implode(',', cma_css_bundle()));
 
 $bMinified = false;
 
@@ -374,7 +362,8 @@ function cma_css($extraCss = '', $return = false): string {
     }
 
     // Use centralized bundle URL for consistent caching
-    $url = ($extraCss === '') ? cma_css_url() : minify_asset(CMA_CSS_FILES . ',' . $extraCss);
+    // Extra files come after the bundle (and so after the site's cma-overrides.css): a page-specific sheet still wins.
+    $url = ($extraCss === '') ? cma_css_url() : minify_asset(array_merge(cma_css_bundle(), explode(',', $extraCss)));
     $link = '<link rel="stylesheet" href="' . $url . '" type="text/css">';
     if ($return) {
         return $link;
