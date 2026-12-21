@@ -58,6 +58,32 @@ class FormTemplateAssetVersionTest extends TestCase
         $this->assertEquals($voor, $sleutel->invoke(null, 'users', 1, 0), 'ongewijzigd blijft de sleutel gelijk');
     }
 
+    public function testSleutelEnBestandVolgenDeInstellingen(): void
+    {
+        // Het sjabloon bevat CMA.settings en de editorinstellingen. Een gewijzigde instelling (editor_tables in app.php of .env) kwam
+        // pas in de formulieren na Cache legen: sleutel en bestand hoorden alleen bij de definitie en bootstrap.inc.
+        $sleutel = new ReflectionMethod(\Cma\FormTemplate::class, 'jsonCacheKey');
+        $sleutel->setAccessible(true);
+        $was = $_ENV['EDITOR_TABLES'] ?? null;
+        try {
+            $_ENV['EDITOR_TABLES'] = 'false';
+            $uit = $sleutel->invoke(null, 'users', 1, 0);
+            $afdrukUit = \App\Library\Settings::fingerprint();
+            $_ENV['EDITOR_TABLES'] = 'true';
+            $aan = $sleutel->invoke(null, 'users', 1, 0);
+            $this->assertNotEquals($uit, $aan, 'een andere instelling geeft een andere APCu-sleutel');
+            $this->assertNotEquals($afdrukUit, \App\Library\Settings::fingerprint(), 'en een andere vingerafdruk');
+            $_ENV['EDITOR_TABLES'] = 'false';
+            $this->assertEquals($uit, $sleutel->invoke(null, 'users', 1, 0), 'dezelfde instellingen: dezelfde sleutel');
+        } finally {
+            if ($was === null) { unset($_ENV['EDITOR_TABLES']); } else { $_ENV['EDITOR_TABLES'] = $was; }
+        }
+        // Het bestand draagt de vingerafdruk aan het eind en telt alleen als die klopt
+        $bron = $this->bron();
+        $this->assertStringContainsString("str_ends_with(rtrim(\$template), self::settingsMark())", $bron);
+        $this->assertStringContainsString("generateFromJson(\$formName, \$accessLevel) . PHP_EOL . self::settingsMark()", $bron);
+    }
+
     public function testSjabloonbestandOuderDanBootstrapTeltNiet(): void
     {
         $this->assertStringContainsString("filemtime(\$filePath) >= (int) @filemtime(__DIR__ . '/../bootstrap.inc')", $this->bron());

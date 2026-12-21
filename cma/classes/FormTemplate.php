@@ -146,8 +146,10 @@ class FormTemplate
                 // release and would load the old JS from the browser cache.
                 $cacheValid = (!$jsonDefPath || !file_exists($jsonDefPath) || filemtime($filePath) >= filemtime($jsonDefPath))
                     && filemtime($filePath) >= (int) @filemtime(__DIR__ . '/../bootstrap.inc');
+                // The template has the settings baked in (CMA.settings, the editor config): made with other settings, make it again
+                $template = $cacheValid ? (string) file_get_contents($filePath) : '';
+                $cacheValid = $cacheValid && str_ends_with(rtrim($template), self::settingsMark());
                 if ($cacheValid) {
-                    $template = file_get_contents($filePath);
                     // Store in APCu for faster subsequent access
                     Cache::setWithInvalidation($cacheKey, $template, self::CACHE_GROUP, 86400);
                     PerformanceLogger::log('cache', 'jsonFormTemplate_file_hit', 0, ['formName' => $formName]);
@@ -161,7 +163,7 @@ class FormTemplate
         $filePath = self::jsonTemplateFile($formName, $accessLevel, $extraButtonMask);
         $generator = new self();
         $generator->extraButtonMask = $extraButtonMask;
-        $template = $generator->generateFromJson($formName, $accessLevel);
+        $template = $generator->generateFromJson($formName, $accessLevel) . PHP_EOL . self::settingsMark();
         PerformanceLogger::endTimer('jsonFormTemplate_generate', ['formName' => $formName, 'size' => strlen($template)]);
 
         // Cache in APCu with invalidation support (also updates if nocache was used)
@@ -489,7 +491,14 @@ class FormTemplate
         // gewijzigd formulier (een knop of veld erbij) tot een dag oud uit APCu komen.
         $definitie = JsonFormLoader::getFilePath($formName);
         $gewijzigd = ($definitie !== '' && is_file($definitie)) ? (int) filemtime($definitie) : 0;
-        return self::CACHE_PREFIX . 'json_' . $formName . '_' . $accessLevel . '_b' . $extraButtonMask . '_' . cma_asset_version() . '_' . $gewijzigd;
+        return self::CACHE_PREFIX . 'json_' . $formName . '_' . $accessLevel . '_b' . $extraButtonMask . '_' . cma_asset_version() . '_' . $gewijzigd
+            . '_' . \App\Library\Settings::fingerprint();
+    }
+
+    /** The comment at the end of a saved form template: the settings it was made with (Settings::fingerprint). */
+    private static function settingsMark(): string
+    {
+        return '<!-- cma-instellingen ' . \App\Library\Settings::fingerprint() . ' -->';
     }
 
     /** Sjabloonbestand voor formulier + toegangsniveau + zichtbare extra knoppen. */

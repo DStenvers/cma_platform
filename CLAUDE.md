@@ -25,6 +25,8 @@ This is `stenversonline/platform` — a Composer package providing shared compon
 
 The codebase is a PHP application originally converted from Classic ASP. Many patterns (RecordSet, Application globals, ADO-style database access) reflect this heritage.
 
+The site `klei` is being retired (decided 21 December 2026): when checking whether sites still use something, klei does not count. `library/colorpicker.js` and `library/layoutpicker.js` (old colour and alignment pickers, no longer used by the platform) stay anyway: they may be needed again.
+
 ## Architecture
 
 ### Layers

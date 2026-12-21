@@ -8,6 +8,9 @@
  * - Het formulier (FormTemplate, beide koppen) zet window.CMA.settings in de pagina vóór de bundel; zonder dat kende het formulier de
  *   instelling niet en deed hij niets.
  * - Geen standaard naar /cma/ckeditor/contents.css meer in bootstrap.inc: dat bestand bestaat niet en gaf in elke editor een 404.
+ * - De werkbalk: CMA.editorWerkbalk is de ene lijst voor cma.js, CMA.initCKEditor en cma-htmledit. De eenvoudige werkbalk krijgt Tabel
+ *   en Tabel bewerken (plugins quicktable en tabelbeheer) alleen met de instelling editor_tables (window.CMA.settings.editorTables);
+ *   de volledige werkbalk heeft ze altijd.
  *
  * Run: node tests/js/run.js editor-opmaak
  */
@@ -18,12 +21,18 @@ const { JSDOM } = require('jsdom');
 const CMA = path.join(__dirname, '..', '..');
 const UTILS = fs.readFileSync(path.join(CMA, 'assets', 'js', 'cma-utils.js'), 'utf8');
 
-function opmaak(settings) {
+function laad(settings) {
     const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/cma/form.php' });
     const w = dom.window;
     if (settings) w.eval('window.CMA = { settings: ' + JSON.stringify(settings) + ' };');
     w.eval(UTILS);
-    return w.CMA.editorOpmaak({});
+    return w.CMA;
+}
+function opmaak(settings) {
+    return laad(settings).editorOpmaak({});
+}
+function knoppen(config) {
+    return (config.toolbar_Full || []).reduce((alle, groep) => alle.concat(groep.items), []);
 }
 
 test('met de stylesheet van de site: eerst die, dan cma.css; en de klasse van de tekst op de body', () => {
@@ -66,4 +75,40 @@ test('geen standaard naar het niet-bestaande ckeditor/contents.css in bootstrap.
     const bron = fs.readFileSync(path.join(CMA, 'bootstrap.inc'), 'utf8');
     assert.waar(!bron.includes('ckeditor/contents.css'), 'geen contents.css meer');
     assert.waar(!fs.existsSync(path.join(CMA, 'ckeditor', 'contents.css')), 'het bestand bestaat inderdaad niet');
+});
+
+test('eenvoudige werkbalk: Tabel en Tabel bewerken alleen met de instelling editor_tables', () => {
+    for (const s of [null, {}, { editorTables: false }]) {
+        const c = laad(s).editorWerkbalk({}, 'eenvoudig', '');
+        assert.waar(!knoppen(c).includes('Table') && !knoppen(c).includes('TabelBeheer'), 'geen tabelknoppen bij ' + JSON.stringify(s));
+        assert.waar(!/quicktable|tabelbeheer/.test(c.extraPlugins), 'en geen tabelplugins bij ' + JSON.stringify(s));
+        assert.waar(!('qtBorder' in c), 'en geen tabelopmaak bij ' + JSON.stringify(s));
+    }
+    const c = laad({ editorTables: true }).editorWerkbalk({}, 'eenvoudig', ',literatuur');
+    const k = knoppen(c);
+    assert.gelijk(k.indexOf('TabelBeheer'), k.indexOf('Table') + 1, 'Tabel bewerken direct na Tabel');
+    assert.waar(k.indexOf('Table') > k.indexOf('Image'), 'na Afbeelding');
+    assert.gelijk(c.extraPlugins, 'myMaximize,myRemoveFormat,stylescombo,quicktable,tabelbeheer,literatuur');
+    assert.gelijk(c.qtWidth, '100%');
+});
+
+test('volledige werkbalk: altijd Tabel en Tabel bewerken, ook in de korte werkbalk (SwitchBar)', () => {
+    const c = laad({}).editorWerkbalk({}, 'volledig', '');
+    assert.waar(knoppen(c).includes('Table') && knoppen(c).includes('TabelBeheer'));
+    const kort = c.toolbar_Basic.reduce((alle, groep) => alle.concat(groep.items), []);
+    assert.waar(kort.includes('Table') && kort.includes('TabelBeheer'));
+    assert.waar(/quicktable,tabelbeheer/.test(c.extraPlugins));
+    const leeg = laad({ editorTables: true }).editorWerkbalk({}, 'leeg', '');
+    assert.gelijk(knoppen(leeg).length, 0, 'zonder werkbalk geen knoppen');
+});
+
+test('cma.js, CMA.initCKEditor en cma-htmledit gebruiken CMA.editorWerkbalk, geen eigen knoppenlijst', () => {
+    for (const f of [path.join('assets', 'js', 'cma.js'), path.join('webcomponents', 'cma-htmledit.js')]) {
+        const bron = fs.readFileSync(path.join(CMA, f), 'utf8');
+        assert.waar(bron.includes('window.CMA.editorWerkbalk(config,'), f + ' roept CMA.editorWerkbalk aan');
+        assert.waar(!bron.includes('toolbar_Full ='), f + ' zet geen eigen werkbalk');
+    }
+    const utils = UTILS.slice(UTILS.indexOf('window.CMA.initCKEditor = function'));
+    assert.waar(utils.includes('window.CMA.editorWerkbalk(config,') && !utils.includes('toolbar_Full ='), 'initCKEditor ook');
+    assert.waar(fs.existsSync(path.join(CMA, 'ckeditor', 'plugins', 'tabelbeheer', 'plugin.js')), 'de plugin tabelbeheer bestaat');
 });

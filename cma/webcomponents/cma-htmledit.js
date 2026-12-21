@@ -186,38 +186,10 @@ class CmaHtmlEdit extends HTMLElement {
         // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-utils.js.
         window.CMA.editorOpmaak(config);
 
-        // Toolbar based on mode
+        // Toolbar, plugins and the look of a new table: CMA.editorWerkbalk (cma-utils.js), the one list
+        window.CMA.editorWerkbalk(config, options.isMinimal ? 'leeg' : (options.isSimple ? 'eenvoudig' : 'volledig'), options.extraPlugins || '');
         if (options.isMinimal) {
-            config.toolbar_Full = [{ name: 'basic', items: [] }];
             config.extraPlugins = 'myMaximize,myRemoveFormat';
-        } else if (options.isSimple) {
-            config.toolbar_Full = [
-                { name: 'basic', items: ['Cut', 'Copy', 'Paste', 'PasteText', '-', 'Find', 'Replace', '-', 'Undo', 'Redo', '-', 'Bold', 'Italic', '-', 'Styles', '-', 'BulletedList', 'NumberedList', '-', 'myRemoveFormat', '-', 'Image', '-', 'Link', 'Unlink', 'Source', 'myMaximize'] }
-            ];
-            config.extraPlugins = 'myMaximize,myRemoveFormat,stylescombo' + options.extraPlugins;
-        } else {
-            // Full mode
-            config.extraAllowedContent = 'script; area(*){*}[*]; table(*){*}[*]; h1; h2; h3; i; td(*){*}[*]; form(*){*}[*]; iframe(*){*}[*]; input(*){*}[*]; map(*){*}[*]; button(*){*}[*]; textarea(*){*}[*]; hr(*){*}[*]; tr(*){*}[*]; div(*){*}[*]; span(*){*}[*]; a(*){*}[*]; style(*){*}[*]; img(*){*}[*]; select(*){*}[*]; option(*){*}[*]; object(*){*}[*]; embed(*){*}[*]';
-            config.extraPlugins = 'myMaximize,stylescombo,quicktable,imgtitle,videodetector,myRemoveFormat' + options.extraPlugins;
-            config.startupOutlineShy = true;
-            config.startupShowBorders = true;
-            config.toolbarCanCollapse = false;
-
-            config.toolbar_Full = [
-                { name: 'basic', items: ['Cut', 'Copy', 'Paste', 'PasteText', '-', 'Find', 'Replace', '-', 'Undo', 'Redo', '-', 'Scayt', '-', 'Bold', 'Italic', 'Underline', '-', 'Styles'] },
-                { name: 'paragraph', items: ['BulletedList', 'NumberedList', '-', 'myRemoveFormat', '-', 'Outdent', 'Indent', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock', '-'] },
-                { name: 'links', items: ['Link', 'Unlink'] },
-                { name: 'insert', items: ['-', 'VideoDetector', 'Image', 'imgtitle', 'Table', 'SpecialChar', 'HorizontalRule'] },
-                { name: 'tools', items: ['Source', 'myMaximize'] }
-            ];
-
-            // Quick table defaults
-            config.qtBorder = '1';
-            config.qtCellPadding = '4';
-            config.qtCellSpacing = '0';
-            config.qtStyle = { 'border-collapse': 'collapse', 'border': '1px solid #cccccc' };
-            config.qtClass = 'cke_show_border';
-            config.qtWidth = '100%';
         }
 
         config.toolbar = 'Full';

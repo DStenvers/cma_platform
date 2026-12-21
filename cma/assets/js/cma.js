@@ -104,38 +104,8 @@
             config.allowedContent = true;
             config.extraAllowedContent = '*(*){*}[*]';
 
-            if (bNoToolbar) {
-                config.toolbar_Full = [{ name: 'basic', items: [] }];
-            } else if (bSimple) {
-                config.toolbar_Full = [
-                    { name: 'basic', items: ['Cut', 'Copy', 'Paste', 'PasteText', '-', 'Find', 'Replace', '-', 'Undo', 'Redo', '-', 'Bold', 'Italic', '-', 'Styles', '-', 'BulletedList', 'NumberedList', '-', 'myRemoveFormat', '-', 'Image', '-', 'Link', 'Unlink', 'Source', 'myMaximize'] }
-                ];
-                config.extraPlugins = 'myMaximize,myRemoveFormat,stylescombo' + ((htmlEditConfig && htmlEditConfig.extraPlugins) ? htmlEditConfig.extraPlugins : '');
-            } else {
-                config.extraAllowedContent = 'script; area(*){*}[*]; table(*){*}[*]; h1; h2; h3; i; td(*){*}[*]; form(*){*}[*]; iframe(*){*}[*]; input(*){*}[*]; map(*){*}[*]; button(*){*}[*]; textarea(*){*}[*]; hr(*){*}[*]; tr(*){*}[*]; div(*){*}[*]; span(*){*}[*]; a(*){*}[*]; style(*){*}[*]; img(*){*}[*]; select(*){*}[*]; option(*){*}[*]; object(*){*}[*]; embed(*){*}[*]';
-                config.extraPlugins = 'myMaximize,stylescombo,quicktable,imgtitle,videodetector,myRemoveFormat' + ((htmlEditConfig && htmlEditConfig.extraPlugins) ? htmlEditConfig.extraPlugins : '');
-                config.startupOutlineShy = true;
-                config.startupShowBorders = true;
-                config.toolbarCanCollapse = false;
-
-                config.toolbar_Full = [
-                    { name: 'basic', items: ['Cut', 'Copy', 'Paste', 'PasteText', '-', 'Find', 'Replace', '-', 'Undo', 'Redo', '-', 'Scayt', '-', 'Bold', 'Italic', 'Underline', '-', 'Styles'] },
-                    { name: 'paragraph', items: ['BulletedList', 'NumberedList', '-', 'myRemoveFormat', '-', 'Outdent', 'Indent', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock', '-'] },
-                    { name: 'links', items: ['Link', 'Unlink'] },
-                    { name: 'insert', items: ['-', 'VideoDetector', 'Image', 'imgtitle', 'Table', 'SpecialChar', 'HorizontalRule'] },
-                    { name: 'tools', items: ['Source', 'myMaximize'] }
-                ];
-                config.toolbar_Basic = [
-                    { name: 'basic', items: ['Cut', 'Copy', 'PasteText', '-', 'Bold', 'Italic', 'Underline', '-', 'Styles', '-'] },
-                    { name: 'paragraph', items: ['-', 'NumberedList', 'BulletedList', '-', 'myRemoveFormat', '-', 'JustifyLeft', 'JustifyCenter', 'JustifyRight', 'JustifyBlock', '-'] },
-                    { name: 'links', items: ['Link', 'Unlink'] },
-                    { name: 'insert', items: ['-', 'Image', 'Table', 'SpecialChar'] },
-                    { name: 'tools', items: ['-', 'SwitchBar', 'myMaximize'] }
-                ];
-                config.switchBarSimple = 'Basic';
-                config.switchBarReach = 'Full';
-                config.switchBarDefault = 'Full';
-            }
+            // The toolbar, its plugins and the look of a new table: CMA.editorWerkbalk (cma-utils.js), the one list
+            window.CMA.editorWerkbalk(config, bNoToolbar ? 'leeg' : (bSimple ? 'eenvoudig' : 'volledig'), (htmlEditConfig && htmlEditConfig.extraPlugins) ? htmlEditConfig.extraPlugins : '');
 
             config.resize_enabled = false;
             config.entities = true;
@@ -163,14 +133,6 @@
 
             if (htmlEditConfig && htmlEditConfig.allowBR) {
                 config.enterMode = CKEDITOR.ENTER_BR;
-            }
-            if (!bSimple) {
-                config.qtBorder = '1';
-                config.qtCellPadding = '4';
-                config.qtCellSpacing = '0';
-                config.qtStyle = { 'border-collapse': 'collapse', 'border': '1px solid #cccccc' };
-                config.qtClass = 'cke_show_border';
-                config.qtWidth = '100%';
             }
 
             // cmaLog.log('[CKEditor.create] Calling CKEDITOR.replace for:', fieldname, { height: config.height, contentsCss: config.contentsCss, extraPlugins: config.extraPlugins });
@@ -242,6 +204,29 @@
                     });
                     CKEDITOR.instances[editorName].commands.table.exec = overridecmdTable.exec;
                     CKEDITOR.instances[editorName].commands.tableProperties.exec = overridecmdTable.exec;
+                    // Celeigenschappen (context menu, Tabel bewerken): the table dialog on the Cel tab, instead of CKEditor's own.
+                    if (CKEDITOR.instances[editorName].commands.cellProperties) {
+                        CKEDITOR.instances[editorName].commands.cellProperties.exec = function() {
+                            const ed = CKEDITOR.instances[editorName];
+                            if (isCursorInTable(ed)) tableProperties(ed, 2);
+                        };
+                    }
+                    // A double click on a link, image, table or cell: the CMA's own dialogs, not CKEditor's (the plugins set
+                    // evt.data.dialog at the default priority; this listener runs after them and takes it over).
+                    CKEDITOR.instances[editorName].on('doubleclick', function(evt) {
+                        const ed = CKEDITOR.instances[editorName];
+                        const dialoog = evt.data.dialog;
+                        if (dialoog === 'tableProperties' || dialoog === 'cellProperties') {
+                            evt.data.dialog = null;
+                            if (isCursorInTable(ed)) tableProperties(ed, dialoog === 'cellProperties' ? 2 : 0);
+                        } else if (dialoog === 'image' || dialoog === 'image2') {
+                            evt.data.dialog = null;
+                            if (isCursorInImage(ed)) imageProperties(ed);
+                        } else if (dialoog === 'link') {
+                            evt.data.dialog = null;
+                            if (isCursorInAnchor(ed)) anchorProperties(ed);
+                        }
+                    }, null, null, 100);
 
                     // Override link
                     const overridecmdLink = new CKEDITOR.command(CKEDITOR.instances[editorName], {
@@ -547,14 +532,15 @@
             lib_OpenWindowCentered('html_edit_table.php?mode=insert', 'table', winWidth, winHeight, 'Tabel invoegen');
         }
 
-        function tableProperties(editor) {
+        // tab: the tab the dialog opens on (0 Tabel, 1 Rij, 2 Cel)
+        function tableProperties(editor, tab) {
             const winWidth = 520;
             const winHeight = 380;
             top.activeEditor = editor;
             top.selectedTable = selectedTable;
             top.selectedRow = selectedTR;
             top.selectedCell = selectedTD;
-            lib_OpenWindowCentered('html_edit_table.php?mode=edit', 'table', winWidth, winHeight, 'Tabeleigenschappen');
+            lib_OpenWindowCentered('html_edit_table.php?mode=edit' + (tab ? '&tab=' + tab : ''), 'table', winWidth, winHeight, 'Tabeleigenschappen');
         }
 
         function imageProperties(editor) {

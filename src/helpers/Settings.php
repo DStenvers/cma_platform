@@ -337,6 +337,9 @@ final class Settings
         'editor_body_class' => ['env' => 'EDITOR_BODY_CLASS', 'type' => 'text', 'default' => '', 'group' => 'editor', 'app' => 'cma_htmledit_body_class', 'client' => 'editorBodyClass',
             'label' => 'Klasse van de tekst in de editor', 'hint' => 'De klasse die de tekst op de site heeft (bv. tekst), zodat de opmaak van de site ook in de editor geldt. Leeg = geen.',
             'doc' => 'CMA.editorOpmaak (cma-utils.js) — bodyClass van CKEditor.'],
+        'editor_tables' => ['env' => 'EDITOR_TABLES', 'type' => 'bool', 'default' => false, 'group' => 'editor', 'app' => 'cma_htmledit_tables', 'client' => 'editorTables',
+            'label' => 'Tabellen in de eenvoudige werkbalk', 'hint' => 'Aan = ook tekstvelden met de eenvoudige werkbalk krijgen de knoppen Tabel en Tabel bewerken. De volledige werkbalk heeft ze altijd.',
+            'doc' => 'CMA.editorWerkbalk (cma-utils.js) — Table en TabelBeheer (plugins quicktable en tabelbeheer) in de eenvoudige werkbalk.'],
         'editor_allow_br' => ['env' => 'EDITOR_ALLOW_BR', 'type' => 'bool', 'default' => true, 'group' => 'editor', 'app' => 'cma_htmledit_allowBR', 'app_invert' => true,
             'label' => 'Enter maakt een regeleinde', 'hint' => 'Uit = Enter maakt een nieuwe alinea in plaats van een regeleinde.',
             'doc' => 'main.php en FormTemplate — allowBR van CKEditor. De oudere key cma_htmledit_allowBR betekent het omgekeerde en wordt omgedraaid gelezen.'],
@@ -760,6 +763,23 @@ final class Settings
             $out[$def['client']] = self::get($key);
         }
         return $out;
+    }
+
+    /**
+     * A short fingerprint of every setting's current value (secrets left out). A cached page that has settings baked in
+     * (the form templates of FormTemplate: CMA.settings and the editor config) carries it and is made again when it differs,
+     * so a changed .env or app.php reaches the forms without emptying the cache.
+     */
+    public static function fingerprint(): string
+    {
+        $waarden = [];
+        foreach (self::definitions() as $key => $def) {
+            if (($def['type'] ?? '') === 'secret') {
+                continue;
+            }
+            $waarden[$key] = self::get($key);
+        }
+        return substr(md5((string) json_encode($waarden)), 0, 12);
     }
 
     /** The script tag that injects forClient() into a page. */

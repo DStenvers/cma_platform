@@ -9,6 +9,7 @@ use App\Library\Request;
 // and, for edit, window.top.selectedTable/selectedRow/selectedCell before this dialog opens; the result goes back through
 // CMA.editor.applyTable, which makes every change to the editor's content.
 $mode = (Request::query('mode', 'insert') === 'edit') ? 'edit' : 'insert';
+$tab = min(2, max(0, (int) Request::query('tab', '0')));   // edit: the tab to open on (0 Tabel, 1 Rij, 2 Cel)
 ?>
 <!DOCTYPE html>
 <html lang="nl">
@@ -199,7 +200,7 @@ if ($mode === 'insert') {
     echo $tabelVelden;
 } else {
     ?>
-        <cma-tabs tabs='["Tabel", "Rij", "Cel"]'>
+        <cma-tabs tabs='["Tabel", "Rij", "Cel"]' selected="<?php echo $tab; ?>">
             <div slot="tab-0" class="ed-paneel">
 <?php echo $tabelVelden; ?>
             </div>
