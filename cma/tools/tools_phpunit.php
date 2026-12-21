@@ -24,7 +24,11 @@ if (!SecurityHelper::isDeveloper()) {
 Response::noCache();
 
 $cmaRoot = dirname(__DIR__);
-$testsDir = $cmaRoot . '/tests';
+// De tests van het platformpakket zelf (in een site: vendor/stenversonline/platform/cma/tests). Daar staan src/, templates/ en de
+// rest van het pakket naast cma/, waar de tests op rekenen; in de kopie cma/tests van een site ontbreken die, en faalden ruim honderd
+// tests op een ontbrekend bestand. Is het pakket niet te vinden, dan de eigen map.
+$pakketTests = dirname((new \ReflectionClass(\App\Library\Database::class))->getFileName(), 3) . '/cma/tests';
+$testsDir = is_file($pakketTests . '/TestRunner.php') ? $pakketTests : $cmaRoot . '/tests';
 
 // Find available test files
 $testFiles = [];
@@ -44,9 +48,29 @@ if (is_dir($testsDir)) {
  * Run a single test file in a subprocess
  * Returns associative array with name, passed, failed, success, output
  */
+/**
+ * De PHP voor de opdrachtregel. Onder IIS is PHP_BINARY php-cgi.exe: die leest de omgeving van het webverzoek en voert het testbestand
+ * niet uit (geen uitvoer, exitcode 0, dus "geslaagd" zonder dat er iets getest is). Daarom php.exe uit dezelfde map.
+ */
+function phpCliBinary(): string
+{
+    if (PHP_SAPI === 'cli') {
+        return PHP_BINARY;
+    }
+    $map = dirname(PHP_BINARY);
+    foreach ([PHP_BINARY, $map . DIRECTORY_SEPARATOR . 'php.exe', $map . DIRECTORY_SEPARATOR . 'php', PHP_BINDIR . DIRECTORY_SEPARATOR . 'php'] as $kandidaat) {
+        if (is_file($kandidaat) && !preg_match('/php-cgi(\.exe)?$|php-fpm/i', basename($kandidaat))) {
+            return $kandidaat;
+        }
+    }
+    throw new \RuntimeException('De PHP voor de opdrachtregel is niet gevonden naast ' . PHP_BINARY . '; de tests kunnen niet draaien.');
+}
+
 function runTestSubprocess(string $testPath, string $testName): array
 {
-    $phpBinary = escapeshellarg(PHP_BINARY);
+    $phpBinary = escapeshellarg(phpCliBinary());
+    // Elke test krijgt zijn eigen tijd (anders telt de looptijd van eerdere tests mee).
+    set_time_limit(120);
 
     // Detect if test uses TestRunner (extends TestCase) or is self-contained
     $content = file_get_contents($testPath);
@@ -119,11 +143,15 @@ function runTestSubprocess(string $testPath, string $testName): array
         $testDetails[] = ['method' => $dm[1], 'pass' => $isPass];
     }
 
+    // Niets geteld: dan is er ook niets aangetoond. Nooit "geslaagd" zonder één geslaagde test.
+    $geenResultaat = $passed === 0 && $failed === 0;
+
     return [
         'name' => $testName,
         'passed' => $passed,
         'failed' => $failed,
-        'success' => $failed === 0 && $exitCode === 0,
+        'success' => $failed === 0 && $exitCode === 0 && !$geenResultaat,
+        'geenResultaat' => $geenResultaat,
         'output' => $cleanOutput,
         'exitCode' => $exitCode,
         'details' => $testDetails
@@ -150,81 +178,15 @@ if (Request::query('action', '') === 'run') {
         'failed' => $result['failed'],
         'output' => $result['output'],
         'exitCode' => $result['exitCode'],
+        'geenResultaat' => $result['geenResultaat'],
         'details' => $result['details'] ?? []
     ]);
     exit;
 }
 
-// Handle run selected tests (multiple)
-if (Request::query('action', '') === 'runSelected') {
-    header('Content-Type: application/json');
+// Alle tests en een selectie draaien test voor test, elk met een eigen verzoek (zie runTests() in de pagina): 300 tests in één
+// verzoek liepen tegen de maximale looptijd van PHP en IIS aan.
 
-    $testsParam = Request::query('tests', '');
-    $selectedTests = array_filter(array_map('trim', explode(',', $testsParam)));
-
-    if (empty($selectedTests)) {
-        echo json_encode(['success' => false, 'error' => 'Geen tests geselecteerd']);
-        exit;
-    }
-
-    $results = [];
-    $totalPassed = 0;
-    $totalFailed = 0;
-
-    foreach ($selectedTests as $testName) {
-        $testPath = $testsDir . '/' . basename($testName) . '.php';
-        if (!file_exists($testPath)) {
-            $results[] = [
-                'name' => $testName,
-                'passed' => 0,
-                'failed' => 1,
-                'success' => false,
-                'output' => 'Test bestand niet gevonden: ' . $testName
-            ];
-            $totalFailed++;
-            continue;
-        }
-
-        $result = runTestSubprocess($testPath, $testName);
-        $totalPassed += $result['passed'];
-        $totalFailed += $result['failed'];
-        $results[] = $result;
-    }
-
-    echo json_encode([
-        'success' => $totalFailed === 0,
-        'totalPassed' => $totalPassed,
-        'totalFailed' => $totalFailed,
-        'results' => $results
-    ]);
-    exit;
-}
-
-// Handle run all tests (subprocess per file)
-if (Request::query('action', '') === 'runAll') {
-    header('Content-Type: application/json');
-
-    $results = [];
-    $totalPassed = 0;
-    $totalFailed = 0;
-
-    foreach ($testFiles as $test) {
-        $result = runTestSubprocess($test['path'], $test['name']);
-        $totalPassed += $result['passed'];
-        $totalFailed += $result['failed'];
-        $results[] = $result;
-    }
-
-    echo json_encode([
-        'success' => $totalFailed === 0,
-        'totalPassed' => $totalPassed,
-        'totalFailed' => $totalFailed,
-        'results' => $results
-    ]);
-    exit;
-}
-
-// Output HTML
 cma_html_header('PHP Unit Tests');
 echo '<BODY class="contentbody tools tool-phpunit">';
 
@@ -343,7 +305,17 @@ if (!empty($testFiles)):
         if (!cell) return;
 
         var html = '';
-        if (data.success) {
+        if (data.error) {
+            html = '<lib-label type="error" size="small">Fout</lib-label>';
+            row.classList.add('test-failed');
+            row.classList.remove('test-passed');
+            data.output = data.output || data.error;
+        } else if (data.geenResultaat) {
+            html = '<lib-label type="error" size="small">Geen resultaat</lib-label>';
+            row.classList.add('test-failed');
+            row.classList.remove('test-passed');
+            data.output = data.output || 'De test gaf geen uitvoer: er is niets getest.';
+        } else if (data.success) {
             html = '<lib-label type="success" size="small">' + data.passed + ' geslaagd</lib-label>';
             row.classList.add('test-passed');
             row.classList.remove('test-failed');
@@ -390,14 +362,56 @@ if (!empty($testFiles)):
         if (outputRow) outputRow.hidden = true;
     }
 
-    function showSummary(data) {
+    function showSummary(totaal) {
         var panel = document.getElementById('resultsPanel');
         if (!panel) return;
-        var msgType = data.success ? 'success' : 'error';
-        var msgText = data.success
-            ? 'Alle tests geslaagd (' + data.totalPassed + ')'
-            : data.totalFailed + ' gefaald, ' + data.totalPassed + ' geslaagd';
-        panel.innerHTML = '<lib-message type="' + msgType + '">' + msgText + '</lib-message>';
+        var mislukt = totaal.failed + totaal.zonder;
+        var msgType = mislukt === 0 ? 'success' : 'error';
+        var delen = [];
+        if (totaal.failed) delen.push(totaal.failed + ' gefaald');
+        if (totaal.zonder) delen.push(totaal.zonder + (totaal.zonder === 1 ? ' bestand' : ' bestanden') + ' zonder resultaat');
+        delen.push(totaal.passed + ' geslaagd');
+        var msgText = mislukt === 0 ? 'Alle tests geslaagd (' + totaal.passed + ')' : delen.join(', ');
+        if (totaal.bezig) msgText = 'Bezig: ' + totaal.klaar + ' van ' + totaal.aantal + ' bestanden. ' + msgText;
+        panel.innerHTML = '<lib-message type="' + (totaal.bezig ? 'info' : msgType) + '">' + msgText + '</lib-message>';
+    }
+
+    // Draait de tests test voor test, elk met een eigen verzoek (een paar tegelijk), en werkt rij en samenvatting bij zodra er een klaar is.
+    var bezig = false;
+    function runTests(namen) {
+        if (bezig) return;
+        bezig = true;
+        var totaal = { passed: 0, failed: 0, zonder: 0, klaar: 0, aantal: namen.length, bezig: true };
+        namen.forEach(function(name) { setRowLoading(name); });
+        showSummary(totaal);
+        var wachtrij = namen.slice();
+        function volgende() {
+            var name = wachtrij.shift();
+            if (!name) return Promise.resolve();
+            return fetch('?action=run&test=' + encodeURIComponent(name))
+                .then(function(r) {
+                    return r.text().then(function(tekst) {
+                        try { return JSON.parse(tekst); } catch (e) { return { error: 'HTTP ' + r.status + ': geen leesbaar antwoord', output: tekst }; }
+                    });
+                })
+                .catch(function(err) { return { error: err.message }; })
+                .then(function(data) {
+                    totaal.passed += data.passed || 0;
+                    totaal.failed += data.failed || 0;
+                    if (data.error || data.geenResultaat) totaal.zonder++;
+                    totaal.klaar++;
+                    setRowResult(name, data);
+                    showSummary(totaal);
+                    return volgende();
+                });
+        }
+        var lopers = [];
+        for (var i = 0; i < Math.min(3, namen.length); i++) lopers.push(volgende());
+        Promise.all(lopers).then(function() {
+            totaal.bezig = false;
+            bezig = false;
+            showSummary(totaal);
+        });
     }
 
     window.runSelectedTests = function() {
@@ -406,61 +420,13 @@ if (!empty($testFiles)):
             libAlert('Selecteer eerst een of meer tests', { type: 'warning' });
             return;
         }
-
-        var panel = document.getElementById('resultsPanel');
-        panel.innerHTML = '';
-
-        // Set loading state on selected rows
-        selected.forEach(function(name) { setRowLoading(name); });
-
-        if (selected.length === 1) {
-            var testName = selected[0];
-            fetch('?action=run&test=' + encodeURIComponent(testName))
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    data.totalPassed = data.passed;
-                    data.totalFailed = data.failed;
-                    setRowResult(testName, data);
-                    showSummary(data);
-                })
-                .catch(function(err) {
-                    panel.innerHTML = '<lib-message type="error">Fout: ' + err.message + '</lib-message>';
-                });
-        } else {
-            fetch('?action=runSelected&tests=' + encodeURIComponent(selected.join(',')))
-                .then(function(r) { return r.json(); })
-                .then(function(data) {
-                    data.results.forEach(function(result) {
-                        setRowResult(result.name, result);
-                    });
-                    showSummary(data);
-                })
-                .catch(function(err) {
-                    panel.innerHTML = '<lib-message type="error">Fout: ' + err.message + '</lib-message>';
-                });
-        }
+        runTests(selected);
     };
 
     window.runAllTests = function() {
-        var panel = document.getElementById('resultsPanel');
-        panel.innerHTML = '';
-
-        // Set loading state on all rows
-        document.querySelectorAll('tr[data-test]').forEach(function(row) {
-            setRowLoading(row.dataset.test);
-        });
-
-        fetch('?action=runAll')
-            .then(function(r) { return r.json(); })
-            .then(function(data) {
-                data.results.forEach(function(result) {
-                    setRowResult(result.name, result);
-                });
-                showSummary(data);
-            })
-            .catch(function(err) {
-                panel.innerHTML = '<lib-message type="error">Fout: ' + err.message + '</lib-message>';
-            });
+        var namen = [];
+        document.querySelectorAll('tr[data-test]').forEach(function(row) { namen.push(row.dataset.test); });
+        runTests(namen);
     };
 })();
 </script>

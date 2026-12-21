@@ -445,4 +445,39 @@ class ErrorHandlerHelpersTest extends TestCase
         $this->assertIsArray($out);
         $this->assertCount(0, $out);
     }
+    // ------------------------------------------------------------------
+    // Een fatale fout in een API-verzoek: precies één JSON-antwoord. De reserve van handleException() zette er eerder nog een
+    // HTML-pagina achter, waardoor de browser het antwoord niet kon lezen ("Unexpected non-whitespace character after JSON").
+    // Echt nagespeeld in php-cgi (de webserver), met een fout die geheugen opmaakt; zonder php-cgi naast deze PHP: overgeslagen.
+    // ------------------------------------------------------------------
+
+    public function testFataleFoutInApiVerzoekGeeftAlleenJson(): void
+    {
+        $cgi = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . (DIRECTORY_SEPARATOR === '\\' ? 'php-cgi.exe' : 'php-cgi');
+        if (!is_file($cgi)) {
+            echo "  (overgeslagen: geen php-cgi naast " . PHP_BINARY . ")\n";
+            $this->assertTrue(true);
+            return;
+        }
+        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $script = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'eh_fataal_' . getmypid() . '.php';
+        $this->tmpFiles[] = $script;
+        file_put_contents($script, '<?php require ' . var_export($autoload, true) . ";\n"
+            . "\\App\\Library\\ErrorHandler::register(['debug' => true, 'display_errors' => true, 'log_errors' => false, 'environment' => 'T']);\n"
+            . "ini_set('display_errors', '0'); ini_set('memory_limit', '16M'); \$a = []; while (true) { \$a[] = str_repeat('x', 1048576); }\n");
+        $env = getenv();
+        $env['REQUEST_URI'] = '/api/proef';
+        $proc = proc_open([$cgi, '-q', '-f', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $this->assertTrue(is_resource($proc), 'php-cgi start');
+        $uit = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+        $uit = trim($uit);
+        $this->assertStringNotContainsString('<!DOCTYPE', $uit, 'geen HTML achter of voor de JSON');
+        $json = json_decode($uit, true);
+        $this->assertTrue(is_array($json), 'het hele antwoord is één JSON-object: ' . substr($uit, 0, 300));
+        $this->assertFalse($json['success']);
+        $this->assertStringContainsString('Allowed memory size', $json['error']);
+    }
 }

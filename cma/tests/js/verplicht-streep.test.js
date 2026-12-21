@@ -46,21 +46,32 @@ test('form.css: leeg verplicht veld = rode rand van 1px + 2px inset, alleen bij 
     assert.waar(/:not\(\[type="checkbox"\]\):not\(\[type="radio"\]\)/.test(r.sel), 'geen schaduw op vinkjes en rondjes');
 });
 
-test('form.css: groepen, lib-switch en CKEditor krijgen een ::before, absoluut', () => {
+test('form.css: groepen en CKEditor krijgen een ::before, absoluut, groepen op hun eigen linkerrand', () => {
     const css = lees('cma/assets/css/form.css');
     const voor = regels(css, '::before').filter((x) => x.sel.includes('data-required') && !x.sel.includes('data-loading'));
     const sel = voor.map((x) => x.sel).join(',');
-    for (const s of ['.radiocontrolgroup[data-required="true"]', '.checkboxcontrolgroup[data-required="true"]', 'lib-switch[data-required="true"]', 'textarea[data-required="true"] + .cke']) {
+    for (const s of ['.radiocontrolgroup[data-required="true"]', '.checkboxcontrolgroup[data-required="true"]', 'textarea[data-required="true"] + .cke']) {
         assert.waar(sel.includes(s), '::before voor ' + s);
     }
     for (const r of voor) assert.waar(/position\s*:\s*absolute/.test(r.body) && /width\s*:\s*3px/.test(r.body), 'absoluut en 3px: ' + r.sel.slice(0, 60));
+    // De streep van een groep op de lijn van de rand van een tekstveld, niet ernaast in de cel (daar viel hij buiten het veld).
+    const groep = voor.find((x) => x.sel.includes('.checkboxcontrolgroup[data-required="true"]'));
+    assert.waar(/left\s*:\s*0\s*;/.test(groep.body), 'groep: left 0, niet -4px');
+});
+
+test('form.css: lib-switch krijgt een rode rand om de baan, geen streep over het schuifje', () => {
+    const css = lees('cma/assets/css/form.css');
+    const r = regels(css, 'lib-switch[data-required="true"]').find((x) => / \.lib-switch$/.test(x.sel.trim()) && !x.sel.includes('data-loading'));
+    assert.waar(Boolean(r) && /box-shadow\s*:\s*0 0 0 1px var\(--color-error\)/.test(r.body), 'rode rand om de baan');
+    assert.onwaar(regels(css, '::before').some((x) => x.sel.includes('lib-switch[data-required') && !x.sel.includes('data-loading')), 'geen ::before op lib-switch');
 });
 
 test('form.css: tijdens het laden geen streep (schaduw en ::before uit)', () => {
     const css = lees('cma/assets/css/form.css');
     const laden = regels(css, 'body.data-loading');
     assert.waar(laden.some((r) => /box-shadow\s*:\s*none/.test(r.body) && r.sel.includes('input[data-required="true"]')), 'schaduw uit');
-    assert.waar(laden.some((r) => /display\s*:\s*none/.test(r.body) && r.sel.includes('lib-switch[data-required="true"]::before')), '::before uit');
+    assert.waar(laden.some((r) => /display\s*:\s*none/.test(r.body) && r.sel.includes('.checkboxcontrolgroup[data-required="true"]::before')), '::before uit');
+    assert.waar(laden.some((r) => /box-shadow\s*:\s*none/.test(r.body) && r.sel.includes('lib-switch[data-required="true"] .lib-switch')), 'rand van lib-switch uit');
 });
 
 test('style.css (blokeditor) en lib-combo: ook rand 1px + inset, geen 3px', () => {

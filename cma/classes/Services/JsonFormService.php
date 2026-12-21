@@ -1954,22 +1954,27 @@ class JsonFormService extends BaseFormService
                 return $this->error("Database connection '$database' niet beschikbaar");
             }
 
-            // Build explicit column list with MEMO fields last
-            // (Access ODBC returns empty MEMO values if non-memo columns follow them)
-            $fields = $jsonData['fields'] ?? [];
-            $normalCols = [$idField];
-            $memoCols = [];
-            foreach ($fields as $field) {
-                $fname = $field['name'] ?? '';
-                if ($fname === '' || strcasecmp($fname, $idField) === 0) continue;
-                if (($field['type'] ?? '') === 'memo') {
-                    $memoCols[] = $fname;
+            // Alleen de velden van het formulier die echt een kolom van de tabel zijn (kopjes, labels en eigen velden hebben er geen: die
+            // lieten de query falen met "te weinig parameters"), MEMO-kolommen achteraan (Access ODBC geeft een MEMO voor een gewone kolom
+            // leeg terug). Wachtwoordvelden en verborgen velden (ignorefield, bv. de inlogsleutel) gaan nooit mee.
+            $kolommen = [];
+            foreach (SchemaHelper::queryColumns($conn, $tableName) as $kolom) {
+                $kolommen[strtolower($kolom['name'])] = $kolom;
+            }
+            $gewoon = [$idField];
+            $memo = [];
+            foreach ($jsonData['fields'] ?? [] as $field) {
+                $kolom = $kolommen[strtolower($field['name'] ?? '')] ?? null;
+                if ($kolom === null || strcasecmp($kolom['name'], $idField) === 0 || in_array($field['type'] ?? '', ['password', 'ignorefield'], true)) {
+                    continue;
+                }
+                if ($kolom['long']) {
+                    $memo[] = $kolom['name'];
                 } else {
-                    $normalCols[] = $fname;
+                    $gewoon[] = $kolom['name'];
                 }
             }
-            $allCols = array_merge($normalCols, $memoCols);
-            $colList = implode(', ', array_map(fn($c) => "[$c]", $allCols));
+            $colList = implode(', ', array_map(static fn($c) => "[$c]", array_unique(array_merge($gewoon, $memo))));
 
             $idSafe = is_numeric($recordId) ? (int)$recordId : "'" . str_replace("'", "''", (string)$recordId) . "'";
             $sql = "SELECT $colList FROM [$tableName] WHERE [$idField] = $idSafe";

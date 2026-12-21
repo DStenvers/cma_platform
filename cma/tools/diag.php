@@ -51,8 +51,9 @@ function cma_active_php_error_log(string $siteRoot): string
 $siteRoot = dirname(__DIR__, 2);
 
 $resolveSecret = static function (string $siteRoot): string {
-    foreach (['DEPLOY_SECRET'] as $key) {
-        $v = (string) \App\Library\EnvFile::value($key);
+    // EnvFile alleen als de autoloader er is: deze pagina draait ook zonder bootstrap (dan leest de lus hieronder .env zelf).
+    if (class_exists('\\App\\Library\\EnvFile')) {
+        $v = (string) \App\Library\EnvFile::value('DEPLOY_SECRET');
         if ($v !== '') return $v;
     }
     // Manual .env scan — order matches the platform's auto-detect.

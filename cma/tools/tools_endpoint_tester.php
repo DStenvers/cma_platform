@@ -116,6 +116,19 @@ function getFormDefinitions(): array {
             $data = json_decode($content, true);
             if (!$data) continue;
 
+            // Een platformformulier voor een tabel die deze site niet heeft (bv. audit_log, alleen bij een site met een auditlog):
+            // geen endpoint van deze site, dus niet testen.
+            if (!empty($data['table'])) {
+                try {
+                    $conn = \Cma\Services\ListServiceHelper::getJsonFormConnection((string) ($data['database'] ?? 'data'));
+                    if ($conn instanceof \PDO && !\App\Library\Database::tableExistsPDO($conn, (string) $data['table'])) {
+                        continue;
+                    }
+                } catch (\Throwable $e) {
+                    // Onbekende verbinding: het formulier blijft in de lijst, zodat de test de fout zelf laat zien.
+                }
+            }
+
             // Extract combobox fields
             $comboFields = [];
             if (!empty($data['fields'])) {
@@ -201,6 +214,7 @@ $skipRootFiles = [
                      // deliberate 404 (no login, would otherwise be an
                      // unauthenticated write route). That 404 is correctness,
                      // not an error to flag.
+    'eerste_beheerder', // CLI-only (eerste beheerder aanmaken): via de webserver bewust een 404
     'imageupload_crop_upload_handler', // POST/multipart upload handler; rejects bare GET by design
     'html_edit_image', // CKEditor plugin (requires parameters)
     'html_edit_link',  // CKEditor plugin (requires parameters)
@@ -253,6 +267,7 @@ $skipApiFiles = [
     'report-save',   // POST-only handler
     'icon_add',      // POST-only handler
     'test_ip_match', // Dev utility
+    'sql-lezen',     // Alleen met de leessleutel in een header; alles anders krijgt bewust een kale 404 (Cma\Services\SqlLeesApi)
 ];
 
 // True-test parameters: real query strings that promote an API from a
@@ -630,11 +645,16 @@ echo '<div id="c" class="tools">';
                     // text. Scanning their body would always false-positive, so skip
                     // the PHP-error body scan for them (HTTP status still applies).
                     var isContentPage = /\/(documentation|storybook|logreader)\.php/.test(url);
-                    if (!isContentPage && (text.includes('Fatal error') || text.includes('Parse error'))) {
+                    // Een echte PHP-fout zoals PHP hem schrijft ("Fatal error: … on line 12", met of zonder <b>), niet de woorden
+                    // alleen: het dashboard noemt "Fatal error" in een opmerking in zijn script.
+                    var vet = '(?:<\\/?b\\s*>)?';   // PHP zet bij html_errors de woorden in vet
+                    var phpFout = new RegExp('(Fatal error|Parse error)' + vet + ':\\s[\\s\\S]{0,600}? on line ' + vet + '\\d+');
+                    var phpWaarschuwing = new RegExp('Warning' + vet + ':\\s[\\s\\S]{0,600}?\\.php' + vet + ' on line ' + vet + '\\d+');
+                    if (!isContentPage && phpFout.test(text)) {
                         isError = true;
                         var match = text.match(/(Fatal error|Parse error)[^<]*/);
                         details = match ? match[0].substring(0, 80) : 'PHP Error';
-                    } else if (!isContentPage && text.includes('Warning:') && text.includes('.php')) {
+                    } else if (!isContentPage && phpWaarschuwing.test(text)) {
                         isError = true;
                         var warnMatch = text.match(/Warning:[^<]*/);
                         details = warnMatch ? warnMatch[0].substring(0, 80) : 'PHP Warning';

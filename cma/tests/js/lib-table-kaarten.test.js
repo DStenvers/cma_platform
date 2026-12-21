@@ -99,6 +99,17 @@ test('op de computer en met geen-kaarten verandert er niets; draait de telefoon,
     assert.waar(pc.lt.classList.contains('lt-kaarten') && !!pc.rij(1).querySelector('.lt-kaart-meer'), 'na de wissel naar telefoonformaat wel');
 });
 
+test('kaarten: ook op de computer kaarten (een voorbeeld, zoals in de storybook), en het attribuut weghalen geeft weer een tabel', () => {
+    const pc = tabel({ telefoon: false, attrs: ' kaarten' });
+    assert.waar(pc.lt.classList.contains('lt-kaarten') && !!pc.rij(1).querySelector('.lt-kaart-meer'), 'kaarten op de computer');
+    pc.lt.removeAttribute('kaarten');
+    assert.waar(!pc.lt.classList.contains('lt-kaarten'), 'zonder kaarten: een tabel');
+    pc.lt.setAttribute('kaarten', '');
+    assert.waar(pc.lt.classList.contains('lt-kaarten'), 'weer aan');
+    const uit = tabel({ telefoon: false, attrs: ' kaarten geen-kaarten' });
+    assert.waar(!uit.lt.classList.contains('lt-kaarten'), 'geen-kaarten gaat voor');
+});
+
 test('het menu (drie puntjes): na de export een scheidingslijn, dan Kolommen kiezen en op een telefoon Kaartweergave', () => {
     const t = tabel();
     const items = [...t.w.document.querySelectorAll('lib-table .export-menu ul > li')];

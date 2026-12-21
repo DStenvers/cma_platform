@@ -135,13 +135,7 @@ if ($isOn && $since) {
 }
 echo '</lib-message>';
 
-echo '<p>Bezoekers van de <span class="cma-tool__strong">publieke site</span> krijgen dan de onderhoudspagina. '
-   . 'Zet je het hier zelf aan, dan blijft de CMA (<code>/cma/</code>) voor jou bereikbaar en kun je het altijd weer uitzetten. '
-   . 'Een deploy of <code>composer update</code> zet het óók aan (voor site en <code>/cma/</code>, want de cma-map wordt dan zelf verwisseld) en haalt het na afloop weg.</p>';
-
-// Een Access-database vrijgeven voor een backup of herstel staat bij Database beheer (daar kopieer en herstel je ook).
-echo '<p>Een Access-database vrijgeven voor een backup, compact of herstel (site stilzetten en de app-pool herstarten)? Dat staat bij '
-   . '<a href="tools_backup.php" target="_top">Database beheer</a>, waar je de databases ook kopieert en terugzet.</p>';
+echo '<p>De CMA is tijdens een update niet beschikbaar, meestal duurt dat niet langer dan 2 à 3 minuten.</p>';
 
 // Turn ON (with message): het formulier links, het voorbeeld rechts ernaast (onder elkaar op een smal scherm).
 echo '<div class="onderhoud-rij">';

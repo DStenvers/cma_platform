@@ -1,5 +1,15 @@
 # TODO
 
+## PHP Unit Tests in de CMA: 47 tests falen alleen als de webserver ze start
+
+Sinds 1.59.334 draait de tool *PHP Unit Tests* (`cma/tools/tools_phpunit.php`) de tests echt, met php.exe en uit het pakket
+(`vendor/stenversonline/platform/cma/tests`). Gemeten op 21 december 2026 in mijnRINO lokaal: 3284 geslaagd, 47 gefaald, 14 bestanden
+zonder resultaat. Veel daarvan slagen wel vanaf de opdrachtregel (CacheTest, FileTest). Oorzaken die zichtbaar zijn: de app-pool mag
+niet in `C:\Windows\TEMP` (DeployHealthTest), IIS geeft fout 500 bij sommige tests (CacheTest, FileTest, LogTest, ProfilerTest),
+tests die `vendor/autoload.php` in het pakket zoeken (CmaAutoloaderTest), en tests die de site-root als platformrepo zien
+(BackupNaarDataMigratieTest, Installer*Test, PhpSyntaxTest). Per test uitzoeken: de test laten werken in een site, of hem in de
+tool overslaan met de reden erbij.
+
 ## Globals: één plan om ze allemaal te vervangen
 
 Doel: geen gedeelde state die niet weet bij welk formulier, venster of verzoek

@@ -44,6 +44,14 @@ test('pijltje alleen bij een hoofdregel met onderdelen; ingeklapt tenzij data-gr
     assert.gelijk(t.lt._getCellValue(t.rij('Opleiding GZ').cells[0]), 'Opleiding GZ');
 });
 
+test('het pijltje is geen knop met schaduw en staat 8px van de tekst; de onderdelen springen daar 14px voorbij', () => {
+    const css = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'library', 'webcomponents', 'lib-table.css'), 'utf8');
+    const knop = (css.match(/lib-table \.lt-groep-knop \{([^}]*)\}/) || [])[1] || '';
+    assert.waar(/box-shadow:\s*none/.test(knop) && /border-radius:\s*0/.test(knop), 'geen knoplook (de algemene button-regel van een site)');
+    assert.waar(/margin:\s*0 8px 0 0/.test(knop), '8px ruimte tot de titel');
+    assert.waar(/tr\[data-group-parent\] > td:first-child::before \{[^}]*width:\s*40px/.test(css), 'onderdelen 40px in (18 + 8 + 14)');
+});
+
 test('klik op de hoofdregel klapt uit en in; de stand blijft bewaard', () => {
     const t = tabel();
     t.rij('Opleiding GZ').cells[1].click();

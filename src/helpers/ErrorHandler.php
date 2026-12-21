@@ -376,8 +376,17 @@ class ErrorHandler
             $errorTrace = $exception->getTraceAsString();
             
             // Register a fallback error handler that will execute if something goes wrong
-            register_shutdown_function(function() use ($errorType, $errorMessage, $errorFile, $errorLine, $errorTrace) {
+            // De fout die er al was toen deze afhandeling begon (bij een fatale fout aan het eind van het script, via handleShutdown,
+            // is dat precies de fout die hier wordt afgehandeld). Die is dan al getoond (als JSON of als pagina): de reserve grijpt
+            // alleen in bij een NIEUWE fatale fout tijdens het afhandelen. Anders kwam er na de JSON van een API nog een HTML-pagina
+            // achteraan, en kon de browser het antwoord niet lezen ("Unexpected non-whitespace character after JSON").
+            $errorAlBekend = error_get_last();
+            register_shutdown_function(function() use ($errorType, $errorMessage, $errorFile, $errorLine, $errorTrace, $errorAlBekend) {
                 $lastError = error_get_last();
+                if ($lastError && $errorAlBekend && $lastError['type'] === $errorAlBekend['type'] && $lastError['message'] === $errorAlBekend['message']
+                    && $lastError['file'] === $errorAlBekend['file'] && $lastError['line'] === $errorAlBekend['line']) {
+                    return;
+                }
                 // Only show fallback if there was a fatal error after our handler started
                 if ($lastError && in_array($lastError['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR])) {
                     // Clear any output buffers

@@ -2429,7 +2429,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
         <div class="component-body">
             <div class="component-content">
                 <div class="playground">
-                    <textarea><lib-table id="storybook_groepen" export="n">
+                    <textarea><lib-table id="storybook_groepen" export="n" sum>
     <table>
         <thead>
             <tr>
@@ -2437,16 +2437,17 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <th>Code</th>
                 <th data-type="date">Start</th>
                 <th>Cursus</th>
+                <th data-type="number">Deelnemers</th>
             </tr>
         </thead>
         <tbody>
-            <tr data-group="gz" data-group-open><td>Opleiding GZ-psycholoog</td><td>GZ2026-Z</td><td>8 juni 2026</td><td>Bezig</td></tr>
-            <tr data-group-parent="gz"><td>Groepsdynamica</td><td>GZ2026-Z_GRDY</td><td>14 december 2026</td><td>Bezig</td></tr>
-            <tr data-group-parent="gz"><td>Diagnostiek I</td><td>GZ2026-Z_DIA1</td><td>17 augustus 2026</td><td>Afgelopen</td></tr>
-            <tr data-group-parent="gz"><td>Introductiedag</td><td>GZ2026-Z_INTR</td><td>8 juni 2026</td><td>Afgelopen</td></tr>
-            <tr data-group="kp"><td>Opleiding Klinisch Psycholoog</td><td>KP2023</td><td>1 september 2023</td><td>Afgelopen</td></tr>
-            <tr data-group-parent="kp"><td>Neuropsychologie</td><td>KP2023_NEUR</td><td>4 maart 2024</td><td>Afgelopen</td></tr>
-            <tr><td>Schematherapie</td><td>ST-2025</td><td>4 februari 2025</td><td>Afgelopen</td></tr>
+            <tr data-group="gz" data-group-open><td>Opleiding GZ-psycholoog</td><td>GZ2026-Z</td><td>8 juni 2026</td><td>Bezig</td><td>24</td></tr>
+            <tr data-group-parent="gz"><td>Groepsdynamica</td><td>GZ2026-Z_GRDY</td><td>14 december 2026</td><td>Bezig</td><td>24</td></tr>
+            <tr data-group-parent="gz"><td>Diagnostiek I</td><td>GZ2026-Z_DIA1</td><td>17 augustus 2026</td><td>Afgelopen</td><td>23</td></tr>
+            <tr data-group-parent="gz"><td>Introductiedag</td><td>GZ2026-Z_INTR</td><td>8 juni 2026</td><td>Afgelopen</td><td>24</td></tr>
+            <tr data-group="kp"><td>Opleiding Klinisch Psycholoog</td><td>KP2023</td><td>1 september 2023</td><td>Afgelopen</td><td>18</td></tr>
+            <tr data-group-parent="kp"><td>Neuropsychologie</td><td>KP2023_NEUR</td><td>4 maart 2024</td><td>Afgelopen</td><td>18</td></tr>
+            <tr><td>Schematherapie</td><td>ST-2025</td><td>4 februari 2025</td><td>Afgelopen</td><td>12</td></tr>
         </tbody>
     </table>
 </lib-table></textarea>
@@ -2463,8 +2464,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Uitgeklapt beginnen (het lopende onderdeel); anders ingeklapt. Wat de gebruiker kiest, gaat voor en blijft bewaard als de tabel een eigen <code>id</code> of <code>storage-key</code> heeft.</dd>
                     <dt>Met row-href</dt>
                     <dd>Een klik op de hoofdregel opent de link; alleen het pijltje klapt.</dd>
-                    <dt>Totalen</dt>
-                    <dd>De totalenrij telt alleen de hoofdregels en losse regels, niet de onderdelen.</dd>
+                    <dt>Totalen (sum)</dt>
+                    <dd>De totalenrij telt alleen de hoofdregels en losse regels, niet de onderdelen: hier 24 + 18 + 12 = 54 deelnemers.</dd>
                 </dl>
             </div>
         </div>
@@ -2474,12 +2475,13 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
         <div class="component-header">
             <h2>lib-table: kaarten op een telefoon</h2>
             <span class="tag lib">library</span>
-            <p class="component-description">Op een telefoon (smaller dan 768px en een aanraakscherm) wordt elke regel een kaart: de eerste ingevulde velden, met het eerste als kop, de andere onder het pijltje. Erboven de kolomkoppen als knoppen (sorteren en filteren) en een regel naar <span class="storybook__em">Kolommen kiezen</span>, waar je kiest welke velden vooraan staan. Bekijk het in de apparaatweergave van de browser (met aanraken); op de computer blijft het een tabel.</p>
+            <p class="component-description">Op een telefoon (smaller dan 768px en een aanraakscherm) wordt elke regel een kaart: de eerste ingevulde velden, met het eerste als kop, de andere onder het pijltje. Erboven de kolomkoppen als knoppen (sorteren en filteren) en een regel naar <span class="storybook__em">Kolommen kiezen</span>, waar je kiest welke velden vooraan staan. Hier staat het voorbeeld met <code>kaarten</code> aan, zodat je het ook op de computer ziet; zonder dat attribuut blijft het daar een tabel.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
                 <div class="playground">
-                    <textarea><lib-table id="storybook_kaarten" kaart-velden="3">
+                    <textarea><label class="demo-row"><lib-switch checked onchange="this.closest('.playground-preview').querySelector('lib-table').toggleAttribute('kaarten', this.checked)"></lib-switch> Als op een telefoon</label>
+<lib-table id="storybook_kaarten" kaart-velden="3" kaarten>
     <table>
         <thead>
             <tr>
@@ -2505,6 +2507,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <dl>
                     <dt>kaart-velden="3"</dt>
                     <dd>Hoeveel velden er op de kaart staan, het eerste als kop (standaard 3). Een leeg veld telt niet: het volgende schuift op.</dd>
+                    <dt>kaarten</dt>
+                    <dd>Altijd kaarten, ook op een computer: voor een voorbeeld zoals hier (zet de schakelaar om). Op een telefoon is het niet nodig.</dd>
                     <dt>geen-kaarten</dt>
                     <dd>Ook op een telefoon een tabel die opzij schuift: voor een tabel waarin je kolommen vergelijkt, of een lijst met een eigen telefoonweergave.</dd>
                     <dt>Kolommen kiezen</dt>
@@ -5411,7 +5415,7 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
         <div class="component-body">
             <div class="component-content">
                 <h4>Voorbeeld</h4>
-                <lib-table><table class="listtable sb-w100pct">
+                <lib-table sum><table class="listtable sb-w100pct">
                     <thead>
                         <tr>
                             <th>Naam</th>
@@ -5448,6 +5452,8 @@ echo '&lt;/div&gt;&lt;/body&gt;&lt;/html&gt;';</code></pre>
                     <dd>Rij met filterinvoer onder de header</dd>
                     <dt>.filter-input</dt>
                     <dd>Invoerveld in filterrij</dd>
+                    <dt>tfoot tr.lt-sum-row</dt>
+                    <dd>Totalenrij onderaan, met <code>sum</code> op <code>lib-table</code> (zie <a href="#lib-table-sum">lib-table: totalenrij</a>)</dd>
                 </dl>
                 <h4>Header klassen</h4>
                 <dl>

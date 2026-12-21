@@ -2797,11 +2797,13 @@ class LibTable extends HTMLElement {
     // Vanzelf doen niet mee: kolommen zonder getallen, percentages, data-type="text" en koppen die een nummer zijn (ID, nr, nummer, volgnummer,
     // jaar, code, postcode). Een cel met data-sum="12.5" levert die waarde in plaats van de zichtbare tekst.
     static get observedAttributes() {
-        return ['sum', 'data-sum'];
+        return ['sum', 'data-sum', 'kaarten'];
     }
 
-    attributeChangedCallback() {
-        if (this._ready) this._updateSumRow();
+    attributeChangedCallback(name) {
+        if (!this._ready) return;
+        if (name === 'kaarten') { this._kaartenBijwerken(); return; }
+        this._updateSumRow();
     }
 
     _sumEnabled() {
@@ -3424,7 +3426,8 @@ class LibTable extends HTMLElement {
 
     _kaartenBijwerken() {
         if (!this._table) return;
-        const telefoon = !!(this._kaartMq && this._kaartMq.matches) && !this.hasAttribute('geen-kaarten');
+        // kaarten: altijd kaarten, ook op een computer (een voorbeeld, zoals in de storybook).
+        const telefoon = (!!(this._kaartMq && this._kaartMq.matches) || this.hasAttribute('kaarten')) && !this.hasAttribute('geen-kaarten');
         this._kaartMenuBijwerken(telefoon);
         const aan = telefoon && !this._kaartUit && this._kaartKeuze();
         this.classList.toggle('lt-kaarten', aan);

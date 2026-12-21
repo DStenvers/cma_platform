@@ -1191,8 +1191,10 @@ lib-table lib-switch .lib-switch--checked::before,
 /* Onderliggende regels: <tr data-group="k"> met <tr data-group-parent="k"> eronder (lib-table.js, _initializeRowGroups). De hoofdregel
    is klikbaar en heeft vooraan een pijltje dat bij uitklappen naar beneden wijst; de onderdelen springen in. */
 lib-table tr[data-lt-groep] { cursor: pointer; }
-lib-table .lt-groep-knop { width: 18px; background: none; border: 0; padding: 0; margin: 0; color: inherit; cursor: pointer; font-size: 11px; line-height: 1; text-align: left; vertical-align: baseline; }
+/* Geen knoplook (de algemene button-regel van een site geeft schaduw en hoogte), wel 8px ruimte tot de tekst. */
+lib-table .lt-groep-knop { width: 18px; min-width: 0; height: auto; background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; margin: 0 8px 0 0; color: inherit; cursor: pointer; font-size: 11px; line-height: 1; text-align: left; vertical-align: baseline; }
 lib-table .lt-groep-knop .lnr { display: inline-block; transition: transform .15s ease; }
 lib-table tr[data-lt-open] .lt-groep-knop .lnr { transform: rotate(90deg); }
-/* Inspringen met een vaste ruimte vóór de tekst (pijltje + 14px), niet met padding: de eerste cel heeft per tabel een andere opvulling. */
-lib-table tr[data-group-parent] > td:first-child::before { content: ""; display: inline-block; width: 32px; }
+/* Inspringen met een vaste ruimte vóór de tekst (pijltje met zijn ruimte, 26px, + 14px), niet met padding: de eerste cel heeft per tabel
+   een andere opvulling. */
+lib-table tr[data-group-parent] > td:first-child::before { content: ""; display: inline-block; width: 40px; }

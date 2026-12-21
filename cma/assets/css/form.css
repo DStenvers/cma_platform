@@ -22,9 +22,10 @@ lib-table { display: block; }
    3px maakte de tekst 2px verschoven ten opzichte van een gewoon veld eronder, en
    velden die hun rand niet meetellen (content-box) werden er breder van.
    Gevuld, alleen lezen of uitgeschakeld: precies een gewoon veld.
-   Wat zelf geen rand heeft (groepen keuzerondjes en selectievakjes, lib-switch) of
-   waar de kinderen de binnenkant afdekken (CKEditor), krijgt de streep als ::before:
-   buiten de opbouw, dus ook daar schuift er niets op.
+   Wat zelf geen rand heeft (groepen keuzerondjes en selectievakjes) of waar de
+   kinderen de binnenkant afdekken (CKEditor), krijgt de streep als ::before: buiten
+   de opbouw, dus ook daar schuift er niets op. lib-switch krijgt een rode rand om
+   de baan (een streep zou over het schuifje vallen).
    ============================================ */
 
 input[data-required="true"]:not(:valid):not([readonly]):not([disabled]):not([type="checkbox"]):not([type="radio"]),
@@ -41,7 +42,8 @@ cma-combo[data-required="true"]:not(.has-value):not(:has(select:valid)) .select2
     box-shadow: inset 2px 0 0 var(--color-error);
 }
 
-/* Groepen en lib-switch: de streep in de ruimte links ervan (de cel heeft 4px), niet als rand met binnenruimte. */
+/* Groepen: de streep op hun eigen linkerrand, op dezelfde lijn als de rand van een tekstveld eronder (niet in de
+   ruimte van de cel ernaast, waar hij buiten het veld viel); de vakjes en rondjes zelf beginnen een stukje verder. */
 .radiocontrolgroup[data-required="true"],
 div[data-type="radiogroup"][data-required="true"],
 .checkboxcontrolgroup[data-required="true"],
@@ -50,17 +52,21 @@ lib-switch[data-required="true"] {
 }
 .radiocontrolgroup[data-required="true"]:not(:has(input:checked))::before,
 div[data-type="radiogroup"][data-required="true"]:not(:has(input:checked))::before,
-.checkboxcontrolgroup[data-required="true"]:not(:has(input:checked))::before,
-lib-switch[data-required="true"]:not([checked]):not(.is-checked):not([readonly]):not([disabled])::before {
+.checkboxcontrolgroup[data-required="true"]:not(:has(input:checked))::before {
     content: '';
     position: absolute;
-    left: -4px;
+    left: 0;
     top: 0;
     bottom: 0;
     width: 3px;
     border-radius: 2px;
     background: var(--color-error);
     pointer-events: none;
+}
+
+/* lib-switch: een streep links zou over het schuifje vallen; de baan krijgt een rode rand, net als een leeg veld. */
+lib-switch[data-required="true"]:not([checked]):not(.is-checked):not([readonly]):not([disabled]) .lib-switch {
+    box-shadow: 0 0 0 1px var(--color-error);
 }
 
 /* lib-datepicker and lib-timepicker required indicators are handled
@@ -107,14 +113,14 @@ body.data-loading .c2 [data-required="true"] textarea,
 body.data-loading select[data-required="true"] + .select2-container .select2-selection,
 body.data-loading .c2 select[data-required="true"] + .select2-container .select2-selection,
 body.data-loading lib-combo[data-required="true"] .select2-selection,
-body.data-loading cma-combo[data-required="true"] .select2-selection {
+body.data-loading cma-combo[data-required="true"] .select2-selection,
+body.data-loading lib-switch[data-required="true"] .lib-switch {
     border-left-color: var(--border-color) !important;
     box-shadow: none !important;
 }
 body.data-loading .radiocontrolgroup[data-required="true"]::before,
 body.data-loading div[data-type="radiogroup"][data-required="true"]::before,
 body.data-loading .checkboxcontrolgroup[data-required="true"]::before,
-body.data-loading lib-switch[data-required="true"]::before,
 body.data-loading .c2:has(textarea[data-required="true"]) .cke::before,
 body.data-loading textarea[data-required="true"] + .cke::before {
     display: none;

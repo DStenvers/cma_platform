@@ -331,7 +331,9 @@ if (php_sapi_name() === 'cli' && realpath($argv[0]) === realpath(__FILE__)) {
     // ../vendor so `php tests/TestRunner.php` works in both contexts.
     $baseDir = dirname(__DIR__);
     $autoload = null;
-    foreach ([$baseDir . '/vendor/autoload.php', dirname($baseDir) . '/vendor/autoload.php'] as $candidate) {
+    //  - Het pakket in een site (vendor/stenversonline/platform/cma/tests): de autoloader van de site, vendor/autoload.php.
+    //    Zo draait de CMA-tool PHP Unit Tests de tests in het pakket, waar src/ en templates/ naast cma/ staan.
+    foreach ([$baseDir . '/vendor/autoload.php', dirname($baseDir) . '/vendor/autoload.php', dirname($baseDir, 3) . '/autoload.php'] as $candidate) {
         if (is_file($candidate)) { $autoload = $candidate; break; }
     }
     if ($autoload === null) {
