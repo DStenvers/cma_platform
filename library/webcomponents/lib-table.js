@@ -2572,8 +2572,13 @@ class LibTable extends HTMLElement {
                 for (const df of dateFilters) {
                     if (df.from || df.to) {
                         if (tds[df.column]) {
-                            const dateContent = tds[df.column].innerText.trim();
-                            const rowDate = this._sortableDate(dateContent);
+                            // Dezelfde datum als bij sorteren: data-sort, anders de tekst, in elke schrijfwijze (ook 14 januari 2027), als
+                            // jjjjmmdd zoals van en tot. _sortableDate() kende alleen 2026-11-24 en 24-11-2026 en vergeleek een datum
+                            // voluit als tekst, zodat het filter op de datums van een site met datums voluit niet klopte.
+                            const cel = tds[df.column];
+                            const dateContent = this._getCellValue(cel).trim();
+                            const sleutel = this._dateSortKey(cel.dataset && cel.dataset.sort ? cel.dataset.sort : dateContent);
+                            const rowDate = sleutel === null ? '' : String(Math.floor(sleutel / 1e6));
                             if (rowDate) {
                                 if (df.from && rowDate < df.from) {
                                     visible = false;
