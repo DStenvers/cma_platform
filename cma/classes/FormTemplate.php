@@ -320,20 +320,22 @@ class FormTemplate
      * otherwise auto-derives the Dutch singular.
      */
     /**
-     * Resolve a definition's afterPostUrl to a site-absolute URL.
+     * Resolve a URL from a form definition (afterPostUrl, previewUrl, the url of an extra button) to a site-absolute URL.
      *
-     * Definitions converted from the classic CMA say "../cma_afterpost.asp": relative to
-     * /cma/, so the site root, and an .asp page that is a .php page on a converted site
-     * (the site's web.config maps cma_afterpost.php to its real location).
+     * Definitions converted from the classic CMA say "../cma_afterpost.asp" or "../eval_voorbeeld.php?template=[ID]":
+     * relative to /cma/, so the site root, and an .asp page that is a .php page on a converted site (the site's
+     * web.config maps it to its real location). The browser cannot resolve them itself: the CMA now lives on deeper
+     * paths (/cma/form/<name>/<id>), where "../" lands in /cma/ or /cma/form/. External and protocol-relative URLs,
+     * other schemes (javascript:, mailto:) and "#" are taken as is.
      */
-    public static function resolveAfterPostUrl(string $url): string
+    public static function resolveDefinitionUrl(string $url): string
     {
         $url = trim($url);
-        if ($url === '') {
-            return '';
+        if ($url === '' || $url[0] === '#') {
+            return $url;
         }
-        if (preg_match('#^(https?:)?//#i', $url)) {
-            return $url; // external: taken as is
+        if (preg_match('#^(https?:)?//#i', $url) || preg_match('/^[a-z][a-z0-9+.-]*:/i', $url)) {
+            return $url;
         }
         if (str_starts_with($url, '../')) {
             $url = '/' . substr($url, 3);
@@ -383,8 +385,8 @@ class FormTemplate
             'labelColumnWidth' => max(0, (int) ($jsonData['labelColumnWidth'] ?? 0)),
             // Automatische breedte uit de bijschriften (de client kreeg geen veldenlijst en viel altijd terug op 150px)
             'labelColumnWidthAuto' => self::autoLabelWidth($this->arrRep[\Q_CAPTION] ?? [], $this->arrRep[\Q_CONTROLTYPEID] ?? []),
-            'previewUrl' => $this->arrRep[\Q_PREVIEWURL][0] ?? '',
-            'afterPostUrl' => self::resolveAfterPostUrl((string)($this->arrRep[\Q_AFTERPOSTURL][0] ?? '')),
+            'previewUrl' => self::resolveDefinitionUrl((string) ($this->arrRep[\Q_PREVIEWURL][0] ?? '')),
+            'afterPostUrl' => self::resolveDefinitionUrl((string)($this->arrRep[\Q_AFTERPOSTURL][0] ?? '')),
             'filterIdName' => $this->formDef->getFilterIdName(),
             'filterFieldName' => $this->formDef->getFilterFieldName(),
             'language' => \App\Library\Settings::get('cma_language'),
@@ -1485,7 +1487,7 @@ class FormTemplate
             if (($this->extraButtonMask & (1 << $index)) === 0) {
                 continue;
             }
-            $url = $this->arrRep[$icon['url']][0] ?? '';
+            $url = self::resolveDefinitionUrl((string) ($this->arrRep[$icon['url']][0] ?? ''));
             $res = $this->arrRep[$icon['res']][0] ?? '';
             $title = $this->arrRep[$icon['title']][0] ?? '';
 
