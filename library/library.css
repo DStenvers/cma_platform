@@ -331,8 +331,9 @@ span.dateselect .cal_arrow:hover::before { color: #333 }
 }
 
 /* Zoekveld in de keuzelijst: het vergrootglas uit de Linearicons-set in plaats van het onscherpe plaatje uit select2.png.
-   Terwijl er gezocht wordt (select2-active) blijft het draaiende wieltje staan. */
-.select2-search input:not(.select2-active) { background-image: none; }
+   Terwijl er gezocht wordt (select2-active) blijft het draaiende wieltje staan. !important: op een scherm met hoge resolutie zet
+   select2.min.css het plaatje (select2x2.png) met !important terug, en dan stonden er twee vergrootglazen. */
+.select2-search input:not(.select2-active) { background-image: none !important; }
 .select2-search::after {
     content: "\e922";
     font-family: 'Linearicons';
