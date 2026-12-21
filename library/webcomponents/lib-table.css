@@ -1198,3 +1198,11 @@ lib-table tr[data-lt-open] .lt-groep-knop .lnr { transform: rotate(90deg); }
 /* Inspringen met een vaste ruimte vóór de tekst (pijltje met zijn ruimte, 26px, + 14px), niet met padding: de eerste cel heeft per tabel
    een andere opvulling. */
 lib-table tr[data-group-parent] > td:first-child::before { content: ""; display: inline-block; width: 40px; }
+
+/* Afdrukken: de bediening van de tabel (de drie puntjes van het exportmenu, het pijltje van het kolommenu, de grepen om een kolom
+   breder te maken) hoort niet op papier. */
+@media print {
+    lib-table div.menutrigger,
+    lib-table .dropdown-filter-dropdown,
+    lib-table .column-resize-handle { display: none !important; }
+}
