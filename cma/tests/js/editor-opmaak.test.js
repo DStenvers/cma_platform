@@ -1,0 +1,69 @@
+/**
+ * De tekst in de editor (CKEditor) zoals op de site: CMA.editorOpmaak (cma-utils.js) is de ene plek die de opmaak van de editor zet.
+ *
+ * - contentsCss: eerst de stylesheet(s) van de site uit de instelling Stylesheet in de editor (editor_css, window.CMA.settings.editorCss,
+ *   meer gescheiden door een komma), dan /assets/css/cma.css; zonder instelling alleen cma.css.
+ * - bodyClass: de klasse die de tekst op de site heeft (editor_body_class), alleen als die is ingevuld.
+ * - De editor van het formulier (cma.js, CMA.editor.create) en cma-htmledit gebruiken die functie, niet een eigen vaste stylesheet.
+ * - Het formulier (FormTemplate, beide koppen) zet window.CMA.settings in de pagina vóór de bundel; zonder dat kende het formulier de
+ *   instelling niet en deed hij niets.
+ * - Geen standaard naar /cma/ckeditor/contents.css meer in bootstrap.inc: dat bestand bestaat niet en gaf in elke editor een 404.
+ *
+ * Run: node tests/js/run.js editor-opmaak
+ */
+const fs = require('fs');
+const path = require('path');
+const { JSDOM } = require('jsdom');
+
+const CMA = path.join(__dirname, '..', '..');
+const UTILS = fs.readFileSync(path.join(CMA, 'assets', 'js', 'cma-utils.js'), 'utf8');
+
+function opmaak(settings) {
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/cma/form.php' });
+    const w = dom.window;
+    if (settings) w.eval('window.CMA = { settings: ' + JSON.stringify(settings) + ' };');
+    w.eval(UTILS);
+    return w.CMA.editorOpmaak({});
+}
+
+test('met de stylesheet van de site: eerst die, dan cma.css; en de klasse van de tekst op de body', () => {
+    const c = opmaak({ editorCss: '/assets/css/site.css', editorBodyClass: 'tekst' });
+    assert.gelijk(JSON.stringify(c.contentsCss), JSON.stringify(['/assets/css/site.css', '/assets/css/cma.css']));
+    assert.gelijk(c.bodyClass, 'tekst');
+});
+
+test('meer stylesheets gescheiden door een komma, spaties en lege stukken tellen niet', () => {
+    const c = opmaak({ editorCss: ' /a.css, ,/b.css ' });
+    assert.gelijk(JSON.stringify(c.contentsCss), JSON.stringify(['/a.css', '/b.css', '/assets/css/cma.css']));
+});
+
+test('zonder instelling (leeg of zonder window.CMA.settings): alleen cma.css en geen bodyClass', () => {
+    for (const s of [null, {}, { editorCss: '', editorBodyClass: '' }]) {
+        const c = opmaak(s);
+        assert.gelijk(JSON.stringify(c.contentsCss), JSON.stringify(['/assets/css/cma.css']), JSON.stringify(s));
+        assert.waar(!('bodyClass' in c), 'geen bodyClass bij ' + JSON.stringify(s));
+    }
+});
+
+test('de editor van het formulier en cma-htmledit gebruiken CMA.editorOpmaak, geen vaste stylesheet', () => {
+    for (const f of [path.join('assets', 'js', 'cma.js'), path.join('webcomponents', 'cma-htmledit.js')]) {
+        const bron = fs.readFileSync(path.join(CMA, f), 'utf8');
+        assert.waar(bron.includes('window.CMA.editorOpmaak(config)'), f + ' roept CMA.editorOpmaak aan');
+        assert.waar(!/contentsCss\s*=\s*'\/assets\/css\/cma\.css'/.test(bron), f + ' zet contentsCss niet zelf vast');
+    }
+});
+
+test('het formulier zet window.CMA.settings vóór de bundel, in beide koppen van FormTemplate', () => {
+    const bron = fs.readFileSync(path.join(CMA, 'classes', 'FormTemplate.php'), 'utf8');
+    const delen = bron.split("$html .= '<script src=\"' . $jsUrl . '\"></script>' . PHP_EOL;");
+    assert.gelijk(delen.length, 3, 'twee keer de bundel');
+    for (const deel of delen.slice(0, 2)) {
+        assert.waar(/Settings::clientScript\(\) \. PHP_EOL;\s*$/.test(deel), 'clientScript() direct vóór de bundel');
+    }
+});
+
+test('geen standaard naar het niet-bestaande ckeditor/contents.css in bootstrap.inc', () => {
+    const bron = fs.readFileSync(path.join(CMA, 'bootstrap.inc'), 'utf8');
+    assert.waar(!bron.includes('ckeditor/contents.css'), 'geen contents.css meer');
+    assert.waar(!fs.existsSync(path.join(CMA, 'ckeditor', 'contents.css')), 'het bestand bestaat inderdaad niet');
+});

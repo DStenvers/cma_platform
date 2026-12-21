@@ -52,11 +52,6 @@ if (session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
 
-// Ensure CKEditor CSS is always set for CMA (uses CKEditor's contents.css)
-if (empty($GLOBALS['Application']['cma_htmledit_css'])) {
-    $GLOBALS['Application']['cma_htmledit_css'] = '/cma/ckeditor/contents.css';
-}
-
 // =========================================================================
 // SECTION: Development Mode - Enable error display for debugging
 // =========================================================================

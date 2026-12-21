@@ -281,6 +281,9 @@ class FormTemplate
         // but included for standalone page loads (e.g., popup windows)
         // CRITICAL: main.php already loads error-handler.js before jQuery and bundle
         $html .= '<script src="../library/jquery.min.js"></script>' . PHP_EOL;
+        // De instellingen voor de browser (window.CMA.settings), vóór de bundel, net als cma_html_header(): zonder dit kende een
+        // formulier bv. de stylesheet van de editor niet.
+        $html .= \App\Library\Settings::clientScript() . PHP_EOL;
         $html .= '<script src="' . $jsUrl . '"></script>' . PHP_EOL;
 
         // CKEditor is large and should be loaded separately with defer to avoid blocking
@@ -482,7 +485,11 @@ class FormTemplate
      */
     private static function jsonCacheKey(string $formName, int $accessLevel, int $extraButtonMask): string
     {
-        return self::CACHE_PREFIX . 'json_' . $formName . '_' . $accessLevel . '_b' . $extraButtonMask . '_' . cma_asset_version();
+        // De wijzigingstijd van de formulierdefinitie hoort erbij, zoals het sjabloonbestand er ook op controleert: anders bleef een
+        // gewijzigd formulier (een knop of veld erbij) tot een dag oud uit APCu komen.
+        $definitie = JsonFormLoader::getFilePath($formName);
+        $gewijzigd = ($definitie !== '' && is_file($definitie)) ? (int) filemtime($definitie) : 0;
+        return self::CACHE_PREFIX . 'json_' . $formName . '_' . $accessLevel . '_b' . $extraButtonMask . '_' . cma_asset_version() . '_' . $gewijzigd;
     }
 
     /** Sjabloonbestand voor formulier + toegangsniveau + zichtbare extra knoppen. */
@@ -541,6 +548,9 @@ class FormTemplate
         // but included for standalone page loads (e.g., popup windows)
         // CRITICAL: main.php already loads error-handler.js before jQuery and bundle
         $html .= '<script src="../library/jquery.min.js"></script>' . PHP_EOL;
+        // De instellingen voor de browser (window.CMA.settings), vóór de bundel, net als cma_html_header(): zonder dit kende een
+        // formulier bv. de stylesheet van de editor niet.
+        $html .= \App\Library\Settings::clientScript() . PHP_EOL;
         $html .= '<script src="' . $jsUrl . '"></script>' . PHP_EOL;
 
         // CKEditor is large and should be loaded separately with defer to avoid blocking

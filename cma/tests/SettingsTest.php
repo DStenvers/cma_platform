@@ -189,7 +189,8 @@ class SettingsTest extends TestCase
         ]);
         $_ENV['X_SIZES'] = '300, 800';
         $c = Settings::forClient();
-        foreach (['listPageSize', 'listScrollBatch', 'exportMaxRows'] as $k) {
+        // editorCss en editorBodyClass: CMA.editorOpmaak (cma-utils.js) leest ze voor de opmaak van de tekst in de editor.
+        foreach (['listPageSize', 'listScrollBatch', 'exportMaxRows', 'editorCss', 'editorBodyClass'] as $k) {
             $this->assertArrayHasKey($k, $c);
         }
         $this->assertTrue($c['xOn'] === true);

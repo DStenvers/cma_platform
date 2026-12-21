@@ -814,6 +814,21 @@ window.cmaTooltips = {
  *   - onChange: Callback function(editor) called on content change
  */
 window.CMA = window.CMA || {};
+
+/**
+ * De opmaak van de tekst in elke editor (CKEditor), één plek voor cma.js, cma-htmledit en CMA.initCKEditor: eerst de stylesheet(s) van
+ * de site uit de instelling Stylesheet in de editor (editor_css, meer gescheiden door een komma), dan /assets/css/cma.css; en de klasse
+ * die de tekst op de site heeft (editor_body_class) op de body van de editor. Zo ziet de tekst er in de CMA uit als op de site.
+ */
+window.CMA.editorOpmaak = function(config) {
+    'use strict';
+    var s = (window.CMA && window.CMA.settings) || {};
+    var site = String(s.editorCss || '').split(',').map(function(x) { return x.trim(); }).filter(Boolean);
+    config.contentsCss = site.concat('/assets/css/cma.css');
+    if (s.editorBodyClass) config.bodyClass = String(s.editorBodyClass);
+    return config;
+};
+
 window.CMA.initCKEditor = function(fieldId, options) {
     'use strict';
 
@@ -897,6 +912,7 @@ window.CMA.initCKEditor = function(fieldId, options) {
     config.stylesSet = 'my_styles';
 
     // Apply custom options
+    window.CMA.editorOpmaak(config);
     if (options.contentsCss) config.contentsCss = options.contentsCss;
     if (options.readOnly) config.readOnly = true;
 

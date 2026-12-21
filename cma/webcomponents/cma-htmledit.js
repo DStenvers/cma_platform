@@ -183,7 +183,8 @@ class CmaHtmlEdit extends HTMLElement {
         config.latinEntities = true;
         config.greekEntities = true;
 
-        config.contentsCss = '/assets/css/cma.css';
+        // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-utils.js.
+        window.CMA.editorOpmaak(config);
 
         // Toolbar based on mode
         if (options.isMinimal) {

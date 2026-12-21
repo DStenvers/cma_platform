@@ -85,11 +85,12 @@
             }
 
             const config = {};
-            config.contentsCss = '/assets/css/cma.css';
+            // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-utils.js.
+            window.CMA.editorOpmaak(config);
             // Verify contentsCss is accessible (error only)
-            fetch(config.contentsCss).then(r => {
-                if (!r.ok) cmaLog.error('[CKEditor] contentsCss not found:', config.contentsCss, r.status);
-            }).catch(() => {});
+            config.contentsCss.forEach((css) => fetch(css).then(r => {
+                if (!r.ok) cmaLog.error('[CKEditor] contentsCss not found:', css, r.status);
+            }).catch(() => {}));
             config.language = 'nl';
             config.contentsLanguage = config.language;
             config.defaultLanguage = config.contentsLanguage;
