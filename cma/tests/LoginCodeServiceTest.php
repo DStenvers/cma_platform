@@ -122,7 +122,7 @@ class LoginCodeServiceTest extends TestCase
         $src = $this->src('login.php');
         $this->assertTrue(str_contains($src, '$bSsoDown = SsoService::isDown();'));
         $this->assertTrue(str_contains($src, 'Single Sign-On is niet actief.'));
-        $this->assertTrue(str_contains($src, "if (\$bSsoDown) {\n                // Controls horen"), 'bij down geen SSO-knop');
+        $this->assertTrue(str_contains($src, "if (\$bSsoDown) {\n                echo '<div class=\"sso-down\""), 'bij down geen SSO-knop');
         $this->assertTrue(str_contains($src, '} elseif (SsoService::isEnabled()) {'), 'SSO-knop alleen als de SSO niet down is');
         $this->assertTrue(str_contains($src, "LoginCodeService::aanvragen(\$strCodeEmail, \$bSsoDown);"));
         $this->assertTrue(str_contains($src, 'LoginCodeService::login($rijCode);'));
@@ -140,6 +140,27 @@ class LoginCodeServiceTest extends TestCase
         $svc = $this->src('classes/Services/LoginCodeService.php');
         $this->assertTrue(str_contains($svc, 'public static function aanvragen(string $email, bool $ssoDown = true): bool'));
         $this->assertTrue(str_contains($svc, "(\$ssoDown ? '' : '; daarna kun je je wachtwoord wijzigen')"));
+    }
+
+    public function testEerstHetEmailadresDaarnaAlleenDeCodeInZesVakjes(): void
+    {
+        $src = $this->src('login.php');
+        // Het e-mailadres: type=email, verplicht, gecontroleerd door form_valid() (novalidate: geen ballonnetje van de browser) én door de server.
+        $this->assertTrue(str_contains($src, '<input type=email class=email id=codeemail_id name=codeemail form=codeAanvraagFrm data-required=Y'), 'type=email');
+        $this->assertFalse(str_contains($src, 'type=text class=email'), 'geen tekstveld voor het e-mailadres');
+        $this->assertTrue(str_contains($src, '<form id="codeAanvraagFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)">'));
+        $this->assertTrue(str_contains($src, '<form id="codeInlogFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)">'));
+        $this->assertFalse((bool) preg_match('/id="login_vergeten_frm"[^>]*this\.submit\(\)/', $src), 'Enter slaat de validatie niet over');
+        $this->assertTrue(str_contains($src, "if (!filter_var(\$strCodeEmail, FILTER_VALIDATE_EMAIL)) {"), 'de server controleert het adres ook');
+        $voor = strpos($src, "if (!filter_var(\$strCodeEmail, FILTER_VALIDATE_EMAIL)) {");
+        $this->assertTrue($voor !== false && $voor < strpos($src, 'LoginCodeService::aanvragen($strCodeEmail, $bSsoDown);'), 'een ongeldig adres vraagt geen code aan');
+        // Na het versturen (en na een foute code) alleen de code: zes vakjes en de knop, het e-mailadres verborgen bij het inlogformulier.
+        $this->assertTrue(substr_count($src, '$bCodeStap = true;') === 2, 'na een aanvraag en na een mislukte code');
+        $this->assertTrue(str_contains($src, '<lib-code id=logincode_id name=logincode form=codeInlogFrm length=6 data-required=Y data-length=6'), 'lib-code');
+        $this->assertFalse(str_contains($src, '6-cijferige code'), 'het oude codeveld is weg');
+        $this->assertTrue(str_contains($src, '<input type=hidden name=codeemail value="\' . htmlspecialchars($strCodeEmail) . \'">'), 'het adres van de aanvraag gaat mee');
+        $this->assertTrue(str_contains($src, '<a href="login.php?vergeten=1">Nieuwe code aanvragen</a>'));
+        $this->assertTrue(str_contains($src, "Request::query('vergeten', '') !== ''"), '?vergeten=1 opent het e-mailadres');
     }
 
     public function testEenGekopieerdeUsersDatabaseKrijgtDeKolommenAlsnog(): void

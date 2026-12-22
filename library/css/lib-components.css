@@ -1745,3 +1745,41 @@ lib-splitter.lib-splitter--stacked .lib-splitter__chevron {
 lib-splitter.lib-splitter--stacked[collapsed] .lib-splitter__chevron {
     transform: translateY(1px) rotate(-45deg);
 }
+
+/* ============================================================
+   lib-code: een code in losse vakjes, één per cijfer (lib-code.js)
+   ============================================================ */
+lib-code {
+    display: inline-block;
+}
+lib-code .lib-code {
+    display: inline-grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 2.75em;
+    gap: 8px;
+}
+lib-code .lib-code__cijfer {
+    box-sizing: border-box;
+    width: 100%;
+    height: 3em;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    font-size: 1.25em;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+    color: var(--lib-field-color, inherit);
+    background: var(--lib-field-bg, var(--input-bg, #ffffff));
+    border: 1px solid var(--lib-field-border, var(--border-color, #cccccc));
+    border-radius: var(--lib-field-radius, 6px);
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+lib-code .lib-code__cijfer:focus {
+    border-color: var(--lib-field-focus, var(--color-primary, #204496));
+    box-shadow: 0 0 0 3px var(--lib-field-focus-ring, rgba(var(--color-primary-rgb, 32, 68, 150), 0.18));
+}
+lib-code .lib-code__cijfer:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}

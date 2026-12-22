@@ -62,6 +62,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
             type: 'folder',
             label: 'Library componenten',
             children: [
+                { label: 'lib-code', href: '#lib-code', icon: 'lnr-lock' },
                 { label: 'lib-combo', href: '#lib-combo', icon: 'lnr-list' },
                 { label: 'lib-data-table', href: '#lib-data-table', icon: 'lnr-database' },
                 { label: 'lib-datepicker', href: '#lib-datepicker', icon: 'lnr-history' },
@@ -296,6 +297,84 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <!-- ================================================================ -->
 
     <!-- lib-combo -->
+
+    <section class="component-section" id="lib-code">
+        <div class="component-header">
+            <h2>lib-code</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">Een code in losse vakjes, één per cijfer: de inlogcode van het inlogscherm. Typen gaat door naar het volgende vakje, Backspace terug; een geplakte code (of die de browser uit een sms of mail voorstelt) wordt over de vakjes verdeeld. Het formulier krijgt één veld met de hele code.</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><div class="demo-row">
+    <span class="demo-label">Zes cijfers (standaard):</span>
+    <lib-code name="code1" aria-label="Inlogcode"></lib-code>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Vier cijfers:</span>
+    <lib-code name="code2" length="4" aria-label="Pincode"></lib-code>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Met een waarde:</span>
+    <lib-code name="code3" value="123456" aria-label="Code"></lib-code>
+</div>
+<div class="demo-row">
+    <span class="demo-label">Disabled:</span>
+    <lib-code name="code4" value="12" disabled aria-label="Code"></lib-code>
+</div>
+
+<p><span class="storybook__strong">In een formulier, met de validatie</span></p>
+<form onsubmit="if (form_valid(this)) { libToast.success('Code: ' + this.elements.code5.value); } return false">
+    <div class="demo-row">
+        <span class="demo-label" id="code5_label">Inlogcode:</span>
+        <lib-code name="code5" data-required="Y" data-length="6" data-label="Inlogcode" aria-labelledby="code5_label"></lib-code>
+    </div>
+    <div class="demo-row"><button type="submit" class="btn btn-primary">Inloggen met code</button></div>
+</form></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>name</dt>
+                    <dd>Veldnaam voor het formulier (formAssociated): de hele code als één veld; de vakjes zelf gaan niet mee.</dd>
+                    <dt>length</dt>
+                    <dd>Aantal vakjes (standaard 6, hooguit 12).</dd>
+                    <dt>value</dt>
+                    <dd>Beginwaarde; alleen de cijfers tellen.</dd>
+                    <dt>form</dt>
+                    <dd>Het id van het formulier, zoals bij een <code>&lt;input&gt;</code>: het veld mag buiten dat formulier staan.</dd>
+                    <dt>autofocus</dt>
+                    <dd>De cursor staat bij het openen in het eerste lege vakje.</dd>
+                    <dt>disabled</dt>
+                    <dd>Geen invoer; gaat niet mee met het formulier.</dd>
+                    <dt>aria-label, aria-labelledby</dt>
+                    <dd>De naam van de groep voor een schermlezer; elk vakje heet "Cijfer 1 van 6" enzovoort.</dd>
+                    <dt>data-required, data-length, data-label</dt>
+                    <dd>Voor <code>form_valid()</code>: "[data-label] is niet ingevuld" of "[data-label] moet 6 karakters lang zijn".</dd>
+                </dl>
+                <h4>Properties</h4>
+                <dl>
+                    <dt>value</dt>
+                    <dd>String — get/set de code; zetten vult de vakjes van voren af.</dd>
+                    <dt>form</dt>
+                    <dd>Het formulier waar het veld bij hoort.</dd>
+                </dl>
+                <h4>Toetsenbord</h4>
+                <dl>
+                    <dt>0 – 9</dt>
+                    <dd>Cijfer in het vakje, door naar het volgende; andere tekens komen er niet in.</dd>
+                    <dt>Backspace</dt>
+                    <dd>In een leeg vakje: terug en het vorige cijfer weg.</dd>
+                    <dt>← / → / Home / End</dt>
+                    <dd>Naar een ander vakje.</dd>
+                    <dt>Enter</dt>
+                    <dd>Verstuurt het eigen formulier (met de validatie in <code>onsubmit</code>), niet een formulier eromheen.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
 
     <section class="component-section" id="lib-combo">
         <div class="component-header">

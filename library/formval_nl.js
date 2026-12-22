@@ -192,6 +192,8 @@ function form_errors_is_box( elt ) {
 }
 function form_errors_find( form ) {
 	if (!form || !form.getElementsByTagName) return null;
+	// Een vlak dat buiten het formulier staat (bij velden met form="…", zie form_errors_plaats): het formulier onthoudt het.
+	if (form.formval_vlak && form.formval_vlak.parentNode && document.documentElement.contains( form.formval_vlak )) return form.formval_vlak;
 	var kandidaten = form.getElementsByTagName('div');
 	for (var t=0; t<kandidaten.length; t++) {
 		if (form_errors_is_box( kandidaten[t] )) {
@@ -218,6 +220,7 @@ function form_errors_clear( form ) {
 	var cel = box.parentNode;
 	if (cel && cel.parentNode && (' '+cel.parentNode.className+' ').indexOf(' '+form_errors_classname+'__rij ')>-1) weg = cel.parentNode;
 	if (weg.parentNode) weg.parentNode.removeChild( weg );
+	form.formval_vlak = null;
 }
 
 //
@@ -276,15 +279,26 @@ function form_errors_plaats( form, box ) {
 	}
 
 	// Anders: het blok rond het veld zonder andere invoervelden (radio's en vinkjes met dezelfde naam tellen als één veld).
+	// Staat het veld buiten het formulier (form="…"), dan is het formulier geen voorouder en telt elk ander bedieningselement
+	// (ook een knop of een veld van een ander formulier) als grens; anders klimt het blok door tot de hele pagina.
+	var buiten = !form.contains( veld );
 	function andersVeld( blok ) {
 		for (var a=0; a<velden.length; a++) {
 			var el = velden[a];
 			if (el !== veld && !(veld.name && el.name === veld.name) && blok.contains( el )) return true;
 		}
+		if (buiten && blok.querySelectorAll) {
+			var bediening = blok.querySelectorAll('input, select, textarea, button');
+			for (var b=0; b<bediening.length; b++) {
+				var be = bediening[b];
+				if (be !== veld && !veld.contains( be ) && (be.type || '').toLowerCase() != 'hidden' && !(veld.name && be.name === veld.name)) return true;
+			}
+		}
 		return false;
 	}
 	var anker = veld;
-	while (anker.parentNode && anker.parentNode !== form && !andersVeld( anker.parentNode )) {
+	var top = veld.ownerDocument ? veld.ownerDocument.body : null;
+	while (anker.parentNode && anker.parentNode !== form && anker.parentNode !== top && anker.parentNode.nodeType === 1 && !andersVeld( anker.parentNode )) {
 		anker = anker.parentNode;
 	}
 	// Een los label vlak vóór het veld hoort bij de rij.
@@ -456,6 +470,7 @@ function form_errors_render( form, bijwerken ) {
 		// role=alert laat een schermlezer de melding voorlezen zodra hij verschijnt.
 		box.setAttribute('role', 'alert');
 		form_errors_plaats( form, box );
+		form.formval_vlak = box;
 	}
 	while (box.firstChild) box.removeChild( box.firstChild );
 

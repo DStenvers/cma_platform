@@ -295,3 +295,20 @@ test('een e-mailadres staat na het verlaten van het veld en na versturen in klei
     assert.gelijk(form.querySelector('[name=b]').value, 'jan.jansen@voorbeeld.nl');
     assert.gelijk(form.querySelector('[name=c]').value, 'Jan Jansen', 'een gewoon veld blijft zoals getypt');
 });
+
+test('velden buiten het formulier (form="…"): het vlak vóór de rij van het veld, niet boven de hele pagina, en maar één keer', () => {
+    // Zoals het CMA-inlogscherm: het veld staat in een ander formulier en hoort via form= bij een leeg formulier onderaan.
+    const w = maakPagina('<form id="login"><div id="kader"><p>Uitleg</p><div class="rij" id="rij"><label for="e">E-mailadres</label>' +
+        '<input type="email" id="e" name="email" form="aanvraag" data-required="Y" value="geen-adres"></div>' +
+        '<div class="acties"><button type="submit" form="aanvraag">Verstuur</button></div></div></form>' +
+        '<form id="aanvraag"><input type="hidden" name="actie" value="aanvragen"></form>');
+    const form = w.document.getElementById('aanvraag');
+    assert.gelijk(w.form_valid(form), false);
+    assert.gelijk(vlak(w) !== null && vlak(w).nextElementSibling && vlak(w).nextElementSibling.id, 'rij', 'vóór de rij van het veld');
+    assert.waar(vlak(w).textContent.indexOf('geen geldig') > -1, vlak(w).textContent);
+    w.form_valid(form);
+    assert.gelijk(w.document.querySelectorAll('div.form_errors').length, 1, 'opnieuw versturen: hetzelfde vlak, geen tweede');
+    w.document.getElementById('e').value = 'jan@voorbeeld.nl';
+    assert.gelijk(w.form_valid(form), true);
+    assert.gelijk(vlak(w), null, 'in orde: het vlak is weg');
+});

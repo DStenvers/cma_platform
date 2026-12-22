@@ -630,6 +630,7 @@ function cma_js_bundle(): array {
         // Library Web Components - ALL must be included, no exceptions
         '../library/webcomponents/lib-loader.js',
         '../library/webcomponents/lib-switch.js',
+        '../library/webcomponents/lib-code.js',
         '../library/webcomponents/lib-radio-group.js',
         '../library/webcomponents/lib-scale.js',
         '../library/webcomponents/lib-dialog.js',

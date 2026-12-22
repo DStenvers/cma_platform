@@ -67,13 +67,21 @@ function main()
     $strCodeMelding = '';
     $strCodeFout = '';
     $strCodeEmail = '';
+    // Na het versturen van een code (en na een mislukte code) staat alleen nog de code in beeld; het e-mailadres gaat verborgen mee.
+    $bCodeStap = false;
     if (($bSsoDown || !$bSsoForced) && $intUserID == '') {
         $strCodeActie = Request::post('actie', '');
         $strCodeEmail = trim((string) Request::post('codeemail', ''));
         if ($strCodeActie === 'logincode_aanvragen') {
-            LoginCodeService::aanvragen($strCodeEmail, $bSsoDown);
-            // Nooit prijsgeven of het adres bestaat.
-            $strCodeMelding = 'Als dit e-mailadres bij een gebruiker hoort, hebben we een inlogcode gestuurd. De code is ' . LoginCodeService::GELDIG_MIN . ' minuten geldig.';
+            if (!filter_var($strCodeEmail, FILTER_VALIDATE_EMAIL)) {
+                // Dezelfde controle als in de browser (type=email, form_valid); de server controleert altijd zelf.
+                $strCodeFout = 'Dit is geen geldig e-mailadres.';
+            } else {
+                LoginCodeService::aanvragen($strCodeEmail, $bSsoDown);
+                // Nooit prijsgeven of het adres bestaat.
+                $strCodeMelding = 'Als dit e-mailadres bij een gebruiker hoort, hebben we een inlogcode gestuurd. De code is ' . LoginCodeService::GELDIG_MIN . ' minuten geldig.';
+                $bCodeStap = true;
+            }
         } elseif ($strCodeActie === 'logincode_inloggen') {
             $strReden = '';
             $rijCode = LoginCodeService::gebruik($strCodeEmail, (string) Request::post('logincode', ''), $strReden);
@@ -85,7 +93,8 @@ function main()
                 exit;
             }
             Logger::warning('CMA login met e-mailcode mislukt', ['reden' => $strReden]);
-            $strCodeFout = 'Inloggen met de code is niet gelukt. Controleer het e-mailadres en de code, of vraag een nieuwe code aan.';
+            $strCodeFout = 'Inloggen met de code is niet gelukt. Controleer de code, of vraag een nieuwe code aan.';
+            $bCodeStap = true;
         }
     }
     if ($bSsoForced && !$bSsoDown && $intUserID == '' && Request::query('sso_error', '') === '') {
@@ -325,22 +334,35 @@ function main()
                 echo htmlspecialchars($ssoError);
                 echo '</lib-message>' . PHP_EOL;
             }
-            // SSO Login knop (indien ingeschakeld)
-            if ($bSsoDown) {
-                // Controls horen via form= bij de twee formulieren onderaan (geneste forms mogen niet);
-                // stopPropagation: de Enter-handler van het inlogformulier mag hier niet meedoen.
-                echo '<div class="sso-down" onkeydown="event.stopPropagation()" style="padding:0 20px 10px;">';
-                echo '<lib-message type="warning" style="text-align:left;">Single Sign-On is niet actief. Vraag een inlogcode aan: we sturen die naar je e-mailadres.</lib-message>';
+            // De inlogcode, bij een SSO die down is en bij "Inloggegevens vergeten?", in twee stappen: eerst het e-mailadres, na het
+            // versturen alleen de code (lib-code: zes vakjes) met de knop Inloggen met code. De velden horen via form= bij de twee
+            // formulieren onderaan (codeAanvraagFrm, codeInlogFrm), want ze staan in het inlogformulier en geneste forms mogen niet.
+            // De blokken eromheen hebben onkeydown="event.stopPropagation()": de Enter-handler van het inlogformulier doet niet mee;
+            // Enter verstuurt dan het formulier van het veld zelf, met de validatie (onsubmit).
+            $codeMeldingen = function () use ($strCodeMelding, $strCodeFout) {
                 if ($strCodeMelding !== '') {
                     echo '<lib-message type="info" style="text-align:left;">' . htmlspecialchars($strCodeMelding) . '</lib-message>';
                 }
                 if ($strCodeFout !== '') {
                     echo '<lib-message type="error" style="text-align:left;">' . htmlspecialchars($strCodeFout) . '</lib-message>';
                 }
-                echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=email class=email id=codeemail_id name=codeemail form=codeAanvraagFrm placeholder="email adres" autocomplete="email" maxlength=100 value="' . htmlspecialchars($strCodeEmail) . '"></div>';
-                echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeAanvraagFrm>Verstuur inlogcode</button></div>';
-                echo '<div class="login-row"><label class=password for=logincode_id><span>code</span></label><input type=text inputmode=numeric class=wachtwoord id=logincode_id name=logincode form=codeInlogFrm placeholder="6-cijferige code" autocomplete="one-time-code" maxlength=12></div>';
-                echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeInlogFrm>Inloggen met code</button></div>';
+            };
+            $codeStap = function (string $terug) use ($strCodeEmail, $bCodeStap) {
+                if ($bCodeStap) {
+                    echo '<div class="login-row"><lib-code id=logincode_id name=logincode form=codeInlogFrm length=6 data-required=Y data-length=6 data-label="Inlogcode" aria-label="Inlogcode" autofocus></lib-code></div>';
+                    echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeInlogFrm>Inloggen met code</button>'
+                        . '<span class=login_vergeten><a href="login.php?vergeten=1">Nieuwe code aanvragen</a></span></div>';
+                    return;
+                }
+                echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=email class=email id=codeemail_id name=codeemail form=codeAanvraagFrm data-required=Y maxlength=100 placeholder="email adres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
+                echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeAanvraagFrm>Verstuur inlogcode</button>' . $terug . '</div>';
+            };
+            // SSO Login knop (indien ingeschakeld)
+            if ($bSsoDown) {
+                echo '<div class="sso-down" onkeydown="event.stopPropagation()" style="padding:0 20px 10px;">';
+                echo '<lib-message type="warning" style="text-align:left;">Single Sign-On is niet actief. Vraag een inlogcode aan: we sturen die naar je e-mailadres.</lib-message>';
+                $codeMeldingen();
+                $codeStap('');
                 echo '</div>' . PHP_EOL;
             } elseif (SsoService::isEnabled()) {
                 $ssoProviderName = SsoService::getProviderName();
@@ -361,8 +383,9 @@ function main()
                 // Alleen de foutmelding en de SSO-knop: geen naam/wachtwoord, geen "vergeten".
                 echo '</div></form>' . PHP_EOL;
             } else {
-            // Na een aanvraag of een mislukte code staat het "vergeten"-deel open (bij een SSO die down is staan de codevelden al bovenaan).
-            $bShowForgotten = !$bSsoDown && ($strCodeMelding !== '' || $strCodeFout !== '');
+            // Na een aanvraag of een mislukte code staat het "vergeten"-deel open, ook met ?vergeten=1 (de link Nieuwe code aanvragen); bij
+            // een SSO die down is staat de inlogcode al bovenaan.
+            $bShowForgotten = !$bSsoDown && ($strCodeMelding !== '' || $strCodeFout !== '' || Request::query('vergeten', '') !== '');
             echo '<input type=hidden value="' . Request::server('QUERY_STRING', '') . '" name=nextpage />';
             // Shown by the sso-button click handler in place of the naam/wachtwoord
             // form; sso_login.php redirects straight to the IDP, so this dialog
@@ -382,42 +405,33 @@ function main()
             echo '</div></div></form>' . PHP_EOL;
             if (!$bSsoDown) {
             // Inloggegevens vergeten: een inlogcode per e-mail (LoginCodeService), daarna kan de gebruiker zijn wachtwoord wijzigen.
-            echo '<form onkeydown="if((13 == event.keyCode) || (13 == event.which)) {this.submit()}" action="login.php" data-button-name="Verstuur inlogcode" id="login_vergeten_frm" name="login_vergeten_frm" method="post">' . PHP_EOL;
-                echo '<input type=hidden name=actie value=logincode_aanvragen>' . PHP_EOL;
+            echo '<div id="login_vergeten_frm" onkeydown="event.stopPropagation()">' . PHP_EOL;
                 echo '<div id=login_vergeten_form' . ($bShowForgotten ? ' style="display:block"' : '') . '>';
-                if ($strCodeMelding !== '') {
-                    echo '<lib-message type="info" style="text-align:left;">' . htmlspecialchars($strCodeMelding) . '</lib-message>';
-                } elseif ($strCodeFout !== '') {
-                    echo '<lib-message type="error" style="text-align:left;">' . htmlspecialchars($strCodeFout) . '</lib-message>';
-                } else {
+                if ($strCodeMelding === '' && $strCodeFout === '') {
                     echo '<div class="login-row">We sturen een inlogcode naar je e-mailadres.<br>&nbsp;</div>';
                 }
-                echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=text class=email id=codeemail_id data-validation-type=email data-required=Y maxlength=100 name=codeemail placeholder="email adres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
-                echo '<div class="login-row login-actions"><button type="button" class="btn btn-primary" id="go" onclick="if (form_valid(this.form)){this.form.submit()}">Verstuur inlogcode</button><span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span></div>';
-                if ($bShowForgotten) {
-                    // De code hoort bij het formulier onderaan (form=); stopPropagation: Enter hier vraagt geen nieuwe code aan.
-                    echo '<div onkeydown="event.stopPropagation()">';
-                    echo '<div class="login-row"><label class=password for=logincode_id><span>code</span></label><input type=text inputmode=numeric class=wachtwoord id=logincode_id name=logincode form=codeInlogFrm placeholder="6-cijferige code" autocomplete="one-time-code" maxlength=12></div>';
-                    echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeInlogFrm>Inloggen met code</button></div>';
-                    echo '</div>';
-                }
+                $codeMeldingen();
+                $codeStap('<span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span>');
                 echo '</div>' . PHP_EOL;
-            echo '</form>' . PHP_EOL;
+            echo '</div>' . PHP_EOL;
             }
             echo '</div>' . PHP_EOL;
             }
-            if ($bSsoDown || $bShowForgotten) {
-                // De velden staan in .sso-down of in het "vergeten"-deel (form=); het e-mailadres gaat bij beide formulieren mee.
-                echo '<form id="codeAanvraagFrm" action="login.php" method="post"><input type=hidden name=actie value=logincode_aanvragen></form>' . PHP_EOL;
-                echo '<form id="codeInlogFrm" action="login.php" method="post" onsubmit="document.getElementById(\'codeInlogEmail\').value=document.getElementById(\'codeemail_id\').value"><input type=hidden name=actie value=logincode_inloggen><input type=hidden id=codeInlogEmail name=codeemail value=""></form>' . PHP_EOL;
+            if ($bSsoDown || !$bSsoForced) {
+                // De velden staan in .sso-down of in het "vergeten"-deel (form=). Bij de code gaat het e-mailadres van de aanvraag verborgen mee.
+                // novalidate: de validatie (form_valid in onsubmit) meldt een ongeldig adres of een te korte code, niet het ballonnetje van de browser.
+                echo '<form id="codeAanvraagFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)"><input type=hidden name=actie value=logincode_aanvragen></form>' . PHP_EOL;
+                echo '<form id="codeInlogFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)"><input type=hidden name=actie value=logincode_inloggen><input type=hidden name=codeemail value="' . htmlspecialchars($strCodeEmail) . '"></form>' . PHP_EOL;
             }
             echo '<script>';
             echo 'jQuery(document).ready(function() { ';
             if ($strError) {
                 echo 'jQuery("form#login div.kader").addClass("shake");' . PHP_EOL;
             }
-            if ($bShowForgotten) {
-                echo 'document.getElementById("' . ($strCodeMelding !== '' ? 'logincode_id' : 'codeemail_id') . '").focus();' . PHP_EOL;
+            if ($bCodeStap) {
+                // De code: lib-code zet de cursor zelf in het eerste vakje (autofocus).
+            } elseif ($bShowForgotten) {
+                echo 'document.getElementById("codeemail_id").focus();' . PHP_EOL;
             } else {
                 // Always move focus to the login-name field when the login screen is
                 // shown (even when a previous name is remembered), and select any
