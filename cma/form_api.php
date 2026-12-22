@@ -1626,6 +1626,13 @@ function validateUsersSave($recordId, $data) {
                 'error' => 'Wachtwoord is verplicht voor nieuwe gebruikers.'
             ];
         }
+        // Een nieuw wachtwoord is minstens zo sterk als de instelling password_min_strength (WachtwoordSterkte), zoals bij Wachtwoord wijzigen.
+        if (isset($data['userPassword']) && !\App\Library\WachtwoordSterkte::haalt((string) $data['userPassword'])) {
+            return [
+                'success' => false,
+                'error' => \App\Library\WachtwoordSterkte::melding()
+            ];
+        }
         // Nooit als tekst bewaren: de hash met de sleutel uit .env (Cma\Wachtwoord).
         if (isset($data['userPassword'])) {
             $data['userPassword'] = \Cma\Wachtwoord::maak((string) $data['userPassword']);

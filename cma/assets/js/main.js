@@ -323,6 +323,7 @@
                 <div class="form-group">
                     <label for="newPassword">Nieuw wachtwoord</label>
                     <input type="password" name="new_password" id="newPassword" autocomplete="new-password" required>
+                    <lib-password-strength for="newPassword"></lib-password-strength>
                 </div>
             </form>
             <div slot="footer">
@@ -351,10 +352,15 @@
         modal.setAttribute('heading', zonderOud ? 'Wachtwoord instellen' : 'Wachtwoord wijzigen');
         document.getElementById('passwordKnop').textContent = zonderOud ? 'Instellen' : 'Wijzigen';
         document.getElementById('oldPasswordGroep').hidden = zonderOud;
+        // Het minimum van de site (instelling password_min_strength), via main.php.
+        const sterkte = modal.querySelector('lib-password-strength');
+        const menu = document.getElementById('menuPassword');
+        if (sterkte && menu && menu.dataset.wachtwoordMin) sterkte.setAttribute('min', menu.dataset.wachtwoordMin);
         document.getElementById('oldPassword').required = !zonderOud;
         modal.open();
         document.getElementById('oldPassword').value = '';
         document.getElementById('newPassword').value = '';
+        document.getElementById('newPassword').dispatchEvent(new Event('input'));
         document.getElementById('pwdMessage').style.display = 'none';
         document.getElementById(zonderOud ? 'newPassword' : 'oldPassword').focus();
     };
@@ -370,6 +376,15 @@
             msgEl.className = 'dialog-message error';
             msgEl.textContent = zonderOud ? 'Vul het nieuwe wachtwoord in' : 'Vul beide velden in';
             msgEl.style.display = 'block';
+            return false;
+        }
+        // Te zwak (lib-password-strength): niet versturen; de server controleert het ook.
+        const nieuwVeld = document.getElementById('newPassword');
+        if (nieuwVeld.validationMessage) {
+            msgEl.className = 'dialog-message error';
+            msgEl.textContent = nieuwVeld.validationMessage;
+            msgEl.style.display = 'block';
+            nieuwVeld.focus();
             return false;
         }
 

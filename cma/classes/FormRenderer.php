@@ -307,6 +307,12 @@ class FormRenderer
             );
         }
 
+        // Het wachtwoord van een CMA-gebruiker: de sterkte onder het veld, met het minimum dat form_api.php ook eist
+        // (WachtwoordSterkte, instelling password_min_strength). Andere wachtwoordvelden (een sleutel van een koppeling) niet.
+        if (!$readonly && $name === 'userPassword') {
+            $html .= '<lib-password-strength min="' . self::escape(\App\Library\WachtwoordSterkte::minimum()) . '"></lib-password-strength>';
+        }
+
         return $html;
     }
 

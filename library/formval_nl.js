@@ -659,6 +659,17 @@ function form_valid_field( objfield ) {
 			var sValidate = objfield.getAttribute("data-validation-type");
 			switch ((sValidate+'').toLowerCase()) {
 			
+				case 'password':
+					// Een nieuw wachtwoord (lib-password-strength zet dit type en data-password-min op het veld): de regels van die component.
+					// Zonder de component op de pagina geen controle hier; de server controleert altijd zelf (WachtwoordSterkte).
+					var Sterkte = window.customElements && window.customElements.get('lib-password-strength');
+					var sMin = objfield.getAttribute("data-password-min") || 'medium';
+					if (Sterkte && !Sterkte.haalt(objfield.value, sMin)) {
+						form_valid_add_error( objfield, '<span class="libval__strong">' + sNiceField + '</span> is te zwak: minimaal ' + Sterkte.label(sMin).toLowerCase(), 'Te zwak: minimaal ' + Sterkte.label(sMin).toLowerCase());
+						bfld_error = true;
+					}
+					break;
+
 				case 'ip-address':
 					var re = /[0-9\.\;]$/;
 					objfield.value = objfield.value.lib_trim_all();

@@ -542,7 +542,7 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
                             <a href="/cma/preferences" class="cma-user-dropdown-item" id="menuPreferences" onclick="loadPage('preferences.php'); history.pushState(null, '', '/cma/preferences'); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-cog"></span>Voorkeuren
                             </a>
-                            <a href="#" class="cma-user-dropdown-item" id="menuPassword"<?= $wachtwoordZonderOud ? ' data-zonder-oud="1"' : '' ?> onclick="openPasswordModal(); return false;">
+                            <a href="#" class="cma-user-dropdown-item" id="menuPassword"<?= $wachtwoordZonderOud ? ' data-zonder-oud="1"' : '' ?> data-wachtwoord-min="<?= htmlspecialchars(\App\Library\WachtwoordSterkte::minimum()) ?>" onclick="openPasswordModal(); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-lock"></span>Wachtwoord wijzigen
                             </a>
                             <?php if ($isImpersonating): ?>

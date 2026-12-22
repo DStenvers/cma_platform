@@ -91,6 +91,7 @@ cma_html_header($pageTitle);
 
         <label for="newPwd"><?= $language === 'UK' ? 'New password' : 'Nieuw wachtwoord' ?></label>
         <input type="password" id="newPwd" name="new_password" autocomplete="new-password" required>
+        <lib-password-strength for="newPwd" min="<?= htmlspecialchars(\App\Library\WachtwoordSterkte::minimum()) ?>"></lib-password-strength>
 
         <div class="pwd-buttons">
             <button type="submit" class="btn btn-primary"><?= $zonderOud ? ($language === 'UK' ? 'Set' : 'Instellen') : ($language === 'UK' ? 'Change' : 'Wijzigen') ?></button>
@@ -111,6 +112,15 @@ function submitPassword(e) {
         msgEl.className = 'pwd-message error';
         msgEl.textContent = '<?= $language === 'UK' ? 'Please fill in all fields' : 'Vul alle velden in' ?>';
         msgEl.style.display = 'block';
+        return false;
+    }
+    // Te zwak (lib-password-strength): niet versturen; de server controleert het ook.
+    var nieuwVeld = document.getElementById('newPwd');
+    if (nieuwVeld.validationMessage) {
+        msgEl.className = 'pwd-message error';
+        msgEl.textContent = nieuwVeld.validationMessage;
+        msgEl.style.display = 'block';
+        nieuwVeld.focus();
         return false;
     }
 

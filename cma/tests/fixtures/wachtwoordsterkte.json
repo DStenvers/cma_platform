@@ -1,0 +1,29 @@
+{
+  "_uitleg": "Voorbeelden met de sterkte die lib-password-strength.js (browser) en App\\Library\\WachtwoordSterkte (server) allebei moeten geven. Gelezen door cma/tests/WachtwoordSterkteTest.php en cma/tests/js/lib-password-strength.test.js.",
+  "voorbeelden": [
+    ["", "weak"],
+    ["a", "weak"],
+    ["kat8hon", "weak"],
+    ["aaaaaaaa", "weak"],
+    ["abcdefgh", "weak"],
+    ["12345678", "weak"],
+    ["87654321", "weak"],
+    ["19283746", "weak"],
+    ["wachtwoord", "weak"],
+    ["Wachtwoord1!", "weak"],
+    ["Welkom2026", "weak"],
+    ["zonnebloem", "weak"],
+    ["kat8hond", "medium"],
+    ["zonnebloem7", "medium"],
+    ["Zb7!kq9x", "medium"],
+    ["zonnebloemenvel", "medium"],
+    ["Zonnebloem7", "strong"],
+    ["Zb7!kq9xMw", "strong"],
+    ["tuin huis boom", "strong"],
+    ["zonnebloemenveld", "strong"],
+    ["Zb7!kq9xMw2#", "very-strong"],
+    ["Zonnebloemen-veld", "very-strong"],
+    ["zonnebloemen-veld-77", "very-strong"],
+    ["één twee drie!", "strong"]
+  ]
+}

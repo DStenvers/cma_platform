@@ -7,6 +7,7 @@ declare(strict_types=1);
 
 use App\Library\Database;
 use App\Library\Request;
+use App\Library\WachtwoordSterkte;
 use Cma\SecurityHelper;
 use Cma\Services\LoginCodeService;
 use Cma\Wachtwoord;
@@ -35,6 +36,11 @@ if ($oldPwd === '' && !$zonderOud) {
 }
 if ($newPwd === '') {
     echo json_encode(['success' => false, 'message' => 'Vul het nieuwe wachtwoord in']);
+    exit;
+}
+// Even sterk als lib-password-strength in het scherm eist (instelling password_min_strength).
+if (!WachtwoordSterkte::haalt($newPwd)) {
+    echo json_encode(['success' => false, 'message' => WachtwoordSterkte::melding()]);
     exit;
 }
 

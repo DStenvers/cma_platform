@@ -74,6 +74,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 { label: 'lib-loader', href: '#lib-loader', icon: 'lnr-hourglass' },
                 { label: 'lib-message', href: '#lib-message', icon: 'lnr-bubble' },
                 { label: 'lib-pagination', href: '#lib-pagination', icon: 'lnr-chevron-right-circle' },
+                { label: 'lib-password-strength', href: '#lib-password-strength', icon: 'lnr-lock' },
                 { label: 'lib-search-input', href: '#lib-search-input', icon: 'lnr-magnifier' },
                 { label: 'lib-sheet', href: '#lib-sheet', icon: 'lnr-arrow-up' },
                 { label: 'lib-splitter', href: '#lib-splitter', icon: 'lnr-frame-expand' },
@@ -1509,6 +1510,77 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Creëer fout bericht</dd>
                     <dt>libMessage.validation(msg)</dt>
                     <dd>Creëer validatiebericht (neutraal, formulier-icoon)</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section class="component-section" id="lib-password-strength">
+        <div class="component-header">
+            <h2>lib-password-strength</h2>
+            <span class="tag lib">library</span>
+            <p class="component-description">De sterkte van een nieuw wachtwoord, onder het veld: een balk van vier stukken en de sterkte (zwak, matig, sterk, zeer sterk). Onder het minimum kan het formulier niet versturen: <code>form_valid()</code> meldt het in het foutvlak, zonder formval houdt de browser het tegen. De server controleert hetzelfde met <code>App\Library\WachtwoordSterkte</code>; het minimum is de instelling <span class="storybook__em">Minimale sterkte wachtwoord</span> (standaard matig).</p>
+        </div>
+        <div class="component-body">
+            <div class="component-content">
+                <div class="playground">
+                    <textarea><form onsubmit="if (form_valid(this)) { libToast.success('Sterk genoeg'); } return false">
+    <div class="demo-row">
+        <label class="demo-label" for="pw1">Nieuw wachtwoord (minimaal matig):</label>
+        <div>
+            <input type="password" id="pw1" name="pw1" data-required="Y" data-label="Nieuw wachtwoord" autocomplete="new-password">
+            <lib-password-strength for="pw1" min="medium"></lib-password-strength>
+        </div>
+    </div>
+    <div class="demo-row"><button type="submit" class="btn btn-primary">Wachtwoord instellen</button></div>
+</form>
+
+<div class="demo-row">
+    <label class="demo-label" for="pw2">Minimaal sterk:</label>
+    <div>
+        <input type="password" id="pw2" name="pw2" autocomplete="new-password" value="kat8hond">
+        <lib-password-strength for="pw2" min="strong"></lib-password-strength>
+    </div>
+</div>
+<div class="demo-row">
+    <label class="demo-label" for="pw3">Zonder eis (alleen tonen):</label>
+    <div>
+        <input type="password" id="pw3" name="pw3" autocomplete="new-password" value="Zb7!kq9xMw2#">
+        <lib-password-strength for="pw3" min="weak"></lib-password-strength>
+    </div>
+</div></textarea>
+                </div>
+            </div>
+            <div class="component-options">
+                <h4>Attributen</h4>
+                <dl>
+                    <dt>for</dt>
+                    <dd>Het id van het wachtwoordveld. De component zet daarop <code>data-validation-type="password"</code> en <code>data-password-min</code>.</dd>
+                    <dt>min</dt>
+                    <dd><code>weak</code> (geen eis), <code>medium</code> (standaard), <code>strong</code> of <code>very-strong</code>; een onbekende waarde telt als medium.</dd>
+                </dl>
+                <h4>Sterkte</h4>
+                <dl>
+                    <dt>Zwak</dt>
+                    <dd>Korter dan 8 tekens, alles hetzelfde of een reeks (12345678, abcdefgh), een bekend woord (wachtwoord, welkom, qwerty …, ook met cijfers erachter), of 8 tot 11 tekens van één soort.</dd>
+                    <dt>Matig</dt>
+                    <dd>Minstens 8 tekens met twee soorten (kleine letters, hoofdletters, cijfers, leestekens), of minstens 12 tekens.</dd>
+                    <dt>Sterk</dt>
+                    <dd>10 tekens met drie soorten, 14 met twee, of 16 tekens.</dd>
+                    <dt>Zeer sterk</dt>
+                    <dd>16 tekens met drie soorten, 12 met alle vier, of 20 tekens.</dd>
+                </dl>
+                <h4>Statische methoden</h4>
+                <dl>
+                    <dt>LibPasswordStrength.niveau(wachtwoord)</dt>
+                    <dd>weak, medium, strong of very-strong; gelijk aan <code>WachtwoordSterkte::niveau()</code> (PHP), bewaakt met dezelfde voorbeelden.</dd>
+                    <dt>LibPasswordStrength.haalt(wachtwoord, min)</dt>
+                    <dd>true als het wachtwoord het minimum haalt.</dd>
+                </dl>
+                <h4>CSS-variabelen</h4>
+                <dl>
+                    <dt>--lib-password-strength-zwak, -matig, -sterk</dt>
+                    <dd>De kleur van de balk per niveau (standaard <code>--color-error</code>, <code>--color-warning</code>, <code>--color-success</code>); een site zet zijn huisstijl.</dd>
                 </dl>
             </div>
         </div>
