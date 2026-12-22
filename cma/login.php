@@ -69,6 +69,7 @@ function main()
     $strCodeEmail = '';
     // Na het versturen van een code (en na een mislukte code) staat alleen nog de code in beeld; het e-mailadres gaat verborgen mee.
     $bCodeStap = false;
+    $bCodeOpnieuw = false;
     if (($bSsoDown || !$bSsoForced) && $intUserID == '') {
         $strCodeActie = Request::post('actie', '');
         $strCodeEmail = trim((string) Request::post('codeemail', ''));
@@ -82,6 +83,9 @@ function main()
                 $strCodeMelding = 'Als dit e-mailadres bij een gebruiker hoort, hebben we een inlogcode gestuurd. De code is ' . LoginCodeService::GELDIG_MIN . ' minuten geldig.';
                 $bCodeStap = true;
             }
+        } elseif ($strCodeActie === 'logincode_opnieuw') {
+            // Nieuwe code aanvragen: terug naar het e-mailadres, ingevuld met het adres van de vorige aanvraag.
+            $bCodeOpnieuw = true;
         } elseif ($strCodeActie === 'logincode_inloggen') {
             $strReden = '';
             $rijCode = LoginCodeService::gebruik($strCodeEmail, (string) Request::post('logincode', ''), $strReden);
@@ -135,6 +139,16 @@ function main()
                     }
                     $rsAll->MoveNext();
                 }
+            }
+        }
+        // Ook met het e-mailadres (userEMail, dezelfde opzoeking als de inlogcode): wie zijn wachtwoord na een inlogcode instelde,
+        // kent vaak alleen zijn adres. Een gebruikersnaam gaat voor.
+        $bViaEmail = false;
+        if ($rs !== null && $rs->EOF && strpos($postLogin, '@') !== false) {
+            $rijEmail = LoginCodeService::zoekGebruiker($postLogin);
+            if ($rijEmail !== null) {
+                $rs = Database::openRS('select ' . implode(', ', $kolommen) . ' from tblUsers WHERE ID=' . (int) $rijEmail['ID'], $dbconn, adOpenForwardOnly);
+                $bViaEmail = true;
             }
         }
         if ($rs === null) {
@@ -232,7 +246,7 @@ function main()
                         }
                     }
                     SecurityHelper::startSession((int)$rs->fields['ID'], $userGUID, $authLifetime);
-                    Cookie::set(SecurityHelper::COOKIE_LAST_LOGIN, $rs->fields['userLogin'], $authLifetime);
+                    Cookie::set(SecurityHelper::COOKIE_LAST_LOGIN, $bViaEmail ? trim((string) Request::post('naam', '')) : $rs->fields['userLogin'], $authLifetime);
                 } else {
                     SecurityHelper::endSession();
                 }
@@ -351,10 +365,10 @@ function main()
                 if ($bCodeStap) {
                     echo '<div class="login-row"><lib-code id=logincode_id name=logincode form=codeInlogFrm length=6 data-required=Y data-length=6 data-label="Inlogcode" aria-label="Inlogcode" autofocus></lib-code></div>';
                     echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeInlogFrm>Inloggen met code</button>'
-                        . '<span class=login_vergeten><a href="login.php?vergeten=1">Nieuwe code aanvragen</a></span></div>';
+                        . '<span class=login_vergeten><a href="login.php?vergeten=1" onclick="document.getElementById(\'codeOpnieuwFrm\').submit();return false;">Nieuwe code aanvragen</a></span></div>';
                     return;
                 }
-                echo '<div class="login-row"><label class=email for=codeemail_id><span>email adres</span></label><input type=email class=email id=codeemail_id name=codeemail form=codeAanvraagFrm data-required=Y maxlength=100 placeholder="email adres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
+                echo '<div class="login-row"><label class=email for=codeemail_id><span>e-mailadres</span></label><input type=email class=email id=codeemail_id name=codeemail form=codeAanvraagFrm data-required=Y maxlength=100 placeholder="E-mailadres" data-label="E-mailadres" autocomplete="email" value="' . htmlspecialchars($strCodeEmail) . '"></div>';
                 echo '<div class="login-row login-actions"><button type="submit" class="btn btn-primary" form=codeAanvraagFrm>Verstuur inlogcode</button>' . $terug . '</div>';
             };
             // SSO Login knop (indien ingeschakeld)
@@ -385,7 +399,7 @@ function main()
             } else {
             // Na een aanvraag of een mislukte code staat het "vergeten"-deel open, ook met ?vergeten=1 (de link Nieuwe code aanvragen); bij
             // een SSO die down is staat de inlogcode al bovenaan.
-            $bShowForgotten = !$bSsoDown && ($strCodeMelding !== '' || $strCodeFout !== '' || Request::query('vergeten', '') !== '');
+            $bShowForgotten = !$bSsoDown && ($strCodeMelding !== '' || $strCodeFout !== '' || $bCodeOpnieuw || Request::query('vergeten', '') !== '');
             echo '<input type=hidden value="' . Request::server('QUERY_STRING', '') . '" name=nextpage />';
             // Shown by the sso-button click handler in place of the naam/wachtwoord
             // form; sso_login.php redirects straight to the IDP, so this dialog
@@ -395,7 +409,7 @@ function main()
             if ($strError) {
                 echo '<div class="login-row loginerror">' . $strError . '</div>';
             }
-            echo '<div class="login-row"><label class=naam for=txtLogin><span>naam</span></label><input type=text class=naam id="txtLogin" data-required=Y name=naam placeholder=Naam data-disable-checkmark=Y autocomplete="username" value="' . Cookie::get(SecurityHelper::COOKIE_LAST_LOGIN, '') . '"></div>';
+            echo '<div class="login-row"><label class=naam for=txtLogin><span>e-mailadres</span></label><input type=text class=naam id="txtLogin" data-required=Y name=naam placeholder="E-mailadres" data-label="E-mailadres" data-disable-checkmark=Y autocomplete="username" value="' . htmlspecialchars((string) Cookie::get(SecurityHelper::COOKIE_LAST_LOGIN, '')) . '"></div>';
             echo '<div class="login-row"><label class=password for=txtPW><span>wachtwoord</span></label><input class=wachtwoord type=password id="txtPW" data-required=Y placeholder=Wachtwoord data-disable-checkmark=Y maxlength=32 name=wachtwoord autocomplete="current-password"></div>';
             echo '<div class="login-row login-actions">';
             echo '<button type="submit" class="btn btn-primary" id="btnLogin">Inloggen</button>';
@@ -422,6 +436,7 @@ function main()
                 // novalidate: de validatie (form_valid in onsubmit) meldt een ongeldig adres of een te korte code, niet het ballonnetje van de browser.
                 echo '<form id="codeAanvraagFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)"><input type=hidden name=actie value=logincode_aanvragen></form>' . PHP_EOL;
                 echo '<form id="codeInlogFrm" action="login.php" method="post" novalidate onsubmit="return form_valid(this)"><input type=hidden name=actie value=logincode_inloggen><input type=hidden name=codeemail value="' . htmlspecialchars($strCodeEmail) . '"></form>' . PHP_EOL;
+                echo '<form id="codeOpnieuwFrm" action="login.php" method="post"><input type=hidden name=actie value=logincode_opnieuw><input type=hidden name=codeemail value="' . htmlspecialchars($strCodeEmail) . '"></form>' . PHP_EOL;
             }
             echo '<script>';
             echo 'jQuery(document).ready(function() { ';
@@ -430,7 +445,7 @@ function main()
             }
             if ($bCodeStap) {
                 // De code: lib-code zet de cursor zelf in het eerste vakje (autofocus).
-            } elseif ($bShowForgotten) {
+            } elseif ($bShowForgotten || $bCodeOpnieuw) {
                 echo 'document.getElementById("codeemail_id").focus();' . PHP_EOL;
             } else {
                 // Always move focus to the login-name field when the login screen is

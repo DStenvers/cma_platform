@@ -316,7 +316,7 @@
         modal.innerHTML = `
             <div class="dialog-message" id="pwdMessage" style="display: none;"></div>
             <form id="passwordForm" class="pwd-dialog-form">
-                <div class="form-group">
+                <div class="form-group" id="oldPasswordGroep">
                     <label for="oldPassword">Huidig wachtwoord</label>
                     <input type="password" name="old_password" id="oldPassword" autocomplete="current-password" required>
                 </div>
@@ -327,7 +327,7 @@
             </form>
             <div slot="footer">
                 <button type="button" class="btn-cancel" onclick="document.getElementById('passwordModal').close()">Annuleren</button>
-                <button type="submit" form="passwordForm" class="btn-primary">Wijzigen</button>
+                <button type="submit" form="passwordForm" class="btn-primary" id="passwordKnop">Wijzigen</button>
             </div>
         `;
         document.body.appendChild(modal);
@@ -336,26 +336,39 @@
         document.getElementById('passwordForm').addEventListener('submit', submitPasswordChange);
     }
 
+    // Net ingelogd met een inlogcode (main.php zet data-zonder-oud): dan kent de gebruiker zijn oude wachtwoord niet, en vraagt het
+    // venster alleen het nieuwe (zoals password.php). De server controleert dat zelf (api/change-password.php).
+    function wachtwoordZonderOud() {
+        const item = document.getElementById('menuPassword');
+        return !!(item && item.dataset.zonderOud === '1');
+    }
+
     window.openPasswordModal = function() {
         document.getElementById('userDropdown').classList.remove('open');
         createPasswordModal();
         const modal = document.getElementById('passwordModal');
+        const zonderOud = wachtwoordZonderOud();
+        modal.setAttribute('heading', zonderOud ? 'Wachtwoord instellen' : 'Wachtwoord wijzigen');
+        document.getElementById('passwordKnop').textContent = zonderOud ? 'Instellen' : 'Wijzigen';
+        document.getElementById('oldPasswordGroep').hidden = zonderOud;
+        document.getElementById('oldPassword').required = !zonderOud;
         modal.open();
         document.getElementById('oldPassword').value = '';
         document.getElementById('newPassword').value = '';
         document.getElementById('pwdMessage').style.display = 'none';
-        document.getElementById('oldPassword').focus();
+        document.getElementById(zonderOud ? 'newPassword' : 'oldPassword').focus();
     };
 
     function submitPasswordChange(e) {
         e.preventDefault();
-        const oldPwd = document.getElementById('oldPassword').value;
+        const zonderOud = wachtwoordZonderOud();
+        const oldPwd = zonderOud ? '' : document.getElementById('oldPassword').value;
         const newPwd = document.getElementById('newPassword').value;
         const msgEl = document.getElementById('pwdMessage');
 
-        if (!oldPwd || !newPwd) {
+        if ((!zonderOud && !oldPwd) || !newPwd) {
             msgEl.className = 'dialog-message error';
-            msgEl.textContent = 'Vul beide velden in';
+            msgEl.textContent = zonderOud ? 'Vul het nieuwe wachtwoord in' : 'Vul beide velden in';
             msgEl.style.display = 'block';
             return false;
         }
@@ -370,6 +383,9 @@
         .then(r => r.json())
         .then(data => {
             if (data.success) {
+                // Ingesteld: een volgende wijziging vraagt weer het oude wachtwoord (de server is de inlogcode vergeten).
+                const item = document.getElementById('menuPassword');
+                if (item) { delete item.dataset.zonderOud; }
                 msgEl.className = 'dialog-message success';
                 msgEl.textContent = 'Wachtwoord is gewijzigd';
                 msgEl.style.display = 'block';

@@ -166,6 +166,9 @@ $userName = SecurityHelper::getCurrentUserName() ?: 'Gebruiker';
 $isAdmin = SecurityHelper::isAdmin();
 $isDeveloper = SecurityHelper::isDeveloper();
 $isImpersonating = SecurityHelper::getOriginalUserId() !== '';
+// Net ingelogd met een inlogcode: het venster Wachtwoord wijzigen vraagt dan niet het oude wachtwoord (zoals password.php).
+$codeRij = \Cma\Services\LoginCodeService::rijVoorId((int) SecurityHelper::getCurrentUserId());
+$wachtwoordZonderOud = $codeRij !== null && \Cma\Services\LoginCodeService::magWachtwoordZonderOud($codeRij, time());
 
 // The classic (horizontal-tabs) layout has been retired — the sidebar shell is
 // the only layout. Kept as an always-false flag so the classic-mode CSS hook on
@@ -539,7 +542,7 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
                             <a href="/cma/preferences" class="cma-user-dropdown-item" id="menuPreferences" onclick="loadPage('preferences.php'); history.pushState(null, '', '/cma/preferences'); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-cog"></span>Voorkeuren
                             </a>
-                            <a href="#" class="cma-user-dropdown-item" id="menuPassword" onclick="openPasswordModal(); return false;">
+                            <a href="#" class="cma-user-dropdown-item" id="menuPassword"<?= $wachtwoordZonderOud ? ' data-zonder-oud="1"' : '' ?> onclick="openPasswordModal(); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-lock"></span>Wachtwoord wijzigen
                             </a>
                             <?php if ($isImpersonating): ?>

@@ -142,6 +142,27 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(str_contains($svc, "(\$ssoDown ? '' : '; daarna kun je je wachtwoord wijzigen')"));
     }
 
+    public function testInloggenKanOokMetHetEmailadres(): void
+    {
+        // De eigenaar van een site stelde zijn wachtwoord in na een inlogcode en kon daarna niet inloggen: naam zocht alleen op userLogin.
+        $src = $this->src('login.php');
+        $this->assertTrue(str_contains($src, "if (\$rs !== null && \$rs->EOF && strpos(\$postLogin, '@') !== false) {"), 'pas na de gebruikersnaam, en alleen met een @');
+        $this->assertTrue(str_contains($src, '$rijEmail = LoginCodeService::zoekGebruiker($postLogin);'), 'dezelfde opzoeking als de inlogcode');
+        $this->assertTrue(str_contains($src, "' from tblUsers WHERE ID=' . (int) \$rijEmail['ID']"), 'dezelfde kolommen als de login op naam');
+        $this->assertTrue(str_contains($src, 'placeholder="E-mailadres" data-label="E-mailadres"'), 'het veld heet E-mailadres');
+        $this->assertTrue(str_contains($src, 'htmlspecialchars((string) Cookie::get(SecurityHelper::COOKIE_LAST_LOGIN'), 'de onthouden naam ge-escaped');
+    }
+
+    public function testVensterWachtwoordWijzigenVraagtNaEenInlogcodeGeenOudWachtwoord(): void
+    {
+        $main = $this->src('main.php');
+        $this->assertTrue(str_contains($main, "\$wachtwoordZonderOud ? ' data-zonder-oud=\"1\"' : ''"), 'main.php geeft de stand door aan het venster');
+        $this->assertTrue(str_contains($main, 'LoginCodeService::magWachtwoordZonderOud($codeRij, time())'), 'dezelfde regel als password.php en de API');
+        $js = (string) file_get_contents(dirname(__DIR__) . '/assets/js/main.js');
+        $this->assertTrue(str_contains($js, "document.getElementById('oldPasswordGroep').hidden = zonderOud;"));
+        $this->assertTrue(str_contains($js, "if ((!zonderOud && !oldPwd) || !newPwd) {"));
+    }
+
     public function testEerstHetEmailadresDaarnaAlleenDeCodeInZesVakjes(): void
     {
         $src = $this->src('login.php');
@@ -159,7 +180,11 @@ class LoginCodeServiceTest extends TestCase
         $this->assertTrue(str_contains($src, '<lib-code id=logincode_id name=logincode form=codeInlogFrm length=6 data-required=Y data-length=6'), 'lib-code');
         $this->assertFalse(str_contains($src, '6-cijferige code'), 'het oude codeveld is weg');
         $this->assertTrue(str_contains($src, '<input type=hidden name=codeemail value="\' . htmlspecialchars($strCodeEmail) . \'">'), 'het adres van de aanvraag gaat mee');
-        $this->assertTrue(str_contains($src, '<a href="login.php?vergeten=1">Nieuwe code aanvragen</a>'));
+        // Nieuwe code aanvragen: terug naar het e-mailadres, ingevuld (zonder JS de kale ?vergeten=1).
+        $this->assertTrue(str_contains($src, '<a href="login.php?vergeten=1" onclick="document.getElementById(\\\'codeOpnieuwFrm\\\').submit();return false;">Nieuwe code aanvragen</a>'));
+        $this->assertTrue(str_contains($src, '<form id="codeOpnieuwFrm" action="login.php" method="post"><input type=hidden name=actie value=logincode_opnieuw><input type=hidden name=codeemail value="\' . htmlspecialchars($strCodeEmail) . \'"></form>'), 'het adres gaat mee');
+        $this->assertTrue(str_contains($src, "\$strCodeActie === 'logincode_opnieuw'"));
+        $this->assertTrue(str_contains($src, '$bCodeOpnieuw ||'), 'het e-mailadres staat dan open');
         $this->assertTrue(str_contains($src, "Request::query('vergeten', '') !== ''"), '?vergeten=1 opent het e-mailadres');
     }
 
