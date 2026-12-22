@@ -286,7 +286,8 @@ class FormRenderer
             $hasMaxLength ? ['maxlength' => $maxLength] : [],
             $newChangableOnly, $caption);
 
-        $autocomplete = FormControlHelper::getAutocompleteAttribute($name, true);
+        // Het wachtwoord van een gebruiker is altijd een nieuw wachtwoord: new-password, anders vult de browser dat van de beheerder in.
+        $autocomplete = FormControlHelper::getAutocompleteAttribute($name, true, $name === 'userPassword');
         $size = $hasMaxLength ? min($maxLength, 40) : 40;
         $maxLengthAttr = $hasMaxLength ? sprintf(' maxlength="%d"', $maxLength) : '';
 

@@ -10,7 +10,9 @@
  *
  * Onder het veld een balk van vier stukken en de sterkte (Zwak, Matig, Sterk, Zeer sterk); onder het minimum ook wat helpt.
  * Tegenhouden: het veld krijgt data-validation-type="password" en data-password-min, dus form_valid() (formval_nl.js) meldt een
- * te zwak wachtwoord in het gewone foutvlak; zonder formval houdt de browser het formulier tegen (setCustomValidity).
+ * te zwak wachtwoord in het gewone foutvlak. Zonder formval op de pagina houdt de browser het formulier tegen (setCustomValidity);
+ * met formval niet, want dan komt de browser vóór form_valid() en zijn foutvlak. Een scherm met een eigen controle leest
+ * element.melding: leeg als het wachtwoord leeg is of het minimum haalt.
  *
  * De regels staan in LibPasswordStrength.niveau() en, gelijk, in App\Library\WachtwoordSterkte (PHP), want de server controleert
  * altijd zelf. cma/tests/fixtures/wachtwoordsterkte.json houdt ze gelijk: beide tests rekenen dezelfde voorbeelden na.
@@ -68,9 +70,9 @@
         return NIVEAUS.indexOf(niveau(wachtwoord)) >= NIVEAUS.indexOf(geldigMinimum(min));
     }
 
-    /** De melding als het minimum niet gehaald is (zonder de naam van het veld). */
+    /** De melding als het minimum niet gehaald is (zonder de naam van het veld); wat helpt, staat al onder de balk. */
     function melding(min) {
-        return 'Te zwak: minimaal ' + LABELS[geldigMinimum(min)].toLowerCase() + '. Maak het langer, of gebruik ook hoofdletters, cijfers of leestekens.';
+        return 'Te zwak: minimaal ' + LABELS[geldigMinimum(min)].toLowerCase();
     }
 
     class LibPasswordStrength extends HTMLElement {
@@ -86,14 +88,23 @@
             super();
             this._veld = null;
             this._bijInvoer = () => this._toon();
+            // Even breed als het veld (ook als dat pas later zichtbaar wordt, in een venster): --lib-password-strength-breedte.
+            this._maat = typeof ResizeObserver === 'function' ? new ResizeObserver(() => this._volgBreedte()) : null;
         }
 
         get min() { return geldigMinimum(this.getAttribute('min') || 'medium'); }
 
+        /** De melding als het wachtwoord te zwak is; leeg als het leeg is of het minimum haalt. */
+        get melding() {
+            const waarde = this._veld ? this._veld.value : '';
+            return waarde !== '' && !haalt(waarde, this.min) ? melding(this.min) : '';
+        }
+
         connectedCallback() {
             if (!this.querySelector('.lib-password-strength__balk')) {
-                this.innerHTML = '<div class="lib-password-strength__balk" aria-hidden="true"><span></span><span></span><span></span><span></span></div>'
-                    + '<div class="lib-password-strength__tekst" aria-live="polite"></div>';
+                // Eigen tags, geen div en span: een site die elke div of span in een tabelcel opmaakt (hoogte, regelafstand), raakt de balk niet.
+                this.innerHTML = '<sterkte-balk class="lib-password-strength__balk" aria-hidden="true"><sterkte-stuk></sterkte-stuk><sterkte-stuk></sterkte-stuk>'
+                    + '<sterkte-stuk></sterkte-stuk><sterkte-stuk></sterkte-stuk></sterkte-balk><sterkte-tekst class="lib-password-strength__tekst" aria-live="polite"></sterkte-tekst>';
             }
             this._koppel();
             // Het veld kan na dit element in de pagina staan.
@@ -123,7 +134,10 @@
             if (veld !== this._veld) {
                 this._ontkoppel();
                 this._veld = veld;
-                if (veld) veld.addEventListener('input', this._bijInvoer);
+                if (veld) {
+                    veld.addEventListener('input', this._bijInvoer);
+                    if (this._maat) this._maat.observe(veld);
+                }
             }
             if (veld) {
                 veld.setAttribute('data-validation-type', 'password');
@@ -133,8 +147,16 @@
         }
 
         _ontkoppel() {
-            if (this._veld) this._veld.removeEventListener('input', this._bijInvoer);
+            if (this._veld) {
+                this._veld.removeEventListener('input', this._bijInvoer);
+                if (this._maat) this._maat.unobserve(this._veld);
+            }
             this._veld = null;
+        }
+
+        _volgBreedte() {
+            const breedte = this._veld ? this._veld.offsetWidth : 0;
+            if (breedte > 0) this.style.setProperty('--lib-password-strength-breedte', breedte + 'px');
         }
 
         _toon() {
@@ -156,7 +178,7 @@
                 tekst.textContent = 'Sterkte: ' + LABELS[nv].toLowerCase()
                     + (goed ? '' : '. Minimaal ' + LABELS[this.min].toLowerCase() + ': maak het langer, of gebruik ook hoofdletters, cijfers of leestekens.');
             }
-            if (veld && veld.setCustomValidity) veld.setCustomValidity(goed ? '' : melding(this.min));
+            if (veld && veld.setCustomValidity) veld.setCustomValidity(goed || typeof window.form_valid === 'function' ? '' : melding(this.min));
         }
     }
 

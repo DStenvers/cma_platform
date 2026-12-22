@@ -115,12 +115,12 @@ function submitPassword(e) {
         return false;
     }
     // Te zwak (lib-password-strength): niet versturen; de server controleert het ook.
-    var nieuwVeld = document.getElementById('newPwd');
-    if (nieuwVeld.validationMessage) {
+    var sterkte = document.querySelector('lib-password-strength');
+    if (sterkte && sterkte.melding) {
         msgEl.className = 'pwd-message error';
-        msgEl.textContent = nieuwVeld.validationMessage;
+        msgEl.textContent = sterkte.melding;
         msgEl.style.display = 'block';
-        nieuwVeld.focus();
+        document.getElementById('newPwd').focus();
         return false;
     }
 

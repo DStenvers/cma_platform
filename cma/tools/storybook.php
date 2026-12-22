@@ -1579,6 +1579,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 </dl>
                 <h4>CSS-variabelen</h4>
                 <dl>
+                    <dt>--lib-password-strength-breedte</dt>
+                    <dd>Zet de component zelf: de breedte van het veld, zodat de balk niet breder is.</dd>
                     <dt>--lib-password-strength-zwak, -matig, -sterk</dt>
                     <dd>De kleur van de balk per niveau (standaard <code>--color-error</code>, <code>--color-warning</code>, <code>--color-success</code>); een site zet zijn huisstijl.</dd>
                 </dl>

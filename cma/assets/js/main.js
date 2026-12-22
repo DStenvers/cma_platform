@@ -379,12 +379,12 @@
             return false;
         }
         // Te zwak (lib-password-strength): niet versturen; de server controleert het ook.
-        const nieuwVeld = document.getElementById('newPassword');
-        if (nieuwVeld.validationMessage) {
+        const sterkte = document.querySelector('#passwordModal lib-password-strength');
+        if (sterkte && sterkte.melding) {
             msgEl.className = 'dialog-message error';
-            msgEl.textContent = nieuwVeld.validationMessage;
+            msgEl.textContent = sterkte.melding;
             msgEl.style.display = 'block';
-            nieuwVeld.focus();
+            document.getElementById('newPassword').focus();
             return false;
         }
 

@@ -1791,6 +1791,7 @@ lib-code .lib-code__cijfer:disabled {
    ============================================================ */
 lib-password-strength {
     display: block;
+    max-width: var(--lib-password-strength-breedte, none);
     margin-top: 6px;
 }
 lib-password-strength .lib-password-strength__balk {
@@ -1798,23 +1799,24 @@ lib-password-strength .lib-password-strength__balk {
     grid-template-columns: repeat(4, 1fr);
     gap: 4px;
 }
-lib-password-strength .lib-password-strength__balk span {
+lib-password-strength .lib-password-strength__balk > sterkte-stuk {
     height: 4px;
     border-radius: 2px;
     background: var(--lib-password-strength-leeg, var(--border-color, #dddddd));
 }
-lib-password-strength[data-niveau="weak"] .lib-password-strength__balk span:nth-child(-n+1) {
+lib-password-strength[data-niveau="weak"] .lib-password-strength__balk > sterkte-stuk:nth-child(-n+1) {
     background: var(--lib-password-strength-zwak, var(--color-error, #c62828));
 }
-lib-password-strength[data-niveau="medium"] .lib-password-strength__balk span:nth-child(-n+2) {
+lib-password-strength[data-niveau="medium"] .lib-password-strength__balk > sterkte-stuk:nth-child(-n+2) {
     background: var(--lib-password-strength-matig, var(--color-warning, #ed6c02));
 }
-lib-password-strength[data-niveau="strong"] .lib-password-strength__balk span:nth-child(-n+3),
-lib-password-strength[data-niveau="very-strong"] .lib-password-strength__balk span {
+lib-password-strength[data-niveau="strong"] .lib-password-strength__balk > sterkte-stuk:nth-child(-n+3),
+lib-password-strength[data-niveau="very-strong"] .lib-password-strength__balk > sterkte-stuk {
     background: var(--lib-password-strength-sterk, var(--color-success, #2e7d32));
 }
 /* Een vaste regel voor de tekst, zodat het formulier niet verspringt bij de eerste letter. */
 lib-password-strength .lib-password-strength__tekst {
+    display: block;
     min-height: 1.4em;
     margin-top: 4px;
     font-size: var(--font-size-sm, 12px);

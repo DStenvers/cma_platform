@@ -52,7 +52,9 @@ test('de balk en de tekst volgen het typen; een leeg veld toont niets', () => {
     const w = pagina(FORM, false);
     const el = w.document.querySelector('lib-password-strength');
     const veld = w.document.getElementById('nieuw');
-    assert.gelijk(el.querySelectorAll('.lib-password-strength__balk span').length, 4, 'vier stukken');
+    assert.gelijk(el.querySelectorAll('.lib-password-strength__balk > sterkte-stuk').length, 4, 'vier stukken');
+    // Geen div of span: site-CSS als "td.GenTD div span {min-height:22px}" raakt de balk dan niet.
+    assert.gelijk(el.querySelectorAll('div, span').length, 0, 'eigen tags');
     assert.gelijk(el.getAttribute('data-niveau'), null, 'leeg: geen niveau');
     assert.gelijk(el.querySelector('.lib-password-strength__tekst').textContent, '', 'leeg: geen tekst');
     typ(w, veld, 'a');
@@ -71,17 +73,24 @@ test('zonder formval houdt de browser een te zwak wachtwoord tegen (setCustomVal
     const w = pagina(FORM, false);
     const veld = w.document.getElementById('nieuw');
     typ(w, veld, 'a');
-    assert.waar(veld.validationMessage.indexOf('Te zwak: minimaal matig') === 0, 'melding: ' + veld.validationMessage);
+    assert.gelijk(veld.validationMessage, 'Te zwak: minimaal matig', 'kort: wat helpt, staat onder de balk');
     assert.gelijk(w.document.getElementById('f').checkValidity(), false);
     typ(w, veld, 'kat8hond');
     assert.gelijk(veld.validationMessage, '');
     assert.gelijk(w.document.getElementById('f').checkValidity(), true);
+    typ(w, veld, '');
+    assert.gelijk(w.document.querySelector('lib-password-strength').melding, '', 'leeg: geen melding (verplicht is een andere controle)');
 });
 
 test('form_valid() meldt een te zwak wachtwoord in het foutvlak en laat een goed wachtwoord door', () => {
     const w = pagina(FORM, true);
     const form = w.document.getElementById('f');
     const veld = w.document.getElementById('nieuw');
+    // Met formval geen controle van de browser: die kwam vóór form_valid() en zijn foutvlak (zonder novalidate werd onsubmit nooit bereikt).
+    typ(w, veld, 'a');
+    assert.gelijk(veld.validationMessage, '', 'geen browsercontrole naast formval');
+    assert.gelijk(form.checkValidity(), true);
+    assert.waar(w.document.querySelector('lib-password-strength').melding.indexOf('Te zwak: minimaal matig') === 0, 'melding voor een eigen controle');
     assert.gelijk(veld.getAttribute('data-validation-type'), 'password', 'de component zet de soort controle');
     assert.gelijk(veld.getAttribute('data-password-min'), 'medium');
     typ(w, veld, 'a');
@@ -90,6 +99,7 @@ test('form_valid() meldt een te zwak wachtwoord in het foutvlak en laat een goed
     assert.waar(vlak && /Nieuw wachtwoord\s*<\/span>\s*is te zwak: minimaal matig/.test(vlak.innerHTML), 'melding in het vlak: ' + (vlak && vlak.innerHTML));
     typ(w, veld, 'kat8hond');
     assert.gelijk(w.form_valid(form), true, 'matig gaat door');
+    assert.gelijk(w.document.querySelector('lib-password-strength').melding, '', 'geen melding als het minimum gehaald is');
 });
 
 test('min= kiest het minimum; een onbekende waarde telt als matig', () => {
@@ -132,9 +142,13 @@ test('zonder for: het wachtwoordveld vlak ervoor (het gebruikersformulier van de
 
 test('opmaak in lib-components.css: balk met vier stukken, kleur per niveau, vaste regel voor de tekst', () => {
     assert.waar(CSS.indexOf('lib-password-strength .lib-password-strength__balk {') > -1);
+    assert.waar(CSS.indexOf('.lib-password-strength__balk > sterkte-stuk {') > -1 && !/lib-password-strength__balk span/.test(CSS), 'de stukken zijn eigen tags');
+    assert.waar(/\.lib-password-strength__tekst \{\s*display: block;/.test(CSS), 'de tekst staat onder de balk');
     assert.waar(/grid-template-columns: repeat\(4, 1fr\)/.test(CSS));
     assert.waar(CSS.indexOf('lib-password-strength[data-niveau="weak"]') > -1 && CSS.indexOf('var(--lib-password-strength-zwak, var(--color-error') > -1);
     assert.waar(CSS.indexOf('var(--lib-password-strength-matig, var(--color-warning') > -1, 'matig');
     assert.waar(CSS.indexOf('lib-password-strength[data-niveau="very-strong"]') > -1 && CSS.indexOf('var(--lib-password-strength-sterk, var(--color-success') > -1);
     assert.waar(/\.lib-password-strength__tekst \{[^}]*min-height/.test(CSS), 'de tekst verspringt niet');
+    assert.waar(/lib-password-strength \{[^}]*max-width: var\(--lib-password-strength-breedte, none\)/.test(CSS), 'even breed als het veld');
+    assert.waar(SRC.indexOf("setProperty('--lib-password-strength-breedte'") > -1 && SRC.indexOf('new ResizeObserver') > -1, 'de breedte volgt het veld');
 });

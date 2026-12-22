@@ -76,6 +76,8 @@ class WachtwoordSterkteTest extends TestCase
         $this->assertStringContainsString('<lib-password-strength for="newPwd" min="<?= htmlspecialchars(\App\Library\WachtwoordSterkte::minimum()) ?>">', (string) file_get_contents($cma . '/password.php'));
         $this->assertStringContainsString('data-wachtwoord-min="<?= htmlspecialchars(\App\Library\WachtwoordSterkte::minimum()) ?>"', (string) file_get_contents($cma . '/main.php'));
         $mainJs = (string) file_get_contents($cma . '/assets/js/main.js');
+        $this->assertStringContainsString('if (sterkte && sterkte.melding) {', $mainJs);
+        $this->assertStringContainsString('if (sterkte && sterkte.melding) {', (string) file_get_contents($cma . '/password.php'));
         $this->assertStringContainsString('<lib-password-strength for="newPassword"></lib-password-strength>', $mainJs);
         $this->assertStringContainsString("sterkte.setAttribute('min', menu.dataset.wachtwoordMin)", $mainJs);
         // De component zit in de bundel van de CMA.
@@ -86,6 +88,7 @@ class WachtwoordSterkteTest extends TestCase
     {
         $html = \Cma\FormRenderer::renderPasswordBox('userPassword', ['maxLength' => 32, 'caption' => 'Wachtwoord']);
         $this->assertStringContainsString('<lib-password-strength min="medium"></lib-password-strength>', $html);
+        $this->assertStringContainsString('autocomplete="new-password"', $html, 'niet het wachtwoord van de beheerder invullen');
         // Na het veld (zonder for neemt de component het veld vlak ervoor).
         $this->assertTrue(strpos($html, '<input type="password" name="userPassword"') < strpos($html, '<lib-password-strength'));
         // Een ander wachtwoordveld (de sleutel van een koppeling) en een alleen-lezen veld niet.
