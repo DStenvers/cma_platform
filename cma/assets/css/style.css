@@ -237,6 +237,15 @@ body.contentbody #c.tools:has(lib-table) p {padding-left:0; padding-top:0}
 body.contentbody #c.tools > lib-table,
 body.contentbody #c.tools > cma-tabs,
 body.contentbody #c.tools > div[id^="tab"] {display:block; width:auto; margin-left:calc(-1 * var(--tool-inhoud-links)); margin-right:calc(-1 * var(--tool-inhoud-links))}
+/* De inhoud van een tabblad begint op dezelfde lijn; een tabel erin loopt weer over de volle breedte, en sluit aan op de tabstrip als het
+   tabblad ermee begint. */
+body.contentbody #c.tools > cma-tabs > [slot^="tab-"] {padding:20px var(--tool-inhoud-links)}
+body.contentbody #c.tools > cma-tabs > [slot^="tab-"]:has(> lib-table:first-child) {padding-top:0}
+body.contentbody #c.tools > cma-tabs > [slot^="tab-"] > lib-table {display:block; margin-left:calc(-1 * var(--tool-inhoud-links)); margin-right:calc(-1 * var(--tool-inhoud-links))}
+/* Een icoon vooraan een kop: het teken staat gecentreerd in een vlak van 24px, dus 4px terug om op de lijn te beginnen. */
+body.contentbody #c.tools h2 > span.lnr:first-child {margin-left:-4px}
+/* Een melding op een rapport staat los in de pagina, buiten #c. */
+body.contentbody.reportdetails > lib-message {display:block; margin:20px var(--tool-inhoud-links)}
 /* De databasekeuze van een tool (CmaRepository::renderDatabaseSelect) */
 select.cma-database-keuze {width:150px}
 /* Tool-specific overrides */
@@ -1183,6 +1192,10 @@ body.contentbody.tools:has(> .toolbar-top) .listtable thead,
 body.contentbody.reportdetails:has(> .toolbar-top) .listtable thead {
     top: var(--toolbar-height);
 }
+/* Each panel of a cma-tabs scrolls itself: with the toolbar offset the header would cover the first row. */
+body.contentbody.tools:has(> .toolbar-top) cma-tabs > [slot] :is(lib-table table, .listtable) thead {
+    top: 0;
+}
 
 .tb-btn a:hover {
     color: var(--color-accent);
@@ -1985,7 +1998,6 @@ table.rights-matrix tr.section-header .header-radio:hover {
 /* Migrations/Backup page - no padding needed */
 body.migrations #c.tools,
 body.backup #c.tools {
-    padding-top: 0;
     padding-bottom: 0;
 }
 

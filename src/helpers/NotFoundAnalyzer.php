@@ -40,6 +40,21 @@ final class NotFoundAnalyzer
         return $lines;
     }
 
+    /** Every line of all day files of the 404 log in $logDir, one at a time. @return \Generator<string> */
+    public static function allLines(string $logDir): \Generator
+    {
+        foreach (glob(rtrim($logDir, '/\\') . '/404_*.log') ?: [] as $file) {
+            $handle = fopen($file, 'rb');
+            if ($handle === false) {
+                throw new \RuntimeException('Kan ' . $file . ' niet lezen');
+            }
+            while (($line = fgets($handle)) !== false) {
+                yield $line;
+            }
+            fclose($handle);
+        }
+    }
+
     private static function runFile(string $siteRoot): string
     {
         return rtrim($siteRoot, '/\\') . '/data/notfound_analysis.json';

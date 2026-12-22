@@ -23,6 +23,7 @@ use App\Library\Response;
 use Cma\JsonFormLoader;
 use Cma\SecurityHelper;
 use Cma\Services\StartwaardeMigratie;
+use Cma\ToolbarHelper;
 
 Response::noCache();
 
@@ -197,10 +198,10 @@ usort($verslag, fn($a, $b) => strcmp($a['form'], $b['form']));
 $aantalOvernemen = count(array_filter($regels, fn($r) => $r['besluit'] === StartwaardeMigratie::OVERNEMEN));
 
 cma_html_header('Startwaarden terughalen');
+echo '<body class="contentbody tools">';
+ToolbarHelper::tool('Startwaarden terughalen', 'Startwaarden van velden overnemen uit repository.mdb');
 ?>
-<body class="contentbody tools">
-<div id="c">
-    <h2>Startwaarden terughalen uit repository.mdb</h2>
+<div id="c" class="tools">
 
     <?php if ($geenRepository): ?>
         <lib-message type="info">

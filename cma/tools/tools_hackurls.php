@@ -57,7 +57,8 @@ if ($patronen === []) {
         echo '<td><code>' . Server::htmlEncode($p['patroon']) . '</code></td>';
         echo '<td>' . Server::htmlEncode($p['toegevoegd'] ?: '-') . '</td>';
         echo '<td>' . Server::htmlEncode($p['door'] ?: '-') . '</td>';
-        echo '<td><button type="button" class="btn hackurl-verwijder" data-patroon="' . Server::htmlEncode($p['patroon']) . '" title="Van de lijst halen"><span class="lnr lnr-trash"></span></button></td>';
+        echo '<td class="hackurl-acties"><button type="button" class="btn hackurl-wijzig" data-patroon="' . Server::htmlEncode($p['patroon']) . '" title="Patroon wijzigen"><span class="lnr lnr-pencil"></span></button> '
+           . '<button type="button" class="btn hackurl-verwijder" data-patroon="' . Server::htmlEncode($p['patroon']) . '" title="Van de lijst halen"><span class="lnr lnr-trash"></span></button></td>';
         echo '</tr>';
     }
     echo '</tbody></table></lib-table>';
@@ -74,7 +75,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }).then(function (r) { return r.json(); });
     }
     function klaar(antwoord) {
-        if (antwoord.success) { location.reload(); return; }
+        if (antwoord.success) { cmaHerlaadMetMelding(antwoord.melding); return; }
         libAlert(antwoord.error || 'Opslaan mislukt');
     }
     document.getElementById('hackurlToevoegen').addEventListener('click', async function () {
@@ -115,7 +116,7 @@ document.addEventListener('DOMContentLoaded', function () {
                     knop.textContent = 'Toevoegen';
                     knop.addEventListener('click', function () {
                         stuur({ action: 'add', patroon: v.patroon }).then(function (r) {
-                            if (r.success) { knop.disabled = true; knop.textContent = 'Toegevoegd'; } else { libAlert(r.error || 'Opslaan mislukt'); }
+                            if (r.success) { knop.disabled = true; knop.textContent = 'Toegevoegd'; libToast.success(r.melding); } else { libAlert(r.error || 'Opslaan mislukt'); }
                         });
                     });
                     rij.insertCell().appendChild(knop);
@@ -124,6 +125,15 @@ document.addEventListener('DOMContentLoaded', function () {
             }).catch(function () { analyse.disabled = false; uit.textContent = ''; libAlert('Analyse mislukt'); });
         });
     }
+    document.querySelectorAll('.hackurl-wijzig').forEach(function (knop) {
+        knop.addEventListener('click', async function () {
+            var oud = this.dataset.patroon;
+            var patroon = await libPrompt('Patroon (bijvoorbeeld /wp-* of *.env):', { title: 'Patroon wijzigen', defaultValue: oud, required: true, confirmText: 'Wijzigen' });
+            if (patroon !== null && patroon.trim() !== '' && patroon.trim() !== oud) {
+                stuur({ action: 'update', oud: oud, patroon: patroon }).then(klaar);
+            }
+        });
+    });
     document.querySelectorAll('.hackurl-verwijder').forEach(function (knop) {
         knop.addEventListener('click', async function () {
             var patroon = this.dataset.patroon;

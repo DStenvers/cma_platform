@@ -395,7 +395,7 @@ if (!$bJSON) {
 if ($intDatabase === '') {
     // Show database selection form (only if multiple databases)
     echo '<FORM action="tools_dbsummary.php" method=POST id=main name=main>';
-    echo '<table><tr><td><B>Database:</B> ';
+    echo '<table cellspacing="0" cellpadding="0"><tr><td><B>Database:</B> ';
     echo ToolsDatabaseSelect($intDatabase, true, false, true);
     echo '</td></tr></table><br><br>';
     echo '<button class="btn btn-primary" onclick="this.disabled=true;this.form.submit()">Toon structuur</button></form>';

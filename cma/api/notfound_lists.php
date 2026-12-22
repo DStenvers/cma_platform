@@ -3,8 +3,9 @@
  * 404 lists API — hack attempts and ignored 404s (App\Library\NotFoundLists).
  *
  *   GET  ?action=list                                  → {success, lijsten, labels}
- *   POST {action:"add",    lijst, patroon}             → {success, lijsten}
- *   POST {action:"remove", lijst, patroon}             → {success, lijsten}
+ *   POST {action:"add",    lijst, patroon}             → {success, lijsten, melding}  (melding: hoeveel regels van tabblad wisselen)
+ *   POST {action:"update", lijst, oud, patroon}        → {success, lijsten, melding}
+ *   POST {action:"remove", lijst, patroon}             → {success, lijsten, melding}
  *   POST {action:"defaults"}                         → {success, lijsten}  (default hack list, only while the list holds <= 2)
  *   POST {action:"analyse"}                          → {success, voorstellen:[{patroon,reden,aantal,voorbeelden}]}  (LLM over de laatste dagen 404-log)
  *   POST {action:"unblock", ip}                        → {success}  (HackBlocker)
@@ -41,10 +42,12 @@ $input = Request::server('REQUEST_METHOD') === 'POST'
     : [];
 $action = (string) ($input['action'] ?? Request::query('action', 'list'));
 
-$antwoord = static function (bool $ok, string $fout = '') use ($lists): void {
+$antwoord = static function (bool $ok, string $fout = '', string $melding = '') use ($lists): void {
     $uit = ['success' => $ok, 'lijsten' => $lists->all(), 'labels' => NotFoundLists::LABELS];
     if (!$ok) {
         $uit['error'] = $fout;
+    } elseif ($melding !== '') {
+        $uit['melding'] = $melding;
     }
     echo json_encode($uit, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 };
@@ -55,6 +58,7 @@ switch ($action) {
         break;
 
     case 'add':
+    case 'update':
     case 'remove':
         if (Request::server('REQUEST_METHOD') !== 'POST') {
             http_response_code(405);
@@ -68,10 +72,28 @@ switch ($action) {
             $antwoord(false, 'Onbekende lijst of leeg patroon');
             break;
         }
-        $ok = $action === 'add'
-            ? $lists->add($lijst, $patroon, SecurityHelper::getCurrentUserName())
-            : $lists->remove($lijst, $patroon);
-        $antwoord($ok, $ok ? '' : ($action === 'add' ? 'Dit patroon staat al op de lijst, of de lijst kon niet worden opgeslagen' : 'Patroon niet gevonden'));
+        // De logreader deelt de regels in bij het lezen, dus ze wisselen vanzelf van tabblad; hier alleen tellen hoeveel.
+        // Het log wordt één keer gelezen: wat er ondertussen bijkomt, telt niet als verplaatst.
+        $paden = NotFoundLists::pathCounts(NotFoundAnalyzer::allLines(dirname(__DIR__, 2) . '/.logs/404'));
+        $gemistVoor = $lists->missed($paden);
+        [$ok, $fout, $gedaan] = match ($action) {
+            'add' => [$lists->add($lijst, $patroon, SecurityHelper::getCurrentUserName()), 'Dit patroon staat al op de lijst, of de lijst kon niet worden opgeslagen', 'toegevoegd'],
+            'update' => [$lists->update($lijst, (string) ($input['oud'] ?? ''), $patroon), 'Het nieuwe patroon staat al op de lijst, het oude niet meer, of de lijst kon niet worden opgeslagen', 'gewijzigd'],
+            'remove' => [$lists->remove($lijst, $patroon), 'Patroon niet gevonden', 'verwijderd'],
+        };
+        if (!$ok) {
+            $antwoord(false, $fout);
+            break;
+        }
+        $gemistNa = $lists->missed($paden);
+        $eraf = array_sum(array_diff_key($gemistVoor, $gemistNa));
+        $erbij = array_sum(array_diff_key($gemistNa, $gemistVoor));
+        $regels = static fn (int $n): string => $n === 1 ? '1 regel' : $n . ' regels';
+        $delen = array_filter([
+            $eraf > 0 ? $regels($eraf) . ' overgezet van Gemist naar ' . NotFoundLists::LABELS[$lijst] : '',
+            $erbij > 0 ? $regels($erbij) . ' terug naar Gemist' : '',
+        ]);
+        $antwoord(true, '', 'Patroon ' . $gedaan . ': ' . ($delen === [] ? 'geen regels in het 404-log verplaatst' : implode(', ', $delen)));
         break;
 
     case 'defaults':

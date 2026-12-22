@@ -131,27 +131,68 @@ final class NotFoundLists
     }
 
     /**
-     * A pattern as it is stored: trimmed, and a full URL reduced to its path
-     * (the log holds full URLs, the lists match paths).
+     * A pattern as it is stored: trimmed, a full URL reduced to its path (the
+     * log holds full URLs, the lists match paths), repeated slashes collapsed as
+     * in pathOf(), and with a leading slash. Every path starts with one, so
+     * `wp-login.php` without it would never match anything.
      */
     public static function normalize(string $pattern): string
     {
         $pattern = trim($pattern);
         if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $pattern)) {
-            $path = parse_url($pattern, PHP_URL_PATH);
-            $pattern = is_string($path) && $path !== '' ? $path : '/';
+            return self::pathOf($pattern);
         }
-        return $pattern;
+        if ($pattern !== '' && $pattern[0] !== '/' && $pattern[0] !== '*') {
+            $pattern = '/' . $pattern;
+        }
+        return (string) preg_replace('#/{2,}#', '/', $pattern);
     }
 
     /**
-     * The path a log line is grouped and matched on: the path of the requested
-     * URL, the raw URL when it has no parsable path, '(onbekend)' when empty.
+     * The path a log line is grouped and matched on: the requested URL without
+     * host, query and fragment, '(onbekend)' when empty. Repeated slashes count as
+     * one: scanners ask for `//wp-login.php`, which parse_url() reads as a host.
      */
     public static function pathOf(string $url): string
     {
-        $path = parse_url($url, PHP_URL_PATH);
-        return is_string($path) && $path !== '' ? $path : ($url !== '' ? $url : '(onbekend)');
+        if ($url === '') {
+            return '(onbekend)';
+        }
+        $path = (string) preg_replace(['#^[a-z][a-z0-9+.-]*://[^/?\#]*#i', '#[?\#].*$#s', '#/{2,}#'], ['', '', '/'], $url);
+        return $path !== '' ? $path : '/';
+    }
+
+    /**
+     * The paths in the log with their number of lines.
+     *
+     * @param iterable<string> $lines JSON lines of the 404 log
+     * @return array<string,int> path => number of lines
+     */
+    public static function pathCounts(iterable $lines): array
+    {
+        $counts = [];
+        foreach ($lines as $line) {
+            $entry = json_decode(trim((string) $line), true);
+            if (!is_array($entry)) {
+                continue;
+            }
+            $path = self::pathOf((string) ($entry['url'] ?? ''));
+            $counts[$path] = ($counts[$path] ?? 0) + 1;
+        }
+        return $counts;
+    }
+
+    /**
+     * The real misses among $counts (pathCounts()): the paths on no list. Taken
+     * before and after a change of the lists, the difference is what moved out of
+     * or back to "Gemist".
+     *
+     * @param array<string,int> $counts
+     * @return array<string,int>
+     */
+    public function missed(array $counts): array
+    {
+        return array_filter($counts, fn ($path): bool => $this->classify((string) $path) === null, ARRAY_FILTER_USE_KEY);
     }
 
     /** Does $pattern match $path? Whole path, case-insensitive, `*` = anything. */
@@ -239,6 +280,32 @@ final class NotFoundLists
             }
         }
         $lists[$list][] = ['patroon' => $pattern, 'toegevoegd' => date('Y-m-d H:i'), 'door' => $by];
+        return $this->save($lists);
+    }
+
+    /**
+     * Change a pattern on a list; its place, date and author stay. Returns false
+     * when $old is not on the list, $new is empty or already on it as another entry.
+     */
+    public function update(string $list, string $old, string $new): bool
+    {
+        $new = self::normalize($new);
+        if (!self::isList($list) || $new === '') {
+            return false;
+        }
+        $lists = $this->all();
+        $found = null;
+        foreach ($lists[$list] as $index => $entry) {
+            if (strcasecmp($entry['patroon'], trim($old)) === 0) {
+                $found = $index;
+            } elseif (strcasecmp($entry['patroon'], $new) === 0) {
+                return false;
+            }
+        }
+        if ($found === null) {
+            return false;
+        }
+        $lists[$list][$found]['patroon'] = $new;
         return $this->save($lists);
     }
 

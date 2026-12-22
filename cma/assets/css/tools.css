@@ -177,7 +177,7 @@ body.tool-sqlite-repair .info-text {
     margin: 15px 0;
 }
 body.tool-sqlite-repair .info-text .lnr {
-    margin-right: 5px;
+    margin: 0 5px 0 -4px;
 }
 body.tool-sqlite-repair .repair-options {
     display: flex;
@@ -563,7 +563,6 @@ body.tool-llm summary.llm-stappen-kop { cursor: pointer; color: var(--text-muted
 
 /* Server informatie: /cma/tools/tools_serverinfo.php */
 body.tool-serverinfo { margin: 0; }
-body.tool-serverinfo cma-tabs [slot^="tab-"] { padding: 24px; }
 body.tool-serverinfo .si-ini { margin-bottom: 15px; padding: 15px; background: var(--bg-surface-alt); border-radius: 6px; }
 body.tool-serverinfo .si-ini-rij { display: flex; align-items: center; gap: 15px; margin-bottom: 10px; }
 body.tool-serverinfo .si-ini-pad { flex: 1; }
@@ -882,6 +881,10 @@ body.tool-logreader .toolbar-filters {
     align-items: center;
     margin-left: 20px;
 }
+/* In de tools-iframe staat er geen titel voor: het filter begint dan op de lijn van de inhoud. */
+html.cma-tool-framed body.tool-logreader .toolbar-filters {
+    margin-left: 0;
+}
 body.tool-logreader .toolbar-filters .form-control {
     height: 28px;
     padding: 2px 8px;
@@ -1032,23 +1035,19 @@ body.tool-logreader .log-detail-value__text {
 }
 body.tool-logreader .log-detail-copy {
     flex: 0 0 auto;
-    padding: 2px 8px;
-    border: 1px solid var(--border-color, #ddd);
-    border-radius: 4px;
-    background: var(--bg-surface, #f5f5f5);
+    padding: 0;
+    border: 0;
+    background: none;
     color: var(--text-muted, #777);
-    font-size: var(--font-size-xs);
-    line-height: 1.6;
+    font-size: inherit;
+    line-height: inherit;
     cursor: pointer;
-    white-space: nowrap;
 }
 body.tool-logreader .log-detail-copy:hover {
     color: var(--text-primary, #222);
-    border-color: var(--text-muted, #777);
 }
 body.tool-logreader .log-detail-copy.is-copied {
     color: var(--color-success, #2e7d32);
-    border-color: var(--color-success, #2e7d32);
 }
 body.tool-logreader .log-detail-mono {
     font-family: monospace;
@@ -1442,7 +1441,6 @@ body.tool-formedit #formwizIframe { width: 100%; height: 500px; border: none; }
 
 /* WebP-conversie: /cma/tools/tools_webp_convert.php */
 body.tool-webp-convert { margin: 0; }
-body.tool-webp-convert #c.tools { padding: 24px; }
 body.tool-webp-convert .webp-formaten { margin-bottom: 20px; padding: 12px 16px; background: var(--bg-surface, #f5f5f5); border: 1px solid var(--border-color, #ddd); border-left: 3px solid var(--color-primary, #4a90d9); border-radius: 4px; font-size: 0.9em; line-height: 1.5; }
 body.tool-webp-convert .webp-formaten__kop { font-weight: bold; margin-bottom: 6px; }
 body.tool-webp-convert .webp-formaten p { margin: 0 0 8px; }
@@ -1542,7 +1540,8 @@ html.dark-mode .webp-voorbeeld__origineel { background-color: #2a2a2a; }
 /* No fixed height — the layout grows with its content so the page never looks
    misformed (cut off / double scrollbar). Sidebar and content can still scroll
    internally via their own overflow:auto when they individually overflow. */
-.tool-docs .docs-layout { display: flex; gap: 0; align-items: stretch; }
+/* Het zijpaneel sluit aan op de rand van het scherm, net als bij Storybook. */
+.tool-docs .docs-layout { display: flex; gap: 0; align-items: stretch; margin-left: calc(-1 * var(--tool-inhoud-links)); }
 /* The fold divider must span the full layout height. The component's own
    height:100% resolves to auto here (this flex row has no definite height),
    leaving a stub — stretch it along the cross axis instead. */

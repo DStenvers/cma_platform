@@ -152,6 +152,30 @@ window.cmaCopyToClipboard = function(text) {
     return legacyCopy();
 };
 
+/**
+ * Reload the page and show a success toast after it: a toast from before the
+ * reload would be gone at once.
+ * @param {string} melding
+ */
+window.cmaHerlaadMetMelding = function(melding) {
+    try {
+        if (melding) { sessionStorage.setItem('cmaMeldingNaHerladen', melding); }
+    } catch (e) {
+        cmaLog.warn('Melding na herladen kan niet bewaard worden', e);
+    }
+    window.location.reload();
+};
+document.addEventListener('DOMContentLoaded', function() {
+    var melding = null;
+    try {
+        melding = sessionStorage.getItem('cmaMeldingNaHerladen');
+        sessionStorage.removeItem('cmaMeldingNaHerladen');
+    } catch (e) {
+        cmaLog.warn('Melding na herladen kan niet gelezen worden', e);
+    }
+    if (melding) { libToast.success(melding); }
+});
+
 window.cmaErrorParser = {
     /**
      * Extract PHP error from HTML response

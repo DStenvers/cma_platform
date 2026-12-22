@@ -163,6 +163,56 @@ class NotFoundListsTest extends TestCase
         $this->assertSame('(onbekend)', NotFoundLists::pathOf(''));
     }
 
+    public function testRepeatedSlashesCountAsOne(): void
+    {
+        foreach (['//wp-login.php' => '/wp-login.php', '//wp-includes/a.xml?x=1' => '/wp-includes/a.xml', 'https://site.nl//blog//wp-login.php' => '/blog/wp-login.php',
+                  'https://site.nl' => '/', '/?x=1' => '/', '/a.php?u=http://x:y' => '/a.php'] as $url => $path) {
+            $this->assertSame($path, NotFoundLists::pathOf($url), $url);
+        }
+        $this->assertTrue(NotFoundLists::matches('/wp-*', NotFoundLists::pathOf('//wp-login.php')));
+        $this->assertTrue(NotFoundLists::matches('//wp-*', '/wp-login.php'), 'ook in het patroon');
+    }
+
+    public function testPatternWithoutLeadingSlashGetsOne(): void
+    {
+        $this->assertSame('/wp-login.php', NotFoundLists::normalize('wp-login.php'));
+        $this->assertSame('*.env', NotFoundLists::normalize('*.env'));
+        $this->assertSame('', NotFoundLists::normalize('  '));
+    }
+
+    public function testMissedShowsWhatMovesWhenThePatternsChange(): void
+    {
+        $lists = new NotFoundLists($this->file);
+        $lists->add(NotFoundLists::HACK, '/wp-admin*', 'tester');
+        $regels = array_map(static fn (string $url): string => json_encode(['url' => $url]) . "\n",
+            ['/wp-login.php', '//wp-login.php?x=1', '/wp-admin/', '/echt-kapot.html', '']);
+        $regels[] = 'geen json';
+        $paden = NotFoundLists::pathCounts($regels);
+        $this->assertSame(1, $paden['/wp-admin/']);
+        $this->assertSame(['/wp-login.php' => 2, '/echt-kapot.html' => 1, '(onbekend)' => 1], $lists->missed($paden));
+        $lists->add(NotFoundLists::HACK, '/wp-*', 'tester');
+        $this->assertSame(['/echt-kapot.html' => 1, '(onbekend)' => 1], $lists->missed($paden));
+        $this->assertSame([], $lists->missed([]));
+    }
+
+    public function testUpdateChangesThePatternAndKeepsTheRest(): void
+    {
+        $lists = new NotFoundLists($this->file);
+        $lists->add(NotFoundLists::HACK, '/wp-login.php', 'eerste');
+        $lists->add(NotFoundLists::HACK, '/.env', 'tweede');
+        $this->assertTrue($lists->update(NotFoundLists::HACK, '/WP-login.php', 'wp-*'));
+        $hack = (new NotFoundLists($this->file))->all()[NotFoundLists::HACK];
+        $this->assertSame(['/wp-*', '/.env'], array_column($hack, 'patroon'));
+        $this->assertSame('eerste', $hack[0]['door']);
+        $this->assertSame(NotFoundLists::HACK, $lists->classify('/wp-admin/'));
+        $this->assertTrue($lists->update(NotFoundLists::HACK, '/wp-*', '/WP-*'), 'alleen andere hoofdletters mag');
+        $this->assertFalse($lists->update(NotFoundLists::HACK, '/wp-*', '/.ENV'), 'staat er al');
+        $this->assertFalse($lists->update(NotFoundLists::HACK, '/bestaat-niet', '/x'));
+        $this->assertFalse($lists->update(NotFoundLists::HACK, '/.env', '  '));
+        $this->assertFalse($lists->update('onzin', '/.env', '/x'));
+        $this->assertSame(2, count($lists->all()[NotFoundLists::HACK]));
+    }
+
     public function testAddClassifyRemoveRoundTrip(): void
     {
         $lists = new NotFoundLists($this->file);

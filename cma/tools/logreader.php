@@ -585,6 +585,8 @@ function logDetailWaarde(waarde, kopieer, klasse) {
  */
 function logDetailRelatiefPad(url) {
     if (!url) return '';
+    // '//wp-login.php' (scanners) is een pad; new URL() leest het als een host.
+    if (url.charAt(0) === '/') return url.replace(/[?#].*$/, '');
     try {
         return new URL(url, window.location.origin).pathname;
     } catch (e) {
@@ -877,6 +879,7 @@ document.addEventListener('click', function(e) {
                     <td><?= Server::htmlEncode($patroon['toegevoegd'] ?: '-') ?></td>
                     <td><?= Server::htmlEncode($patroon['door'] ?: '-') ?></td>
                     <td class="notfound-patronen__actie">
+                        <button type="button" class="btn notfound-patroon-wijzig" data-lijst="<?= $lijst ?>" data-patroon="<?= Server::htmlEncode($patroon['patroon']) ?>" title="Patroon wijzigen"><span class="lnr lnr-pencil"></span></button>
                         <button type="button" class="btn notfound-patroon-verwijder" data-lijst="<?= $lijst ?>" data-patroon="<?= Server::htmlEncode($patroon['patroon']) ?>" title="Van de lijst halen"><span class="lnr lnr-trash"></span></button>
                     </td>
                 </tr>
@@ -936,7 +939,7 @@ document.addEventListener('click', function(e) {
             .then(function(r) { return r.json(); })
             .then(function(data) {
                 if (!data.success) throw new Error(data.error || 'Opslaan mislukt');
-                window.location.reload();
+                cmaHerlaadMetMelding(data.melding);
             })
             .catch(function(e) {
                 libAlert(e.message, { title: 'Lijst niet bijgewerkt', type: 'error' });
@@ -959,6 +962,20 @@ document.addEventListener('click', function(e) {
         document.getElementById('notFoundPatroonForm').addEventListener('submit', function(e) {
             e.preventDefault();
             wijzigLijst('add', this.elements.lijst.value, this.elements.patroon.value);
+        });
+
+        document.querySelectorAll('.notfound-patroon-wijzig').forEach(function(knop) {
+            knop.addEventListener('click', async function() {
+                var oud = knop.dataset.patroon;
+                var patroon = await libPrompt('Pad of patroon (* = willekeurige tekens):', {
+                    title: lijstLabels[knop.dataset.lijst] + ': patroon wijzigen',
+                    defaultValue: oud,
+                    required: true,
+                    confirmText: 'Wijzigen'
+                });
+                if (patroon === null || patroon.trim() === '' || patroon.trim() === oud) return;
+                stuur({ action: 'update', lijst: knop.dataset.lijst, oud: oud, patroon: patroon });
+            });
         });
 
         document.querySelectorAll('.notfound-patroon-verwijder').forEach(function(knop) {
@@ -1020,7 +1037,7 @@ document.addEventListener('click', function(e) {
                 html += '<tr><th>Referer</th><td>' + logDetailWaarde(entry.referer) + '</td></tr>';
             }
             html += '<tr><th>Methode</th><td>' + escapeHtml(entry.method || 'GET') + '</td></tr>';
-            html += '<tr><th>IP</th><td>' + escapeHtml(entry.ip || '-') + '</td></tr>';
+            html += '<tr><th>IP</th><td>' + logDetailWaarde(entry.ip) + '</td></tr>';
             if (entry.ua) {
                 html += '<tr><th>Browser</th><td class="lr-klein">' + escapeHtml(entry.ua) + '</td></tr>';
             }
