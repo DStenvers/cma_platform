@@ -917,7 +917,7 @@ form#login .sso-down .login-row.login-actions {margin-top:0;margin-bottom:32px}
 form#login a.sso-button { width:65%; padding:8px} 
 form#login label { display:block; background-color: var(--bg-surface);height: 28px;position: absolute;width: 28px;overflow: hidden;line-height: 28px}
 form#login label > input.invalid { border:1px solid var(--color-error) }
-form#login label span {overflow:hidden;display:inline-block;margin-left: 30px;text-align:center}
+form#login label span {overflow:hidden;display:inline-block;margin-left: 30px;text-align:center;white-space:nowrap}
 form#login .login-row:has(input:focus) label span::before { border-style:dashed}
 form#login label span::before { font-family:'Linearicons';margin-left: -30px;border: 1px solid #dedede;background-color: var(--input-bg);position:absolute;font-size:15px;width:28px;height:26px;text-align:center;color:var(--color-primary)}
 form#login label.password span::before { content: "\e66b" }
