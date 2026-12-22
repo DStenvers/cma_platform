@@ -1038,10 +1038,18 @@ body.tool-logreader .log-detail-copy {
     padding: 0;
     border: 0;
     background: none;
+    box-shadow: none;
     color: var(--text-muted, #777);
     font-size: inherit;
-    line-height: inherit;
+    line-height: 1;
+    height: 1lh;
     cursor: pointer;
+}
+body.tool-logreader .log-detail-copy .lnr,
+body.tool-logreader .log-detail-copy .lnr::before {
+    display: block;
+    height: auto;
+    line-height: 1;
 }
 body.tool-logreader .log-detail-copy:hover {
     color: var(--text-primary, #222);
@@ -1110,8 +1118,10 @@ body.tool-logreader .notfound-patronen__tabel {
     width: auto;
     min-width: 480px;
 }
+body.tool-hackurls .hackurl-acties,
 body.tool-logreader .notfound-patronen__actie {
     width: 1%;
+    white-space: nowrap;
     text-align: right;
 }
 body.tool-logreader span.lr-traag { color: var(--color-error); font-weight: bold; }
