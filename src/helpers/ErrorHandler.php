@@ -368,6 +368,8 @@ class ErrorHandler
     public static function handleException(\Throwable $exception): void
     {
         try {
+            self::geenBrowsercache();
+
             // Basic error details for fallback
             $errorType = get_class($exception);
             $errorMessage = $exception->getMessage();
@@ -3393,6 +3395,23 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
         }
 
         return $lines;
+    }
+
+    /**
+     * Een foutantwoord mag de browser nooit bewaren. Een scherm kan zijn cacheheaders al gezet hebben voordat het misging: form.php
+     * zet ETag en "public, max-age" vóór het sjabloon gemaakt wordt. Dan bewaarde de browser de foutpagina een dag als het formulier,
+     * en kreeg hij daarna op zijn ETag steeds 304, ook toen de fout op de server allang weg was (een herstart hielp niet).
+     */
+    public static function geenBrowsercache(): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+        header_remove('ETag');
+        header_remove('Last-Modified');
+        header('Cache-Control: no-store, no-cache, must-revalidate');
+        header('Pragma: no-cache');
+        header('Expires: 0');
     }
 
     /**

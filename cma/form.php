@@ -160,11 +160,10 @@ if (!empty($defProblems)) {
 // in the classic toolbar.inc). Part of the template cache key and of the ETag.
 $extraButtonMask = SecurityHelper::currentUserExtraButtonMask($formName);
 
-// HTTP Cache optimization with ETag
-// Generate ETag from form definition modification time + access level + visible buttons
+// HTTP Cache optimization with ETag: built like the server's template cache key (FormTemplate::etag)
 $formDefPath = __DIR__ . '/assets/forms/definitions/' . $formName . '.json';
 if (file_exists($formDefPath)) {
-    $etag = '"' . md5(filemtime($formDefPath) . '_' . $accessLevel . '_' . $extraButtonMask) . '"';
+    $etag = FormTemplate::etag($formName, $accessLevel, $extraButtonMask);
 
     // Check If-None-Match header - return 304 if unchanged
     if (Request::server('HTTP_IF_NONE_MATCH') === $etag) {

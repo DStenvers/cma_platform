@@ -369,6 +369,7 @@ class Error
             return;
         }
         self::$lastError = $message;
+        ErrorHandler::geenBrowsercache();
 
         Response::write(PHP_EOL . PHP_EOL . '<!-- An error occured -->' . PHP_EOL . PHP_EOL);
 

@@ -88,4 +88,29 @@ class FormTemplateAssetVersionTest extends TestCase
     {
         $this->assertStringContainsString("filemtime(\$filePath) >= (int) @filemtime(__DIR__ . '/../bootstrap.inc')", $this->bron());
     }
+
+    public function testEtagVanFormPhpVolgtDeSleutelVanHetSjabloon(): void
+    {
+        // De ETag hing alleen aan de wijzigingstijd van de definitie. Na een platformupdate of een andere instelling gaf form.php
+        // dan 304, en hield de browser het oude sjabloon, of een foutpagina die hij als formulier bewaard had (leeromgeving,
+        // 22 december 2026: "Settings::fingerprint() bestaat niet" uit een release van de dag ervoor, ook na een herstart).
+        $sleutel = new ReflectionMethod(\Cma\FormTemplate::class, 'jsonCacheKey');
+        $sleutel->setAccessible(true);
+        $etag = \Cma\FormTemplate::etag('users', 1, 0);
+        $this->assertEquals('"' . md5($sleutel->invoke(null, 'users', 1, 0)) . '"', $etag, 'de ETag is de sleutel van het sjabloon');
+        $this->assertNotEquals($etag, \Cma\FormTemplate::etag('users', 2, 0), 'ander toegangsniveau: andere ETag');
+        $this->assertNotEquals($etag, \Cma\FormTemplate::etag('users', 1, 1), 'andere knoppen: andere ETag');
+        $was = $_ENV['EDITOR_TABLES'] ?? null;
+        try {
+            $_ENV['EDITOR_TABLES'] = 'false';
+            $uit = \Cma\FormTemplate::etag('users', 1, 0);
+            $_ENV['EDITOR_TABLES'] = 'true';
+            $this->assertNotEquals($uit, \Cma\FormTemplate::etag('users', 1, 0), 'een andere instelling geeft een andere ETag');
+        } finally {
+            if ($was === null) { unset($_ENV['EDITOR_TABLES']); } else { $_ENV['EDITOR_TABLES'] = $was; }
+        }
+        $form = (string) file_get_contents(dirname(__DIR__) . '/form.php');
+        $this->assertStringContainsString('$etag = FormTemplate::etag($formName, $accessLevel, $extraButtonMask);', $form);
+        $this->assertStringNotContainsString('md5(filemtime($formDefPath)', $form, 'geen tweede, eigen ETag in form.php');
+    }
 }

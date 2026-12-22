@@ -480,4 +480,89 @@ class ErrorHandlerHelpersTest extends TestCase
         $this->assertFalse($json['success']);
         $this->assertStringContainsString('Allowed memory size', $json['error']);
     }
+
+    // ------------------------------------------------------------------
+    // Een foutantwoord bewaart de browser nooit. form.php zet ETag en "public, max-age" vóór het sjabloon gemaakt wordt; ging het
+    // daarna mis, dan bewaarde de browser de foutpagina als het formulier en kreeg hij op zijn ETag steeds 304 (leeromgeving,
+    // 22 december 2026). Echt nagespeeld in php-cgi, voor de HTML-pagina, het JSON-antwoord en de foutkaart van Error::page().
+    // ------------------------------------------------------------------
+
+    /** De headers (kleine letters => waarde) van een script in php-cgi; null zonder php-cgi naast deze PHP. */
+    private function cgiHeaders(string $code, string $uri): ?array
+    {
+        $cgi = dirname(PHP_BINARY) . DIRECTORY_SEPARATOR . (DIRECTORY_SEPARATOR === '\\' ? 'php-cgi.exe' : 'php-cgi');
+        if (!is_file($cgi)) {
+            return null;
+        }
+        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $script = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'eh_cache_' . getmypid() . '_' . count($this->tmpFiles) . '.php';
+        $this->tmpFiles[] = $script;
+        file_put_contents($script, '<?php require ' . var_export($autoload, true) . ";\n"
+            . "\\App\\Library\\ErrorHandler::register(['debug' => true, 'display_errors' => true, 'log_errors' => false, 'environment' => 'T']);\n"
+            . "ini_set('display_errors', '0');\n"
+            . "header('ETag: \"proef\"'); header('Last-Modified: Mon, 21 Dec 2026 10:00:00 GMT'); header('Cache-Control: public, max-age=86400, stale-while-revalidate=604800');\n"
+            . $code . "\n");
+        $env = getenv();
+        $env['REQUEST_URI'] = $uri;
+        // Zonder -f: dan schrijft php-cgi zijn headers uit, zoals naar de webserver.
+        $proc = proc_open([$cgi, $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, $env);
+        $this->assertTrue(is_resource($proc), 'php-cgi start');
+        $uit = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        proc_close($proc);
+        $kop = preg_split("/\r?\n\r?\n/", $uit, 2)[0];
+        $headers = [];
+        foreach (preg_split("/\r?\n/", $kop) as $regel) {
+            if (strpos($regel, ':') !== false) {
+                [$naam, $waarde] = explode(':', $regel, 2);
+                $headers[strtolower(trim($naam))] = trim($waarde);
+            }
+        }
+        return $headers;
+    }
+
+    private function assertNietBewaard(?array $headers, string $wat): void
+    {
+        if ($headers === null) {
+            echo "  (overgeslagen: geen php-cgi naast " . PHP_BINARY . ")\n";
+            $this->assertTrue(true);
+            return;
+        }
+        $this->assertFalse(isset($headers['etag']), "$wat: geen ETag meer (anders vraagt de browser met If-None-Match en krijgt hij 304)");
+        $this->assertFalse(isset($headers['last-modified']), "$wat: geen Last-Modified meer");
+        $this->assertStringContainsString('no-store', $headers['cache-control'] ?? '', "$wat: Cache-Control no-store");
+        $this->assertStringNotContainsString('max-age=86400', $headers['cache-control'] ?? '', "$wat: de max-age van het scherm is weg");
+    }
+
+    public function testFoutpaginaNaCacheheadersWordtNietBewaard(): void
+    {
+        $headers = $this->cgiHeaders("throw new \\Error('Call to undefined method proef()');", '/cma/form.php?form=users');
+        $this->assertNietBewaard($headers, 'HTML-foutpagina');
+        if ($headers !== null) {
+            $this->assertStringContainsString('500', $headers['status'] ?? '', 'status 500');
+        }
+    }
+
+    public function testJsonFoutNaCacheheadersWordtNietBewaard(): void
+    {
+        $this->assertNietBewaard($this->cgiHeaders("throw new \\Error('proef');", '/api/proef'), 'JSON-fout');
+    }
+
+    public function testFoutkaartVanErrorPageWordtNietBewaard(): void
+    {
+        $this->assertNietBewaard($this->cgiHeaders("\\App\\Library\\Error::page('Fout bij laden formulier', 'proef');", '/cma/form.php?form=users'), 'Error::page');
+    }
+
+    public function testGewoonAntwoordHoudtZijnCacheheaders(): void
+    {
+        // Tegenproef: zonder fout blijven de headers van het scherm staan.
+        $headers = $this->cgiHeaders("echo 'formulier';", '/cma/form.php?form=users');
+        if ($headers === null) {
+            $this->assertTrue(true);
+            return;
+        }
+        $this->assertEquals('"proef"', $headers['etag'] ?? '', 'ETag blijft');
+        $this->assertStringContainsString('max-age=86400', $headers['cache-control'] ?? '', 'max-age blijft');
+    }
 }

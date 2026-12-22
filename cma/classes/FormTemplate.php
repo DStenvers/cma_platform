@@ -497,6 +497,16 @@ class FormTemplate
             . '_' . \App\Library\Settings::fingerprint();
     }
 
+    /**
+     * De ETag van form.php: dezelfde onderdelen als de APCu-sleutel (definitie, toegangsniveau, knoppen, assetversie, instellingen).
+     * Alleen de wijzigingstijd van de definitie was te weinig: na een platformupdate kreeg de browser 304 en hield hij het sjabloon
+     * met de bundle-URL's van de vorige release, of een foutpagina die hij als formulier bewaard had.
+     */
+    public static function etag(string $formName, int $accessLevel, int $extraButtonMask): string
+    {
+        return '"' . md5(self::jsonCacheKey($formName, $accessLevel, $extraButtonMask & SecurityHelper::EXTRA_BUTTONS_ALL)) . '"';
+    }
+
     /** The comment at the end of a saved form template: the settings it was made with (Settings::fingerprint). */
     private static function settingsMark(): string
     {
