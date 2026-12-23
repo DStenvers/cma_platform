@@ -1674,6 +1674,20 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
             $pendingMigrations = $migrationService->getPendingMigrationsCached();   // APCu: de schema-lookups niet bij elke adminpagina
             if (!empty($pendingMigrations)) {
                 $GLOBALS['_pending_migrations'] = $pendingMigrations;
+                // Openstaande migraties eerst: een niet-bijgewerkte database laat schermen halverwege falen (dashboard: "Kan activiteit
+                // niet laden"), en de melding in de werkbalk ontbreekt op schermen zonder werkbalk. Een beheerder die een gewoon
+                // scherm opent (GET, geen popup), gaat daarom meteen naar Platform updates. Eén keer per sessie (cookie): een migratie
+                // die niet kan draaien (ontbrekend bestand) mag de CMA niet blokkeren; daarna blijft de melding in de werkbalk.
+                $_migratiePagina = empty($_COOKIE['CMA_MIGRATIES_GETOOND']) ? \Cma\Services\MigrationService::doorverwijzingNaarMigraties(
+                    (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                    (string) ($_SERVER['REQUEST_URI'] ?? ''),
+                    \App\Library\Request::query('popup', '') !== ''
+                ) : null;
+                if ($_migratiePagina !== null && !headers_sent()) {
+                    setcookie('CMA_MIGRATIES_GETOOND', '1', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+                    header('Location: ' . $_migratiePagina, true, 302);
+                    exit;
+                }
             }
         } catch (\Throwable $e) {
             // Page must not break here — bootstrap runs on every admin

@@ -352,6 +352,33 @@ class MigrationService
     /** Hoe lang de lijst openstaande migraties in APCu blijft staan (seconden). */
     public const PENDING_CACHE_TTL = 300;
 
+    /**
+     * Moet een beheerder met openstaande migraties eerst naar Platform updates? Geeft het adres van die pagina, of null.
+     * Zuivere beslissing, los te testen. Wel: een gewoon scherm (GET) in /cma/. Niet: de migratiepagina zelf, inloggen en
+     * uitloggen, api/JSON, statische bestanden en popups (die staan in een venster of iframe van een ander scherm).
+     */
+    public static function doorverwijzingNaarMigraties(string $methode, string $uri, bool $popup): ?string
+    {
+        if (strtoupper($methode) !== 'GET' || $popup) {
+            return null;
+        }
+        $pad = strtolower((string) parse_url($uri, PHP_URL_PATH));
+        $pos = strpos($pad, '/cma/');
+        if ($pos === false) {
+            return null;
+        }
+        $binnen = substr($pad, $pos + 5);
+        foreach (['tools_migrations.php', 'login.php', 'logout.php', 'default.php', 'blank.php', 'sso_', 'minify.php', 'migrate.php'] as $uitzondering) {
+            if (str_contains($binnen, $uitzondering)) {
+                return null;
+            }
+        }
+        if (str_starts_with($binnen, 'api/') || str_contains($binnen, '_api.php') || preg_match('/\.(css|js|png|gif|jpe?g|svg|ico|woff2?|map|json)$/', $binnen)) {
+            return null;
+        }
+        return substr((string) parse_url($uri, PHP_URL_PATH), 0, $pos + 5) . 'tools/tools_migrations.php';
+    }
+
     /** APCu is beschikbaar (ook in de CLI alleen met apc.enable_cli=1). */
     private static function apcuBeschikbaar(): bool
     {
