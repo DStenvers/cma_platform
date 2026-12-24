@@ -384,7 +384,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
 
         .migration-link:hover {
             color: #ffffff;
-            background-color: #bb8805;
+            background-color: var(--color-primary-hover, #1a3a7d);
         }
 
         /* AI Prompt Box - minimal chat-like design */
@@ -1089,12 +1089,13 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
         && !empty($GLOBALS['_pending_migrations']);
     if ($showMigrationNotice):
         $pendingCount = count($GLOBALS['_pending_migrations']);
-        // Vereist alleen als de code er een nodig heeft (MigrationService::isNodig()); anders zegt de kaart dat de CMA ook zonder werkt.
+        // Vereist (een waarschuwing) alleen als de code er een nodig heeft (MigrationService::isNodig()); anders een gewone kaart die zegt
+        // dat de CMA ook zonder werkt, met het icoon van Platform updates in het menu.
         $nodigCount = count(\Cma\Services\MigrationService::nodigeMigraties($GLOBALS['_pending_migrations']));
     ?>
-    <div class="dashboard-card warning">
+    <div class="dashboard-card<?= $nodigCount > 0 ? ' warning' : '' ?>">
         <div class="dashboard-card-header">
-            <span class="lnr lnr-warning"></span>
+            <span class="lnr <?= $nodigCount > 0 ? 'lnr-warning' : 'lnr-arrow-right' ?>"></span>
             <?= $nodigCount > 0 ? 'Platform update vereist' : ($pendingCount === 1 ? 'Platform update klaar' : 'Platform updates klaar') ?>
         </div>
         <div class="dashboard-card-body">

@@ -3304,12 +3304,12 @@ body.mode-table .extra-button.requires-record {
     display: none !important;
 }
 
-/* Migration link - amber/orange background for visibility */
-a.migration-link {
+/* Knop in een waarschuwingskaart van het dashboard: oranje, zoals de kop van de kaart; in een gewone kaart de primaire kleur */
+.dashboard-card.warning a.migration-link {
     background-color: #e4a400;
     color: #ffffff;
 }
-a.migration-link:hover {
+.dashboard-card.warning a.migration-link:hover {
     background-color: #c99200;
 }
 
