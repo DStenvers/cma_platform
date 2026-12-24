@@ -32,6 +32,10 @@
                         "type": "string",
                         "description": "Description of what this migration does"
                     },
+                    "nodig": {
+                        "type": "boolean",
+                        "description": "Whether the code of this version needs this migration to work (true) or it can wait (false). Normally left out: then a change that alters the database structure (addColumn, dropColumn, renameTable, dropTable, createVersionTable, or SQL/script with CREATE/ALTER/DROP TABLE) makes it needed. A needed pending migration sends an admin to Platform updates first (MigrationService::isNodig())."
+                    },
                     "disabled": {
                         "type": "boolean",
                         "description": "Whether this migration is disabled"

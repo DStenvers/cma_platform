@@ -196,6 +196,7 @@ echo '<div class="tools-page">';
 cma_script('webcomponents/cma-toolbar.js');
 ?>
 
+<?php if (Request::query('bijwerken', '') !== '1'): // eerst bijwerken: geen Alle tools, net als het lege menu (main.php) ?>
 <cma-toolbar variant="list" class="tools-toolbar">
     <left>
         <button type="button" class="cma-launcher-btn" id="toolsMenuBtn" aria-haspopup="dialog" title="Alle beheerstools">
@@ -204,6 +205,7 @@ cma_script('webcomponents/cma-toolbar.js');
         <lib-search-input id="toolsSearch" class="tools-toolbar__search"<?= !empty($initialTool) ? ' hidden' : '' ?> icon="left" placeholder="Zoek een tool…" aria-label="Zoek een tool"></lib-search-input>
     </left>
 </cma-toolbar>
+<?php endif; ?>
 
 <!-- #tools is "either empty or a menu": the embedded launcher fills it with
      the searchable tools menu; picking a tool collapses the launcher and

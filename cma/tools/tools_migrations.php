@@ -139,6 +139,10 @@ $migrationService = new MigrationService(); // Reload to get fresh state
 // $currentVersions = $migrationService->getCurrentVersions();
 $pendingMigrations = $migrationService->getPendingMigrationsCached(true);   // het migratiescherm rekent altijd opnieuw en ververst de opgeslagen uitkomst
 $allMigrations = $migrationService->getAllMigrations();
+// Welke openstaande updates de code nodig heeft (MigrationService::isNodig()); de rest kan wachten. En of de CMA hier eerst heen stuurde
+// (bijwerken=1, de schil zonder menu): dan na afloop de weg naar het dashboard.
+$nodigIds = array_column(MigrationService::nodigeMigraties($pendingMigrations), '_id');
+$bijwerken = Request::query('bijwerken', '') === '1';
 
 // De vlag migrations_pending.flag (zie MigrationFlag) hoort te volgen wat er echt openstaat. Dit scherm weet dat het nauwkeurigst en herstelt een afwijking zelf, zonder knop,
 // en meldt het: een vlag zonder openstaande migraties (de banner in de site bleef onterecht staan) wordt gewist, een ontbrekende vlag bij openstaande migraties wordt gezet.
@@ -231,6 +235,28 @@ if (!empty($warnings)) {
 // De vlag stond er onterecht (of ontbrak) en is hersteld: melden.
 if ($vlagMelding !== '') {
     echo '<lib-message type="info" closable><span class="cma-tool__strong">Migratievlag hersteld.</span> ' . htmlspecialchars($vlagMelding) . '</lib-message>';
+}
+
+// Waarom deze updates er staan, en of ze kunnen wachten.
+$aantalOpen = count($pendingMigrations);
+$aantalNodig = count($nodigIds);
+if ($aantalNodig > 0) {
+    echo '<lib-message type="warning" id="migratieUitleg"><span class="cma-tool__strong">Eerst bijwerken.</span> '
+        . 'Het platform is bijgewerkt, maar de database van deze site nog niet. '
+        . ($aantalNodig === 1
+            ? 'De update met <span class="cma-tool__em">Nodig</span> verandert de opbouw van de database; tot hij is uitgevoerd, kunnen schermen die daarop rekenen een fout geven.'
+            : 'De updates met <span class="cma-tool__em">Nodig</span> veranderen de opbouw van de database; tot ze zijn uitgevoerd, kunnen schermen die daarop rekenen een fout geven.')
+        . ($bijwerken ? ' Daarom is het menu tot die tijd leeg.' : '')
+        . '</lib-message>';
+} elseif ($aantalOpen > 0) {
+    echo '<lib-message type="info" id="migratieUitleg">'
+        . ($aantalOpen === 1 ? 'Deze update verandert' : 'Deze updates veranderen')
+        . ' de opbouw van de database niet: de CMA werkt ook zonder. Voer ' . ($aantalOpen === 1 ? 'hem' : 'ze') . ' uit wanneer het uitkomt.'
+        . '</lib-message>';
+}
+// Hierheen gestuurd en er is niets meer nodig (net uitgevoerd, of de pagina opnieuw geopend): de weg terug naar de CMA met menu.
+if ($bijwerken && $aantalNodig === 0) {
+    echo '<div class="migratie-verder"><a class="btn btn-primary" href="/cma/dashboard" target="_top">Naar het dashboard</a></div>';
 }
 
 // HIDDEN: Current Versions Section - commented out per user request
@@ -416,6 +442,8 @@ $pendingVersionsJs = json_encode(array_column($sortedPending, '_id'));
 
 echo '<script>
 var pendingVersions = ' . $pendingVersionsJs . ';
+var nodigeVersies = ' . json_encode(array_values($nodigIds)) . ';
+var bijwerken = ' . ($bijwerken ? 'true' : 'false') . ';
 var migrationInProgress = false;
 var retryMigrations = null;  // Set when migration fails, used for retry
 
@@ -718,6 +746,18 @@ async function submitMigration(e) {
             return !migrationsToApply.includes(v);
         });
 
+        // Niets nodigs meer open: de uitleg klopt niet meer, en wie hierheen gestuurd is (leeg menu), kan terug naar de CMA.
+        var nogNodig = pendingVersions.filter(function(v) { return nodigeVersies.indexOf(v) >= 0; });
+        if (nogNodig.length === 0) {
+            var uitleg = document.getElementById("migratieUitleg");
+            if (uitleg) {
+                uitleg.hidden = true;
+            }
+            if (bijwerken && !document.querySelector(".migratie-verder")) {
+                resultDiv.insertAdjacentHTML("afterend", "<div class=\"migratie-verder\"><a class=\"btn btn-primary\" href=\"/cma/dashboard\" target=\"_top\">Naar het dashboard</a></div>");
+            }
+        }
+
         // If no more pending, hide button and warning
         if (pendingVersions.length === 0) {
             button.hidden = true;
@@ -944,7 +984,10 @@ if (empty($pendingMigrationsList)) {
             echo '<br><span class="migratie-drift">Eerder toegepast, maar ' . htmlspecialchars((string)$migration['_drift']) . '</span>';
         }
         echo '</td>';
-        echo '<td><span class="badge badge-warning">' . (empty($migration['_drift']) ? 'Openstaand' : 'Opnieuw nodig') . '</span></td>';
+        // Nodig (de code rekent erop) of kan wachten; een kolom die weer ontbreekt, is altijd nodig (isNodig()).
+        $nodig = in_array($id, $nodigIds, true);
+        echo '<td><span class="badge ' . ($nodig ? 'badge-warning' : 'badge-muted') . '">'
+            . (!empty($migration['_drift']) ? 'Opnieuw nodig' : ($nodig ? 'Nodig' : 'Kan wachten')) . '</span></td>';
         echo '</tr>';
     }
     echo '</tbody></table>';

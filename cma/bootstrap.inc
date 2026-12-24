@@ -1674,16 +1674,20 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
             $pendingMigrations = $migrationService->getPendingMigrationsCached();   // APCu: de schema-lookups niet bij elke adminpagina
             if (!empty($pendingMigrations)) {
                 $GLOBALS['_pending_migrations'] = $pendingMigrations;
-                // Openstaande migraties eerst: een niet-bijgewerkte database laat schermen halverwege falen (dashboard: "Kan activiteit
-                // niet laden"), en de melding in de werkbalk ontbreekt op schermen zonder werkbalk. Een beheerder die een gewoon
-                // scherm opent (GET, geen popup), gaat daarom meteen naar Platform updates. Eén keer per sessie (cookie): een migratie
-                // die niet kan draaien (ontbrekend bestand) mag de CMA niet blokkeren; daarna blijft de melding in de werkbalk.
+                // Een nodige migratie eerst: een database zonder de nieuwe kolommen of tabellen laat schermen halverwege falen
+                // (dashboard: "Kan activiteit niet laden"), en de melding in de werkbalk ontbreekt op schermen zonder werkbalk. Een
+                // beheerder die een gewoon scherm opent, gaat daarom meteen naar Platform updates, in de schil met een leeg menu. Alleen
+                // als er een migratie openstaat die de code nodig heeft (MigrationService::isNodig()); een update van gegevens of
+                // instellingen kan wachten en houdt alleen de melding. Eén keer per sessie (cookie): een migratie die niet kan draaien
+                // (ontbrekend bestand) mag de CMA niet blokkeren; daarna blijft de melding in de werkbalk.
                 $_migratiePagina = empty($_COOKIE['CMA_MIGRATIES_GETOOND']) ? \Cma\Services\MigrationService::doorverwijzingNaarMigraties(
                     (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
                     (string) ($_SERVER['REQUEST_URI'] ?? ''),
-                    \App\Library\Request::query('popup', '') !== ''
+                    \App\Library\Request::query('popup', '') !== '',
+                    (string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')
                 ) : null;
-                if ($_migratiePagina !== null && !headers_sent()) {
+                if ($_migratiePagina !== null && !headers_sent()
+                    && \Cma\Services\MigrationService::nodigeMigraties($pendingMigrations) !== []) {
                     setcookie('CMA_MIGRATIES_GETOOND', '1', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
                     header('Location: ' . $_migratiePagina, true, 302);
                     exit;

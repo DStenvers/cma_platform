@@ -333,6 +333,12 @@ if (SecurityHelper::isAdmin() || SecurityHelper::isDeveloper()) {
     }
 }
 
+// Eerst bijwerken (bijwerken=1, de doorverwijzing van MigrationService::doorverwijzingNaarMigraties()): de bovenbalk met een leeg menu.
+// De schermen in het menu kunnen falen zolang een nodige update openstaat; Platform updates brengt de beheerder na afloop naar het dashboard.
+if (Request::query('bijwerken', '') === '1') {
+    $menuItems = [];
+}
+
 // Get initial content page
 $contentPage = Request::query('page', '');
 if (empty($contentPage)) {

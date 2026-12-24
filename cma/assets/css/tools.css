@@ -438,6 +438,7 @@ body.tool-migrations th.migratie-status--breed { width: 170px; }
 body.tool-migrations ul.migratie-meldingen { margin: 5px 0 0 0; }
 body.tool-migrations ul.migratie-meldingen > li { white-space: pre-wrap; margin-bottom: 10px; }
 body.tool-migrations .migratie-toepassen { margin-top: 20px; }
+body.tool-migrations .migratie-verder { margin: 12px 0; }
 body.tool-migrations .migratie-backup { margin-bottom: 15px; }
 body.tool-migrations .migratie-backup > label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
 body.tool-migrations #migrationCount { margin-left: 15px; color: #666; }

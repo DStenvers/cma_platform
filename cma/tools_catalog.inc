@@ -233,6 +233,7 @@ function buildToolsTreeData(bool $isDeveloper): array
             $siteToolsFile = $legacyToolsFile;
         }
     }
+    $vervangen = [];
     if (is_file($siteToolsFile)) {
         $siteCfg = json_decode((string) @file_get_contents($siteToolsFile), true);
         foreach (($siteCfg['groups'] ?? []) as $g) {
@@ -256,6 +257,13 @@ function buildToolsTreeData(bool $isDeveloper): array
                 if (($it['target'] ?? '') === 'R') {
                     $child['target'] = 'R';
                 }
+                // "replaces": hulpmiddelen van het platform die dit item overneemt (tools/tools_phpunit.php); die staan dan niet ook nog in
+                // het menu. Alleen als dit item er voor deze gebruiker staat: anders zou het hulpmiddel helemaal verdwijnen.
+                foreach ((array) ($it['replaces'] ?? []) as $href) {
+                    if (is_string($href) && $href !== '') {
+                        $vervangen[$href] = true;
+                    }
+                }
                 $children[] = $child;
             }
             if ($children) {
@@ -269,5 +277,29 @@ function buildToolsTreeData(bool $isDeveloper): array
         }
     }
 
-    return $folders;
+    return $vervangen !== [] ? cmaToolsZonder($folders, $vervangen) : $folders;
+}
+
+/**
+ * De catalogus zonder de items waarvan de href in $weg staat (als sleutel); een map die daardoor leeg raakt, vervalt ook.
+ *
+ * @param array<int, array<string, mixed>> $items
+ * @param array<string, bool> $weg
+ * @return array<int, array<string, mixed>>
+ */
+function cmaToolsZonder(array $items, array $weg): array
+{
+    $uit = [];
+    foreach ($items as $it) {
+        if (($it['type'] ?? '') === 'folder') {
+            $it['children'] = cmaToolsZonder($it['children'] ?? [], $weg);
+            if ($it['children'] === []) {
+                continue;
+            }
+        } elseif (isset($weg[(string) ($it['href'] ?? '')])) {
+            continue;
+        }
+        $uit[] = $it;
+    }
+    return $uit;
 }

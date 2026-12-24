@@ -65,6 +65,11 @@
           "enum": ["R"],
           "description": "R = load a site-root href (/beheer/x.php) in the tools window instead of a new tab. Ignored for hrefs on another host."
         },
+        "replaces": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Hrefs of platform tools this item takes over, e.g. tools/tools_phpunit.php. They are left out of the tools menu for anyone who sees this item; the pages themselves keep working."
+        },
         "badge": {
           "type": "string",
           "enum": ["A", "D"],

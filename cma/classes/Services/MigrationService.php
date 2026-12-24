@@ -353,13 +353,22 @@ class MigrationService
     public const PENDING_CACHE_TTL = 300;
 
     /**
-     * Moet een beheerder met openstaande migraties eerst naar Platform updates? Geeft het adres van die pagina, of null.
-     * Zuivere beslissing, los te testen. Wel: een gewoon scherm (GET) in /cma/. Niet: de migratiepagina zelf, inloggen en
-     * uitloggen, api/JSON, statische bestanden en popups (die staan in een venster of iframe van een ander scherm).
+     * Moet een beheerder met openstaande migraties eerst naar Platform updates? Geeft het adres, of null. Zuivere beslissing, los te
+     * testen; of er een nodige migratie openstaat (isNodig()), beslist de aanroeper (bootstrap.inc).
+     *
+     * Wel: een gewoon scherm (GET) in /cma/ dat als pagina opent. Dat gaat naar de schil met de bovenbalk en een leeg menu
+     * (main.php met bijwerken=1): de schermen in het menu kunnen falen zolang de database niet is bijgewerkt. Staat het scherm in een
+     * iframe van de schil, dan alleen de pagina Platform updates in dat iframe, anders komt er een schil in de schil.
+     * Niet: de migratiepagina zelf, inloggen en uitloggen, api/JSON, statische bestanden, popups, en wat de schil zelf ophaalt
+     * (nomenu, of $bestemming van fetch, script of afbeelding). $bestemming is de kop Sec-Fetch-Dest ('' als de browser hem niet stuurt).
      */
-    public static function doorverwijzingNaarMigraties(string $methode, string $uri, bool $popup): ?string
+    public static function doorverwijzingNaarMigraties(string $methode, string $uri, bool $popup, string $bestemming = ''): ?string
     {
         if (strtoupper($methode) !== 'GET' || $popup) {
+            return null;
+        }
+        $bestemming = strtolower(trim($bestemming));
+        if (!in_array($bestemming, ['', 'document', 'iframe', 'frame'], true)) {
             return null;
         }
         $pad = strtolower((string) parse_url($uri, PHP_URL_PATH));
@@ -376,7 +385,98 @@ class MigrationService
         if (str_starts_with($binnen, 'api/') || str_contains($binnen, '_api.php') || preg_match('/\.(css|js|png|gif|jpe?g|svg|ico|woff2?|map|json)$/', $binnen)) {
             return null;
         }
-        return substr((string) parse_url($uri, PHP_URL_PATH), 0, $pos + 5) . 'tools/tools_migrations.php';
+        parse_str((string) parse_url($uri, PHP_URL_QUERY), $query);
+        if (array_key_exists('nomenu', $query)) {
+            return null;
+        }
+        $basis = substr((string) parse_url($uri, PHP_URL_PATH), 0, $pos + 5);
+        return $bestemming === 'iframe' || $bestemming === 'frame'
+            ? $basis . 'tools/tools_migrations.php?bijwerken=1'
+            : $basis . 'main.php?page=tools.php&tool=migrations&bijwerken=1';
+    }
+
+    /**
+     * Wijzigingssoorten die de opbouw van de database veranderen: de code van deze versie rekent op die kolommen en tabellen. Een index
+     * (addIndex, dropIndex) maakt alleen sneller, en updateData verandert alleen gegevens.
+     */
+    private const STRUCTUUR_SOORTEN = ['createVersionTable', 'addColumn', 'dropColumn', 'renameTable', 'dropTable'];
+
+    /** SQL of PHP die de opbouw verandert: een tabel of view aanmaken, wijzigen of weghalen, of een kolom of tabel via de helpers. */
+    private const STRUCTUUR_PATROON = '/\b(?:CREATE|ALTER|DROP)\s+(?:TABLE|VIEW)\b|\bsp_rename\b|\b(?:addColumnPDO|addColumn|dropColumn|renameTable|dropTable)\s*\(/i';
+
+    /**
+     * Heeft de code van deze versie deze openstaande migratie nodig om te werken? Alleen dan gaat een beheerder eerst naar Platform
+     * updates (doorverwijzingNaarMigraties()), en dat scherm markeert hem als Nodig. Een migratie die alleen gegevens, teksten,
+     * instellingen of een index bijwerkt, kan wachten: de schermen werken zonder.
+     *
+     * - "nodig": true of false in het register gaat voor, voor wat de herkenning mist (bv. een configbestand dat de code leest).
+     * - Een eerder toegepaste migratie waarvan een kolom weer ontbreekt (_drift), is nodig.
+     * - Een wijziging uit STRUCTUUR_SOORTEN, of SQL of een script (runSql, runSqlScript, runPhp) waarin STRUCTUUR_PATROON staat buiten
+     *   het commentaar, maakt hem nodig. Een optionele wijziging telt niet mee: die mag de loper ook overslaan.
+     * - Een script dat er niet is of niet te lezen is, telt als nodig: dan valt niet te zeggen dat hij kan wachten.
+     */
+    public static function isNodig(array $migration): bool
+    {
+        if (array_key_exists('nodig', $migration)) {
+            return (bool) $migration['nodig'];
+        }
+        if (!empty($migration['_drift'])) {
+            return true;
+        }
+        $bronMap = isset($migration['_sourceDir']) ? (string) $migration['_sourceDir'] : null;
+        foreach ($migration['changes'] ?? [] as $change) {
+            if (!Arr::isArray($change) || !empty($change['optional'])) {
+                continue;
+            }
+            $soort = (string) ($change['type'] ?? '');
+            if (in_array($soort, self::STRUCTUUR_SOORTEN, true)) {
+                return true;
+            }
+            if ($soort === 'runSql' && self::veranderdOpbouw((string) ($change['sql'] ?? ''), false)) {
+                return true;
+            }
+            if ($soort === 'runSqlScript' || $soort === 'runPhp') {
+                $script = (string) ($change['script'] ?? '');
+                $pad = $script === '' ? '' : self::resolveScriptPath($script, $bronMap);
+                $bron = $pad !== '' && is_file($pad) ? @file_get_contents($pad) : false;
+                if ($bron === false || self::veranderdOpbouw($bron, $soort === 'runPhp')) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * De openstaande migraties die nodig zijn (isNodig()), in dezelfde volgorde.
+     *
+     * @param array<int, array<string, mixed>> $pending
+     * @return array<int, array<string, mixed>>
+     */
+    public static function nodigeMigraties(array $pending): array
+    {
+        return array_values(array_filter($pending, static fn($m) => Arr::isArray($m) && self::isNodig($m)));
+    }
+
+    /** Staat er iets in dat de opbouw verandert (STRUCTUUR_PATROON)? Commentaar telt niet: in PHP via de tokenizer, in SQL na -- en tussen slash-ster. */
+    private static function veranderdOpbouw(string $bron, bool $php): bool
+    {
+        if ($php && function_exists('token_get_all')) {
+            $code = '';
+            foreach (token_get_all($bron) as $token) {
+                if (Arr::isArray($token)) {
+                    if ($token[0] !== T_COMMENT && $token[0] !== T_DOC_COMMENT) {
+                        $code .= $token[1];
+                    }
+                } else {
+                    $code .= $token;
+                }
+            }
+            $bron = $code;
+        } elseif (!$php) {
+            $bron = (string) preg_replace(['~/\*.*?\*/~s', '~--[^\n]*~'], ' ', $bron);
+        }
+        return preg_match(self::STRUCTUUR_PATROON, $bron) === 1;
     }
 
     /** APCu is beschikbaar (ook in de CLI alleen met apc.enable_cli=1). */
@@ -1366,7 +1466,7 @@ class MigrationService
      */
     private function runSqlScript(string $scriptPath, string $database = 'data', ?string $sourceDir = null): array
     {
-        $fullPath = $this->resolveScriptPath($scriptPath, $sourceDir);
+        $fullPath = self::resolveScriptPath($scriptPath, $sourceDir);
 
         if (!file_exists($fullPath)) {
             return [
@@ -1441,7 +1541,7 @@ class MigrationService
      */
     private function runPhpScript(string $scriptPath, ?string $sourceDir = null): array
     {
-        $fullPath = $this->resolveScriptPath($scriptPath, $sourceDir);
+        $fullPath = self::resolveScriptPath($scriptPath, $sourceDir);
 
         if (!file_exists($fullPath)) {
             return [
@@ -1470,7 +1570,7 @@ class MigrationService
      * The platform source's own manifest sits in `cma/config/`, so its
      * `migrations/x.php` entries miss step 2 and correctly resolve via step 3.
      */
-    private function resolveScriptPath(string $scriptPath, ?string $sourceDir): string
+    private static function resolveScriptPath(string $scriptPath, ?string $sourceDir): string
     {
         if (strlen($scriptPath) > 1 && ($scriptPath[0] === '/' || $scriptPath[1] === ':')) {
             return $scriptPath;

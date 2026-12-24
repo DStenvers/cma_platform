@@ -1089,14 +1089,19 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
         && !empty($GLOBALS['_pending_migrations']);
     if ($showMigrationNotice):
         $pendingCount = count($GLOBALS['_pending_migrations']);
+        // Vereist alleen als de code er een nodig heeft (MigrationService::isNodig()); anders zegt de kaart dat de CMA ook zonder werkt.
+        $nodigCount = count(\Cma\Services\MigrationService::nodigeMigraties($GLOBALS['_pending_migrations']));
     ?>
     <div class="dashboard-card warning">
         <div class="dashboard-card-header">
             <span class="lnr lnr-warning"></span>
-            Platform update vereist
+            <?= $nodigCount > 0 ? 'Platform update vereist' : ($pendingCount === 1 ? 'Platform update klaar' : 'Platform updates klaar') ?>
         </div>
         <div class="dashboard-card-body">
-            Er <?= $pendingCount === 1 ? 'staat' : 'staan' ?> <?= $pendingCount ?> <?= $pendingCount === 1 ? 'update' : 'updates' ?> klaar voor deze site.
+            Er <?= $pendingCount === 1 ? 'staat' : 'staan' ?> <?= $pendingCount ?> <?= $pendingCount === 1 ? 'update' : 'updates' ?> klaar voor deze site<?php
+            if ($nodigCount === 0): ?>; de CMA werkt ook zonder.<?php
+            elseif ($pendingCount === 1): ?>; die is nodig om de CMA goed te laten werken.<?php
+            else: ?>, waarvan <?= $nodigCount ?> nodig om de CMA goed te laten werken.<?php endif; ?>
             <br>
             <a href="tools.php?tool=migrations" class="migration-link">Bekijk de updates</a>
         </div>
