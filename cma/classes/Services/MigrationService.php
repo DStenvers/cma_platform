@@ -2078,7 +2078,7 @@ class MigrationService
     }
 
     /**
-     * Zet of wist het vlagbestand migrations_pending.flag naar het aantal migraties dat nu openstaat (zie MigrationFlag). Wordt na elke uitvoer aangeroepen, dus ook na een
+     * Zet of wist het vlagbestand migrations_pending.flag naar het aantal migraties dat nu openstaat en hoeveel daarvan nodig zijn (zie MigrationFlag). Wordt na elke uitvoer aangeroepen, dus ook na een
      * uitvoer in het CMA of op de opdrachtregel; de front-end-banner leest alleen dat bestand. Een fout hier mag een migratie nooit laten mislukken.
      *
      * @return int het aantal openstaande migraties (0 als het niet te bepalen was)
@@ -2086,8 +2086,9 @@ class MigrationService
     public function syncFlag(): int
     {
         try {
-            $aantal = count($this->getPendingMigrations());
-            MigrationFlag::sync($aantal);
+            $pending = $this->getPendingMigrations();
+            $aantal = count($pending);
+            MigrationFlag::sync($aantal, null, count(self::nodigeMigraties($pending)));
             return $aantal;
         } catch (\Throwable $e) {
             return 0;

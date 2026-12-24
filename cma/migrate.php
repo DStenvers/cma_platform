@@ -64,7 +64,7 @@ if ($onbekend !== []) {
 $service = new MigrationService($backup);
 $pending = $service->getPendingMigrations();
 // De vlag migrations_pending.flag volgt wat er openstaat, ook met --check: zo zet de deploy hem na een update (migraties uit, of mislukt) en wist hij hem na een geslaagde uitvoer.
-\App\Library\MigrationFlag::sync(count($pending));
+\App\Library\MigrationFlag::sync(count($pending), null, count(MigrationService::nodigeMigraties($pending)));
 
 if ($pending === []) {
     echo "Geen openstaande migraties.\n";

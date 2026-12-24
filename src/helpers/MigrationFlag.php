@@ -13,7 +13,8 @@ namespace App\Library;
  *   - Cma\Services\MigrationService na elke uitvoer (alles, tot een versie, één migratie, opnieuw uitvoeren): de vlag volgt het aantal dat daarna nog openstaat;
  *   - cma/migrate.php, ook met --check: de deploy (deploy.php) en wie lokaal na een update `php cma/migrate.php --check` draait.
  *
- * Geen openstaande migraties: de vlag is weg. Wel: de vlag staat er, met het aantal en het tijdstip erin.
+ * Geen openstaande migraties: de vlag is weg. Wel: de vlag staat er, met het aantal, hoeveel daarvan nodig zijn (MigrationService::isNodig())
+ * en het tijdstip erin. De banner zegt "vereist" alleen als er een nodig is; anders staan er migraties klaar die kunnen wachten.
  *
  * Alleen native PHP en Bootstrap::getRootDir(): dit mag nooit een pagina breken en moet ook werken als de migratieservice niet is geladen.
  */
@@ -60,13 +61,26 @@ final class MigrationFlag
         return is_array($d) && isset($d['n']) ? (int) $d['n'] : null;
     }
 
-    /** Zet de vlag als er migraties openstaan en haalt hem weg als dat er geen zijn. Elke fout wordt ingeslikt: een vlag mag niets stuk maken. */
-    public static function sync(int $openstaand, ?string $root = null): void
+    /** Hoeveel van de openstaande migraties nodig zijn; 0 zonder vlag, null als de vlag het niet zegt (dan geldt: vereist). */
+    public static function nodig(?string $root = null): ?int
+    {
+        if (!self::exists($root)) {
+            return 0;
+        }
+        $d = json_decode((string) @file_get_contents(self::path($root)), true);
+        return is_array($d) && isset($d['nodig']) ? (int) $d['nodig'] : null;
+    }
+
+    /**
+     * Zet de vlag als er migraties openstaan en haalt hem weg als dat er geen zijn. $nodig: hoeveel daarvan nodig zijn (null: onbekend).
+     * Elke fout wordt ingeslikt: een vlag mag niets stuk maken.
+     */
+    public static function sync(int $openstaand, ?string $root = null, ?int $nodig = null): void
     {
         try {
             $pad = self::path($root);
             if ($openstaand > 0) {
-                @file_put_contents($pad, json_encode(['n' => $openstaand, 't' => time()]), LOCK_EX);
+                @file_put_contents($pad, json_encode(['n' => $openstaand, 't' => time()] + ($nodig !== null ? ['nodig' => $nodig] : [])), LOCK_EX);
             } elseif (@is_file($pad)) {
                 @unlink($pad);
             }
@@ -80,14 +94,15 @@ final class MigrationFlag
      *
      * @param string $cmaUrl waar "Uitvoeren in CMA" naartoe gaat, relatief aan de site-root (standaard het migratiescherm)
      * @param string $basis  voorvoegsel voor die url (de base_path van de site), meestal '' of '/'
+     * @param string|null $root de root van de site (standaard die van Bootstrap)
      */
-    public static function bannerHtml(string $cmaUrl = 'cma/tools.php?tool=migrations', string $basis = ''): string
+    public static function bannerHtml(string $cmaUrl = 'cma/tools.php?tool=migrations', string $basis = '', ?string $root = null): string
     {
-        if (!self::exists()) {
+        if (!self::exists($root)) {
             return '';
         }
         return '<div class="migratie-banner" style="background:#fff3cd;color:#856404;border-bottom:1px solid #ffeeba;padding:8px 16px;text-align:center;font-size:14px">'
-            . 'Er zijn migraties vereist. '
+            . (self::nodig($root) === 0 ? 'Er staan migraties klaar. ' : 'Er zijn migraties vereist. ')
             . '<a href="' . htmlspecialchars($basis . $cmaUrl, ENT_QUOTES) . '" style="color:#856404;font-weight:bold">Uitvoeren in CMA</a>'
             . '</div>' . PHP_EOL;
     }

@@ -150,7 +150,7 @@ $vlagMelding = '';
 try {
     $vlagStond = MigrationFlag::exists();
     $aantalOpen = count($pendingMigrations);
-    MigrationFlag::sync($aantalOpen);
+    MigrationFlag::sync($aantalOpen, null, count($nodigIds));
     if ($vlagStond && $aantalOpen === 0) {
         $vlagMelding = 'De vlag "er staan migraties open" stond er onterecht en is automatisch gereset: er staan geen migraties open. De melding in de site verdwijnt hiermee.';
     } elseif (!$vlagStond && $aantalOpen > 0) {

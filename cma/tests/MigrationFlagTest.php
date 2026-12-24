@@ -1,7 +1,7 @@
 <?php
 /**
  * MigrationFlagTest.php — het vlagbestand migrations_pending.flag (App\Library\MigrationFlag): zetten bij openstaande migraties, wissen als er geen zijn, tellen, en de banner
- * die alleen met de vlag verschijnt. Werkt in een tijdelijke map (de root wordt meegegeven), dus zonder site of database.
+ * die alleen met de vlag verschijnt en alleen "vereist" zegt als een migratie nodig is. Werkt in een tijdelijke map (de root wordt meegegeven), dus zonder site of database.
  *
  *   php tests/TestRunner.php MigrationFlagTest
  */
@@ -62,9 +62,31 @@ class MigrationFlagTest extends TestCase
 
     public function testBannerAlleenMetVlag(): void
     {
-        // Zonder expliciete root kijkt de banner naar de root van de site; hier de vlag in de tijdelijke map testen via path(): de banner zelf is een bestandscontrole.
-        $bron = (string) file_get_contents(__DIR__ . '/../../src/helpers/MigrationFlag.php');
-        $this->assertTrue(str_contains($bron, "if (!self::exists()) {\n            return '';"), 'zonder vlag geeft de banner niets terug');
-        $this->assertTrue(str_contains($bron, 'Er zijn migraties vereist.'), 'de tekst van de banner');
+        $this->assertSame('', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir), 'zonder vlag geen banner');
+        MigrationFlag::sync(2, $this->dir, 1);
+        $this->assertStringContainsString('Er zijn migraties vereist.', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir));
+        $this->assertStringContainsString('href="/cma/tools.php?tool=migrations"', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '/', $this->dir), 'de link');
+    }
+
+    public function testBannerZegtVereistAlleenAlsEenMigratieNodigIs(): void
+    {
+        MigrationFlag::sync(2, $this->dir, 0);
+        $this->assertSame(0, MigrationFlag::nodig($this->dir), 'twee open, geen nodig');
+        $html = MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir);
+        $this->assertStringContainsString('Er staan migraties klaar.', $html, 'alleen migraties die kunnen wachten');
+        $this->assertFalse(str_contains($html, 'vereist'), 'niet "vereist" als er geen nodig is');
+
+        MigrationFlag::sync(2, $this->dir, 2);
+        $this->assertSame(2, MigrationFlag::nodig($this->dir));
+        $this->assertStringContainsString('Er zijn migraties vereist.', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir));
+
+        // Een vlag zonder het aantal nodige (onbekend): vereist, zoals altijd
+        MigrationFlag::sync(1, $this->dir);
+        $this->assertNull(MigrationFlag::nodig($this->dir), 'onbekend');
+        $this->assertStringContainsString('Er zijn migraties vereist.', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir));
+
+        MigrationFlag::sync(0, $this->dir, 0);
+        $this->assertSame(0, MigrationFlag::nodig($this->dir), 'zonder vlag: 0');
+        $this->assertSame('', MigrationFlag::bannerHtml('cma/tools.php?tool=migrations', '', $this->dir), 'geen open migraties, geen banner');
     }
 }
