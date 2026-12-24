@@ -8,7 +8,7 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__, 3);
-require $root . '/vendor/autoload.php';
+require getenv('CMA_TEST_AUTOLOAD') ?: $root . '/vendor/autoload.php';   // LocalHttpServer geeft cma_test_autoload() door
 require $root . '/cma/autoload.php';
 
 use Cma\QueryBuilder;

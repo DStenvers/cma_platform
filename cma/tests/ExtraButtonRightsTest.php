@@ -234,7 +234,9 @@ class ExtraButtonRightsTest extends TestCase
         $this->assertStringContainsString("'_b' . \$extraButtonMask . '.html'", $bron);
         $form = file_get_contents(dirname(__DIR__) . '/form.php');
         $this->assertStringContainsString('FormTemplate::getForJsonForm($formName, $accessLevel, $extraButtonMask)', $form);
-        $this->assertStringContainsString("\$accessLevel . '_' . \$extraButtonMask", $form);
+        // De ETag volgt het sjabloon, dus ook het masker: een andere set knoppen is een ander antwoord
+        $this->assertStringContainsString('FormTemplate::etag($formName, $accessLevel, $extraButtonMask)', $form);
+        $this->assertStringContainsString('md5(self::jsonCacheKey($formName, $accessLevel, $extraButtonMask', $bron, 'de ETag is de cachesleutel, met het masker');
     }
 
     // ---- Rijen uit de cache en uit ODBC ---------------------------------------------

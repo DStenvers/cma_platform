@@ -24,7 +24,7 @@ final class LocalHttpServer
         file_put_contents($s->log, '');
         $router = $router ?? __DIR__ . '/fixtures/http_router.php';
         $cmd = [PHP_BINARY, '-S', '127.0.0.1:' . $s->port, $router];
-        $env = array_merge(getenv() ?: [], ['CMA_TEST_REQUEST_LOG' => $s->log, 'PHP_CLI_SERVER_WORKERS' => '4']);
+        $env = array_merge(getenv() ?: [], ['CMA_TEST_REQUEST_LOG' => $s->log, 'PHP_CLI_SERVER_WORKERS' => '4', 'CMA_TEST_AUTOLOAD' => (string) cma_test_autoload()]);
         $s->proc = proc_open($cmd, [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w'], 2 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'w']], $pipes, __DIR__, $env);
         if (!is_resource($s->proc)) {
             throw new \RuntimeException('php -S kon niet worden gestart');

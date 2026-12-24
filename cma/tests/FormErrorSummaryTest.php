@@ -224,7 +224,7 @@ class FormErrorSummaryTest extends TestCase
             [$bron, $min] = $paar;
             $this->assertTrue(is_file($root . $min), "library/$min is missing");
             $this->assertTrue(
-                filemtime($root . $min) >= filemtime($root . $bron),
+                cma_test_in_pakket() || filemtime($root . $min) >= filemtime($root . $bron),   // in een pakket: beide uit dezelfde commit
                 "library/$min is older than library/$bron — run `npm run build:minify` in cma/"
             );
         }

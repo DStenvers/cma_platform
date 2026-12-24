@@ -22,9 +22,7 @@
  */
 
 require_once __DIR__ . '/TestRunner.php';
-foreach ([dirname(__DIR__, 2) . '/vendor/autoload.php', dirname(__DIR__) . '/vendor/autoload.php'] as $__a) {
-    if (is_file($__a)) { require_once $__a; break; }
-}
+cma_test_laad_autoload();
 require_once dirname(__DIR__) . '/classes/SchemaHelper.php';
 require_once dirname(__DIR__) . '/classes/QueryBuilder.php';
 require_once dirname(__DIR__) . '/classes/SqlParser.php';

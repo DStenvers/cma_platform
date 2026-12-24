@@ -55,7 +55,7 @@ class MinifiedAssetsTest extends TestCase
                 $rel = $dir . '/' . basename($src);
                 if (!is_file($min)) {
                     $gevonden[$rel] = 'ontbreekt';
-                } elseif (filemtime($min) < filemtime($src)) {
+                } elseif (!cma_test_in_pakket() && filemtime($min) < filemtime($src)) {   // in een pakket: beide uit dezelfde commit
                     $gevonden[$rel] = 'ouder dan de bron';
                 }
             }

@@ -58,8 +58,7 @@ class CmaAutoloaderTest extends TestCase
     {
         $klassen = array_keys($this->declared());
         $this->assertTrue(count($klassen) >= 60, 'de scan ziet de klassen (' . count($klassen) . ')');
-        $root = dirname(__DIR__, 2);
-        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . '; require ' . var_export(dirname(__DIR__) . '/autoload.php', true) . ';'
+        $code = 'require ' . var_export((string) cma_test_autoload(), true) . '; require ' . var_export(dirname(__DIR__) . '/autoload.php', true) . ';'
             . '$mis = []; foreach (json_decode(file_get_contents("php://stdin"), true) as $c) {'
             . 'if (!class_exists($c) && !interface_exists($c) && !trait_exists($c) && !enum_exists($c)) { $mis[] = $c; } }'
             . 'echo json_encode($mis);';

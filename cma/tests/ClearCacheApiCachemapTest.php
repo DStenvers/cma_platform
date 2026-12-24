@@ -22,7 +22,7 @@ class ClearCacheApiCachemapTest extends TestCase
         mkdir($this->site . '/echte_cache/stb_sync', 0755, true);
         copy(__DIR__ . '/../tools/tools_clearcache.php', $this->site . '/cma/tools/tools_clearcache.php');
         // De bootstrap van de proefsite: de klassen van het platform en, net als de .env, pas hier de cachemap.
-        file_put_contents($this->site . '/_bootstrap.php', '<?php require_once ' . var_export(dirname(__DIR__, 2) . '/vendor/autoload.php', true) . ';'
+        file_put_contents($this->site . '/_bootstrap.php', '<?php require_once ' . var_export((string) cma_test_autoload(), true) . ';'
             . ' \App\Library\Application::set("cache_directory", ' . var_export($this->site . '/echte_cache', true) . ');');
     }
 

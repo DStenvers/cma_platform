@@ -459,7 +459,7 @@ class ErrorHandlerHelpersTest extends TestCase
             $this->assertTrue(true);
             return;
         }
-        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $autoload = (string) cma_test_autoload();
         $script = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'eh_fataal_' . getmypid() . '.php';
         $this->tmpFiles[] = $script;
         file_put_contents($script, '<?php require ' . var_export($autoload, true) . ";\n"
@@ -494,7 +494,7 @@ class ErrorHandlerHelpersTest extends TestCase
         if (!is_file($cgi)) {
             return null;
         }
-        $autoload = dirname(__DIR__, 2) . '/vendor/autoload.php';
+        $autoload = (string) cma_test_autoload();
         $script = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'eh_cache_' . getmypid() . '_' . count($this->tmpFiles) . '.php';
         $this->tmpFiles[] = $script;
         file_put_contents($script, '<?php require ' . var_export($autoload, true) . ";\n"

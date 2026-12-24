@@ -19,14 +19,16 @@ class PhpSyntaxTest extends TestCase
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $map, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $f) {
                 $pad = str_replace('\\', '/', $f->getPathname());
-                if (!preg_match('/\.(php|inc)$/', $pad) || preg_match('#/(node_modules|vendor|cypress|\.cache)/#', $pad)) {
+                // Relatief aan de wortel: in een site staat het hele pakket zelf onder vendor/
+                $rel = substr($pad, strlen(str_replace('\\', '/', $root)) + 1);
+                if (!preg_match('/\.(php|inc)$/', $rel) || preg_match('#(^|/)(node_modules|vendor|cypress|\.cache)/#', $rel)) {
                     continue;
                 }
                 $aantal++;
                 try {
                     token_get_all((string) file_get_contents($pad), TOKEN_PARSE);
                 } catch (\ParseError $e) {
-                    $fouten[] = substr($pad, strlen($root) + 1) . ':' . $e->getLine() . ' ' . $e->getMessage();
+                    $fouten[] = $rel . ':' . $e->getLine() . ' ' . $e->getMessage();
                 }
             }
         }

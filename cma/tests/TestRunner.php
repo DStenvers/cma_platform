@@ -322,20 +322,45 @@ if (!class_exists('AssertionError')) {
     class AssertionError extends \Error {}
 }
 
+/**
+ * De Composer-autoloader voor de tests, of null. Drie indelingen: een site die composer in cma/ draaide (cma/vendor/autoload.php), de
+ * platformrepo (vendor/autoload.php naast cma/), en het pakket in een site (vendor/stenversonline/platform/cma/tests): dan de autoloader
+ * van de site, vendor/autoload.php. Een test die een eigen PHP-proces start, geeft deze door (LocalHttpServer als CMA_TEST_AUTOLOAD).
+ */
+function cma_test_autoload(): ?string
+{
+    $cma = dirname(__DIR__);
+    foreach ([$cma . '/vendor/autoload.php', dirname($cma) . '/vendor/autoload.php', dirname($cma, 3) . '/autoload.php'] as $kandidaat) {
+        if (is_file($kandidaat)) {
+            return $kandidaat;
+        }
+    }
+    return null;
+}
+
+/** Laadt de autoloader van cma_test_autoload(), als die er is. */
+function cma_test_laad_autoload(): void
+{
+    $autoload = cma_test_autoload();
+    if ($autoload !== null) {
+        require_once $autoload;
+    }
+}
+
+/**
+ * Draaien de tests in het pakket van een site (vendor/stenversonline/platform)? Daar zet een checkout de wijzigingstijden in willekeurige
+ * volgorde, dus zegt een .min die ouder lijkt dan zijn bron niets: beide komen uit dezelfde commit.
+ */
+function cma_test_in_pakket(): bool
+{
+    return cma_test_autoload() === dirname(__DIR__, 4) . '/autoload.php';
+}
+
 // --- CLI entry point ---
 if (php_sapi_name() === 'cli' && realpath($argv[0]) === realpath(__FILE__)) {
-    // Set up autoloading. Two layouts to support:
-    //  - Consumer site: composer ran in cma/ → cma/vendor/autoload.php
-    //  - Platform repo: composer ran at root → ../vendor/autoload.php
-    // We try cma/vendor first (the consumer-site default), fall back to
-    // ../vendor so `php tests/TestRunner.php` works in both contexts.
+    // De autoloader in elk van de drie indelingen (cma_test_autoload()); in het pakket van een site staan src/ en templates/ naast cma/.
     $baseDir = dirname(__DIR__);
-    $autoload = null;
-    //  - Het pakket in een site (vendor/stenversonline/platform/cma/tests): de autoloader van de site, vendor/autoload.php.
-    //    Zo draait de CMA-tool PHP Unit Tests de tests in het pakket, waar src/ en templates/ naast cma/ staan.
-    foreach ([$baseDir . '/vendor/autoload.php', dirname($baseDir) . '/vendor/autoload.php', dirname($baseDir, 3) . '/autoload.php'] as $candidate) {
-        if (is_file($candidate)) { $autoload = $candidate; break; }
-    }
+    $autoload = cma_test_autoload();
     if ($autoload === null) {
         fwrite(STDERR, "ERROR: No vendor/autoload.php found. Run `composer install` in cma/ or in the repo root.\n");
         exit(2);

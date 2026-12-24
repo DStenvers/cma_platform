@@ -40,8 +40,8 @@ class SqlProcessorEenKopieTest extends TestCase
 
     public function testEenSiteKopieVanDeCmaBotstNietMetDeVendorKopie(): void
     {
-        $root = dirname(__DIR__, 2);
-        if (!is_file($root . '/vendor/autoload.php')) {
+        $autoload = cma_test_autoload();
+        if ($autoload === null) {
             $this->markTestSkipped('vendor/autoload.php ontbreekt');
         }
         $this->map = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_kopie_' . bin2hex(random_bytes(4));
@@ -49,7 +49,7 @@ class SqlProcessorEenKopieTest extends TestCase
         copy(dirname(__DIR__) . '/autoload.php', $this->map . '/autoload.php');
         $this->kopieer(dirname(__DIR__) . '/classes', $this->map . '/classes');
 
-        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . '; require ' . var_export($this->map . '/autoload.php', true) . ';'
+        $code = 'require ' . var_export($autoload, true) . '; require ' . var_export($this->map . '/autoload.php', true) . ';'
             // eerst de platform-kant (SQL::processSQL laadt de processor), dan de CMA van de site-kopie
             . '$sql = App\Library\SQL::processSQL("ACCESS_VIA_ODBC", "SELECT a FROM t WHERE b = true");'
             . '$s = Cma\SqlParser::parse("SELECT a FROM t");'

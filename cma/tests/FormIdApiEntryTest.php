@@ -23,8 +23,7 @@ class FormIdApiEntryTest extends TestCase
     /** @return array{out:string,status:int,exit:int} */
     private function nameOrExit(mixed $rawId, string $name, bool $required = false): array
     {
-        $root = dirname(__DIR__, 2);
-        $code = 'require ' . var_export($root . '/vendor/autoload.php', true) . '; require ' . var_export(dirname(__DIR__) . '/autoload.php', true) . ';'
+        $code = 'require ' . var_export((string) cma_test_autoload(), true) . '; require ' . var_export(dirname(__DIR__) . '/autoload.php', true) . ';'
             . '$a = json_decode($argv[1], true); $ctx = Cma\\Context::forTest();'
             . '$ctx->useService(Cma\\FormIdResolver::class, new Cma\\FormIdResolver($ctx, static fn(int $id): ?string => [64 => "users", 75 => "opleidingen"][$id] ?? null));'
             . 'Cma\\Context::useCurrent($ctx);'
