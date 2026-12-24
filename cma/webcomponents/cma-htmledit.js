@@ -23,6 +23,9 @@
  * Events:
  *   - editor-ready: Fired when CKEditor is initialized. Detail: { editor }
  *   - editor-change: Fired when content changes. Detail: { value }
+ *
+ * Outside the CMA the page loads what the CMA bundle provides: /cma/ckeditor/ckeditor.js and /cma/assets/js/cma-editor.js
+ * (CMA.editorOpmaak, CMA.editorWerkbalk), before this file.
  */
 // Guard against double registration
 if (!customElements.get('cma-htmledit')) {
@@ -183,10 +186,13 @@ class CmaHtmlEdit extends HTMLElement {
         config.latinEntities = true;
         config.greekEntities = true;
 
-        // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-utils.js.
+        if (!window.CMA || typeof window.CMA.editorOpmaak !== 'function' || typeof window.CMA.editorWerkbalk !== 'function') {
+            throw new Error('[cma-htmledit] cma-editor.js is niet geladen: laad /cma/assets/js/cma-editor.js vóór cma-htmledit.js');
+        }
+        // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-editor.js.
         window.CMA.editorOpmaak(config);
 
-        // Toolbar, plugins and the look of a new table: CMA.editorWerkbalk (cma-utils.js), the one list
+        // Toolbar, plugins and the look of a new table: CMA.editorWerkbalk (cma-editor.js), the one list
         window.CMA.editorWerkbalk(config, options.isMinimal ? 'leeg' : (options.isSimple ? 'eenvoudig' : 'volledig'), options.extraPlugins || '');
         if (options.isMinimal) {
             config.extraPlugins = 'myMaximize,myRemoveFormat';

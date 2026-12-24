@@ -85,7 +85,7 @@
             }
 
             const config = {};
-            // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-utils.js.
+            // De opmaak van de site (editor_css, editor_body_class), dan cma.css: CMA.editorOpmaak in cma-editor.js.
             window.CMA.editorOpmaak(config);
             // Verify contentsCss is accessible (error only)
             config.contentsCss.forEach((css) => fetch(css).then(r => {
@@ -104,7 +104,7 @@
             config.allowedContent = true;
             config.extraAllowedContent = '*(*){*}[*]';
 
-            // The toolbar, its plugins and the look of a new table: CMA.editorWerkbalk (cma-utils.js), the one list
+            // The toolbar, its plugins and the look of a new table: CMA.editorWerkbalk (cma-editor.js), the one list
             window.CMA.editorWerkbalk(config, bNoToolbar ? 'leeg' : (bSimple ? 'eenvoudig' : 'volledig'), (htmlEditConfig && htmlEditConfig.extraPlugins) ? htmlEditConfig.extraPlugins : '');
 
             config.resize_enabled = false;

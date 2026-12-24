@@ -1,5 +1,5 @@
 /**
- * De tekst in de editor (CKEditor) zoals op de site: CMA.editorOpmaak (cma-utils.js) is de ene plek die de opmaak van de editor zet.
+ * De tekst in de editor (CKEditor) zoals op de site: CMA.editorOpmaak (cma-editor.js) is de ene plek die de opmaak van de editor zet.
  *
  * - contentsCss: eerst de stylesheet(s) van de site uit de instelling Stylesheet in de editor (editor_css, window.CMA.settings.editorCss,
  *   meer gescheiden door een komma), dan /assets/css/cma.css; zonder instelling alleen cma.css.
@@ -11,6 +11,8 @@
  * - De werkbalk: CMA.editorWerkbalk is de ene lijst voor cma.js, CMA.initCKEditor en cma-htmledit. De eenvoudige werkbalk krijgt Tabel
  *   en Tabel bewerken (plugins quicktable en tabelbeheer) alleen met de instelling editor_tables (window.CMA.settings.editorTables);
  *   de volledige werkbalk heeft ze altijd.
+ * - cma-editor.js staat in de bundel van de CMA vóór cma.js en cma-htmledit; een pagina buiten de CMA laadt het zelf. Zonder het
+ *   bestand zegt cma-htmledit dat het ontbreekt.
  *
  * Run: node tests/js/run.js editor-opmaak
  */
@@ -20,12 +22,14 @@ const { JSDOM } = require('jsdom');
 
 const CMA = path.join(__dirname, '..', '..');
 const UTILS = fs.readFileSync(path.join(CMA, 'assets', 'js', 'cma-utils.js'), 'utf8');
+const EDITOR = fs.readFileSync(path.join(CMA, 'assets', 'js', 'cma-editor.js'), 'utf8');
+const HTMLEDIT = fs.readFileSync(path.join(CMA, 'webcomponents', 'cma-htmledit.js'), 'utf8');
 
 function laad(settings) {
     const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/cma/form.php' });
     const w = dom.window;
     if (settings) w.eval('window.CMA = { settings: ' + JSON.stringify(settings) + ' };');
-    w.eval(UTILS);
+    w.eval(EDITOR);
     return w.CMA;
 }
 function opmaak(settings) {
@@ -111,4 +115,33 @@ test('cma.js, CMA.initCKEditor en cma-htmledit gebruiken CMA.editorWerkbalk, gee
     const utils = UTILS.slice(UTILS.indexOf('window.CMA.initCKEditor = function'));
     assert.waar(utils.includes('window.CMA.editorWerkbalk(config,') && !utils.includes('toolbar_Full ='), 'initCKEditor ook');
     assert.waar(fs.existsSync(path.join(CMA, 'ckeditor', 'plugins', 'tabelbeheer', 'plugin.js')), 'de plugin tabelbeheer bestaat');
+});
+
+test('de bundel van de CMA laadt cma-editor.js na cma-utils.js en vóór cma.js en cma-htmledit', () => {
+    const bron = fs.readFileSync(path.join(CMA, 'bootstrap.inc'), 'utf8');
+    const lijst = bron.slice(bron.indexOf('function cma_js_bundle()'));
+    const plek = (f) => lijst.indexOf("'" + f + "'");
+    assert.waar(plek('assets/js/cma-editor.js') > plek('assets/js/cma-utils.js'), 'na cma-utils.js');
+    assert.waar(plek('assets/js/cma-editor.js') < plek('assets/js/cma.js'), 'vóór cma.js');
+    assert.waar(plek('assets/js/cma-editor.js') < plek('webcomponents/cma-htmledit.js'), 'vóór cma-htmledit.js');
+    assert.waar(!UTILS.includes('window.CMA.editorOpmaak = function') && !UTILS.includes('window.CMA.editorWerkbalk = function'), 'niet ook nog in cma-utils.js');
+});
+
+/** cma-htmledit op een pagina buiten de CMA: CKEditor wel, cma-utils.js niet; cma-editor.js naar keuze. */
+function htmledit(metEditor) {
+    const dom = new JSDOM('<!doctype html><html><head></head><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost/draaiboek.php' });
+    const w = dom.window;
+    w.eval('window.CKEDITOR = { stylesSet: { add: function() {} }, ENTER_BR: 2 }; window.cmaLog = console;');
+    if (metEditor) w.eval(EDITOR);
+    w.eval(HTMLEDIT);
+    return w.document.createElement('cma-htmledit');
+}
+
+test('cma-htmledit buiten de CMA: met cma-editor.js de werkbalk en de opmaak, zonder een fout die het bestand noemt', () => {
+    const config = htmledit(true)._buildConfig({ height: 300, isSimple: true });
+    assert.waar(knoppen(config).includes('Bold'), 'de eenvoudige werkbalk');
+    assert.gelijk(JSON.stringify(config.contentsCss), JSON.stringify(['/assets/css/cma.css']));
+    let fout = '';
+    try { htmledit(false)._buildConfig({ height: 300 }); } catch (e) { fout = String(e.message); }
+    assert.waar(fout.includes('cma-editor.js'), 'de fout noemt cma-editor.js: ' + fout);
 });

@@ -618,6 +618,8 @@ function cma_js_bundle(): array {
     return [
         // Shared utilities (CMA_DEBUG, cmaLog, cmaErrorParser) - must be first
         'assets/js/cma-utils.js',
+        // De instellingen van de editor (CMA.editorOpmaak, CMA.editorWerkbalk) voor cma.js, CMA.initCKEditor en cma-htmledit
+        'assets/js/cma-editor.js',
         // URL Manager for clean URL routing (must be early for other scripts to use)
         'assets/js/url-manager.js',
         // Error handler and request tracker - for error console panel
