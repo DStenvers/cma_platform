@@ -40,11 +40,11 @@ class InstallerSiteConfigsTest extends TestCase
 
     public function tearDown(): void
     {
-        foreach ((array) glob($this->tmpRoot . '/data/migrations/*') as $f) {
+        foreach ((glob($this->tmpRoot . '/data/migrations/*') ?: []) as $f) {
             @unlink($f);
         }
         @rmdir($this->tmpRoot . '/data/migrations');
-        foreach ((array) glob($this->tmpRoot . '/data/*') as $f) {
+        foreach ((glob($this->tmpRoot . '/data/*') ?: []) as $f) {
             @unlink($f);
         }
         @rmdir($this->tmpRoot . '/data');

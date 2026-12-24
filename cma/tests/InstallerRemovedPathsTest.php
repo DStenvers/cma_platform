@@ -56,7 +56,7 @@ class InstallerRemovedPathsTest extends TestCase
     {
         if (!file_exists($path)) return;
         if (is_file($path) || is_link($path)) { @unlink($path); return; }
-        foreach ((array)scandir($path) as $entry) {
+        foreach ((scandir($path) ?: []) as $entry) {
             if ($entry === '.' || $entry === '..') continue;
             $this->rmrf($path . '/' . $entry);
         }

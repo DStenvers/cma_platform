@@ -33,7 +33,7 @@ class LogreaderBronnenTest extends TestCase
 
     public function tearDown(): void
     {
-        foreach ((array) glob($this->tmp . '/*') as $f) {
+        foreach ((glob($this->tmp . '/*') ?: []) as $f) {
             @unlink($f);
         }
         @rmdir($this->tmp);
@@ -125,8 +125,8 @@ class LogreaderBronnenTest extends TestCase
 
     private function logmapWeg(): void
     {
-        foreach ((array) glob($this->tmp . '/*/*') as $f) { @unlink($f); }
-        foreach ((array) glob($this->tmp . '/*', GLOB_ONLYDIR) as $d) { @rmdir($d); }
+        foreach ((glob($this->tmp . '/*/*') ?: []) as $f) { @unlink($f); }
+        foreach ((glob($this->tmp . '/*', GLOB_ONLYDIR) ?: []) as $d) { @rmdir($d); }
     }
 
     public function testAllesLeegmakenPaktAlleDagenVanAlleenDieSoort(): void

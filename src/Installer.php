@@ -1342,7 +1342,7 @@ class Installer
             if (!is_dir($path)) {
                 continue;
             }
-            foreach ((array) glob($path . '/*.{css,js}', GLOB_BRACE) as $src) {
+            foreach ((glob($path . '/*.{css,js}', GLOB_BRACE) ?: []) as $src) {
                 if (preg_match('/\.min\.(css|js)$/i', $src)) {
                     continue;
                 }

@@ -47,7 +47,7 @@ class MinifiedAssetsTest extends TestCase
             if (!is_dir($pad)) {
                 continue;
             }
-            foreach ((array) glob($pad . '/*.{css,js}', GLOB_BRACE) as $src) {
+            foreach ((glob($pad . '/*.{css,js}', GLOB_BRACE) ?: []) as $src) {
                 if (preg_match('/\.min\.(css|js)$/i', $src)) {
                     continue;
                 }

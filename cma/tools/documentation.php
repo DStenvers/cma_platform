@@ -1425,7 +1425,7 @@ function cma_doc_check_assets_minified(): array {
         foreach ($lijst as $dir) {
             $pad = $root . '/' . $dir;
             if (!is_dir($pad)) { continue; }
-            foreach ((array) glob($pad . '/*.{css,js}', GLOB_BRACE) as $src) {
+            foreach ((glob($pad . '/*.{css,js}', GLOB_BRACE) ?: []) as $src) {
                 if (preg_match('/\.min\.(css|js)$/i', $src)) { continue; }
                 $min = preg_replace('/\.(css|js)$/i', '.min.$1', $src);
                 if (is_file($min) && filemtime($min) >= filemtime($src)) { continue; }

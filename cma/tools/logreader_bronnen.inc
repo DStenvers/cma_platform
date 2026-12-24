@@ -116,10 +116,10 @@ function cma_logreader_bestanden(string $log, string $logsBase, string $phpLog =
 {
     if (in_array($log, CMA_LOGREADER_PER_DAG, true)) {
         $dag = $datum ?? '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
-        $bestanden = (array) glob($logsBase . '/' . $log . '/' . $log . '_' . $dag . '.log');
+        $bestanden = (glob($logsBase . '/' . $log . '/' . $log . '_' . $dag . '.log') ?: []);
     } else {
         $bestanden = match ($log) {
-            'php' => $phpLog === '' ? [] : array_merge([$phpLog], (array) glob(dirname($phpLog) . '/php_errors_[0-9]*.log')),
+            'php' => $phpLog === '' ? [] : array_merge([$phpLog], (glob(dirname($phpLog) . '/php_errors_[0-9]*.log') ?: [])),
             'cache' => [$logsBase . '/cache/cache.log'],
             'deploy' => [$logsBase . '/deploy/deploy.log'],
             'unauthorized' => [$logsBase . '/access/unauthorized_access.log'],

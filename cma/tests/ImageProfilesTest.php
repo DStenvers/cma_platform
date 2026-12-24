@@ -54,7 +54,7 @@ class ImageProfilesTest extends TestCase
     {
         if (!file_exists($path)) return;
         if (is_file($path) || is_link($path)) { @unlink($path); return; }
-        foreach ((array)scandir($path) as $e) {
+        foreach ((scandir($path) ?: []) as $e) {
             if ($e === '.' || $e === '..') continue;
             $this->rmrf($path . '/' . $e);
         }
