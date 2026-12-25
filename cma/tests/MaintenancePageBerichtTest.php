@@ -1,7 +1,8 @@
 <?php
 /**
  * Het onderhoudsscherm: regeleinden in het bericht komen op het scherm (nieuwe regel of letterlijke <br>), de rest wordt geëscaped,
- * en er is geen "Vernieuwen"-knop meer maar een korte regel (de pagina ververst zichzelf elke 60 seconden).
+ * en er is geen "Vernieuwen"-knop meer maar een korte regel (de pagina ververst zichzelf elke 60 seconden). De wachter bij onderhoud
+ * (error-handler.js) herkent de pagina aan <meta name="onderhoud">, en blank.php?onderhoudsvlag=1 geeft 503 zolang de vlag er staat.
  */
 require_once __DIR__ . '/TestRunner.php';
 
@@ -80,5 +81,49 @@ class MaintenancePageBerichtTest extends TestCase
     {
         $cmaMaintPreview = false;
         $this->assertTrue(strpos((string) file_get_contents(dirname(__DIR__) . '/maintenance_page.inc'), 'http-equiv="refresh" content="60"') !== false);
+    }
+
+    /** De pagina zoals de poort hem toont (geen voorbeeld in de beheertool). */
+    private function renderEcht(): string
+    {
+        $cmaMaintPreview = false;
+        $message = '';
+        ob_start();
+        include dirname(__DIR__) . '/maintenance_page.inc';
+        return (string) ob_get_clean();
+    }
+
+    public function testDeWachterHerkentDePaginaMaarNietHetVoorbeeld(): void
+    {
+        // De wachter bij onderhoud (library/assets/js/error-handler.js) herkent de pagina in een verborgen iframe aan deze meta. Het voorbeeld
+        // in de beheertool heeft hem niet: anders gaf een verborgen voorbeeld de melding "De website wordt bijgewerkt".
+        $this->assertStringContainsString('<meta name="onderhoud" content="update">', $this->renderEcht());
+        $this->assertStringNotContainsString('name="onderhoud"', $this->render('Bericht'));
+    }
+
+    public function testBlankGeeft503ZolangDeVlagErStaat(): void
+    {
+        // De wachter vraagt /cma/blank.php?onderhoudsvlag=1 op. De poort laat /cma/ door bij een vlag die een beheerder zelf aanzette;
+        // blank.php kijkt dan zelf naar de vlag, vóór de bootstrap. Hier echt uitgevoerd, in een eigen map met cma/blank.php en de vlag.
+        $map = sys_get_temp_dir() . '/blank_vlag_' . getmypid();
+        @mkdir($map . '/cma', 0777, true);
+        copy(dirname(__DIR__) . '/blank.php', $map . '/cma/blank.php');
+        $draai = static function (string $query) use ($map): string {
+            $code = 'parse_str(' . var_export($query, true) . ', $_GET); register_shutdown_function(function () { echo "|status=" . var_export(http_response_code(), true); });'
+                . ' include ' . var_export($map . '/cma/blank.php', true) . ';';
+            return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 -r ' . escapeshellarg($code) . ' 2>&1');
+        };
+        try {
+            file_put_contents($map . '/maintenance.flag', '{"manual":true}');
+            $this->assertSame('|status=503', trim($draai('onderhoudsvlag=1&t=1')), 'vlag: 503, en verder niets');
+            $this->assertStringNotContainsString('|status=503', $draai('onderhoud=1'), 'zonder onderhoudsvlag gewoon de lege pagina (hier: de bootstrap)');
+            unlink($map . '/maintenance.flag');
+            $this->assertStringNotContainsString('|status=503', $draai('onderhoudsvlag=1'), 'geen vlag: geen 503');
+        } finally {
+            @unlink($map . '/maintenance.flag');
+            @unlink($map . '/cma/blank.php');
+            @rmdir($map . '/cma');
+            @rmdir($map);
+        }
     }
 }

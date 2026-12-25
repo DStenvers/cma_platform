@@ -822,7 +822,7 @@
                 return;
             }
             bezig = true;
-            fetch('/cma/blank.php?onderhoud=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+            fetch('/cma/blank.php?onderhoud=' + Date.now(), { cache: 'no-store', credentials: 'same-origin', onderhoudZelf: true })
                 .then(function(r) { return !cmaIsTijdelijkWeg(r.status); }, function() { return false; })
                 .then(function(terug) {
                     bezig = false;
@@ -991,7 +991,8 @@
         cmaPerf.mark('loadPage_fetchStart');
 
         fetch(url, {
-            credentials: 'same-origin' // Explicitly include cookies for same-origin
+            credentials: 'same-origin', // Explicitly include cookies for same-origin
+            onderhoudZelf: true // bij een update het wachtscherm hieronder (cmaToonOnderhoud), niet ook de melding van error-handler.js
         })
             .then(response => {
                 cmaPerf.mark('loadPage_fetchEnd');
@@ -1306,7 +1307,8 @@
 
         fetch(url, {
             method: 'POST',
-            body: formData
+            body: formData,
+            onderhoudZelf: true // bij een update het wachtscherm (cmaToonOnderhoud), niet ook de melding van error-handler.js
         })
             .then(response => {
                 if (cmaIsTijdelijkWeg(response.status)) {

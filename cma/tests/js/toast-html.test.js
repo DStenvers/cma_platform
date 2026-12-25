@@ -1,6 +1,7 @@
 /**
  * libToast met { html: true }: een melding met een link kan een toast zijn in plaats van een dialoog. Wat iets uitvoert
- * (script, on…-attributen, javascript:-links) gaat eruit; zonder html blijft de melding tekst.
+ * (script, on…-attributen, javascript:-links) gaat eruit; zonder html blijft de melding tekst. Met { id } vervangt een melding de
+ * vorige met dezelfde id (de wachter bij onderhoud in error-handler.js: één melding, en daarna "weer beschikbaar").
  *
  * Run: node tests/js/run.js toast-html
  */
@@ -18,7 +19,7 @@ function pagina() {
 }
 const inhoud = (toast) => toast.querySelector('.toast-content');
 
-suite('libToast: html-optie');
+suite('libToast: opties html en id');
 
 test('zonder html is de melding tekst', () => {
     const w = pagina();
@@ -48,6 +49,24 @@ test('een getal blijft de duur, zoals voorheen', () => {
     const w = pagina();
     const t = w.libToast.info('Tekst', 0);
     assert.gelijk(t.querySelector('.toast-timer'), null);
+});
+
+test('een melding met dezelfde id vervangt de vorige, een andere id of geen id niet', () => {
+    const w = pagina();
+    const doos = () => w.document.querySelector('lib-toaster').shadowRoot.getElementById('container');
+    w.libToast.info('Los');
+    const eerste = w.libToast.warning('De website wordt bijgewerkt.', { id: 'onderhoud', duration: 0 });
+    w.libToast.warning('De website wordt bijgewerkt.', { id: 'onderhoud', duration: 0 });
+    w.libToast.info('Ander voorval', { id: 'iets-anders', duration: 0 });
+    assert.gelijk(doos().querySelectorAll('.toast[data-id="onderhoud"]').length, 1, 'tweede keer: nog één melding');
+    assert.gelijk(eerste.parentNode, null, 'de eerste is weg');
+    assert.gelijk(doos().querySelectorAll('.toast').length, 3, 'de melding zonder id en die met een andere id blijven');
+    const terug = w.libToast.success('De website is weer beschikbaar.', { id: 'onderhoud' });
+    const metId = doos().querySelectorAll('.toast[data-id="onderhoud"]');
+    assert.gelijk(metId.length, 1);
+    assert.gelijk(metId[0], terug);
+    assert.gelijk(terug.className, 'toast success', 'het vervolg vervangt de waarschuwing');
+    assert.waar(!!terug.querySelector('.toast-timer'), 'zonder duration: de standaardduur');
 });
 
 test('script, on…-attributen en javascript:-links gaan eruit', () => {

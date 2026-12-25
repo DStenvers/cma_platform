@@ -2911,6 +2911,8 @@ LibTip.reset();</div>
 <div class="demo-row" style="gap: 6px; flex-wrap: wrap;">
     <button class="btn btn-secondary" onclick="libToast.info('Persistent toast', 0)">Persistent (0ms)</button>
     <button class="btn btn-secondary" onclick="libToast.success('Opgeslagen. <a href=\'#lib-toaster\'>Naar de lijst</a>', {html: true, duration: 8000})">Met link (html)</button>
+    <button class="btn btn-secondary" onclick="libToast.warning('De website wordt bijgewerkt.', {id: 'demo', duration: 0})">Met id: waarschuwing</button>
+    <button class="btn btn-secondary" onclick="libToast.success('De website is weer beschikbaar.', {id: 'demo'})">Met id: vervolg</button>
     <button class="btn btn-secondary" onclick="libToast.configure({position:'bottom-right'}); libToast.info('Rechtsonder!')">Positie: bottom-right</button>
     <button class="btn btn-secondary" onclick="libToast.configure({position:'top-right'}); libToast.info('Rechtsboven (standaard)')">Positie: top-right</button>
     <button class="btn btn-cancel" onclick="libToast.clear()">clear()</button>
@@ -2937,8 +2939,8 @@ LibTip.reset();</div>
                 <dl>
                     <dt>show(msg, type, duration?)</dt>
                     <dd>Toon een toast waarvan het type een variabele is (een onbekend type wordt info). Gebruik dit in plaats van een eigen <code>libToast[type]</code>-omhulling.</dd>
-                    <dt>duration of { duration, html }</dt>
-                    <dd>Bij elke methode mag in plaats van de duur een object staan. <code>html: true</code> zet de melding als HTML neer, bijvoorbeeld met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code>. Script, style, iframe, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit. Geef een melding met een link een langere duur (of <code>0</code>), anders is hij weg voor iemand kan klikken. Zonder <code>html</code> blijft de melding tekst.</dd>
+                    <dt>duration of { duration, html, id }</dt>
+                    <dd>Bij elke methode mag in plaats van de duur een object staan. <code>html: true</code> zet de melding als HTML neer, bijvoorbeeld met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code>. Script, style, iframe, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit. Geef een melding met een link een langere duur (of <code>0</code>), anders is hij weg voor iemand kan klikken. Zonder <code>html</code> blijft de melding tekst. Een melding met <code>id</code> vervangt de vorige met dezelfde id: bij een voorval dat vaker gemeld wordt blijft er één staan, en een vervolg vervangt de eerste melding (<code>libToast.warning('De website wordt bijgewerkt.', {id: 'onderhoud', duration: 0})</code>, later <code>libToast.success('De website is weer beschikbaar.', {id: 'onderhoud'})</code>).</dd>
                     <dt>info(msg, duration?)</dt>
                     <dd>Toon info toast</dd>
                     <dt>success(msg, duration?)</dt>

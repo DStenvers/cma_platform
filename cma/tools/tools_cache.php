@@ -60,7 +60,7 @@ $apcuAan = function_exists('apcu_enabled') && apcu_enabled();
 cma_html_header('Cache');
 echo '<body class="contentbody tools tool-cache">';
 ob_start();
-ToolbarHelper::button('tools_clearcache.php', 'lnr-trash', true, 'Cache leegmaken', 'Alle caches in één keer legen');
+ToolbarHelper::button('tools_clearcache.php', 'lnr-eraser', true, 'Cache leegmaken', 'Alle caches in één keer legen');
 $knoppen = ob_get_clean();
 ToolbarHelper::tool('Cache', 'Wat er in de cache staat', $knoppen);
 echo '<div id="c" class="tools">';

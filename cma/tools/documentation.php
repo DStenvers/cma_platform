@@ -2785,6 +2785,26 @@ function render_doc_deployment(): void
         <li><code>/cma/</code> blijft achter een handmatige vlag bereikbaar, zodat je het onderhoud ook weer kunt uitzetten. Achter een deploy-vlag niet: dan is <code>cma/</code> zelf half bijgewerkt.</li>
     </ul>
 
+    <h2>Een verzoek tijdens een update</h2>
+    <p>Een gewone pagina toont de onderhoudspagina zelf. Een ajax-aanroep, een <code>fetch</code> of een upload in een verborgen iframe krijgt
+    hem terug zonder dat iemand het ziet, en de actie is dan niet uitgevoerd. Daarvoor is er een wachter in <code>library/assets/js/error-handler.js</code>,
+    die op elke pagina laadt (front-end en CMA):</p>
+    <ul>
+        <li>Hij herkent het antwoord van de poort: <code>503</code> met <code>Retry-After</code>, bij <code>fetch</code>, bij <code>XMLHttpRequest</code>
+        (dus ook jQuery en de uploader) en bij een verborgen iframe waarin de onderhoudspagina laadt (<code>&lt;meta name="onderhoud"&gt;</code>, niet in
+        het voorbeeld van de tool). Een 503 zonder <code>Retry-After</code>, of een 502 of 504, is de server zelf en geen update.</li>
+        <li>Dan staat er één melding: <span class="cma-page__em">De website wordt bijgewerkt. Wat je net deed, is niet verwerkt. Probeer het over een paar
+        minuten opnieuw.</span> (<code>libToast</code> met <code>id: 'onderhoud'</code>; in een popup in het bovenste venster). Elke tien seconden vraagt hij
+        <code>/cma/blank.php?onderhoudsvlag=1</code> op; die geeft <code>503</code> zolang de vlag er staat, ook bij een handmatige vlag waarbij de poort
+        <code>/cma/</code> doorlaat. Antwoordt die gewoon, dan vervangt <span class="cma-page__em">De website is weer beschikbaar.</span> de melding.</li>
+        <li>Er wordt niets opnieuw verstuurd: dan kon een actie dubbel gebeuren. Een verborgen iframe met de onderhoudspagina gaat daarom naar
+        <code>about:blank</code>, anders ververst die pagina zichzelf en loopt een upload na de update verder zonder bestand.</li>
+        <li>Een aanroep met een eigen wachtscherm geeft <code>fetch</code> de optie <code>onderhoudZelf: true</code> mee (<code>fetch</code> negeert die); zo
+        doet <code>loadPage</code> in de CMA dat, met het wachtscherm in het inhoudsvak.</li>
+    </ul>
+    <p>Test: <code>cma/tests/js/onderhoud-wachtscherm.test.js</code> (de wachter en het wachtscherm) en <code>MaintenancePageBerichtTest</code>
+    (de meta en <code>blank.php</code>).</p>
+
     <h2>Deploy-log bekijken</h2>
     <p>
         <a class="btn btn-primary" href="<?= htmlspecialchars($deployLogHref) ?>" target="_top">
@@ -4869,7 +4889,7 @@ function render_doc_web_components(): void
     <table class="listtable">
         <thead><tr class="listheader"><th class="docs-kol-190">Kanaal</th><th class="docs-kol-230">Aanroep</th><th>Wanneer</th></tr></thead>
         <tbody>
-            <tr><td><code>lib-toaster</code></td><td><code>libToast.success('Opgeslagen')</code></td><td>Bevestiging van iets dat de gebruiker zelf net deed. Zweeft in een hoek en verdwijnt na 4000&nbsp;ms; <code>duration&nbsp;0</code> laat hem staan. Met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code> (script, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit); zo'n melding hoeft geen dialoog te zijn.</td></tr>
+            <tr><td><code>lib-toaster</code></td><td><code>libToast.success('Opgeslagen')</code></td><td>Bevestiging van iets dat de gebruiker zelf net deed. Zweeft in een hoek en verdwijnt na 4000&nbsp;ms; <code>duration&nbsp;0</code> laat hem staan. Met <code>{id: '…'}</code> vervangt een melding de vorige met dezelfde id: één melding voor een voorval dat vaker gemeld wordt, en een vervolg vervangt de eerste. Met een link: <code>libToast.success('Opgeslagen. &lt;a href="…"&gt;Naar de lijst&lt;/a&gt;', {html: true, duration: 8000})</code> (script, <code>on…</code>-attributen en <code>javascript:</code>-links gaan eruit); zo'n melding hoeft geen dialoog te zijn.</td></tr>
             <tr><td><code>lib-message</code></td><td><code>libMessage.error(tekst, {container})</code></td><td>Een toestand die blijft gelden zolang de pagina open staat — geen toegang, formulier onvolledig, lege lijst. Staat in de pagina zelf, op de plek waar het over gaat.</td></tr>
             <tr><td><code>lib-dialog</code></td><td><code>libAlert()</code>, <code>libConfirm()</code>, <code>libPrompt()</code>, <code>libChoice()</code></td><td>Wanneer je een antwoord nodig hebt vóór je verder kunt. Blokkeert en levert een Promise. Meer dan twee antwoorden: <code>libChoice(vraag, {buttons: [{label, value, primary, cancel}, …]})</code> geeft de <code>value</code> van de gekozen knop (<code>null</code> bij sluiten). Breedte: <code>{width: 560}</code> bij elk van de vier.</td></tr>
         </tbody>
@@ -5072,7 +5092,7 @@ function render_doc_errors(): void
     <p>Het platform heeft een JavaScript-laag en een PHP-laag die samen werken:</p>
     <ul>
         <li><span class="cma-tool__strong">libLog</span> (<code>library/webcomponents/lib-log.js</code>; de oude naam <code>LibLog</code> blijft als dun laagje bestaan) — onderschept <code>console.*</code> calls, batched naar de server. <span class="cma-tool__strong">Zit niet in de CMA-bundle</span> (<code>cma_js_bundle()</code>) en wordt door geen enkele pagina ingeladen; wie hem wil gebruiken moet het bestand zelf includen. Zonder die include bestaat <code>window.libLog</code> niet en valt <code>cmaLog</code> terug op <code>console.*</code>.</li>
-        <li><span class="cma-tool__strong">CmaErrorHandler</span> (<code>library/assets/js/error-handler.js</code>) — vangt <code>window.onerror</code> en <code>unhandledrejection</code>, toont visueel paneel in dev-mode, post naar <code>form_api.php?action=logJsError</code>.</li>
+        <li><span class="cma-tool__strong">CmaErrorHandler</span> (<code>library/assets/js/error-handler.js</code>) — vangt <code>window.onerror</code> en <code>unhandledrejection</code>, toont visueel paneel in dev-mode, post naar <code>form_api.php?action=logJsError</code>. Meldt ook een verzoek dat tijdens een update terugkomt (<a href="documentation.php?topic=deployment">Deployment</a>, <span class="cma-page__em">Een verzoek tijdens een update</span>).</li>
         <li><span class="cma-tool__strong">Logger</span> (<code>cma/classes/Services/Logger.php</code>) — server-side PSR-3 logger.</li>
         <li><span class="cma-tool__strong">PerformanceLogger</span> (<code>cma/classes/Services/PerformanceLogger.php</code>) — timing metrics.</li>
     </ul>

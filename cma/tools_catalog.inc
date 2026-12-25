@@ -88,8 +88,8 @@ function buildToolsTreeData(bool $isDeveloper): array
         'icon' => 'lnr-layers',
         'children' => [
             ['type' => 'item', 'label' => 'Server informatie', 'href' => 'tools/tools_serverinfo.php', 'target' => 'R', 'icon' => 'lnr-laptop'],
-            ['type' => 'item', 'label' => 'Cache', 'badge' => 'A', 'href' => 'tools/tools_cache.php', 'target' => 'R', 'icon' => 'lnr-database'],
-            ['type' => 'item', 'label' => 'Cache leegmaken', 'badge' => 'A', 'href' => 'tools/tools_clearcache.php', 'target' => 'R', 'icon' => 'lnr-trash', 'snel' => true],
+            ['type' => 'item', 'label' => 'Cache', 'badge' => 'A', 'href' => 'tools/tools_cache.php', 'target' => 'R', 'icon' => 'lnr-archive'],
+            ['type' => 'item', 'label' => 'Cache leegmaken', 'badge' => 'A', 'href' => 'tools/tools_clearcache.php', 'target' => 'R', 'icon' => 'lnr-eraser', 'snel' => true],
             ['type' => 'item', 'label' => 'Onderhoudsscherm', 'badge' => 'A', 'href' => 'tools/tools_maintenance.php', 'target' => 'R', 'icon' => 'lnr-warning', 'snel' => true],
             ['type' => 'item', 'label' => 'Systeeminstellingen', 'badge' => 'A', 'href' => 'tools/tools_settings.php', 'target' => 'R', 'icon' => 'lnr-cog', 'snel' => true],
             ['type' => 'item', 'label' => 'Deployment forceren', 'badge' => 'D', 'href' => 'tools/tools_deploy_force.php', 'target' => 'R', 'icon' => 'lnr-rocket'],

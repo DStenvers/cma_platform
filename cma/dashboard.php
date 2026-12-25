@@ -1274,10 +1274,10 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
         </div>
         <div class="stats-card">
             <div class="stats-card-header">
-                <span class="lnr lnr-database"></span>
+                <span class="lnr lnr-archive"></span>
                 Cache prestaties
-                <a href="#" class="header-action" onclick="openCacheTool(); return false;" data-tooltip="Cache legen">
-                    <span class="lnr lnr-trash"></span>
+                <a href="#" class="header-action" onclick="openCacheTool(); return false;" data-tooltip="Cache leegmaken">
+                    <span class="lnr lnr-eraser"></span>
                 </a>
             </div>
             <div class="stats-card-body" id="cacheStats">

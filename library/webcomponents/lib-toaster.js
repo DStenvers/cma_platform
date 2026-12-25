@@ -12,10 +12,14 @@
  *   libToast.error('Something went wrong');
  *   libToast.clear(); // Clear all toasts
  *
- * Options (second argument, or third for show): a number is the duration, an object { duration, html }.
+ * Options (second argument, or third for show): a number is the duration, an object { duration, html, id }.
  *   libToast.info('Opgeslagen. <a href="/lijst.php">Naar de lijst</a>', { html: true, duration: 8000 });
  *   html: true zet de melding als HTML neer (een link, <strong>); script, style, iframe, on…-attributen en
  *   javascript:-links worden eruit gehaald. Zonder html blijft de melding tekst.
+ *   id: een melding met dezelfde id vervangt de vorige, in plaats van eronder te komen. Zo blijft er bij een voorval dat
+ *   vaker gemeld wordt één melding staan, en kan een vervolg ("weer beschikbaar") de eerste melding vervangen:
+ *   libToast.warning('De website wordt bijgewerkt.', { id: 'onderhoud', duration: 0 }); later
+ *   libToast.success('De website is weer beschikbaar.', { id: 'onderhoud' });
  *
  * Configuration (optional, call before first toast):
  *   libToast.configure({ position: 'bottom-right', duration: 5000 });
@@ -329,11 +333,13 @@ class LibToaster extends HTMLElement {
         return highest;
     }
 
-    // duration: aantal ms, of een object { duration, html } (zie de kop van dit bestand).
+    // duration: aantal ms, of een object { duration, html, id } (zie de kop van dit bestand).
     show(message, type = 'info', duration) {
         let html = false;
+        let id = '';
         if (duration && typeof duration === 'object') {
             html = !!duration.html;
+            id = duration.id ? String(duration.id) : '';
             duration = duration.duration;
         }
         const container = this.shadowRoot.getElementById('container');
@@ -344,8 +350,17 @@ class LibToaster extends HTMLElement {
         const newZ = highestZ + 1;
         this.style.zIndex = newZ;
 
+        // Een melding met een id vervangt de vorige met dezelfde id, meteen (zonder de animatie van wegklikken).
+        if (id) {
+            this._toasts.filter(t => t.dataset.id === id).forEach(t => {
+                t.remove();
+                this._toasts.splice(this._toasts.indexOf(t), 1);
+            });
+        }
+
         const toast = document.createElement('div');
         toast.className = `toast ${type}`;
+        if (id) toast.dataset.id = id;
 
         const icon = this.getIcon(type);
         toast.innerHTML = `
@@ -470,7 +485,7 @@ customElements.define('lib-toaster', LibToaster);
         show: function(msg, type, duration) {
             return getInstance().show(msg, TYPES.includes(type) ? type : 'info', duration);
         },
-        // duration: aantal ms, of { duration, html } (zie de kop van dit bestand).
+        // duration: aantal ms, of { duration, html, id } (zie de kop van dit bestand).
         info: function(msg, duration) { return getInstance().show(msg, 'info', duration); },
         success: function(msg, duration) { return getInstance().show(msg, 'success', duration); },
         warning: function(msg, duration) { return getInstance().show(msg, 'warning', duration); },

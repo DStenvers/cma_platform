@@ -169,7 +169,8 @@ $cmaMaintContactLine = $cmaMaintContact ? implode(' ', $cmaMaintContact) . '.' :
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<?php if (!$cmaMaintPreview): ?><meta http-equiv="refresh" content="60"><?php endif; ?>
+<?php if (!$cmaMaintPreview): ?><meta http-equiv="refresh" content="60">
+<meta name="onderhoud" content="update"><?php endif; /* onderhoud: zo herkent de wachter in error-handler.js deze pagina in een verborgen iframe */ ?>
 <title>Even geduld<?= $cmaMaintName !== '' ? ' — ' . $h($cmaMaintName) : '' ?></title>
 <style>
   :root { color-scheme: light; --accent: <?= $h($cmaMaintAccent) ?>; }

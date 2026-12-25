@@ -4,6 +4,7 @@
  * Captures unhandled errors and:
  * 1. Shows visual error panel in dev mode (so errors can't be missed)
  * 2. Sends them to the server for logging
+ * 3. Meldt een verzoek dat tijdens een update terugkomt (de wachter bij onderhoud, zie "Onderhoud" hieronder)
  *
  * Enhanced with visual feedback for development.
  */
@@ -687,6 +688,121 @@
     }
 
     // =========================================================================
+    // Onderhoud: een verzoek dat tijdens een update terugkomt
+    // =========================================================================
+    // Tijdens een update (maintenance.flag, de poort in _bootstrap.php) antwoordt de server op elk verzoek met 503, Retry-After en de
+    // onderhoudspagina. Een gewone pagina toont die zelf, maar een ajax-aanroep, een fetch of een upload in een verborgen iframe krijgt
+    // hem terug zonder dat iemand het ziet: de actie is niet uitgevoerd. De wachter herkent dat antwoord bij elk verzoek (fetch,
+    // XMLHttpRequest en dus jQuery, en een verborgen iframe met de onderhoudspagina: <meta name="onderhoud">) en zet één melding neer
+    // (libToast met id 'onderhoud'). Daarna vraagt hij elke ONDERHOUD_INTERVAL ms ONDERHOUD_CONTROLE op: /cma/blank.php geeft 503
+    // zolang de vlag er staat, ook als de poort /cma/ doorlaat. Antwoordt die weer gewoon, dan vervangt "De website is weer
+    // beschikbaar" de melding. Er wordt niets opnieuw verstuurd, want dan kon een actie dubbel gebeuren: een verborgen iframe met de
+    // onderhoudspagina gaat daarom naar about:blank, anders ververst die pagina zichzelf en loopt een upload na de update verder
+    // zonder bestand.
+    // Een aanroep met een eigen wachtscherm (loadPage in de CMA) geeft fetch de optie onderhoudZelf: true mee; fetch negeert die.
+    // In een iframe (een popup van lib_OpenWindowCentered) gaat de melding naar het bovenste venster, zodat hij daar één keer staat.
+    const ONDERHOUD_INTERVAL = 10000;
+    const ONDERHOUD_CONTROLE = '/cma/blank.php?onderhoudsvlag=1';
+    const ONDERHOUD_TEKST = 'De website wordt bijgewerkt. Wat je net deed, is niet verwerkt. Probeer het over een paar minuten opnieuw.';
+    const ONDERHOUD_TERUG = 'De website is weer beschikbaar.';
+    const onderhoud = { actief: false };   // de stand van dit venster
+    const origFetch = typeof window.fetch === 'function' ? window.fetch : null;
+
+    /** Het antwoord van de onderhoudspoort: 503 met Retry-After (een 503 zonder, of een 502/504, is de server zelf). */
+    function isOnderhoudAntwoord(status, retryAfter) {
+        return status === 503 && retryAfter !== null && retryAfter !== undefined && retryAfter !== '';
+    }
+
+    function onderhoudMelding(soort, tekst, duur) {
+        if (window.libToast && typeof window.libToast[soort] === 'function') {
+            window.libToast[soort](tekst, { id: 'onderhoud', duration: duur });
+        } else if (typeof console !== 'undefined') {
+            console.warn('[onderhoud] ' + tekst);   // een pagina zonder library.js (dan ook geen libAlert)
+        }
+    }
+
+    function onderhoudGemeld() {
+        const boven = getTopErrorHandler();
+        if (boven && boven.onderhoud && boven !== window.CmaErrorHandler) {
+            boven.onderhoud.gemeld();
+            return;
+        }
+        if (onderhoud.actief) {
+            return;
+        }
+        onderhoud.actief = true;
+        onderhoudMelding('warning', ONDERHOUD_TEKST, 0);
+        setTimeout(onderhoudControleer, ONDERHOUD_INTERVAL);
+    }
+
+    function onderhoudControleer() {
+        if (!origFetch) {
+            return;
+        }
+        origFetch.call(window, ONDERHOUD_CONTROLE + '&t=' + Date.now(), { cache: 'no-store', credentials: 'same-origin' })
+            .then(function (r) { return r.status !== 502 && r.status !== 503 && r.status !== 504; }, function () { return false; })
+            .then(function (terug) {
+                if (!terug) {
+                    setTimeout(onderhoudControleer, ONDERHOUD_INTERVAL);
+                    return;
+                }
+                onderhoud.actief = false;
+                onderhoudMelding('success', ONDERHOUD_TERUG, undefined);
+            });
+    }
+
+    if (origFetch) {
+        window.fetch = function (bron, opties) {
+            const zelf = !!(opties && opties.onderhoudZelf);
+            return origFetch.apply(window, arguments).then(function (r) {
+                if (!zelf && r && isOnderhoudAntwoord(r.status, r.headers ? r.headers.get('Retry-After') : null)) {
+                    onderhoudGemeld();
+                }
+                return r;
+            });
+        };
+    }
+    if (window.XMLHttpRequest && window.XMLHttpRequest.prototype) {
+        const origSend = window.XMLHttpRequest.prototype.send;
+        window.XMLHttpRequest.prototype.send = function () {
+            if (!this.cmaOnderhoudWacht) {   // één keer per verzoek, ook als het opnieuw verstuurd wordt
+                this.cmaOnderhoudWacht = true;
+                this.addEventListener('loadend', function () {
+                    if (isOnderhoudAntwoord(this.status, this.getResponseHeader('Retry-After'))) {
+                        onderhoudGemeld();
+                    }
+                });
+            }
+            return origSend.apply(this, arguments);
+        };
+    }
+    // load gaat niet omhoog door het document, maar wel in de vangfase: zo ook een iframe dat later in de pagina komt.
+    document.addEventListener('load', function (e) {
+        const frame = e.target;
+        if (!frame || frame.tagName !== 'IFRAME') {
+            return;
+        }
+        let doc = null;
+        try {
+            doc = frame.contentDocument;
+        } catch (x) {
+            return;   // een andere herkomst
+        }
+        if (!doc || !doc.querySelector('meta[name="onderhoud"]')) {
+            return;
+        }
+        // Een zichtbaar frame (een popup) toont de onderhoudspagina zelf, en die gaat vanzelf verder.
+        const zichtbaar = frame.offsetWidth > 1 && frame.offsetHeight > 1 && getComputedStyle(frame).visibility !== 'hidden';
+        if (zichtbaar) {
+            return;
+        }
+        try {
+            frame.contentWindow.location.replace('about:blank');   // niet vanzelf verversen en verder versturen; replace: geen stap terug erbij
+        } catch (x) { /* al weg */ }
+        onderhoudGemeld();
+    }, true);
+
+    // =========================================================================
     // Public API
     // =========================================================================
 
@@ -890,6 +1006,12 @@
         },
 
         isDevMode: isDevMode,
+        // De wachter bij onderhoud: gemeld() vanuit een iframe, isAntwoord() en de stand voor tests.
+        onderhoud: {
+            gemeld: onderhoudGemeld,
+            isAntwoord: isOnderhoudAntwoord,
+            isActief: function () { return onderhoud.actief; }
+        },
         show: function() {
             if (isDevMode()) {
                 createErrorPanel();
