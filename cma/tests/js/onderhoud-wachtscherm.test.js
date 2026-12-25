@@ -224,14 +224,16 @@ test('jQuery en andere XMLHttpRequest-aanroepen: dezelfde melding', async () => 
 
 test('een verborgen iframe met de onderhoudspagina (een upload): melding, en het frame ververst niet vanzelf verder', async () => {
     const { w, log, rust } = wachter();
-    const frame = (meta, zichtbaar) => {
+    // jsdom rekent geen maten uit: die zet de test zelf. Binnenmaat (clientWidth) en buitenmaat (offsetWidth, met de rand).
+    const frame = (meta, zichtbaar, rand = 0) => {
         const f = w.document.createElement('iframe');
         f.width = '0'; f.height = '0';
         w.document.body.appendChild(f);
-        if (zichtbaar) {
-            Object.defineProperty(f, 'offsetWidth', { value: 500 });
-            Object.defineProperty(f, 'offsetHeight', { value: 400 });
-        }
+        const binnen = zichtbaar ? [500, 400] : [0, 0];
+        Object.defineProperty(f, 'clientWidth', { value: binnen[0] });
+        Object.defineProperty(f, 'clientHeight', { value: binnen[1] });
+        Object.defineProperty(f, 'offsetWidth', { value: binnen[0] + 2 * rand });
+        Object.defineProperty(f, 'offsetHeight', { value: binnen[1] + 2 * rand });
         if (meta) { f.contentDocument.head.innerHTML = '<meta name="onderhoud" content="update">'; }
         f.dispatchEvent(new w.Event('load'));   // jsdom navigeert niet echt: dat about:blank volgt staat in de bron (hieronder) en de browsertest
     };
@@ -241,6 +243,21 @@ test('een verborgen iframe met de onderhoudspagina (een upload): melding, en het
     assert.gelijk(log.toasts.length, 0, 'een zichtbaar frame (een popup) toont de onderhoudspagina zelf');
     frame(true, false); await rust();
     assert.gelijk(log.toasts.length, 1, 'een verborgen frame: de melding');
+    const tweede = wachter();
+    tweede.w.document.body.appendChild(tweede.w.document.createElement('div'));
+    {
+        const f = tweede.w.document.createElement('iframe');
+        f.width = '0'; f.height = '0';   // zonder frameborder=0: 2px rand, dus 4 bij 4 van buiten en 0 bij 0 van binnen
+        tweede.w.document.body.appendChild(f);
+        Object.defineProperty(f, 'clientWidth', { value: 0 });
+        Object.defineProperty(f, 'clientHeight', { value: 0 });
+        Object.defineProperty(f, 'offsetWidth', { value: 4 });
+        Object.defineProperty(f, 'offsetHeight', { value: 4 });
+        f.contentDocument.head.innerHTML = '<meta name="onderhoud" content="update">';
+        f.dispatchEvent(new tweede.w.Event('load'));
+        await tweede.rust();
+    }
+    assert.gelijk(tweede.log.toasts.length, 1, 'een verborgen frame met een rand (4 bij 4 van buiten, 0 bij 0 van binnen): ook de melding');
     assert.waar(HANDLER.indexOf("frame.contentWindow.location.replace('about:blank')") > -1, 'het verborgen frame gaat naar about:blank, zonder stap terug');
 });
 

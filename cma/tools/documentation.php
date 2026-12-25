@@ -2798,7 +2798,9 @@ function render_doc_deployment(): void
         <code>/cma/blank.php?onderhoudsvlag=1</code> op; die geeft <code>503</code> zolang de vlag er staat, ook bij een handmatige vlag waarbij de poort
         <code>/cma/</code> doorlaat. Antwoordt die gewoon, dan vervangt <span class="cma-page__em">De website is weer beschikbaar.</span> de melding.</li>
         <li>Er wordt niets opnieuw verstuurd: dan kon een actie dubbel gebeuren. Een verborgen iframe met de onderhoudspagina gaat daarom naar
-        <code>about:blank</code>, anders ververst die pagina zichzelf en loopt een upload na de update verder zonder bestand.</li>
+        <code>about:blank</code>, anders ververst die pagina zichzelf en loopt een upload na de update verder zonder bestand. Verborgen is: van binnen
+        hooguit 1 pixel breed of hoog (een rand telt niet mee), of <code>visibility: hidden</code>. Een zichtbaar frame (een popup) toont de onderhoudspagina
+        zelf en krijgt geen melding.</li>
         <li>Een aanroep met een eigen wachtscherm geeft <code>fetch</code> de optie <code>onderhoudZelf: true</code> mee (<code>fetch</code> negeert die); zo
         doet <code>loadPage</code> in de CMA dat, met het wachtscherm in het inhoudsvak.</li>
     </ul>

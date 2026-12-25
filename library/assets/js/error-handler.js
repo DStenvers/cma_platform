@@ -791,8 +791,9 @@
         if (!doc || !doc.querySelector('meta[name="onderhoud"]')) {
             return;
         }
-        // Een zichtbaar frame (een popup) toont de onderhoudspagina zelf, en die gaat vanzelf verder.
-        const zichtbaar = frame.offsetWidth > 1 && frame.offsetHeight > 1 && getComputedStyle(frame).visibility !== 'hidden';
+        // Een zichtbaar frame (een popup) toont de onderhoudspagina zelf, en die gaat vanzelf verder. De binnenmaat (clientWidth), niet de
+        // buitenmaat: een iframe van 0 bij 0 zonder frameborder=0 heeft een rand van 2px en is dan 4 bij 4 groot, terwijl je er niets in ziet.
+        const zichtbaar = frame.clientWidth > 1 && frame.clientHeight > 1 && getComputedStyle(frame).visibility !== 'hidden';
         if (zichtbaar) {
             return;
         }
