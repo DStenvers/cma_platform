@@ -3325,8 +3325,13 @@ SQL: " . $sql);
             $conn = self::getConnection($connection);
 
             [$sql, $skip] = self::splitOffset($conn, $sql);
-            $stmt = $conn->prepare(self::forDriver($conn, $sql));
-            $stmt->execute();
+            $start = hrtime(true);
+            try {
+                $stmt = $conn->prepare(self::forDriver($conn, $sql));
+                $stmt->execute();
+            } finally {
+                self::countQuery($start, $sql);   // in de tellers van het request, net als de andere leesfuncties
+            }
             self::skipRows($stmt, $skip);
             $record = $stmt->fetch();
 
@@ -3385,8 +3390,13 @@ SQL: " . $sql);
             $conn = self::getConnection($connection);
 
             [$sql, $skip] = self::splitOffset($conn, $sql);
-            $stmt = $conn->prepare(self::forDriver($conn, $sql));
-            $stmt->execute();
+            $start = hrtime(true);
+            try {
+                $stmt = $conn->prepare(self::forDriver($conn, $sql));
+                $stmt->execute();
+            } finally {
+                self::countQuery($start, $sql);
+            }
             self::skipRows($stmt, $skip);
             $records = $stmt->fetchAll();
             $ids = [];

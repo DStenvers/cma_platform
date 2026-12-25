@@ -340,6 +340,20 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertTrue($na['query_ms'] >= $voor['query_ms']);
     }
 
+    public function testGetFieldValueEnGetIdsTellenMee(): void
+    {
+        // Elke leesfunctie telt mee, ook de twee die zelf prepare() en execute() doen: anders mist de faseregel juist de query die per
+        // rij één waarde ophaalt (een naam bij elke regel van een lijst), en lijkt een trage pagina in PHP te zitten.
+        $pdo = new \PDO('sqlite::memory:');
+        $voor = Database::requestStats()['queries'];
+        $this->assertEquals(3, Database::getFieldValue($pdo, 'SELECT 3 AS a', 'a'));
+        $this->assertSame($voor + 1, Database::requestStats()['queries'], 'getFieldValue telt mee');
+        $this->assertSame('4', Database::getIds($pdo, 'SELECT 4 AS id'));
+        $this->assertSame($voor + 2, Database::requestStats()['queries'], 'getIds telt mee');
+        $this->assertNull(Database::getFieldValue($pdo, 'SELECT * FROM bestaat_niet'));
+        $this->assertSame($voor + 3, Database::requestStats()['queries'], 'een mislukte query telt ook mee');
+    }
+
     public function testUitgeschakeldLogtNiets(): void
     {
         putenv('PERF_PHASE_LOG=0');
