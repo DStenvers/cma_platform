@@ -624,3 +624,19 @@ Het schema (`cma/config/schema/form-definition.schema.json`) zegt dat `hidden` e
 type 104 niet: het veld valt terug op een zichtbaar, uitgeschakeld tekstvak en wordt niet gepost. Gebruikt in `recept_ingredienten`,
 `recept_stappen`, `login_subform`, `toetsen_per_deelnemer` en `_menu_items`. Bij het herstel opletten: zodra het veld echt gepost wordt, mag
 een leeg of niet geladen veld een bestaande koppeling (`login_subform` heeft er zes) niet wissen.
+
+## Iconen die in de CMA geen teken hebben (25 december 2026)
+
+De CMA laadt alleen zijn eigen selectie (`cma/assets/css/style.css` en de andere bladen van `cma_css_bundle()`), met een lettertype dat
+daaruit gebouwd is (`cma/tools/build-icon-font.py`); `library/css/linearicons.css` laadt alleen op de front-end. Een klasse die alleen
+daar staat, is in de CMA een leeg vak. `IconConsistencyTest::testCmaIconsHaveARuleInTheCmaBundle` bewaakt het menu Alle tools, de
+knoppenbalken van de tools en het dashboard; elders staat het nog open. Per icoon kiezen: opnemen in de selectie (en het lettertype
+opnieuw bouwen) of een icoon uit de selectie nemen, en daarna de test uitbreiden naar die bestanden.
+
+- `cma/api/user_forms.php` (iconen per formulier op het dashboard): apartment, bullhorn, hand, license, license2, paperclip, phone-wave.
+- `cma/classes/FormRenderer.php`, `cma/classes/ToolbarHelper.php`, `cma/imageupload_crop.php`: question.
+- `cma/wizards/file-browser.php`: contrast, drop, moon. `cma/assets/js/cma-users.js`: enter. `cma/report-designer.php`: spin.
+- `cma/tools/llm_analyse.php`: cloud-sync, plus. `cma/tools/tools_create_indexes.php`: plus. `cma/tools/documentation.php`: shield-alert,
+  shield-check.
+- `cma/tools/storybook.php` (voorbeelden): arrow-up, funnel, moon, pencil2, plus, sort-amount-asc (`lnr-iconname` is een plaatshouder in
+  de uitleg).

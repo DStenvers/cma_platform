@@ -1274,7 +1274,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
         </div>
         <div class="stats-card">
             <div class="stats-card-header">
-                <span class="lnr lnr-archive"></span>
+                <span class="lnr lnr-box"></span>
                 Cache prestaties
                 <a href="#" class="header-action" onclick="openCacheTool(); return false;" data-tooltip="Cache leegmaken">
                     <span class="lnr lnr-eraser"></span>

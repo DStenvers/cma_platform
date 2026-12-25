@@ -1044,7 +1044,7 @@ echo '<BODY class="contentbody tools tool-clearcache">';
 // The work is done — remove the early-flushed busy indicator.
 echo '<script>document.getElementById("clearcacheBusy") && document.getElementById("clearcacheBusy").remove();</script>' . "\n";
 ob_start();
-ToolbarHelper::button('tools_cache.php', 'lnr-archive', true, 'Cache', 'Wat er in de cache staat');
+ToolbarHelper::button('tools_cache.php', 'lnr-box', true, 'Cache', 'Wat er in de cache staat');
 ToolbarHelper::tool('Cache leegmaken', 'Leeg de applicatie en form caches', (string) ob_get_clean());
 echo '<div id="c" class="tools">';
 

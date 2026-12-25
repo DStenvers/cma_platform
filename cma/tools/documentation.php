@@ -5060,7 +5060,10 @@ npm run build                 # icons + minify
 &lt;span class="lnr lnr-rocket"&gt;&lt;/span&gt;
 &lt;span class="lnr lnr-bubble"&gt;&lt;/span&gt;
 </code></pre>
-    <p>Beschikbare icon-namen staan in <code>library/css/linearicons.css</code>. De Storybook-pagina (sectie "Linearicons") rendert de complete lijst zodat je visueel kan kiezen.</p>
+    <p>De front-end kan alle namen uit <code>library/css/linearicons.css</code> gebruiken. De CMA laadt alleen zijn eigen selectie (<code>cma/assets/css/style.css</code>,
+    met een lettertype dat daaruit gebouwd is): een naam die daar niet in staat, is in de CMA een leeg vak. Kies voor de CMA dus uit de selectie, of neem het icoon
+    eerst op in de icoonset. De Storybook-pagina (sectie "Linearicons") toont de complete lijst; een icoon buiten de selectie staat er gestreept, met een knop om
+    het toe te voegen. <code>IconConsistencyTest</code> bewaakt de iconen van het menu Alle tools, de knoppenbalken van de tools en het dashboard.</p>
 
     <h2>Menu-group iconen</h2>
     <p>Een menugroep krijgt zijn icon op naam: <code>menuGroupIcon()</code> in <code>cma/menurep.inc</code> zoekt de groepsnaam op (hoofdletterongevoelig) en valt anders terug op <code>lnr-menu</code>. Dezelfde functie levert de iconen voor de dropdowns in de header (<code>main.php</code>) en voor de menukaarten op het dashboard. Een uittreksel:</p>

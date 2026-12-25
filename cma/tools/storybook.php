@@ -1810,7 +1810,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
             <span class="lnr lnr-pencil"></span> Bewerken
         </button>
         <button class="btn btn-secondary" onclick="this.closest('lib-sheet').close()">
-            <span class="lnr lnr-archive"></span> Archiveren
+            <span class="lnr lnr-box"></span> Archiveren
         </button>
         <button class="btn btn-cancel" onclick="this.closest('lib-sheet').close()">
             <span class="lnr lnr-trash"></span> Verwijderen

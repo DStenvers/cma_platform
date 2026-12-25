@@ -130,6 +130,53 @@ class IconConsistencyTest extends TestCase
         $this->assertEquals([], $missing, 'gebruikte iconen ontbreken in het subset-font: ' . implode(', ', $missing));
     }
 
+    /**
+     * Een icoon in het menu Alle tools (tools_catalog.inc), op de knoppenbalk van een tool (ToolbarHelper::button) of op het dashboard
+     * heeft een content-regel nodig in een stylesheet die de CMA laadt: de lijst van cma_css_bundle() in cma/bootstrap.inc.
+     * linearicons.css laadt alleen op de front-end; een naam die alleen daar staat, is in de CMA een leeg vak.
+     */
+    public function testCmaIconsHaveARuleInTheCmaBundle(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $bootstrap = (string) file_get_contents($root . '/cma/bootstrap.inc');
+        $this->assertTrue((bool) preg_match('/function cma_css_bundle\(\)[^{]*\{\s*\$bundel\s*=\s*\[(.*?)\];/s', $bootstrap, $m),
+            'cma_css_bundle() niet gevonden in cma/bootstrap.inc');
+        preg_match_all("/'([^']+\.css)'/", $m[1], $bladen);
+        $bekend = [];
+        foreach ($bladen[1] as $blad) {
+            $pad = $root . '/cma/' . $blad;
+            if (is_file($pad) && preg_match_all('/\.lnr-([a-z0-9-]+)\s*::?before\s*\{[^}]*?content\s*:/i', (string) file_get_contents($pad), $n)) {
+                foreach ($n[1] as $naam) {
+                    $bekend[strtolower($naam)] = true;
+                }
+            }
+        }
+        $this->assertTrue(count($bekend) > 50, 'te weinig iconen gevonden in de stylesheets van de CMA: ' . count($bekend));
+
+        $gebruikt = [];
+        $zoek = function (string $bestand, string $patroon) use ($root, &$gebruikt): void {
+            if (preg_match_all($patroon, (string) file_get_contents($root . '/cma/' . $bestand), $n)) {
+                foreach ($n[1] as $naam) {
+                    $gebruikt[$naam] = $bestand;
+                }
+            }
+        };
+        $zoek('tools_catalog.inc', "/'icon'\s*=>\s*'lnr-([a-z0-9-]+)'/");
+        $zoek('dashboard.php', '/class="lnr lnr-([a-z0-9-]+)"/');
+        foreach (glob($root . '/cma/tools/*.php') as $tool) {
+            $zoek('tools/' . basename($tool), "/ToolbarHelper::button\([^,]+,\s*'lnr-([a-z0-9-]+)'/");
+        }
+        $missend = [];
+        foreach ($gebruikt as $naam => $waar) {
+            if (!isset($bekend[$naam])) {
+                $missend[] = 'lnr-' . $naam . ' (' . $waar . ')';
+            }
+        }
+        sort($missend);
+        $this->assertEquals([], $missend, "Deze iconen hebben in de CMA geen teken; kies er een uit de selectie in cma/assets/css/style.css:\n  "
+            . implode("\n  ", $missend));
+    }
+
     /** Icoonnamen die daadwerkelijk in markup/JS gebruikt worden. */
     private function usedIconNames(): array
     {
