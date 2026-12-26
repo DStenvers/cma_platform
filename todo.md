@@ -10,6 +10,19 @@ tests die `vendor/autoload.php` in het pakket zoeken (CmaAutoloaderTest), en tes
 (BackupNaarDataMigratieTest, Installer*Test, PhpSyntaxTest). Per test uitzoeken: de test laten werken in een site, of hem in de
 tool overslaan met de reden erbij.
 
+## Installer: een update draait de installer van de vorige versie
+
+- [ ] `pre-update-cmd` (`Installer::preOperation`) laadt de klasse `App\Library\Installer` vóór composer het pakket
+      vervangt; `post-update-cmd` draait daarna in hetzelfde PHP-proces, dus met de oude klasse. Gevolg: een pad dat
+      versie N aan `REMOVED_PATHS` toevoegt, verdwijnt pas bij de update daarna, en elke andere wijziging aan de
+      installer (sync, beschermde paden) werkt ook pas een update later. Gezien bij 1.59.363 (26 december 2026):
+      `cma/tests/BootstrapNieuweSiteTest.php` bleef in de site staan, lokaal en op test. Die kopie draait niet (*PHP Unit
+      Tests* gebruikt de tests uit het pakket), maar een opgeruimde pagina of een opgeruimd script blijft zo een update
+      lang bereikbaar. Oplossing: in `postUpdate`/`postInstall` de installer
+      uit het nieuwe pakket in een eigen proces starten (`php vendor/stenversonline/platform/…`), of de lijst
+      weggehaalde paden als gegevensbestand in het pakket zetten en dat bij het draaien uit `$platformDir` lezen. Na de
+      livegang van 28 december oppakken.
+
 ## Globals: één plan om ze allemaal te vervangen
 
 Doel: geen gedeelde state die niet weet bij welk formulier, venster of verzoek
