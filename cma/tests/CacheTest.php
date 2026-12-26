@@ -811,6 +811,27 @@ class CacheTest extends TestCase
         $this->assertFalse($gevonden);
     }
 
+    public function testEenLeegGeheugenLeestEerstHetGedeeldeBestand(): void
+    {
+        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+            $this->assertTrue(true, 'geen APCu in deze PHP (op de opdrachtregel: apc.enable_cli=1)');
+            return;
+        }
+        $this->zetApcu(true);
+        Cache::snelWeg('snel_t8');
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return ['uit' => 'rekenen']; };
+        Cache::snel('snel_t8', $maak, 60);
+        // een ander php-proces: zijn eigen geheugen is leeg, het cachebestand delen ze
+        Cache::geheugenWeg('snel_t8');
+        $this->assertEquals(['uit' => 'rekenen'], Cache::snel('snel_t8', $maak, 60));
+        $this->assertSame(1, $keer, 'geheugen leeg: eerst het gedeelde bestand, niet opnieuw rekenen');
+        $gevonden = false;
+        $this->assertEquals(['uit' => 'rekenen'], Cache::geheugenLees('snel_t8', $gevonden));
+        $this->assertTrue($gevonden, 'wat uit het bestand kwam, staat daarna ook in het geheugen');
+        Cache::snelWeg('snel_t8');
+    }
+
     public function testGeheugenMetApcuTeltApart(): void
     {
         if (!function_exists('apcu_enabled') || !apcu_enabled()) {

@@ -1351,9 +1351,12 @@ class Cache
     }
 
     /**
-     * Een uitkomst bewaren in de snelste opslag die er is, en $maak() alleen aanroepen als hij er niet is. Volgorde: APCu (het geheugen
-     * van dit php-proces), dan de gekozen opslag van de cache als die gedeeld is (Redis of bestanden). Het geheugen geldt ook als de site
-     * voor bestanden koos (cache_backend): die keuze gaat over items die een ander proces moet kunnen weghalen.
+     * Een uitkomst bewaren in de snelste opslag die er is, en $maak() alleen aanroepen als hij nergens staat. Lezen gaat van snel naar
+     * langzaam: APCu (het geheugen van dit php-proces), dan de gedeelde opslag van de cache (Redis of bestanden), dan pas rekenen. Wat
+     * uit de gedeelde opslag komt, gaat ook in het geheugen, voor de tijd die het daar nog geldt; een nieuwe uitkomst komt in allebei.
+     * Zo hoeft een proces waarvan het geheugen nog leeg is (onder IIS FastCGI zijn het er meer, elk met een eigen APCu) niet opnieuw te
+     * rekenen. Het geheugen geldt ook als de site voor bestanden koos (cache_backend): die keuze gaat over items die een ander proces
+     * moet kunnen weghalen.
      *
      * Alleen voor een sleutel die zelf verandert als de bron verandert (wijzigingstijd, generatie, de query zelf) of die na $ttl
      * seconden mag verlopen: APCu is per proces, dus delete() vanuit een ander proces haalt hem daar niet weg.
@@ -1373,26 +1376,32 @@ class Cache
         if (!self::$enabled) {
             return $maak();
         }
-        if (self::apcuAan()) {
+        $geheugen = self::apcuAan();
+        if ($geheugen) {
             $gevonden = false;
             $waarde = self::geheugenLees($key, $gevonden);
             if ($gevonden) {
                 return $waarde;
             }
-            $waarde = $maak();
-            self::geheugenBewaar($key, $waarde, $ttl);
-            return $waarde;
         }
-        if ($bestand && (self::$backend === 'redis' || self::$backend === 'file')) {
+        $gedeeld = $bestand && (self::$backend === 'redis' || self::$backend === 'file');
+        if ($gedeeld) {
             $item = self::get(self::snelSleutel($key));
             if (is_array($item) && array_key_exists('v', $item)) {
+                if ($geheugen) {
+                    self::geheugenBewaar($key, $item['v'], max(1, (int) ($item['tot'] ?? 0) - time()));
+                }
                 return $item['v'];
             }
-            $waarde = $maak();
-            self::set(self::snelSleutel($key), ['v' => $waarde], $ttl);
-            return $waarde;
         }
-        return $maak();
+        $waarde = $maak();
+        if ($geheugen) {
+            self::geheugenBewaar($key, $waarde, $ttl);
+        }
+        if ($gedeeld) {
+            self::set(self::snelSleutel($key), ['v' => $waarde, 'tot' => time() + $ttl], $ttl);
+        }
+        return $waarde;
     }
 
     /**
