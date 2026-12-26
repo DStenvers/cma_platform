@@ -110,17 +110,7 @@ class AssetVersionTest extends TestCase
     /** De bundelfuncties uit bootstrap.inc (dat zelf niet te laden is zonder site) apart beschikbaar maken. */
     private function laad(): void
     {
-        if (function_exists('cma_js_bundle_light')) {
-            return;
-        }
-        $b = (string) file_get_contents(dirname(__DIR__) . '/bootstrap.inc');
-        foreach (['cma_js_bundle', 'cma_js_light_omitted', 'cma_js_bundle_light'] as $fn) {
-            if (!function_exists($fn)) {
-                $a = strpos($b, "function $fn(");
-                $e = strpos($b, "\n}\n", $a) + 3;
-                eval(substr($b, $a, $e - $a));
-            }
-        }
+        self::laadFuncties(dirname(__DIR__) . '/bootstrap.inc', 'cma_js_bundle', 'cma_js_light_omitted', 'cma_js_bundle_light');
     }
 
     public function testDeLichteBundelLaatPreciesDeZesBestandenWegInDezelfdeVolgorde(): void

@@ -175,6 +175,25 @@ class TestCase
         throw new TestSkipped($reason);
     }
 
+    /**
+     * Laad functies uit een bestand dat zelf niet te includen is (het heeft een site of de bootstrap nodig): van "function <naam>(" tot
+     * de eerste regel die alleen "}" is. Eerst de regeleinden gelijk: composer haalt het platform op Windows met git binnen
+     * (core.autocrlf), dan heeft een bijgewerkt bestand CRLF en vond een zoekactie op "\n}\n" niets of het verkeerde einde.
+     */
+    protected static function laadFuncties(string $bestand, string ...$namen): void
+    {
+        $bron = str_replace("\r\n", "\n", (string) file_get_contents($bestand));
+        foreach ($namen as $naam) {
+            if (function_exists($naam)) {
+                continue;
+            }
+            if (!preg_match('/^function ' . preg_quote($naam, '/') . '\(.*?^}$/ms', $bron, $m)) {
+                throw new \RuntimeException("functie $naam niet gevonden in " . basename($bestand));
+            }
+            eval($m[0]);
+        }
+    }
+
     /** Skip unless every named PHP extension is loaded. */
     protected function requireExtensions(string ...$extensions): void
     {

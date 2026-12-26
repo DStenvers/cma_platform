@@ -108,10 +108,13 @@ class MaintenancePageBerichtTest extends TestCase
         $map = sys_get_temp_dir() . '/blank_vlag_' . getmypid();
         @mkdir($map . '/cma', 0777, true);
         copy(dirname(__DIR__) . '/blank.php', $map . '/cma/blank.php');
+        // Een eigen startbestand in plaats van php -r: op Windows maakt escapeshellarg() van elk " een spatie, en dan was de code stuk.
+        file_put_contents($map . '/draai.php', '<?php parse_str($argv[1], $_GET);'
+            . ' register_shutdown_function(function () { echo "|status=" . var_export(http_response_code(), true); });'
+            . ' include ' . var_export($map . '/cma/blank.php', true) . ';');
         $draai = static function (string $query) use ($map): string {
-            $code = 'parse_str(' . var_export($query, true) . ', $_GET); register_shutdown_function(function () { echo "|status=" . var_export(http_response_code(), true); });'
-                . ' include ' . var_export($map . '/cma/blank.php', true) . ';';
-            return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 -r ' . escapeshellarg($code) . ' 2>&1');
+            return (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=0 -d log_errors=0 ' . escapeshellarg($map . '/draai.php')
+                . ' ' . escapeshellarg($query) . ' 2>&1');
         };
         try {
             file_put_contents($map . '/maintenance.flag', '{"manual":true}');
@@ -122,6 +125,7 @@ class MaintenancePageBerichtTest extends TestCase
         } finally {
             @unlink($map . '/maintenance.flag');
             @unlink($map . '/cma/blank.php');
+            @unlink($map . '/draai.php');
             @rmdir($map . '/cma');
             @rmdir($map);
         }

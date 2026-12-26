@@ -25,28 +25,7 @@ class DocumentationSiteTopicsTest extends TestCase
      */
     private static function loadFunctions(): void
     {
-        static $geladen = false;
-        if ($geladen) {
-            return;
-        }
-        $src = (string)file_get_contents(__DIR__ . '/../tools/documentation.php');
-        $code = '';
-        foreach (['flatten_topics', 'cma_doc_split_tree', 'cma_doc_strip_reserved'] as $fn) {
-            if (function_exists($fn)) {
-                continue;
-            }
-            // Van "function <naam>(" tot de regel die enkel "}" bevat (kolom 0).
-            $start = strpos($src, "\nfunction $fn(");
-            if ($start === false) {
-                throw new \RuntimeException("functie $fn niet gevonden in documentation.php");
-            }
-            $end = strpos($src, "\n}\n", $start);
-            $code .= substr($src, $start, $end - $start + 3);
-        }
-        if ($code !== '') {
-            eval($code);
-        }
-        $geladen = true;
+        self::laadFuncties(__DIR__ . '/../tools/documentation.php', 'flatten_topics', 'cma_doc_split_tree', 'cma_doc_strip_reserved');
     }
 
     private function platformTopics(): array

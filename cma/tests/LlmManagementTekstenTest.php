@@ -21,13 +21,7 @@ class LlmManagementTekstenTest extends TestCase
 
     private function laadVertaler(): void
     {
-        if (function_exists('llm_curl_melding')) {
-            return;
-        }
-        $bron = $this->pagina();
-        $start = strpos($bron, 'function llm_curl_melding(');
-        $eind = strpos($bron, "\n}\n", (int) $start);
-        eval(substr($bron, (int) $start, (int) $eind - (int) $start + 3));
+        self::laadFuncties(dirname(__DIR__) . '/tools/tools_llm.php', 'llm_curl_melding');
     }
 
     public function testCurlMeldingenInHetNederlands(): void
