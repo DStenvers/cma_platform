@@ -366,7 +366,13 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertSame($voor + 1, Database::requestStats()['queries'], 'getFieldValue telt mee');
         $this->assertSame('4', Database::getIds($pdo, 'SELECT 4 AS id'));
         $this->assertSame($voor + 2, Database::requestStats()['queries'], 'getIds telt mee');
-        $this->assertNull(Database::getFieldValue($pdo, 'SELECT * FROM bestaat_niet'));
+        $gooit = false;
+        try {
+            Database::getFieldValue($pdo, 'SELECT * FROM bestaat_niet');
+        } catch (\App\Library\DatabaseException $e) {
+            $gooit = true;
+        }
+        $this->assertTrue($gooit, 'een mislukte query gooit');
         $this->assertSame($voor + 3, Database::requestStats()['queries'], 'een mislukte query telt ook mee');
     }
 

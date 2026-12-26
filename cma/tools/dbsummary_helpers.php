@@ -102,6 +102,22 @@ function dbsummary_indexlijst(?array $indexen, array $dubbel = []): string
     return $uit . '</tbody></table>';
 }
 
+/**
+ * Het aantal records van een tabel of opgeslagen query, of de reden dat het niet te tellen is. Een opgeslagen query in Access kan
+ * kapot zijn (een tabel of veld dat er niet meer is); dat is een eigenschap van de database die dit overzicht laat zien, geen fout
+ * van de pagina.
+ *
+ * @return array{aantal:?int,reden:string}
+ */
+function dbsummary_aantal($conn, string $tabel): array
+{
+    try {
+        return ['aantal' => (int) (\App\Library\Database::getFieldValue($conn, 'SELECT COUNT(*) AS cnt FROM [' . $tabel . ']', 'cnt') ?? 0), 'reden' => ''];
+    } catch (\App\Library\DatabaseException $e) {
+        return ['aantal' => null, 'reden' => $e->getMessage()];
+    }
+}
+
 /** Het id van het blok van een tabel, voor de links bij de relaties. */
 function dbsummary_tabel_anker(string $tabel): string
 {

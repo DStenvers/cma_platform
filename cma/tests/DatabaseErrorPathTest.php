@@ -154,6 +154,56 @@ class DatabaseErrorPathTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // getFieldValue, getIds, executeWithRetry and Cache::retrieve — same contract: they ran their
+    // own query and once turned a failure into null / '' / 0 / an empty list, which read as "no
+    // record". The page answered 200 and only the error log showed it (on a busy day hundreds of
+    // lines from a handful of pages).
+    // ------------------------------------------------------------------
+
+    /** @param callable():mixed $aanroep */
+    private function gooit(callable $aanroep): ?DatabaseException
+    {
+        try {
+            $aanroep();
+        } catch (DatabaseException $e) {
+            return $e;
+        }
+        return null;
+    }
+
+    public function testGetFieldValueThrowsOnAFailedQuery(): void
+    {
+        $conn = StubConnection::create();
+        $conn->enqueueException(new \PDOException('Too few parameters'));
+        $e = $this->gooit(fn() => Database::getFieldValue($conn, 'SELECT fkGeen FROM tblX WHERE ID=1', 'fkGeen'));
+        $this->assertNotNull($e, 'getFieldValue must throw DatabaseException, not return null');
+        $this->assertEquals('SELECT fkGeen FROM tblX WHERE ID=1', $e->getSql());
+        $this->assertStringContainsString('[SQL ERROR]', $this->logContents());
+    }
+
+    public function testGetFieldValueWithoutARecordIsStillNull(): void
+    {
+        $conn = StubConnection::create();
+        $conn->enqueueResult([]);
+        $this->assertNull(Database::getFieldValue($conn, 'SELECT naam FROM tblX WHERE ID=0', 'naam'), 'no record is not an error');
+    }
+
+    public function testGetIdsThrowsOnAFailedQuery(): void
+    {
+        $conn = StubConnection::create();
+        $conn->enqueueException(new \PDOException('Syntax error'));
+        $this->assertNotNull($this->gooit(fn() => Database::getIds($conn, 'SELECT ID FROM tblX WHERE')), "getIds must throw, not return ''");
+    }
+
+    public function testCacheRetrieveThrowsOnAFailedQuery(): void
+    {
+        $conn = StubConnection::create();
+        $conn->enqueueException(new \PDOException('Syntax error'));
+        $e = $this->gooit(fn() => \App\Library\Cache::retrieve('dbfout_' . bin2hex(random_bytes(4)), $conn, 'SELECT x FROM'));
+        $this->assertNotNull($e, 'Cache::retrieve must throw, not return an empty list (the rights read as "no rights")');
+    }
+
+    // ------------------------------------------------------------------
     // Database::execute — same error contract
     // ------------------------------------------------------------------
 

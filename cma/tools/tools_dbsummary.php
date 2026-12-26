@@ -43,10 +43,11 @@ if ($exportFormat !== '' && $intDatabase !== '') {
     foreach ($tablesData as $tbl) {
         $tableName = $tbl['name'];
         $columns = SchemaHelper::getColumns($schemaConn, $tableName, true);
-        $count = Database::getFieldValue($conn, 'SELECT COUNT(*) AS cnt FROM [' . $tableName . ']', 'cnt') ?? 0;
+        $telling = dbsummary_aantal($conn, $tableName);
         $schema['tables'][] = [
             'name' => $tableName,
-            'recordCount' => (int)$count,
+            'recordCount' => $telling['aantal'],
+            'countError' => $telling['reden'] !== '' ? $telling['reden'] : null,
             'columns' => array_map(function($c) {
                 return [
                     'name' => $c['name'],
@@ -234,14 +235,16 @@ if ($isAjax && $intDatabase !== '') {
 
             foreach ($tables as $tableName) {
                 // Get record count
-                $count = Database::getFieldValue($conn, 'SELECT COUNT(*) AS cnt FROM [' . $tableName . ']', 'cnt') ?? 0;
+                $telling = dbsummary_aantal($conn, $tableName);
+                $count = (int) $telling['aantal'];
 
                 // De kop van elke tabel krijgt een uitklapper naar de eerste records. De
                 // rij eronder blijft leeg tot er geklikt wordt: alle tabellen vooraf
                 // uitlezen zou de pagina onbruikbaar traag maken.
                 $veilig = htmlspecialchars($tableName, ENT_QUOTES);
                 $output .= '<div class="db-tabelblok" id="' . dbsummary_tabel_anker($tableName) . '">';
-                $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . (($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW' ? ' (query)' : '') . ' | ' . $count . ' record(s)';
+                $output .= '<div class="db-table-head">' . htmlspecialchars($tableName) . (($soortPerNaam[$tableName] ?? 'TABLE') === 'VIEW' ? ' (query)' : '') . ' | '
+                    . ($telling['aantal'] === null ? '<span title="' . htmlspecialchars($telling['reden'], ENT_QUOTES) . '">niet te tellen</span>' : $count . ' record(s)');
                 if ($count > 0) {
                     $output .= ' | <a href="#" class="db-sample-link" data-table="' . $veilig
                         . '" onclick="return dbsToonRecords(this)">eerste '

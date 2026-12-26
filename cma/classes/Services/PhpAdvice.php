@@ -1,8 +1,9 @@
 <?php
 /**
  * The PHP-environment advice on the dashboard for admins and developers:
- * version, OPcache, APCu, realpath cache. Pure: every input is a
- * parameter, so the rules are testable without a live PHP configuration.
+ * version, OPcache, APCu, realpath cache, and under IIS how many PHP processes
+ * FastCGI may start. Pure: every input is a parameter, so the rules are testable
+ * without a live PHP configuration; fastCgi() reads the live IIS value.
  *
  * Deliberately no JIT advice: turning opcache.jit on led to black screens and other
  * hard-to-trace failures on these sites, so the dashboard must not nudge anyone to it.
@@ -17,14 +18,65 @@ class PhpAdvice
     /** Below this version PDO_ODBC mangles long string literals on write. */
     public const MIN_PHP_VERSION = '8.3.14';
 
+    /** FastCGI maxInstances: what IIS uses when the attribute is absent, and the advised value (one PHP process per request at the same time). */
+    public const FASTCGI_IIS_STANDAARD = 4;
+    public const FASTCGI_AANBEVOLEN = 32;
+
+    /**
+     * maxInstances of the FastCGI application that runs $phpCgi, from an IIS configuration (applicationHost.config, or the copy per
+     * application pool that IIS writes to inetpub\temp\appPools and that the pool itself may read). Absent attribute: the IIS default;
+     * 0 means IIS decides itself. Null when the configuration has no FastCGI application for this PHP.
+     */
+    public static function fastCgiUitConfig(string $xml, string $phpCgi): ?int
+    {
+        if (!preg_match_all('/<application\s[^>]*>/i', $xml, $m)) {
+            return null;
+        }
+        foreach ($m[0] as $tag) {
+            if (preg_match('/\bfullPath="([^"]*)"/i', $tag, $pad) && strcasecmp(str_replace('/', '\\', $pad[1]), str_replace('/', '\\', $phpCgi)) === 0) {
+                return preg_match('/\bmaxInstances="(\d+)"/i', $tag, $mi) ? (int) $mi[1] : self::FASTCGI_IIS_STANDAARD;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The live FastCGI setting under IIS: ['max' => ?int, 'php' => php-cgi path, 'werkstation' => Windows without "Server"], or null when
+     * PHP does not run under IIS FastCGI. 'max' is null when the configuration of the application pool is not readable.
+     */
+    public static function fastCgi(): ?array
+    {
+        $pool = (string) ($_SERVER['APP_POOL_ID'] ?? '');
+        if ($pool === '' || PHP_SAPI !== 'cgi-fcgi') {
+            return null;
+        }
+        $schijf = (string) ($_SERVER['SystemDrive'] ?? 'C:');
+        $pad = $schijf . '\\inetpub\\temp\\appPools\\' . $pool . '\\' . $pool . '.config';
+        $xml = is_readable($pad) ? (string) @file_get_contents($pad) : '';
+        $uname = php_uname();
+        return [
+            'max' => $xml !== '' ? self::fastCgiUitConfig($xml, PHP_BINARY) : null,
+            'php' => PHP_BINARY,
+            'werkstation' => stripos($uname, 'Windows') !== false && stripos($uname, 'Server') === false,
+        ];
+    }
+
+    /** The PowerShell line (as administrator) that sets maxInstances for $phpCgi; IIS uses it after iisreset. */
+    public static function fastCgiCommando(string $phpCgi, int $waarde = self::FASTCGI_AANBEVOLEN): string
+    {
+        return "Import-Module WebAdministration; Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter \"system.webServer/fastCgi/application[@fullPath='"
+            . $phpCgi . "']\" -Name maxInstances -Value " . $waarde . '; iisreset';
+    }
+
     /**
      * @param string $phpVersion   PHP_VERSION
      * @param bool   $opcache      OPcache active
      * @param bool   $apcu         APCu available
      * @param int    $realpathKb   realpath_cache_size in KB
+     * @param array|null $fastCgi  fastCgi(): null when not under IIS
      * @return string[] HTML fragments, one per warning; empty when all is well
      */
-    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb): array
+    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb, ?array $fastCgi = null): array
     {
         $w = [];
         if (version_compare($phpVersion, self::MIN_PHP_VERSION, '<')) {
@@ -39,6 +91,18 @@ class PhpAdvice
         }
         if ($realpathKb > 0 && $realpathKb < 4096) {
             $w[] = '<span class="cma-page__strong">realpath_cache_size</span> is laag (' . $realpathKb . 'K). Verhoog naar minimaal 4M voor betere prestaties.';
+        }
+        if ($fastCgi !== null) {
+            $max = $fastCgi['max'] ?? null;
+            if ($max !== null && $max !== 0 && $max < self::FASTCGI_AANBEVOLEN) {
+                $w[] = '<span class="cma-page__strong">FastCGI maxInstances</span> is ' . $max . ($max === self::FASTCGI_IIS_STANDAARD ? ' (de standaard van IIS)' : '')
+                    . ': zoveel verzoeken verwerkt PHP tegelijk, de rest wacht in de rij. Zet hem op ' . self::FASTCGI_AANBEVOLEN
+                    . ' met PowerShell als administrator: <code>' . htmlspecialchars(self::fastCgiCommando((string) ($fastCgi['php'] ?? 'php-cgi.exe'))) . '</code>';
+            }
+            if (!empty($fastCgi['werkstation'])) {
+                $w[] = '<span class="cma-page__strong">IIS op Windows zonder Server</span> verwerkt hoogstens 3 (Home) of 10 (Pro) verzoeken tegelijk, wat FastCGI ook toestaat. '
+                    . 'Geschikt om te ontwikkelen; belasting meet je op de server.';
+            }
         }
         return $w;
     }

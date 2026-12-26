@@ -1154,7 +1154,8 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             PHP_VERSION,
             function_exists('opcache_get_status') && opcache_get_status(false) !== false,
             function_exists('apcu_fetch'),
-            intdiv(\App\Library\Upload::iniBytes((string) ini_get('realpath_cache_size')), 1024)
+            intdiv(\App\Library\Upload::iniBytes((string) ini_get('realpath_cache_size')), 1024),
+            \Cma\Services\PhpAdvice::fastCgi()
         );
     }
     if (!empty($phpWarnings)):

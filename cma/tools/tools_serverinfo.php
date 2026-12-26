@@ -462,13 +462,32 @@ function renderEnvironmentTab(?array $testMailResult, ?array $envSwitchResult, s
         ['Debug mode',          Application::get('debug', false) ? 'Aan' : 'Uit'],
     ]);
 
-    $renderTable('lnr-server', 'Server', [
+    // Hoeveel verzoeken PHP tegelijk verwerkt: onder IIS het maxInstances van FastCGI (de rest wacht in de rij).
+    require_once dirname(__DIR__) . '/classes/Services/PhpAdvice.php';
+    $fastCgi = \Cma\Services\PhpAdvice::fastCgi();
+    $fastCgiCel = static function (array $f) use ($code): string {
+        $max = $f['max'];
+        if ($max === null) {
+            return '<span class="cma-tool__em">niet te lezen</span>';
+        }
+        $uit = $code($max === 0 ? '0 (IIS bepaalt zelf)' : (string) $max . ($max === \Cma\Services\PhpAdvice::FASTCGI_IIS_STANDAARD ? ' (standaard van IIS)' : ''));
+        if ($max !== 0 && $max < \Cma\Services\PhpAdvice::FASTCGI_AANBEVOLEN) {
+            $uit .= ' <lib-label type="warning">te laag</lib-label><br><span class="cma-tool__em">Als administrator in PowerShell: </span>'
+                . $code(\Cma\Services\PhpAdvice::fastCgiCommando($f['php']));
+        }
+        if ($f['werkstation']) {
+            $uit .= '<br><span class="cma-tool__em">Windows zonder Server: IIS verwerkt hier hoogstens 3 (Home) of 10 (Pro) verzoeken tegelijk.</span>';
+        }
+        return $uit;
+    };
+
+    $renderTable('lnr-server', 'Server', array_merge([
         ['PHP versie',      $code(PHP_VERSION . ' (' . PHP_SAPI . ')')],
         ['Server software', htmlspecialchars($_SERVER['SERVER_SOFTWARE'] ?? '?')],
         ['Host',            $code($_SERVER['HTTP_HOST'] ?? '?')],
         ['HTTPS',           !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'Ja' : '<span class="cma-tool__em">Nee</span>'],
         ['Document root',   $code($_SERVER['DOCUMENT_ROOT'] ?? '?')],
-    ]);
+    ], $fastCgi !== null ? [['PHP-processen tegelijk (FastCGI maxInstances)', $fastCgiCel($fastCgi)]] : []));
 
     $renderTable('lnr-equalizer', 'PHP-limieten', [
         ['Memory limit',  $code((string)ini_get('memory_limit'))],

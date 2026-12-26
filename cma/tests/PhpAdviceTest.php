@@ -60,4 +60,36 @@ class PhpAdviceTest extends TestCase
             $this->assertFalse((bool) preg_match('/<(b|i|strong|em)\b/', $w), 'geen nadruk-tags: ' . $w);
         }
     }
+
+    public function testFastCgiMaxInstancesFromTheIisConfiguration(): void
+    {
+        $xml = '<fastCgi><application fullPath="C:\\PHP\\php-cgi.exe" />'
+            . '<application fullPath="C:\\Program Files\\php\\php-cgi.exe" maxInstances="32" activityTimeout="60"></application></fastCgi>';
+        $this->assertSame(32, PhpAdvice::fastCgiUitConfig($xml, 'C:\\Program Files\\php\\php-cgi.exe'));
+        $this->assertSame(PhpAdvice::FASTCGI_IIS_STANDAARD, PhpAdvice::fastCgiUitConfig($xml, 'c:\\php\\php-cgi.exe'), 'zonder attribuut: de standaard van IIS, hoofdletters tellen niet');
+        $this->assertNull(PhpAdvice::fastCgiUitConfig($xml, 'D:\\ander\\php-cgi.exe'), 'een andere PHP: onbekend');
+        $this->assertNull(PhpAdvice::fastCgiUitConfig('', 'C:\\PHP\\php-cgi.exe'));
+    }
+
+    public function testTooFewFastCgiProcessesIsAdvisedWithTheCommand(): void
+    {
+        $php = 'C:\\Program Files\\php\\php-cgi.exe';
+        $w = PhpAdvice::warnings('8.4.2', true, true, 4096, ['max' => 4, 'php' => $php, 'werkstation' => false]);
+        $this->assertCount(1, $w);
+        $this->assertStringContainsString('maxInstances', $w[0]);
+        $this->assertStringContainsString('standaard van IIS', $w[0]);
+        $this->assertStringContainsString('-Value ' . PhpAdvice::FASTCGI_AANBEVOLEN, $w[0]);
+        $this->assertStringContainsString(htmlspecialchars("[@fullPath='" . $php . "']"), $w[0], 'het commando noemt deze PHP');
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, ['max' => 32, 'php' => $php, 'werkstation' => false]));
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, ['max' => 0, 'php' => $php, 'werkstation' => false]), '0 = IIS bepaalt zelf');
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, ['max' => null, 'php' => $php, 'werkstation' => false]), 'niet te lezen: geen advies');
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, null), 'geen IIS: geen advies');
+    }
+
+    public function testIisOnAWorkstationNamesItsLimit(): void
+    {
+        $w = PhpAdvice::warnings('8.4.2', true, true, 4096, ['max' => 32, 'php' => 'php-cgi.exe', 'werkstation' => true]);
+        $this->assertCount(1, $w);
+        $this->assertStringContainsString('3 (Home)', $w[0]);
+    }
 }

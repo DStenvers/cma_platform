@@ -1613,8 +1613,9 @@ class Cache
             return $results;
 
         } catch (\PDOException $e) {
-            error_log('Cache::retrieve query error: ' . $e->getMessage());
-            return null;
+            // Gooien, zoals elke query van Database: een mislukte query mag geen lege uitkomst worden (dan lijkt het "geen
+            // records", ook bij de rechten van retrieveFromFile()).
+            \App\Library\Database::fail($sql, [], $e);
         }
     }
 

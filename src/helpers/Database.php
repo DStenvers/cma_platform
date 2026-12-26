@@ -1952,7 +1952,7 @@ class Database
      *
      * @param string $sql SQL statement
      * @param array $params Query parameters (for prepared statements)
-     * @return int Number of affected rows, or 0 on error
+     * @return int Number of affected rows; a failure (after the retries for a lock) throws DatabaseException
      */
     /**
      * Run a write against a NAMED connection.
@@ -2753,7 +2753,7 @@ SQL: " . $sql);
      * @param array $params Query parameters
      * @param int $maxRetries Maximum retry attempts (default: 3)
      * @param int $retryDelay Delay between retries in milliseconds (default: 100)
-     * @return int Number of affected rows, or 0 on error
+     * @return int Number of affected rows; a failure (after the retries for a lock) throws DatabaseException
      */
     public static function executeWithRetry(string $sql, array $params = [], int $maxRetries = 3, int $retryDelay = 100): int
     {
@@ -2776,9 +2776,7 @@ SQL: " . $sql);
                 }
 
                 // Not a lock error or max retries reached
-                self::$lastError = $errorMsg;
-                self::logError($sql, $params, $e);
-                return 0;
+                self::fail($sql, $params, $e);
             }
         }
 
@@ -2800,11 +2798,12 @@ SQL: " . $sql);
      * keeps a broken query from surfacing as "no records": the exception hits
      * the error handler (log, mail, page or JSON error), and an admin sees it.
      * A caller that expects failure (schema probe, optional column) catches
-     * DatabaseException itself.
+     * DatabaseException itself. Public for the other helpers that run a query
+     * themselves (Cache::retrieve()), so they leave through the same exit.
      *
      * @return never
      */
-    private static function fail(string $sql, array $params, \Throwable $e): void
+    public static function fail(string $sql, array $params, \Throwable $e): void
     {
         self::$lastError = $e->getMessage();
         self::$lastSQL = $sql;
@@ -2847,25 +2846,12 @@ SQL: " . $sql);
         }
         self::$errors[] = ['message' => self::cleanErrorMessage($e->getMessage()), 'sql' => $sql, 'caller' => $caller];
 
-        // Pre-1.19.8 this method only logged in dev/test (omgeving = L/O/T)
-        // or when Application::get('test') was truthy. In production every
-        // PDOException was silently swallowed by the callers, which return
-        // null/[]/0 — indistinguishable from "no record" downstream. That
-        // contradicts the project's "never fall back silently" rule.
-        //
-        // Now: always log. error_log() (not Logger) so we don't introduce
-        // a require_once cycle — Database is in src/helpers/ and runs
-        // before cma/bootstrap.inc on some paths (CLI, deploy webhook).
-        // The output lands in whatever ErrorHandler::register() set as
-        // the PHP error_log destination (php_errors.log in normal CMA).
-        //
-        // Callers still receive null/[]/0 — the user-visible behaviour
-        // (empty list / no record found) is unchanged. The "silent" half
-        // of the silent fallback is gone: every DB error is now in the
-        // log, with SQL + params + trace, regardless of environment.
-        // Lead with a stable, greppable [SQL ERROR] marker so the log viewer
-        // (cma/tools/logreader.php) can classify the entry as an error and
-        // render it in a red row, and operators can filter on "SQL ERROR".
+        // Every failed query is logged, in every environment, with SQL, params and trace;
+        // fail() then throws it, so the caller never mistakes it for "no records".
+        // error_log() (not Logger) avoids a require_once cycle: Database runs before
+        // cma/bootstrap.inc on some paths (CLI, deploy webhook). The stable
+        // [SQL ERROR] marker lets the log viewer (cma/tools/logreader.php) show it
+        // as an error and lets operators filter on it.
         error_log(sprintf(
             "[SQL ERROR] %s%s\nSQL: %s\nParams: %s\nTrace: %s",
             $e->getMessage(),
@@ -3315,7 +3301,7 @@ SQL: " . $sql);
      * @param string|PDO|null $connection Connection string, PDO object, or null (use conn_data)
      * @param string $sql SQL query
      * @param string|null $fieldName Field name to retrieve (null = first field)
-     * @return mixed Field value or null if not found
+     * @return mixed Field value, or null when there is no record; a failed query throws DatabaseException
      */
     public static function getFieldValue($connection, string $sql, ?string $fieldName = null)
     {
@@ -3368,9 +3354,7 @@ SQL: " . $sql);
 
             return null;
         } catch (\PDOException $e) {
-            self::$lastError = $e->getMessage();
-            self::logError($sql, [], $e);
-            return null;
+            self::fail($sql, [], $e);
         }
     }
 
@@ -3381,7 +3365,7 @@ SQL: " . $sql);
      *
      * @param string|PDO|null $connection Connection string, PDO object, or null (use conn_data)
      * @param string $sql SQL query
-     * @return array Array of ID values
+     * @return string The IDs as a comma-string ('' when there are none); a failed query throws DatabaseException
      */
     public static function getIds($connection, string $sql): string
     {
@@ -3412,9 +3396,7 @@ SQL: " . $sql);
             // a TypeError into addInClause on converted consumers.
             return implode(',', $ids);
         } catch (\PDOException $e) {
-            self::$lastError = $e->getMessage();
-            self::logError($sql, [], $e);
-            return '';
+            self::fail($sql, [], $e);
         }
     }
 

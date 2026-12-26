@@ -543,6 +543,75 @@ class SQL
     }
 
     /**
+     * Een vergelijking zonder waarde in een SELECT (`where id=` omdat de parameter in het adres ontbrak) wordt een vergelijking met null,
+     * en `IN ()` wordt `IN (null)`: precies wat SQL::postNumber('') had gegeven. Zo'n query vindt niets, in plaats van een syntaxisfout
+     * die de pagina laat vallen. Alleen in een SELECT: een UPDATE of INSERT met een lege waarde zou stil null wegschrijven en blijft een
+     * fout. Tekst tussen aanhalingstekens, [namen], opmerkingen en #datums# blijven ongemoeid.
+     */
+    public static function emptyOperandAsNull(string $sql): string
+    {
+        if (!preg_match('/^\s*\(*\s*SELECT\b/i', $sql) || !preg_match('/(?:[=<>]\s*(?:$|[),;]|\b(?:AND|OR|ORDER|GROUP|HAVING|UNION|WHERE)\b))|\bIN\s*\(\s*\)/i', $sql)) {
+            return $sql;
+        }
+        // Een kopie waarin alles tussen aanhalingstekens (en [namen], opmerkingen, #datums#) vervangen is door x'en van dezelfde lengte:
+        // de posities kloppen met de SQL zelf, en wat erin staat telt niet mee.
+        $masker = $sql;
+        $n = strlen($sql);
+        $i = 0;
+        while ($i < $n) {
+            $c = $sql[$i];
+            $einde = null;
+            if ($c === "'" || $c === '"') {
+                $j = $i + 1;
+                while ($j < $n) {
+                    if ($sql[$j] === $c) {
+                        if ($j + 1 < $n && $sql[$j + 1] === $c) {
+                            $j += 2;
+                            continue;
+                        }
+                        break;
+                    }
+                    $j++;
+                }
+                $einde = min($j + 1, $n);
+            } elseif ($c === '[') {
+                $j = strpos($sql, ']', $i);
+                $einde = $j === false ? $n : $j + 1;
+            } elseif ($c === '-' && ($sql[$i + 1] ?? '') === '-') {
+                $j = strpos($sql, "\n", $i);
+                $einde = $j === false ? $n : $j;
+            } elseif ($c === '/' && ($sql[$i + 1] ?? '') === '*') {
+                $j = strpos($sql, '*/', $i + 2);
+                $einde = $j === false ? $n : $j + 2;
+            } elseif ($c === '#' && preg_match('/\G#[0-9\/\-.: ]+#/', $sql, $m, 0, $i) === 1) {
+                $einde = $i + strlen($m[0]);
+            }
+            if ($einde !== null) {
+                $masker = substr_replace($masker, str_repeat('x', $einde - $i), $i, $einde - $i);
+                $i = $einde;
+                continue;
+            }
+            $i++;
+        }
+        $invoegen = [];
+        if (preg_match_all('/(?:<>|!=|<=|>=|=|<|>)(?=\s*(?:$|[),;]|\b(?:AND|OR|ORDER|GROUP|HAVING|UNION|WHERE)\b))/i', $masker, $m, PREG_OFFSET_CAPTURE)) {
+            foreach ($m[0] as [$op, $pos]) {
+                $invoegen[$pos + strlen($op)] = ' null';
+            }
+        }
+        if (preg_match_all('/\bIN\s*\((?=\s*\))/i', $masker, $m, PREG_OFFSET_CAPTURE)) {
+            foreach ($m[0] as [$tekst, $pos]) {
+                $invoegen[$pos + strlen($tekst)] = 'null';
+            }
+        }
+        krsort($invoegen);
+        foreach ($invoegen as $pos => $tekst) {
+            $sql = substr_replace($sql, $tekst, $pos, 0);
+        }
+        return $sql;
+    }
+
+    /**
      * Process SQL for database compatibility
      *
      * The platform's SQL is written in the Access dialect; this makes it fit the database of the connection. The rules live in
@@ -557,7 +626,7 @@ class SQL
     {
         // Tolerate a null SQL accumulator (converted VBScript seeds it with an
         // uninitialised Empty variant -> null); treat it as an empty string.
-        $sql = self::normalizeOperators($sql ?? '');
+        $sql = self::emptyOperandAsNull(self::normalizeOperators($sql ?? ''));
         // Get connection string for database type detection
         if (is_string($connection)) {
             $connectionString = $connection;
