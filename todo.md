@@ -152,8 +152,8 @@ mee opgeruimd wordt.
 ### Fase F — de PHP-kant
 
 `$GLOBALS['Application']` gaat al netjes via `Application::get()`/`set()`.
-Daarnáást staan zeven eigen sleutels rechtstreeks in `$GLOBALS`: `_env_file`,
-`_pending_migrations`, `_docs_indexing`, `_app_env`, `_db_config_source`,
+Daarnáást staan zes eigen sleutels rechtstreeks in `$GLOBALS`: `_env_file`,
+`_docs_indexing`, `_app_env`, `_db_config_source`,
 `_migration_check_error`, `_bootstrap_timing`. Request-scoped, dus minder
 gevaarlijk dan de JS-kant, maar dezelfde afspraak: één eigenaar, of een
 expliciete houder. Kleinste fase, laatste in de rij.

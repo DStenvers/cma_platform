@@ -11,7 +11,6 @@ use App\Library\Error;
 use App\Library\MigrationFlag;
 use App\Library\Request;
 use App\Library\Response;
-use App\Library\Session;
 use Cma\SecurityHelper;
 use Cma\Services\MigrationService;
 use Cma\ToolbarHelper;
@@ -68,11 +67,6 @@ if ($isAjaxRequest) {
             exit;
         }
 
-        Session::remove('_migration_check_done');
-        Session::remove('_migration_needed');
-        Session::remove('_migration_current');
-        Session::remove('_migration_target');
-
         echo json_encode($result);
         exit;
     }
@@ -115,22 +109,10 @@ if ($action === 'apply_all') {
     $result = $targetVersionToApply !== ''
         ? $migrationService->applyUpToVersion($targetVersionToApply)
         : $migrationService->applyAllPending();
-
-    // Clear migration check session flags so bootstrap re-checks
-    Session::remove('_migration_check_done');
-    Session::remove('_migration_needed');
-    Session::remove('_migration_current');
-    Session::remove('_migration_target');
 } elseif ($action === 'rerun') {
     // Rerun a specific migration version (no backup for reruns)
     $migrationService = new MigrationService(false);
     $result = $migrationService->rerunMigration($targetVersionToApply);
-
-    // Clear migration check session flags
-    Session::remove('_migration_check_done');
-    Session::remove('_migration_needed');
-    Session::remove('_migration_current');
-    Session::remove('_migration_target');
 }
 
 // Get current state (after potential migration)

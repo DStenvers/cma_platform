@@ -141,8 +141,6 @@ class Bootstrap
 
         self::initSessionData();
 
-        self::checkMigrations();
-
         self::recordTiming('total');
     }
 
@@ -919,105 +917,6 @@ class Bootstrap
             }
         }
         return ['read_and_close' => true];
-    }
-
-    private static function checkMigrations(): void
-    {
-        $requestUri = $_SERVER['REQUEST_URI'] ?? '';
-
-        if (isset($_SESSION['_migration_check_done']) ||
-            strpos($requestUri, '/cma/') === false ||
-            strpos($requestUri, '/cma/login.php') !== false ||
-            strpos($requestUri, 'tools_migrations.php') !== false ||
-            strpos($requestUri, '_api.php') !== false ||
-            isset($_SERVER['HTTP_X_REQUESTED_WITH'])) {
-            return;
-        }
-
-        Session::set('_migration_check_done', true);
-
-        $migrationsFile = self::$rootDir . '/cma/config/migrations.json';
-        if (!file_exists($migrationsFile)) {
-            return;
-        }
-
-        $migrationsData = json_decode((string) file_get_contents($migrationsFile), true);
-        $targetVersion = $migrationsData['targetVersion'] ?? '0.0.0';
-
-        // Applied version = the latest row in the _cma_version tracking table
-        // in the 'data' database (the same source MigrationService writes to).
-        // 'data' is already connected at this point; we never open the
-        // deprecated 'rep' database at runtime — doing so on every CMA page
-        // caused the Access "volatile Ace DSN" crash (SQLSTATE HY000 / 63).
-        // NB: schemaVersion in the JSON is the file *format* version (always
-        // "1.0"), NOT the applied DB version — comparing against it made the
-        // dashboard show a permanent "migration needed" banner.
-        $currentVersion = self::appliedMigrationVersion();
-
-        // Collect migrations newer than what's applied. Counting the real set
-        // keeps the dashboard banner's number accurate instead of always 1.
-        $pending = [];
-        foreach ($migrationsData['migrations'] ?? [] as $migration) {
-            if (isset($migration['version'])
-                && version_compare((string) $currentVersion, (string) $migration['version'], '<')) {
-                $pending[] = $migration['version'];
-            }
-        }
-
-        if (!empty($pending)) {
-            Session::set('_migration_needed', true);
-            Session::set('_migration_current', $currentVersion);
-            Session::set('_migration_target', $targetVersion);
-        }
-
-        // Show migration warning on CMA pages
-        if (!empty($_SESSION['_migration_needed']) &&
-            strpos($requestUri, '/cma/') !== false &&
-            strpos($requestUri, '/cma/login.php') === false &&
-            strpos($requestUri, 'tools_migrations.php') === false) {
-
-            $GLOBALS['_pending_migrations'] = array_map(
-                static fn($version) => ['current' => $currentVersion, 'target' => $version],
-                $pending
-            );
-        }
-    }
-
-    /**
-     * Latest applied migration version from the platform's _cma_version
-     * tracking table in the 'data' database, or '0.0.0' when the table is
-     * absent (fresh install). Mirrors the read in
-     * Cma\Services\MigrationService::getLatestVersion() so the boot-time check
-     * needs no CMA-layer class; ORDER BY + first-row fetch is driver-portable
-     * (no TOP/LIMIT). Reads 'data' only — never the deprecated 'rep'.
-     */
-    private static function appliedMigrationVersion(?\PDO $conn = null): string
-    {
-        // "Applied version" is the HIGHEST version ever recorded (semver), NOT the
-        // most recently inserted row. Re-running an older migration inserts a fresh
-        // row with today's timestamp; ordering by applied_at would pull the reported
-        // version back down and make every later migration look pending again — a
-        // false-positive "migration needed" banner. Mirrors MigrationService::
-        // getLatestVersion(); the two must stay in agreement.
-        $conn ??= \App\Library\Database::getConnection('data');
-        try {
-            $rows = \App\Library\Database::fetchAll('SELECT version FROM _cma_version', [], $conn);
-        } catch (\Throwable $e) {
-            // A new site has no tracking table yet: migrate.php creates it, and it loads this bootstrap first. A locked or unreadable
-            // database is not a new site, and must not look like one: then every migration would seem to be pending.
-            if (\App\Library\Database::isLockError($e->getMessage()) || \App\Library\Database::tableExistsPDO($conn, '_cma_version')) {
-                throw $e;
-            }
-            return '0.0.0';
-        }
-        $latest = '0.0.0';
-        foreach ($rows as $row) {
-            $v = is_array($row) ? (string)($row['version'] ?? '') : '';
-            if ($v !== '' && version_compare($v, $latest, '>')) {
-                $latest = $v;
-            }
-        }
-        return $latest;
     }
 
     private static function bootstrapError(string $message, string $code): void

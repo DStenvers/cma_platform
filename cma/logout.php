@@ -8,7 +8,6 @@
 
 use App\Library\Cookie;
 use App\Library\Response;
-use App\Library\Session;
 use Cma\SecurityHelper;
 use Cma\Services\SsoService;
 
@@ -25,10 +24,6 @@ SecurityHelper::endSession();
 SsoService::clearSsoCookies();
 // Zelf uitgelogd: bij verplichte SSO vraagt de IdP de volgende keer opnieuw het wachtwoord.
 Cookie::set(SsoService::COOKIE_SSO_LOGGED_OUT, '1');
-
-// Verwijder session migration check flag
-Session::remove('_migration_check_done');
-Session::remove('_migration_needed');
 
 // Redirect naar default page (toont login formulier)
 // Gebruik window.top voor iframe compatibiliteit (classic frameset mode)
