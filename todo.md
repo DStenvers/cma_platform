@@ -197,28 +197,6 @@ intussen bezocht. `verifyIdentity()` en de editor-instellingen lezen daarom `thi
       geen heeft, dus mogelijk de code van een ander formulier.
 - [ ] `blockedit.js:1300` (`customCSS`) en `cma/webcomponents/cma-htmledit.js:138` (`editorConfig`).
 
-## Navigatie in de CMA-schil
-
-- [ ] **Launcher: de link-interceptor neemt de klik over.** In `main.php` vangt
-      `initLinkInterceptor()` (`main.js`) in de vangfase elke klik op een
-      `<a href>` in `#contentArea` af, ook die op een tool of rapport in
-      `cma-launcher`. `loadPage` haalt dan de hele tools- of rapportpagina opnieuw
-      op, met een stap in de geschiedenis. `_navigate()` van de launcher, die
-      alleen het iframe laat laden met de laadindicator (`lib-loader`, 32px)
-      erover, komt nooit aan bod: tot de tool geladen is, is het vak leeg.
-      Keuze: (a) de interceptor slaat links in `cma-launcher` over en de launcher
-      zet zelf een stap in de geschiedenis (`pushState` met `{page}`), of (b) zo
-      laten, de eigen navigatie van de launcher opruimen en eventueel in
-      `loadPage` een laadindicator over een ladend iframe zetten.
-- [ ] **Terug naar een stap zonder `page` doet niets.** De `popstate`-afhandeling
-      in `main.js` laadt alleen bij `e.state.page`. De eerste pagina
-      (`loadInitialPage`) krijgt geen `state`, en `cma-launcher`, `cma-tabs`,
-      `form-controller.js` (`{cmaState}`) en `url-manager.js` schrijven het adres
-      met een andere `state`. Terug naar zo'n stap verandert alleen de adresbalk:
-      van *Cache* terug naar `/cma/tools?tool=serverinfo` laat *Cache* staan.
-      Oplossing: bij een `state` zonder `page` de pagina uit het adres afleiden,
-      zoals `loadInitialPage` doet.
-
 ## Dubbele componenten samenvoegen
 
 Inventarisatie 2026-08-03: per UI-taak is geteld hoeveel losse implementaties er

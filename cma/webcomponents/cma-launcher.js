@@ -259,9 +259,10 @@
         // Resolve one catalog item to its navigation descriptor: the iframe src,
         // or a new tab for site-root / absolute hrefs.
         _resolveNav(it) {
-            // Site-tool met target "R" en een href vanaf de site-root: in het tools-venster laden i.p.v. een nieuw tabblad.
+            // Site-tool met target "R" en een href vanaf de site-root: in het tools-venster laden i.p.v. een nieuw tabblad. De deeplink
+            // is de tools-route met het pad (tools.php laadt een ?tool= met .php zo in het venster), zodat Terug en vernieuwen hem houden.
             if (it.target === 'R' && it.href && it.href.charAt(0) === '/' && it.href.charAt(1) !== '/') {
-                return { src: it.href, url: it.url || null };
+                return { src: it.href, url: it.url || '/cma/tools?tool=' + it.href };
             }
             var nav = resolveNav(it.href);
             if (nav && nav.external) return nav;
@@ -343,18 +344,27 @@
 
         _navigate(src, url) {
             var target = this._targetEl();
-            if (target && src && target.getAttribute('src') !== src) {
+            var ander = !!(target && src && target.getAttribute('src') !== src);
+            if (ander) {
                 this._showIframeSpinner(target);
-                target.setAttribute('src', src);
+                this._laadInFrame(target, src);
             }
-            // Closing hides the panel, revealing the iframe (now loading `src`).
-            this.close();
+            // Eerst het zoekveld leeg, dan sluiten: leegmaken stuurt een input-gebeurtenis, en die opent een gesloten menu weer
+            // (zoeken-tijdens-typen). Sluiten verbergt het menu en toont het iframe, dat nu src laadt.
             var ext = this._externalSearch();
             if (ext) {
                 if (typeof ext.clear === 'function') { ext.clear(); } else { ext.value = ''; }
                 this._applyFilter('');
             }
-            if (url) { try { history.replaceState(null, '', url); } catch (e) {} }
+            this.close();
+            // Het nieuwe adres: de schil (main.js) zet er een stap in de geschiedenis van, zodat Terug de vorige keuze weer laadt
+            // (cma-navigatie, annuleerbaar). Zonder schil zet de launcher het adres zelf, zonder nieuwe stap.
+            if (url && ander) {
+                var gemeld = new CustomEvent('cma-navigatie', { bubbles: true, cancelable: true, detail: { url: url } });
+                if (this.dispatchEvent(gemeld)) {
+                    try { history.replaceState(null, '', url); } catch (e) {}
+                }
+            }
         }
 
         // Overlay a spinner on the iframe host while the selected tool loads.
@@ -362,6 +372,17 @@
         // emitting any HTML, so the iframe stays blank for several seconds — this
         // gives immediate feedback. Hidden on the iframe's `load` event; a 150ms
         // show-delay avoids a flash for fast tools, and a timeout is a safety net.
+        // Een nieuw adres in het iframe zonder eigen stap in de geschiedenis van de browser. Alleen src zetten voegt er een toe, en dan
+        // liep Terug eerst door het iframe terug in plaats van naar de vorige keuze. Even uit het document en terug maakt er een nieuw
+        // venster van, en de eerste pagina van een nieuw venster telt niet als stap. Het element blijft hetzelfde, met zijn listeners.
+        _laadInFrame(frame, src) {
+            var ouder = frame.parentNode;
+            var erna = frame.nextSibling;
+            if (ouder) ouder.removeChild(frame);
+            frame.setAttribute('src', src);
+            if (ouder) ouder.insertBefore(frame, erna);
+        }
+
         _showIframeSpinner(iframe) {
             var host = iframe.parentNode;
             if (!host) return;

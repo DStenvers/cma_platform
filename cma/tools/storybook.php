@@ -4017,7 +4017,7 @@ window.LIBLOG_CONFIG = {
         <div class="component-header">
             <h2>cma-launcher</h2>
             <span class="tag cma">CMA</span>
-            <p class="component-description">Doorzoekbaar menu over de volle breedte, gevuld uit een catalogus. Het menu "Alle tools" (<code>tools.php</code>) en "Alle rapporten" (<code>reports.php</code>) zijn allebei deze component; een keuze laadt de pagina in een iframe eronder en zet de deeplink in de adresbalk.</p>
+            <p class="component-description">Doorzoekbaar menu over de volle breedte, gevuld uit een catalogus. Het menu "Alle tools" (<code>tools.php</code>) en "Alle rapporten" (<code>reports.php</code>) zijn allebei deze component; een keuze laadt de pagina in een iframe eronder, met een laadindicator erover, en meldt de deeplink voor de adresbalk.</p>
         </div>
         <div class="component-body">
             <div class="component-content">
@@ -4054,7 +4054,7 @@ document.querySelector('#tools cma-launcher').open();
                     <dt>JSON</dt>
                     <dd><code>{ success: true, groups: [...] }</code>. Een groep is <code>{ type: 'folder', label, icon, children }</code>; een item is <code>{ type: 'item', label, href, url, icon, badge }</code>. Submappen worden platgeslagen tot eigen secties ("Developer · Testen").</dd>
                     <dt>href / url</dt>
-                    <dd><code>href</code> is wat het iframe laadt, <code>url</code> de deeplink voor de adresbalk. Een <code>href</code> buiten <code>/cma/</code> of een volledige URL opent in een nieuw tabblad.</dd>
+                    <dd><code>href</code> is wat het iframe laadt, <code>url</code> de deeplink voor de adresbalk (zonder <code>url</code>: <code>/cma/tools?tool=…</code> of <code>/cma/tools?form=…</code>). Een <code>href</code> buiten <code>/cma/</code> of een volledige URL opent in een nieuw tabblad, behalve een <code>href</code> vanaf de site-root met <code>target: 'R'</code>: die laadt in het iframe, met <code>/cma/tools?tool=&lt;pad&gt;</code> als deeplink.</dd>
                 </dl>
                 <h4>Methodes</h4>
                 <dl>
@@ -4062,6 +4062,11 @@ document.querySelector('#tools cma-launcher').open();
                     <dd>Menu tonen of verbergen. De eerste <code>open()</code> haalt de catalogus op.</dd>
                     <dt>isOpen()</dt>
                     <dd>Of het menu nu zichtbaar is</dd>
+                </dl>
+                <h4>Gebeurtenissen</h4>
+                <dl>
+                    <dt>cma-navigatie</dt>
+                    <dd>Na een keuze met een deeplink: <code>detail.url</code>. Bubbelt en is annuleerbaar. De CMA-schil (<code>main.js</code>) annuleert hem en zet een stap in de geschiedenis, zodat Terug de vorige keuze laadt; niemand die hem annuleert, dan vervangt de launcher alleen het adres.</dd>
                 </dl>
                 <h4>Toetsenbord</h4>
                 <dl>

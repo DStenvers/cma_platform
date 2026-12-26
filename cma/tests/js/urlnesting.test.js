@@ -146,11 +146,12 @@ const MAIN_JS = path.join(__dirname, '..', '..', 'assets', 'js', 'main.js');
 
 test('de momentopname wordt genomen voordat de pagina laadt', () => {
     const src = fs.readFileSync(MAIN_JS, 'utf8');
-    const opname = src.indexOf('const geplandeToestand');
-    // De eerste losse aanroep bij het opstarten; window.loadPage(page, false) in de onderhoudsafhandeling (eerder in het
-    // bestand, als terugroep na het wachtscherm) telt niet.
-    const m = /(^|[^.\w])loadPage\(page, false\)/m.exec(src);
-    const laden = m ? m.index + m[1].length : -1;
+    // Alleen het opstarten telt (window.loadInitialPage): popstate en het wachtscherm roepen loadPage(page, false) ook aan.
+    const start = src.indexOf('window.loadInitialPage = function');
+    assert.waar(start !== -1, 'window.loadInitialPage bestaat');
+    const opname = src.indexOf('const geplandeToestand', start);
+    const m = /(^|[^.\w])loadPage\(page, false\)/m.exec(src.slice(start));
+    const laden = m ? start + m.index + m[1].length : -1;
     assert.waar(laden !== -1, 'loadPage(page, false) bij het opstarten');
     assert.waar(opname !== -1, 'er wordt een momentopname genomen');
     assert.waar(opname < laden, 'en wel vóór het laden van de pagina');

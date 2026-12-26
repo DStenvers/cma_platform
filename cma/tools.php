@@ -260,8 +260,13 @@ cma_script('webcomponents/cma-toolbar.js');
         try {
             var doc = frame.contentDocument;
             if (!doc || !doc.body) { return; }
+            // Een tool: zijn toolbartitel; een formulier: de titel van het formulier (data-form-title, zoals loadPage in main.js);
+            // anders de <title> zonder de naam van de applicatie.
             var t = doc.querySelector('.toolbar-title');
-            var titel = t ? t.textContent.trim() : (doc.title || '').replace(/\s*\|.*$/, '').trim();
+            var formulier = !t && doc.querySelector('[data-form-title]');
+            var titel = t ? t.textContent.trim()
+                : formulier ? formulier.getAttribute('data-form-title').trim()
+                : (doc.title || '').replace(/\s*\|.*$/, '').trim();
             if (t) { doc.documentElement.classList.add('cma-tool-framed'); }
             if (titel) {
                 var bc = document.getElementById('breadcrumb');

@@ -65,6 +65,10 @@
 
     // Current page state
     let currentPage = '';
+    // De pagina die het laatst gevraagd is (ook als hij nog onderweg is) en het volgnummer van die lading. Een lading die door een
+    // nieuwere is ingehaald, zet bij aankomst niets meer neer: geen inhoud, geen stap in de geschiedenis, geen foutmelding.
+    let gevraagdePagina = '';
+    let laadVolgnummer = 0;
 
     // =========================================================================
     // DOM Page Cache - Instant form navigation by caching DOM + controller
@@ -80,6 +84,70 @@
         return /^form\.php\?form=/i.test(page) ||
                /^dashboard\.php$/i.test(page) ||
                /^preferences\.php$/i.test(page);
+    }
+
+    // Het adres in de adresbalk voor een pagina van de schil: een formulier als /cma/form/<naam>, het dashboard, de tools en de
+    // voorkeuren kaal, de rest als /cma/main.php?page=….
+    function adresVoorPagina(page) {
+        const formMatch = page.match(/form\.php\?form=([^&]+)/i);
+        const simplePageMatch = page.match(/^(dashboard|tools|preferences)\.php$/i);
+        if (formMatch && window.CMA && window.CMA.url) {
+            return window.CMA.url.build({ form: decodeURIComponent(formMatch[1]) });
+        }
+        if (simplePageMatch) {
+            return '/cma/' + simplePageMatch[1].toLowerCase();
+        }
+        return '/cma/main.php?page=' + encodeURIComponent(page);
+    }
+
+    // De pagina bij een link in de CMA: een relatief adres geldt vanaf het huidige adres, en /cma/ valt weg (loadPage verwacht een
+    // pad binnen de CMA).
+    function paginaVanLink(href) {
+        let pageUrl = href;
+        if (!href.startsWith('/')) {
+            const base = window.location.pathname.replace(/\/[^\/]*$/, '/');
+            pageUrl = base + href;
+        }
+        return pageUrl.replace(/^\/cma\//, '');
+    }
+
+    // De pagina bij het adres in de adresbalk, met dezelfde regels als de server (de herschrijfregels in web.config en main.php):
+    // main.php?page=…, /cma/dashboard, /cma/tools en /cma/preferences met hun parameters, en /cma/form/… via de url-manager. Null
+    // als het adres geen pagina van de schil is.
+    function paginaVanAdres() {
+        const pad = window.location.pathname;
+        if (/^\/cma\/main\.php$/i.test(pad)) {
+            const zoek = new URLSearchParams(window.location.search);
+            const page = zoek.get('page');
+            if (!page) return null;
+            zoek.delete('page');
+            const rest = zoek.toString();
+            return rest ? page + (page.includes('?') ? '&' : '?') + rest : page;
+        }
+        const eenvoudig = pad.match(/^\/cma\/(dashboard|tools|preferences)\/?$/i);
+        if (eenvoudig) {
+            return eenvoudig[1].toLowerCase() + '.php' + window.location.search;
+        }
+        if (window.CMA && window.CMA.url) {
+            return window.CMA.url.toPageUrl(window.CMA.url.parse());
+        }
+        return null;
+    }
+
+    // Twee pagina's zijn dezelfde als alleen de schrijfwijze verschilt (tools of tools.php, de volgorde van de parameters) of, bij een
+    // formulier, alleen het record dat open staat: dat record hoort bij het paneel, niet bij de pagina.
+    function paginaSleutel(page) {
+        if (!page) return '';
+        const deel = String(page).replace(/^\/?(cma\/)?/i, '').split('?');
+        const naam = deel[0].replace(/\.php$/i, '').toLowerCase();
+        const zoek = new URLSearchParams(deel.slice(1).join('?'));
+        if (naam === 'form') {
+            return 'form?form=' + (zoek.get('form') || '').toLowerCase();
+        }
+        const delen = [];
+        zoek.forEach(function (waarde, sleutel) { delen.push(sleutel.toLowerCase() + '=' + waarde); });
+        delen.sort();
+        return naam + (delen.length ? '?' + delen.join('&') : '');
     }
 
     /**
@@ -789,9 +857,7 @@
         currentPage = page;
 
         if (updateHistory) {
-            // Use absolute path to avoid relative URL issues
-            const newUrl = '/cma/main.php?page=' + encodeURIComponent(page);
-            history.pushState({ page: page }, '', newUrl);
+            history.pushState({ page: page }, '', adresVoorPagina(page));
         }
 
         setActiveMenuItem(page);
@@ -925,6 +991,8 @@
             cmaLog.warn('[loadPage] contentArea not found');
             return;
         }
+        gevraagdePagina = page;
+        const ditLaden = ++laadVolgnummer;
 
         // ── DOM Page Cache: check for cached version ──
         if (_pageCache.has(page)) {
@@ -946,18 +1014,7 @@
             // Update page state and URL
             currentPage = page;
             if (updateHistory) {
-                let newUrl;
-                const formMatch = page.match(/form\.php\?form=([^&]+)/i);
-                const simplePageMatch = page.match(/^(dashboard|tools|preferences)\.php$/i);
-                if (formMatch && window.CMA && window.CMA.url) {
-                    const formName = decodeURIComponent(formMatch[1]);
-                    newUrl = window.CMA.url.build({ form: formName });
-                } else if (simplePageMatch) {
-                    newUrl = '/cma/' + simplePageMatch[1].toLowerCase();
-                } else {
-                    newUrl = '/cma/main.php?page=' + encodeURIComponent(page);
-                }
-                history.pushState({ page: page }, '', newUrl);
+                history.pushState({ page: page }, '', adresVoorPagina(page));
             }
 
             setActiveMenuItem(page);
@@ -1073,6 +1130,7 @@
                 return response.text();
             })
             .then(html => {
+                if (ditLaden !== laadVolgnummer) return;
                 cmaPerf.mark('loadPage_renderStart');
 
                 // Nu de nieuwe inhoud binnen is: de huidige pagina in de cache zetten (dat haalt hem uit beeld en pauzeert zijn controller).
@@ -1170,23 +1228,7 @@
                 currentPage = page;
 
                 if (updateHistory) {
-                    // Use clean URL format where supported
-                    let newUrl;
-                    const formMatch = page.match(/form\.php\?form=([^&]+)/i);
-                    const simplePageMatch = page.match(/^(dashboard|tools|preferences)\.php$/i);
-
-                    if (formMatch && window.CMA && window.CMA.url) {
-                        // Form pages: /cma/form/formname
-                        const formName = decodeURIComponent(formMatch[1]);
-                        newUrl = window.CMA.url.build({ form: formName });
-                    } else if (simplePageMatch) {
-                        // Simple pages: /cma/dashboard, /cma/tools, etc.
-                        newUrl = '/cma/' + simplePageMatch[1].toLowerCase();
-                    } else {
-                        // Fallback: use absolute path to avoid relative URL issues
-                        newUrl = '/cma/main.php?page=' + encodeURIComponent(page);
-                    }
-                    history.pushState({ page: page }, '', newUrl);
+                    history.pushState({ page: page }, '', adresVoorPagina(page));
                 }
 
                 cmaPerf.mark('loadPage_scriptsStart');
@@ -1245,6 +1287,7 @@
                 }
             })
             .catch(error => {
+                if (ditLaden !== laadVolgnummer) return;
                 cmaPerf.count('loadPage.errors');
 
                 // De foutmelding vervangt de inhoud: de oude pagina daarvoor netjes wegzetten (cache, controller gepauzeerd) als dat nog niet is gebeurd.
@@ -1653,7 +1696,30 @@
     window.addEventListener('popstate', function(e) {
         if (e.state && e.state.page) {
             loadPage(e.state.page, false);
+            return;
         }
+        // Een stap zonder pagina: de eerste pagina, of een stap die een onderdeel zelf schreef (de url-manager bij een record in een
+        // paneel, een tabblad). De pagina volgt dan uit het adres. Staat die al op het scherm, dan blijft hij staan: zo'n stap
+        // verschilt alleen in het open record of het tabblad.
+        const page = paginaVanAdres();
+        if (page && paginaSleutel(page) !== paginaSleutel(gevraagdePagina || currentPage)) {
+            loadPage(page, false);
+        }
+    });
+
+    // Een onderdeel dat zelf navigeert (cma-launcher laadt alleen het iframe van de gekozen tool of het gekozen rapport) meldt het
+    // nieuwe adres met de gebeurtenis cma-navigatie. De schil zet de stap in de geschiedenis, zodat Terug werkt, en weet welke
+    // pagina er staat.
+    document.addEventListener('cma-navigatie', function (e) {
+        const url = e.detail && e.detail.url;
+        if (!url) return;
+        e.preventDefault();
+        const page = paginaVanLink(url);
+        currentPage = page;
+        gevraagdePagina = page;
+        laadVolgnummer++;
+        history.pushState({ page: page }, '', adresVoorPagina(page));
+        setActiveMenuItem(page);
     });
 
     // =========================================================================
@@ -1737,23 +1803,15 @@
             const target = link.getAttribute('target');
             if (target && target !== '_self' && target !== '') return;
 
+            // Een tool of rapport in de launcher: die laadt zelf alleen het iframe, met een laadindicator, en meldt de stap
+            // (cma-navigatie, hierboven).
+            if (link.closest('cma-launcher')) return;
+
             // Intercept the link and use loadPage instead
             e.preventDefault();
             e.stopPropagation();
 
-            // Resolve relative URLs
-            let pageUrl = href;
-            if (!href.startsWith('/')) {
-                // Relative URL - resolve against current location
-                const base = window.location.pathname.replace(/\/[^\/]*$/, '/');
-                pageUrl = base + href;
-            }
-
-            // Remove /cma/ prefix if present (loadPage expects relative paths)
-            pageUrl = pageUrl.replace(/^\/cma\//, '');
-
-            // cmaLog.log('[LinkInterceptor] Intercepted:', href, '-> loadPage:', pageUrl);
-            loadPage(pageUrl);
+            loadPage(paginaVanLink(href));
         }, true); // Use capture phase to intercept before other handlers
     }
 

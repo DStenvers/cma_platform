@@ -81,6 +81,21 @@ test('een keuze laadt de href in het iframe, sluit het menu en zet de deeplink',
     assert.gelijk(m.win.location.pathname + m.win.location.search, '/cma/tools?tool=cache');
 });
 
+test('in de CMA-schil: een keuze meldt de deeplink met cma-navigatie, en de schil zet de stap', async () => {
+    const m = maakMenu();
+    const gemeld = [];
+    m.win.document.addEventListener('cma-navigatie', (e) => { gemeld.push(e.detail.url); e.preventDefault(); });
+    await m.el.open();
+    m.item('Cache leegmaken').click();
+    assert.diepgelijk(gemeld, ['/cma/tools?tool=cache'], 'de deeplink is gemeld');
+    assert.gelijk(m.win.location.pathname + m.win.location.search, '/cma/tools', 'het adres laat de launcher aan de schil');
+    assert.gelijk(m.win.document.getElementById('tools-content'), m.iframe, 'hetzelfde iframe, op dezelfde plek');
+    assert.gelijk(m.iframe.getAttribute('src'), 'tools/tools_cache.php', 'iframe-src');
+    await m.el.open();
+    m.item('Cache leegmaken').click();
+    assert.gelijk(gemeld.length, 1, 'dezelfde keuze nog eens: niets nieuws te laden, geen stap');
+});
+
 test('een formulier krijgt de tools-route als deeplink, een item met eigen url houdt die', async () => {
     const m = maakMenu();
     await m.el.open();
@@ -132,6 +147,19 @@ function maakMenuMetToolbarZoekveld() {
     const wacht = () => new Promise((klaar) => setTimeout(klaar, 20));
     return { win, el, veld, zichtbaar, typ, wacht };
 }
+
+test('met search-source blijft het menu dicht na een keuze, ook als leegmaken van het zoekveld een input stuurt', async () => {
+    const m = maakMenuMetToolbarZoekveld();
+    // Zoals lib-search-input: clear() maakt leeg en stuurt input (en typen opent een gesloten menu).
+    m.veld.clear = function () { this.value = ''; this.dispatchEvent(new m.win.Event('input', { bubbles: true })); };
+    m.typ('cache');
+    await m.wacht();
+    assert.waar(m.el.isOpen(), 'typen opent het menu');
+    Array.from(m.el.querySelectorAll('.cma-launcher__item:not([hidden])'))[0].click();
+    await m.wacht();
+    assert.onwaar(m.el.isOpen(), 'menu dicht na de keuze');
+    assert.gelijk(m.veld.value, '', 'zoekveld leeg');
+});
 
 test('met search-source heeft het menu geen kop: geen zoekveld en geen sluitkruisje', async () => {
     const m = maakMenuMetToolbarZoekveld();
@@ -212,8 +240,10 @@ test('een site-tool met target R laadt in het tools-venster, zonder target opent
     assert.gelijk(inVenster.getAttribute('data-src'), '/beheer/sso.php', 'src voor het iframe');
     assert.waar(m.item('Nieuw tabblad').hasAttribute('data-external'), 'zonder target: nieuw tabblad zoals voorheen');
     assert.waar(m.item('Extern met R').hasAttribute('data-external'), 'een andere host blijft altijd een nieuw tabblad');
+    assert.gelijk(inVenster.getAttribute('href'), '/cma/tools?tool=/beheer/sso.php', 'deeplink: de tools-route met het pad');
     inVenster.click();
     assert.gelijk(m.iframe.getAttribute('src'), '/beheer/sso.php', 'het iframe laadt de site-tool');
+    assert.gelijk(m.win.location.pathname + m.win.location.search, '/cma/tools?tool=/beheer/sso.php', 'en het adres wijst ernaar');
     assert.onwaar(m.el.isOpen(), 'menu dicht na een keuze');
 });
 
