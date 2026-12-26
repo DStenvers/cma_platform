@@ -42,12 +42,12 @@ FULL_WOFF2 = os.path.join(FULL_FONT_DIR, 'Linearicons.woff2')
 
 
 # lnr- references in these are NOT production usage and must not bloat the
-# subset: the storybook and the docs page deliberately list the WHOLE set (and
-# load the full font themselves), the reference CSS defines every glyph, and the
-# Cypress tests touch many for coverage.
+# subset: the storybook deliberately lists the WHOLE set (and loads the full font
+# itself), the reference CSS defines every glyph, and the Cypress tests touch many
+# for coverage. The documentation page is not excluded: it uses the normal subset
+# font, so its topic icons must be in it.
 USAGE_EXCLUDE = (
     'cma/tools/storybook.php',
-    'cma/tools/documentation.php',
     'library/css/linearicons.css',
     'cma/docs/',
     'cypress/',

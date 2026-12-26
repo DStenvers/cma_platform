@@ -131,50 +131,113 @@ class IconConsistencyTest extends TestCase
     }
 
     /**
-     * Een icoon in het menu Alle tools (tools_catalog.inc), op de knoppenbalk van een tool (ToolbarHelper::button) of op het dashboard
-     * heeft een content-regel nodig in een stylesheet die de CMA laadt: de lijst van cma_css_bundle() in cma/bootstrap.inc.
-     * linearicons.css laadt alleen op de front-end; een naam die alleen daar staat, is in de CMA een leeg vak.
+     * Elk icoon dat code van de CMA gebruikt, heeft in de CMA een teken: een content-regel in een stylesheet van cma_css_bundle()
+     * (cma/bootstrap.inc) en dat teken in het meegeleverde lettertype. linearicons.css laadt alleen op de front-end; een naam die alleen
+     * daar staat, is in de CMA een leeg vak (zo was de trechter op een gefilterde kolom onzichtbaar). Alleen namen uit linearicons.css
+     * tellen: lnr-spin, lnr-frame- (een voorvoegsel) en lnr-iconname (een plaatshouder) zijn geen iconen. De storybook laadt het
+     * volledige lettertype zelf en telt dus niet mee.
      */
-    public function testCmaIconsHaveARuleInTheCmaBundle(): void
+    public function testEveryIconTheCmaUsesHasAGlyphInTheCma(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $bekend = $this->cmaBundleIconCodes();
+        $this->assertTrue(count($bekend) > 50, 'te weinig iconen gevonden in de stylesheets van de CMA: ' . count($bekend));
+        $referentie = $this->iconDefinitions();
+        $font = $this->fontCodepoints($root . '/library/fonts/Linearicons.ttf');
+        $this->assertTrue($font !== [], 'kon de cmap van library/fonts/Linearicons.ttf niet lezen');
+
+        $gebruikt = [];
+        $bronnen = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+        foreach ($bronnen as $bestand) {
+            $pad = str_replace('\\', '/', substr($bestand->getPathname(), strlen($root) + 1));
+            if (!preg_match('#^(cma/|library/webcomponents/|library/assets/js/|library/[^/]+\.js$)#', $pad)
+                || preg_match('#(node_modules|/ckeditor/|/CKEditor/|/tests/|/cypress/|/vendor/|\.min\.|^cma/tools/storybook\.php$)#i', $pad)
+                || !preg_match('/\.(php|inc|js|json|html)$/', $pad)) {
+                continue;
+            }
+            if (preg_match_all('/lnr-([a-z][a-z0-9]*(?:-[a-z0-9]+)*)/', (string) file_get_contents($bestand->getPathname()), $n)) {
+                foreach ($n[1] as $naam) {
+                    $gebruikt[$naam] = $gebruikt[$naam] ?? $pad;
+                }
+            }
+        }
+        $this->assertTrue(count($gebruikt) > 100, 'te weinig gebruikte iconen gevonden: ' . count($gebruikt));
+
+        $zonderRegel = [];
+        $zonderTeken = [];
+        foreach ($gebruikt as $naam => $waar) {
+            if (!isset($referentie[$naam]) && !isset($bekend[$naam])) {
+                continue;   // geen icoonnaam
+            }
+            if (!isset($bekend[$naam])) {
+                $zonderRegel[] = 'lnr-' . $naam . ' (' . $waar . ')';
+            } elseif (!isset($font[hexdec($bekend[$naam])])) {
+                $zonderTeken[] = 'lnr-' . $naam . ' (\\' . $bekend[$naam] . ', ' . $waar . ')';
+            }
+        }
+        sort($zonderRegel);
+        sort($zonderTeken);
+        $this->assertEquals([], $zonderRegel, "Deze iconen hebben in de CMA geen regel; neem ze op in cma/assets/css/style.css en "
+            . "cma/webcomponents/shared-icons.js (de storybook heeft er een knop voor):\n  " . implode("\n  ", $zonderRegel));
+        $this->assertEquals([], $zonderTeken, "Deze iconen staan niet in het lettertype; bouw het opnieuw met "
+            . "python3 cma/tools/build-icon-font.py:\n  " . implode("\n  ", $zonderTeken));
+    }
+
+    /**
+     * shared-icons.js (de iconen in de shadow DOM van de componenten) en style.css (de rest van de CMA) noemen dezelfde iconen met
+     * dezelfde code; anders heeft een icoon in een component wel een teken en ernaast niet, of andersom.
+     */
+    public function testSharedIconsAndStyleCssNameTheSameIcons(): void
+    {
+        $root = dirname(__DIR__, 2);
+        $js = (string) file_get_contents($root . '/cma/webcomponents/shared-icons.js');
+        $this->assertTrue((bool) preg_match('/const ICON_CODES = \{(.*?)\n    \};/s', $js, $m), 'ICON_CODES niet gevonden in shared-icons.js');
+        preg_match_all("/'([a-z0-9-]+)':\s*'([a-f0-9]+)'/", $m[1], $n, PREG_SET_ORDER);
+        $inJs = [];
+        foreach ($n as $paar) {
+            $inJs[$paar[1]] = $paar[2];
+        }
+        $inCss = [];
+        preg_match_all('/\.lnr-([a-z0-9-]+)\s*::?before\s*\{[^}]*?content\s*:\s*"\\\\([0-9a-fA-F]{3,6})"/i',
+            (string) file_get_contents($root . '/cma/assets/css/style.css'), $n, PREG_SET_ORDER);
+        foreach ($n as $paar) {
+            $inCss[strtolower($paar[1])] = strtolower($paar[2]);
+        }
+        $verschil = [];
+        foreach (array_diff_key($inJs, $inCss) as $naam => $code) {
+            $verschil[] = 'lnr-' . $naam . ': alleen in shared-icons.js';
+        }
+        foreach (array_diff_key($inCss, $inJs) as $naam => $code) {
+            $verschil[] = 'lnr-' . $naam . ': alleen in style.css';
+        }
+        foreach (array_intersect_key($inJs, $inCss) as $naam => $code) {
+            if ($code !== $inCss[$naam] && !in_array($naam, self::KNOWN_DIVERGENCE, true)) {
+                $verschil[] = 'lnr-' . $naam . ': \\' . $code . ' in shared-icons.js, \\' . $inCss[$naam] . ' in style.css';
+            }
+        }
+        sort($verschil);
+        $this->assertEquals([], $verschil, "shared-icons.js en style.css lopen uiteen:\n  " . implode("\n  ", $verschil));
+    }
+
+    /** @return array<string, string> naam => codepoint, uit de stylesheets van cma_css_bundle() */
+    private function cmaBundleIconCodes(): array
     {
         $root = dirname(__DIR__, 2);
         $bootstrap = (string) file_get_contents($root . '/cma/bootstrap.inc');
         $this->assertTrue((bool) preg_match('/function cma_css_bundle\(\)[^{]*\{\s*\$bundel\s*=\s*\[(.*?)\];/s', $bootstrap, $m),
             'cma_css_bundle() niet gevonden in cma/bootstrap.inc');
         preg_match_all("/'([^']+\.css)'/", $m[1], $bladen);
-        $bekend = [];
+        $codes = [];
         foreach ($bladen[1] as $blad) {
             $pad = $root . '/cma/' . $blad;
-            if (is_file($pad) && preg_match_all('/\.lnr-([a-z0-9-]+)\s*::?before\s*\{[^}]*?content\s*:/i', (string) file_get_contents($pad), $n)) {
-                foreach ($n[1] as $naam) {
-                    $bekend[strtolower($naam)] = true;
+            if (is_file($pad) && preg_match_all('/\.lnr-([a-z0-9-]+)\s*::?before\s*\{[^}]*?content\s*:\s*"\\\\([0-9a-fA-F]{3,6})"/i',
+                (string) file_get_contents($pad), $n, PREG_SET_ORDER)) {
+                foreach ($n as $paar) {
+                    $codes[strtolower($paar[1])] = $codes[strtolower($paar[1])] ?? strtolower($paar[2]);
                 }
             }
         }
-        $this->assertTrue(count($bekend) > 50, 'te weinig iconen gevonden in de stylesheets van de CMA: ' . count($bekend));
-
-        $gebruikt = [];
-        $zoek = function (string $bestand, string $patroon) use ($root, &$gebruikt): void {
-            if (preg_match_all($patroon, (string) file_get_contents($root . '/cma/' . $bestand), $n)) {
-                foreach ($n[1] as $naam) {
-                    $gebruikt[$naam] = $bestand;
-                }
-            }
-        };
-        $zoek('tools_catalog.inc', "/'icon'\s*=>\s*'lnr-([a-z0-9-]+)'/");
-        $zoek('dashboard.php', '/class="lnr lnr-([a-z0-9-]+)"/');
-        foreach (glob($root . '/cma/tools/*.php') as $tool) {
-            $zoek('tools/' . basename($tool), "/ToolbarHelper::button\([^,]+,\s*'lnr-([a-z0-9-]+)'/");
-        }
-        $missend = [];
-        foreach ($gebruikt as $naam => $waar) {
-            if (!isset($bekend[$naam])) {
-                $missend[] = 'lnr-' . $naam . ' (' . $waar . ')';
-            }
-        }
-        sort($missend);
-        $this->assertEquals([], $missend, "Deze iconen hebben in de CMA geen teken; kies er een uit de selectie in cma/assets/css/style.css:\n  "
-            . implode("\n  ", $missend));
+        return $codes;
     }
 
     /** Icoonnamen die daadwerkelijk in markup/JS gebruikt worden. */

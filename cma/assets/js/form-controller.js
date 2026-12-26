@@ -13495,7 +13495,10 @@ CMA.FormController = CmaFormController;
 
 // Persistent unsaved changes handler — registered once, not per form.
 // Looks up the active controller via DOM at check time.
-window.cmaCheckUnsavedChanges = () => {
+// Mag dit scherm verlaten worden? Vraagt het bij een echte wijziging, met de lijst van gewijzigde velden. De schil vraagt het bij
+// het openen van een andere pagina (main.js, loadPage), het zijpaneel bij het sluiten (library.js, lib_CloseSidePanel) met
+// opties.confirmText 'Scherm verlaten'.
+window.cmaCheckUnsavedChanges = (opties = {}) => {
     return new Promise(resolve => {
         // Vraag het aan de formulieren zelf. Elk formulier weet of er een record
         // geladen is én of er echt een veld veranderd is; een losse class weet dat
@@ -13522,7 +13525,7 @@ window.cmaCheckUnsavedChanges = () => {
             : '';
         libConfirm('Er zijn niet-opgeslagen wijzigingen.' + changeSummary, {
             title: 'Niet-opgeslagen wijzigingen',
-            confirmText: 'Pagina verlaten',
+            confirmText: opties.confirmText || 'Pagina verlaten',
             cancelText: 'Annuleren',
             type: 'warning',
             html: true

@@ -240,7 +240,12 @@
         'screen': 'e798',
         'server': 'e666',
         'shield-check': 'e668',
-        'sort-amount-asc': 'e9b9'
+        'sort-amount-asc': 'e9b9',
+        'certificate': 'e6db',
+        'film-play': 'e6f8',
+        'flip': 'e97d',
+        'funnel': 'e97c',
+        'shield-alert': 'e669'
     };
 
     /**

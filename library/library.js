@@ -3599,34 +3599,19 @@ async function lib_CloseSidePanel(skipConfirm) {
 	var panelId = panel.id;
 	var backdrop = top_elt.getElementById(panelId + '_backdrop');
 
-	// Check for unsaved changes
+	// Niet-opgeslagen wijzigingen: vraag het de formulieren in het paneel zelf (cmaCheckUnsavedChanges, form-controller.js). Die
+	// vergelijken elk veld met zijn oorspronkelijke waarde, vragen of het scherm verlaten mag en tonen welke velden het zijn.
 	if (!skipConfirm) {
+		var iframe = panel.querySelector('iframe');
+		var vraagFormulier = null;
 		try {
-			var iframe = panel.querySelector('iframe');
-			if (iframe && iframe.contentWindow) {
-				var hasChanges = false;
-				if (iframe.contentWindow.cmaForm && iframe.contentWindow.cmaForm.isDirty) {
-					hasChanges = true;
-				} else if (iframe.contentWindow.formController && iframe.contentWindow.formController.isDirty) {
-					hasChanges = true;
-				} else if (iframe.contentWindow.isDirty) {
-					hasChanges = true;
-				}
-
-				if (hasChanges) {
-					var confirmed = await libConfirm('Je hebt niet-opgeslagen wijzigingen.', {
-						title: 'Niet-opgeslagen wijzigingen',
-						confirmText: 'Scherm verlaten',
-						cancelText: 'Annuleren',
-						type: 'warning'
-					});
-					if (!confirmed) {
-						return;
-					}
-				}
-			}
+			vraagFormulier = iframe && iframe.contentWindow ? iframe.contentWindow.cmaCheckUnsavedChanges : null;
 		} catch (e) {
-			// Cross-origin or other error
+			// Een pagina van een ander domein: daarin is geen formulier van ons om te vragen.
+			vraagFormulier = null;
+		}
+		if (typeof vraagFormulier === 'function' && !(await vraagFormulier({ confirmText: 'Scherm verlaten' }))) {
+			return;
 		}
 	}
 

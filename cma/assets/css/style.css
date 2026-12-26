@@ -2,9 +2,9 @@
 @charset "UTF-8";
 @font-face {
   font-family: 'Linearicons';
-  src: url('../../../library/fonts/Linearicons.woff2?v=20260713') format('woff2'),
-       url('../../../library/fonts/Linearicons.woff?v=20260713') format('woff'),
-       url('../../../library/fonts/Linearicons.ttf?v=20260713') format('truetype');
+  src: url('../../../library/fonts/Linearicons.woff2?v=20261226') format('woff2'),
+       url('../../../library/fonts/Linearicons.woff?v=20261226') format('woff'),
+       url('../../../library/fonts/Linearicons.ttf?v=20261226') format('truetype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -198,6 +198,31 @@ table.tb_but:hover td.tb_but_txt a { color: var(--color-accent) }
 .lnr-indent-increase::before {content:"\e9ad"}
 .lnr-indent-decrease::before {content:"\e9ae"}
 .lnr-border-all::before {content:"\e9df"}
+.lnr-3d-glasses::before {content:"\e6f4"}
+.lnr-3d-rotate::before {content:"\e875"}
+.lnr-apartment::before {content:"\e60c"}
+.lnr-archive::before {content:"\e6a0"}
+.lnr-arrow-up::before {content:"\e941"}
+.lnr-bullhorn::before {content:"\e8ae"}
+.lnr-cloud-sync::before {content:"\e655"}
+.lnr-contrast::before {content:"\e645"}
+.lnr-drop::before {content:"\e633"}
+.lnr-enter::before {content:"\e6d2"}
+.lnr-funnel::before {content:"\e97c"}
+.lnr-hand::before {content:"\e9bf"}
+.lnr-license::before {content:"\e6db"}
+.lnr-license2::before {content:"\e6dc"}
+.lnr-moon::before {content:"\e649"}
+.lnr-paperclip::before {content:"\e698"}
+.lnr-pencil2::before {content:"\e60e"}
+.lnr-pencil5::before {content:"\e613"}
+.lnr-phone-wave::before {content:"\e76c"}
+.lnr-plus::before {content:"\e936"}
+.lnr-profile::before {content:"\e71b"}
+.lnr-question::before {content:"\e933"}
+.lnr-shield-alert::before {content:"\e669"}
+.lnr-shield-check::before {content:"\e668"}
+.lnr-sort-amount-asc::before {content:"\e9b9"}
 /* Dirty state indicator - pulsing animation to remind users to save */
 #toolbar_saveclose.dirty .lnr-save::before,
 #toolbar_save.dirty .lnr-save::before {

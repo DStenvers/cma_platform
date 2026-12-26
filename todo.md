@@ -197,38 +197,27 @@ intussen bezocht. `verifyIdentity()` en de editor-instellingen lezen daarom `thi
       geen heeft, dus mogelijk de code van een ander formulier.
 - [ ] `blockedit.js:1300` (`customCSS`) en `cma/webcomponents/cma-htmledit.js:138` (`editorConfig`).
 
-## Openstaand van 2026-08-03/04
+## Navigatie in de CMA-schil
 
-### Wacht op informatie
-
-- [ ] **CKEditor toont geel en geen knoppenbalk** in een formulier. Een editor
-      die er onopgemaakt uitziet betekent bijna altijd dat zijn skin-CSS niet
-      laadt. Wat daarbij opvalt: `cma.js:97` vraagt om skin
-      `office2013_modified`, maar `cma/ckeditor/skins/office2013_modified/skin.js`
-      zet `CKEDITOR.skin.name="office2013"` — een andere naam dan de map. Die map
-      mist ook de browservarianten die `moono` wél heeft (`editor_gecko.css`,
-      `editor_ie*.css`). Nog niet bewezen dat dít het is, want de map
-      `office2013` bestaat óók en zou dan gewoon geladen worden.
-      Om het af te maken is één ding uit de browser nodig, en dan is het klaar:
-      open het formulier, F12 → tabblad Netwerk, filter op CSS, en kijk welk
-      bestand onder `/cma/ckeditor/skins/` een 404 geeft — of welke fout er in de
-      console staat.
-
-### Geleverd maar door niemand bekeken
-
-Alles hieronder heeft een test of een meting, maar niemand heeft het op een
-scherm gezien. Waar het misgaat, gaat het zichtbaar mis.
-
-- [ ] Trechter op een gefilterde kolom (v1.29.222, glyph pas compleet in .226).
-- [ ] Versleepbare kolombreedte (v1.29.223) — greep zat als dode kopie in
-      `.clicker`.
-- [ ] Gemaximaliseerd zijpaneel (v1.29.224) — was 1280px breed op x=-15 in een
-      venster van 1265.
-- [ ] Laadindicator van `cma-launcher` op `lib-loader` (v1.29.227): 32px waar het
-      eerst 36px was.
-- [ ] Bewaar- en verlaatstroom (v1.29.228): na opslaan hoort er géén waarschuwing
-      meer te komen, en bij een echte wijziging hoort "Toon 1 wijziging" te
-      verschijnen met veld, oude en nieuwe waarde.
+- [ ] **Launcher: de link-interceptor neemt de klik over.** In `main.php` vangt
+      `initLinkInterceptor()` (`main.js`) in de vangfase elke klik op een
+      `<a href>` in `#contentArea` af, ook die op een tool of rapport in
+      `cma-launcher`. `loadPage` haalt dan de hele tools- of rapportpagina opnieuw
+      op, met een stap in de geschiedenis. `_navigate()` van de launcher, die
+      alleen het iframe laat laden met de laadindicator (`lib-loader`, 32px)
+      erover, komt nooit aan bod: tot de tool geladen is, is het vak leeg.
+      Keuze: (a) de interceptor slaat links in `cma-launcher` over en de launcher
+      zet zelf een stap in de geschiedenis (`pushState` met `{page}`), of (b) zo
+      laten, de eigen navigatie van de launcher opruimen en eventueel in
+      `loadPage` een laadindicator over een ladend iframe zetten.
+- [ ] **Terug naar een stap zonder `page` doet niets.** De `popstate`-afhandeling
+      in `main.js` laadt alleen bij `e.state.page`. De eerste pagina
+      (`loadInitialPage`) krijgt geen `state`, en `cma-launcher`, `cma-tabs`,
+      `form-controller.js` (`{cmaState}`) en `url-manager.js` schrijven het adres
+      met een andere `state`. Terug naar zo'n stap verandert alleen de adresbalk:
+      van *Cache* terug naar `/cma/tools?tool=serverinfo` laat *Cache* staan.
+      Oplossing: bij een `state` zonder `page` de pagina uit het adres afleiden,
+      zoals `loadInitialPage` doet.
 
 ## Dubbele componenten samenvoegen
 
@@ -624,19 +613,3 @@ Het schema (`cma/config/schema/form-definition.schema.json`) zegt dat `hidden` e
 type 104 niet: het veld valt terug op een zichtbaar, uitgeschakeld tekstvak en wordt niet gepost. Gebruikt in `recept_ingredienten`,
 `recept_stappen`, `login_subform`, `toetsen_per_deelnemer` en `_menu_items`. Bij het herstel opletten: zodra het veld echt gepost wordt, mag
 een leeg of niet geladen veld een bestaande koppeling (`login_subform` heeft er zes) niet wissen.
-
-## Iconen die in de CMA geen teken hebben (25 december 2026)
-
-De CMA laadt alleen zijn eigen selectie (`cma/assets/css/style.css` en de andere bladen van `cma_css_bundle()`), met een lettertype dat
-daaruit gebouwd is (`cma/tools/build-icon-font.py`); `library/css/linearicons.css` laadt alleen op de front-end. Een klasse die alleen
-daar staat, is in de CMA een leeg vak. `IconConsistencyTest::testCmaIconsHaveARuleInTheCmaBundle` bewaakt het menu Alle tools, de
-knoppenbalken van de tools en het dashboard; elders staat het nog open. Per icoon kiezen: opnemen in de selectie (en het lettertype
-opnieuw bouwen) of een icoon uit de selectie nemen, en daarna de test uitbreiden naar die bestanden.
-
-- `cma/api/user_forms.php` (iconen per formulier op het dashboard): apartment, bullhorn, hand, license, license2, paperclip, phone-wave.
-- `cma/classes/FormRenderer.php`, `cma/classes/ToolbarHelper.php`, `cma/imageupload_crop.php`: question.
-- `cma/wizards/file-browser.php`: contrast, drop, moon. `cma/assets/js/cma-users.js`: enter. `cma/report-designer.php`: spin.
-- `cma/tools/llm_analyse.php`: cloud-sync, plus. `cma/tools/tools_create_indexes.php`: plus. `cma/tools/documentation.php`: shield-alert,
-  shield-check.
-- `cma/tools/storybook.php` (voorbeelden): arrow-up, funnel, moon, pencil2, plus, sort-amount-asc (`lnr-iconname` is een plaatshouder in
-  de uitleg).

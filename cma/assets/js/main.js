@@ -243,6 +243,32 @@
         return _stagingContainer;
     }
 
+    // Een iframe laadt zodra hij in het document staat, en opnieuw als hij daarna verplaatst wordt. De pagina wordt eerst in de
+    // staging opgebouwd en dan naar het inhoudsvak verplaatst: zonder dit vroeg de browser elke tool en elk rapport twee keer op,
+    // en de server voerde beide aanvragen uit. Het adres van een iframe gaat er daarom pas in als de pagina op zijn plek staat.
+    const IFRAME_ADRES_LATER = 'data-cma-src-later';
+
+    function paginaZonderIframeAdressen(html) {
+        const sjabloon = document.createElement('template');
+        sjabloon.innerHTML = html;
+        sjabloon.content.querySelectorAll('iframe[src]').forEach(function (frame) {
+            frame.setAttribute(IFRAME_ADRES_LATER, frame.getAttribute('src'));
+            frame.removeAttribute('src');
+        });
+        return sjabloon.content;
+    }
+
+    function iframeAdressenLaden(root) {
+        root.querySelectorAll('iframe[' + IFRAME_ADRES_LATER + ']').forEach(function (frame) {
+            const adres = frame.getAttribute(IFRAME_ADRES_LATER);
+            frame.removeAttribute(IFRAME_ADRES_LATER);
+            // Gaf een script van de pagina het iframe intussen zelf een adres, dan blijft dat staan.
+            if (!frame.hasAttribute('src')) {
+                frame.setAttribute('src', adres);
+            }
+        });
+    }
+
     /**
      * Clear loading state from content area (both immediate and delayed)
      * @param {HTMLElement} contentArea - The content area element
@@ -1093,7 +1119,7 @@
                 // PERFORMANCE FIX: Render content off-screen first, then swap in
                 // This prevents the user from seeing content "building" progressively
                 const staging = getStagingContainer();
-                staging.innerHTML = html;
+                staging.replaceChildren(paginaZonderIframeAdressen(html));
 
                 cmaPerf.mark('loadPage_renderEnd');
                 cmaPerf.measure('loadPage.domInsert', 'loadPage_renderStart', 'loadPage_renderEnd');
@@ -1186,6 +1212,7 @@
                             wrapper.appendChild(staging.firstChild);
                         }
                         contentArea.appendChild(wrapper);
+                        iframeAdressenLaden(wrapper);
 
                         clearLoadingState(contentArea);
                         setActiveMenuItem(page);
