@@ -226,10 +226,31 @@ class PerformanceLogger
      */
     public static function phaseSummary(?string $date = null, bool $perRol = false): array
     {
+        // Per naam alleen de getallen die de samenvatting nodig heeft, niet de hele regels: een drukke dag heeft er honderdduizenden.
         $by = [];
-        foreach (self::readLogs($date, 'phase', 100000) as $e) {
+        foreach (self::eachLog($date, 'phase') as $e) {
             $rol = $perRol ? (string) ($e['ctx']['rol'] ?? '') : '';
-            $by[($e['name'] ?? '?') . ($rol !== '' ? ' [' . $rol . ']' : '')][] = $e;
+            $name = ($e['name'] ?? '?') . ($rol !== '' ? ' [' . $rol . ']' : '');
+            // Via een verwijzing: een kopie ($b = $by[$name]) zou bij elke regel de hele lijst van die naam kopiëren.
+            $by[$name] ??= ['totals' => [], 'fases' => [], 'perHost' => [], 'connect' => [], 'query' => [], 'queries' => [], 'mem' => [], 'extern' => [], 'hits' => 0, 'misses' => 0];
+            $b = &$by[$name];
+            $c = $e['ctx'] ?? [];
+            $b['totals'][] = (float) ($e['ms'] ?? 0);
+            foreach (($c['phases'] ?? []) as $f => $ms) {
+                $b['fases'][$f][] = (float) $ms;
+            }
+            foreach (($c['extern'] ?? []) as $host => $x) {
+                $b['perHost'][(string) $host]['ms'][] = (float) ($x['ms'] ?? 0);
+                $b['perHost'][(string) $host]['n'] = ($b['perHost'][(string) $host]['n'] ?? 0) + (int) ($x['n'] ?? 1);
+            }
+            $b['connect'][] = (float) ($c['db']['connect_ms'] ?? 0);
+            $b['query'][] = (float) ($c['db']['query_ms'] ?? 0);
+            $b['queries'][] = (float) ($c['db']['queries'] ?? 0);
+            $b['mem'][] = (float) ($c['mem_mb'] ?? 0);
+            $b['extern'][] = (float) array_sum(array_column($c['extern'] ?? [], 'ms'));
+            $b['hits'] += (int) ($c['cache']['hits'] ?? 0);
+            $b['misses'] += (int) ($c['cache']['misses'] ?? 0);
+            unset($b);
         }
         $med = static function (array $v): float {
             sort($v);
@@ -237,22 +258,11 @@ class PerformanceLogger
             return $n === 0 ? 0.0 : (float) $v[intdiv($n - 1, 2)];
         };
         $out = [];
-        foreach ($by as $name => $rows) {
-            $totals = array_map(static fn($r) => (float) ($r['ms'] ?? 0), $rows);
+        foreach ($by as $name => $b) {
+            $totals = $b['totals'];
             sort($totals);
-            $fases = [];
-            foreach ($rows as $r) {
-                foreach (($r['ctx']['phases'] ?? []) as $f => $ms) {
-                    $fases[$f][] = (float) $ms;
-                }
-            }
-            $perHost = [];
-            foreach ($rows as $r) {
-                foreach (($r['ctx']['extern'] ?? []) as $host => $x) {
-                    $perHost[(string) $host]['ms'][] = (float) ($x['ms'] ?? 0);
-                    $perHost[(string) $host]['n'] = ($perHost[(string) $host]['n'] ?? 0) + (int) ($x['n'] ?? 1);
-                }
-            }
+            $fases = $b['fases'];
+            $perHost = $b['perHost'];
             $extern = [];
             foreach ($perHost as $host => $h) {
                 $v = $h['ms'];
@@ -261,18 +271,18 @@ class PerformanceLogger
             }
             uksort($extern, static fn($a, $b) => array_sum($perHost[$b]['ms']) <=> array_sum($perHost[$a]['ms']));   // de meeste tijd samen eerst
             $out[$name] = [
-                'n' => count($rows),
+                'n' => count($totals),
                 'total_med' => $med($totals),
                 'total_p90' => (float) $totals[min(count($totals) - 1, (int) (count($totals) * 0.9))],
                 'phases' => array_map($med, $fases),
-                'connect_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['connect_ms'] ?? 0), $rows)),
-                'query_ms' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['query_ms'] ?? 0), $rows)),
-                'queries' => $med(array_map(static fn($r) => (float) ($r['ctx']['db']['queries'] ?? 0), $rows)),
-                'mem_mb' => $med(array_map(static fn($r) => (float) ($r['ctx']['mem_mb'] ?? 0), $rows)),
-                'extern_ms' => $med(array_map(static fn($r) => (float) array_sum(array_column($r['ctx']['extern'] ?? [], 'ms')), $rows)),
+                'connect_ms' => $med($b['connect']),
+                'query_ms' => $med($b['query']),
+                'queries' => $med($b['queries']),
+                'mem_mb' => $med($b['mem']),
+                'extern_ms' => $med($b['extern']),
                 'extern' => $extern,
-                'cache_hits' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['hits'] ?? 0), $rows)),
-                'cache_misses' => (int) array_sum(array_map(static fn($r) => (int) ($r['ctx']['cache']['misses'] ?? 0), $rows)),
+                'cache_hits' => $b['hits'],
+                'cache_misses' => $b['misses'],
             ];
         }
         uasort($out, static fn($a, $b) => $b['n'] <=> $a['n']);
@@ -290,7 +300,7 @@ class PerformanceLogger
     {
         $out = [];
         $pids = [];
-        foreach (self::readLogs($date, 'phase', 100000) as $r) {
+        foreach (self::eachLog($date, 'phase') as $r) {
             $c = $r['ctx']['cache'] ?? null;
             if (!\App\Library\Arr::isArray($c)) {
                 continue;
@@ -324,10 +334,21 @@ class PerformanceLogger
      */
     public static function phaseSlowest(?string $date = null, int $n = 25): array
     {
-        $rows = self::readLogs($date, 'phase', 100000);
-        usort($rows, static fn($a, $b) => (float) ($b['ms'] ?? 0) <=> (float) ($a['ms'] ?? 0));
+        // Alleen de $n traagste tot nu toe bewaren, niet de hele dag.
+        $n = max(1, $n);
+        $rows = [];
+        foreach (self::eachLog($date, 'phase') as $r) {
+            if (count($rows) >= $n && (float) ($r['ms'] ?? 0) <= (float) ($rows[$n - 1]['ms'] ?? 0)) {
+                continue;
+            }
+            $rows[] = $r;
+            usort($rows, static fn($a, $b) => (float) ($b['ms'] ?? 0) <=> (float) ($a['ms'] ?? 0));
+            if (count($rows) > $n) {
+                array_pop($rows);
+            }
+        }
         $out = [];
-        foreach (array_slice($rows, 0, max(1, $n)) as $r) {
+        foreach ($rows as $r) {
             $c = $r['ctx'] ?? [];
             $out[] = array_filter(['name' => $r['name'] ?? '?', 'ts' => $r['ts'] ?? '', 'ms' => $r['ms'] ?? 0, 'phases' => $c['phases'] ?? [],
                 'db' => $c['db'] ?? null, 'sql' => $c['sql'] ?? null, 'extern' => $c['extern'] ?? null, 'rol' => $c['rol'] ?? null, 'cache' => $c['cache'] ?? null, 'status' => $c['status'] ?? null,
@@ -345,7 +366,7 @@ class PerformanceLogger
     public static function phaseQueries(?string $date = null, int $n = 25): array
     {
         $by = [];
-        foreach (self::readLogs($date, 'phase', 100000) as $r) {
+        foreach (self::eachLog($date, 'phase') as $r) {
             $gezien = [];
             foreach (['herhaald', 'traagst'] as $soort) {
                 foreach (($r['ctx']['sql'][$soort] ?? []) as $q) {
@@ -624,27 +645,44 @@ class PerformanceLogger
      */
     public static function readLogs(?string $date = null, ?string $type = null, int $limit = 1000): array
     {
-        $date = $date ?? date('Y-m-d');
-        $file = self::getLogDir() . '/perf_' . $date . '.log';
-
-        if (!file_exists($file)) {
-            return [];
-        }
-
         $entries = [];
-        $handle = fopen($file, 'r');
+        foreach (self::eachLog($date, $type) as $entry) {
+            if (count($entries) >= $limit) {
+                break;
+            }
+            $entries[] = $entry;
+        }
+        return $entries;
+    }
 
-        if ($handle) {
-            while (($line = fgets($handle)) !== false && count($entries) < $limit) {
+    /**
+     * De regels van een dag één voor één, zonder de dag in het geheugen te laden: een drukke dag is tientallen MB's, en de
+     * samenvattingen (phaseSummary() en de rest) lezen hem helemaal. Met $type slaat hij een regel van een ander type over vóór het
+     * decoderen.
+     *
+     * @return \Generator<int,array>
+     */
+    public static function eachLog(?string $date = null, ?string $type = null): \Generator
+    {
+        $file = self::getLogDir() . '/perf_' . ($date ?? date('Y-m-d')) . '.log';
+        $handle = is_file($file) ? fopen($file, 'r') : false;
+        if (!$handle) {
+            return;
+        }
+        $merk = $type === null ? null : '"type":' . json_encode($type);
+        try {
+            while (($line = fgets($handle)) !== false) {
+                if ($merk !== null && strpos($line, $merk) === false) {
+                    continue;
+                }
                 $entry = json_decode(trim($line), true);
-                if ($entry && ($type === null || ($entry['type'] ?? '') === $type)) {
-                    $entries[] = $entry;
+                if (is_array($entry) && ($type === null || ($entry['type'] ?? '') === $type)) {
+                    yield $entry;
                 }
             }
+        } finally {
             fclose($handle);
         }
-
-        return $entries;
     }
 
     /**

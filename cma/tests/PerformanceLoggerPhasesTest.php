@@ -398,6 +398,39 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertCount(1, $alle, 'een andere regel (api) niet');
     }
 
+    public function testEenDrukkeDagTeltHelemaalMeeEnPastInHetGeheugen(): void
+    {
+        // Een drukke dag: meer dan 100.000 aanvragen, met een flinke context per regel (zoals site_bootstrap_ms en de query's). De
+        // samenvatting las elke dag eerst helemaal in en kapte af op 100.000 regels; lokaal liep hij al bij 27.000 regels (37 MB)
+        // vast op het geheugen van 128 MB.
+        $dag = date('Y-m-d');
+        $ballast = str_repeat('x', 400);
+        $f = fopen($this->dir . "/perf_$dag.log", 'w');
+        for ($i = 0; $i < 100050; $i++) {
+            fwrite($f, json_encode(['ts' => '10:00:00', 'req' => 'r' . $i, 'type' => 'phase', 'name' => $i % 2 ? 'index.php' : 'main.php', 'ms' => $i % 1000,
+                'ctx' => ['phases' => ['handler' => 1], 'db' => ['queries' => 2], 'ballast' => $ballast]]) . "\n");
+            if ($i % 10 === 0) {
+                fwrite($f, json_encode(['ts' => '10:00:00', 'req' => 'q' . $i, 'type' => 'query', 'name' => 'q', 'ms' => 1, 'ctx' => ['sql' => $ballast]]) . "\n");
+            }
+        }
+        fclose($f);
+        $this->assertTrue(filesize($this->dir . "/perf_$dag.log") > 40 * 1024 * 1024, 'het proefbestand is groter dan 40 MB');
+        $voor = memory_get_usage();
+        if (function_exists('memory_reset_peak_usage')) {
+            memory_reset_peak_usage();
+        }
+        $s = PerformanceLogger::phaseSummary($dag);
+        PerformanceLogger::phaseSlowest($dag, 25);
+        PerformanceLogger::phaseQueries($dag);
+        PerformanceLogger::phaseCache($dag);
+        $extra = (memory_get_peak_usage() - $voor) / 1024 / 1024;
+        $this->assertSame(100050, $s['index.php']['n'] + $s['main.php']['n'], 'alle aanvragen van de dag tellen mee, ook boven 100.000');
+        if (function_exists('memory_reset_peak_usage')) {
+            $this->assertTrue($extra < 40, sprintf('de samenvatting gebruikte %.1f MB extra geheugen voor een bestand van 40 MB', $extra));
+        }
+        $this->assertSame([999, 999], array_column(array_slice(PerformanceLogger::phaseSlowest($dag, 2), 0, 2), 'ms'), 'de traagste eerst');
+    }
+
     public function testDeSamenvattingGeeftMedianenPerFase(): void
     {
         $dag = date('Y-m-d');
