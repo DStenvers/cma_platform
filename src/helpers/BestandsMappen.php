@@ -50,17 +50,8 @@ final class BestandsMappen
         }
         clearstatcache(true, $pad);
         $sleutel = 'bestandsmappen_' . md5($pad . '|' . (int) filemtime($pad) . '|' . (int) filesize($pad));
-        if (function_exists('apcu_fetch')) {
-            $uitCache = apcu_fetch($sleutel, $gevonden);
-            if ($gevonden && is_array($uitCache)) {
-                return self::$mappen = $uitCache;
-            }
-        }
-        $mappen = self::lees((string) file_get_contents($pad), $pad);
-        if (function_exists('apcu_store')) {
-            apcu_store($sleutel, $mappen);
-        }
-        return self::$mappen = $mappen;
+        // De sleutel draagt de wijzigingstijd en grootte van het bestand: een gewijzigd bestand geeft vanzelf een nieuwe.
+        return self::$mappen = (array) Cache::snel($sleutel, static fn() => self::lees((string) file_get_contents($pad), $pad), 86400);
     }
 
     /**

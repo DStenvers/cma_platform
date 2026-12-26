@@ -1,7 +1,7 @@
 {
     "name": "stenversonline/platform",
     "description": "Shared platform: PHP helpers, library assets, and CMA admin",
-    "version": "1.59.358",
+    "version": "1.59.359",
     "type": "library",
     "license": "proprietary",
     "autoload": {

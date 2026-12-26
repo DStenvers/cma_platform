@@ -78,6 +78,7 @@ final class MigrationFlag
     public static function sync(int $openstaand, ?string $root = null, ?int $nodig = null): void
     {
         try {
+            self::noteerTelling($root);
             $pad = self::path($root);
             if ($openstaand > 0) {
                 @file_put_contents($pad, json_encode(['n' => $openstaand, 't' => time()] + ($nodig !== null ? ['nodig' => $nodig] : [])), LOCK_EX);
@@ -87,6 +88,30 @@ final class MigrationFlag
         } catch (\Throwable $e) {
             // bewust niets
         }
+    }
+
+    /** Het bestand waarvan de wijzigingstijd zegt wanneer er voor het laatst geteld is (ook als er niets openstond en de vlag weg is). */
+    public static function tellingPath(?string $root = null): string
+    {
+        return self::root($root) . DIRECTORY_SEPARATOR . '.cache' . DIRECTORY_SEPARATOR . 'migraties_geteld';
+    }
+
+    /** Wanneer er voor het laatst geteld is (unix-tijd), of null als dat nooit gebeurde. */
+    public static function geteldOp(?string $root = null): ?int
+    {
+        $pad = self::tellingPath($root);
+        clearstatcache(true, $pad);
+        $t = @filemtime($pad);
+        return $t === false ? null : (int) $t;
+    }
+
+    private static function noteerTelling(?string $root): void
+    {
+        $pad = self::tellingPath($root);
+        if (!is_dir(dirname($pad))) {
+            @mkdir(dirname($pad), 0775, true);
+        }
+        @touch($pad);
     }
 
     /**

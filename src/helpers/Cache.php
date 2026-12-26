@@ -136,6 +136,15 @@ class Cache
     private static $misses = 0;
 
     /**
+     * @var int Treffers en missers van het geheugen (snel(), geheugenLees()) in dit request
+     */
+    private static $geheugenHits = 0;
+    private static $geheugenMisses = 0;
+
+    /** @var bool|null Staat APCu aan in dit proces (apcuAan()); null = nog niet gekeken */
+    private static $apcuAan = null;
+
+    /**
      * @var bool Whether to log cache hits/misses
      */
     private static $logEnabled = null;
@@ -189,7 +198,7 @@ class Cache
             // Auto-detect best available backend
             if (self::initRedis()) {
                 self::$backend = 'redis';
-            } elseif (function_exists('apcu_fetch')) {
+            } elseif (self::apcuAan()) {
                 self::$backend = 'apcu';
             } else {
                 self::$backend = 'file';
@@ -202,7 +211,8 @@ class Cache
                 self::$backend = 'redis';
             }
         } elseif ($preferredBackend === 'apcu') {
-            self::$backend = 'apcu';
+            // Geladen maar uitgezet (apc.enabled=0, of apc.enable_cli=0 op de opdrachtregel): dan zou elke vraag missen.
+            self::$backend = self::apcuAan() ? 'apcu' : 'file';
         } else {
             self::$backend = 'file';
         }
@@ -983,9 +993,15 @@ class Cache
     public static function requestStats(): ?array
     {
         if (self::$backend === null) {
-            return null;
+            return self::$geheugenHits + self::$geheugenMisses > 0
+                ? ['backend' => 'geheugen', 'hits' => 0, 'misses' => 0, 'geheugen' => ['hits' => self::$geheugenHits, 'misses' => self::$geheugenMisses]]
+                : null;
         }
-        return ['backend' => self::$enabled ? (string) self::$backend : 'uit', 'hits' => self::$hits, 'misses' => self::$misses];
+        $uit = ['backend' => self::$enabled ? (string) self::$backend : 'uit', 'hits' => self::$hits, 'misses' => self::$misses];
+        if (self::$geheugenHits + self::$geheugenMisses > 0) {
+            $uit['geheugen'] = ['hits' => self::$geheugenHits, 'misses' => self::$geheugenMisses];
+        }
+        return $uit;
     }
 
     /**
@@ -995,6 +1011,8 @@ class Cache
     {
         self::$hits = 0;
         self::$misses = 0;
+        self::$geheugenHits = 0;
+        self::$geheugenMisses = 0;
     }
 
     /**
@@ -1310,6 +1328,118 @@ class Cache
         }
         $data = @unserialize((string) @file_get_contents($pad), ['allowed_classes' => false]);
         return is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : null;
+    }
+
+    /**
+     * Staat APCu aan in dit proces? Geladen is niet genoeg: met apc.enabled=0 (of apc.enable_cli=0 op de opdrachtregel) bestaan de
+     * functies wel, maar bewaren ze niets.
+     */
+    public static function apcuAan(): bool
+    {
+        return self::$apcuAan ??= function_exists('apcu_fetch') && function_exists('apcu_enabled') && apcu_enabled();
+    }
+
+    /**
+     * De sleutel van snel() en de geheugenfuncties: met de map van deze installatie erin, want APCu (één FastCGI-pool) en de standaard
+     * cachemap (de tijdelijke map van de server) kunnen door meer sites gedeeld worden.
+     */
+    private static function snelSleutel(string $key): string
+    {
+        static $site = null;
+        $site ??= substr(md5(__DIR__), 0, 8);
+        return 'snel:' . $site . ':' . $key;
+    }
+
+    /**
+     * Een uitkomst bewaren in de snelste opslag die er is, en $maak() alleen aanroepen als hij er niet is. Volgorde: APCu (het geheugen
+     * van dit php-proces), dan de gekozen opslag van de cache als die gedeeld is (Redis of bestanden). Het geheugen geldt ook als de site
+     * voor bestanden koos (cache_backend): die keuze gaat over items die een ander proces moet kunnen weghalen.
+     *
+     * Alleen voor een sleutel die zelf verandert als de bron verandert (wijzigingstijd, generatie, de query zelf) of die na $ttl
+     * seconden mag verlopen: APCu is per proces, dus delete() vanuit een ander proces haalt hem daar niet weg.
+     *
+     * $bestand = false: alleen het geheugen. Voor iets dat goedkoper is dan een cachebestand lezen (één is_dir(), een
+     * klein JSON-bestand): zonder geheugen wordt er dan gewoon gerekend.
+     *
+     * Een opgeslagen null, false of [] is ook een treffer. Staat de cache uit (cache_enabled), dan rekent dit altijd.
+     *
+     * @template T
+     * @param callable():T $maak
+     * @return T
+     */
+    public static function snel(string $key, callable $maak, int $ttl = 3600, bool $bestand = true)
+    {
+        self::init();
+        if (!self::$enabled) {
+            return $maak();
+        }
+        if (self::apcuAan()) {
+            $gevonden = false;
+            $waarde = self::geheugenLees($key, $gevonden);
+            if ($gevonden) {
+                return $waarde;
+            }
+            $waarde = $maak();
+            self::geheugenBewaar($key, $waarde, $ttl);
+            return $waarde;
+        }
+        if ($bestand && (self::$backend === 'redis' || self::$backend === 'file')) {
+            $item = self::get(self::snelSleutel($key));
+            if (is_array($item) && array_key_exists('v', $item)) {
+                return $item['v'];
+            }
+            $waarde = $maak();
+            self::set(self::snelSleutel($key), ['v' => $waarde], $ttl);
+            return $waarde;
+        }
+        return $maak();
+    }
+
+    /**
+     * Uit het geheugen (APCu) lezen, los van de gekozen opslag: voor code die zelf een terugval heeft (een eigen cachebestand) of
+     * de uitkomst zelf nog controleert. Zonder APCu altijd mis; $gevonden zegt of er iets stond. Kijkt niet naar cache_enabled en start
+     * de cache niet op: de opstart (de sessiemap) gebruikt dit al vóór Application er is, en de instellingen zouden dan te vroeg vastliggen.
+     */
+    public static function geheugenLees(string $key, ?bool &$gevonden = null)
+    {
+        $gevonden = false;
+        if (!self::apcuAan()) {
+            return null;
+        }
+        $item = apcu_fetch(self::snelSleutel($key), $ok);
+        $gevonden = $ok && is_array($item) && array_key_exists('v', $item);
+        $gevonden ? self::$geheugenHits++ : self::$geheugenMisses++;
+        return $gevonden ? $item['v'] : null;
+    }
+
+    /** In het geheugen (APCu) bewaren; false zonder APCu. $ttl 0: tot het proces stopt of het geheugen vol is. */
+    public static function geheugenBewaar(string $key, $waarde, int $ttl = 3600): bool
+    {
+        if (!self::apcuAan()) {
+            return false;
+        }
+        return (bool) apcu_store(self::snelSleutel($key), ['v' => $waarde], $ttl);
+    }
+
+    /**
+     * Een uitkomst van snel() weghalen: uit het geheugen van dit proces en uit de gedeelde cache. Andere processen houden hun geheugen
+     * tot de bewaartijd om is (zie snel()).
+     */
+    public static function snelWeg(string $key): void
+    {
+        self::geheugenWeg($key);
+        self::init();
+        if (self::$enabled && (self::$backend === 'redis' || self::$backend === 'file')) {
+            self::delete(self::snelSleutel($key));
+        }
+    }
+
+    /** Uit het geheugen (APCu) van dit proces weghalen. */
+    public static function geheugenWeg(string $key): void
+    {
+        if (self::apcuAan()) {
+            apcu_delete(self::snelSleutel($key));
+        }
     }
 
     /**

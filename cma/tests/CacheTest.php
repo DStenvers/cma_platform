@@ -48,6 +48,10 @@ class CacheTest extends TestCase
     public function tearDown(): void
     {
         $this->resetStatics();
+        // Na deze klasse kijkt de cache weer zelf of APCu aanstaat (resetStatics() zet het voor de bestandspaden uit).
+        $p = new \ReflectionProperty(Cache::class, 'apcuAan');
+        $p->setAccessible(true);
+        $p->setValue(null, null);
 
         // Restore global config exactly as it was.
         if ($this->savedApplication === null) {
@@ -76,6 +80,9 @@ class CacheTest extends TestCase
             'invalidationFile' => null,
             'invalidationCache' => [],
             'lastInvalidationCheck' => 0,
+            'geheugenHits' => 0,
+            'geheugenMisses' => 0,
+            'apcuAan' => false,   // de bestandspaden; een test die APCu wil, zet hem zelf aan
         ];
         foreach ($reset as $prop => $value) {
             $p = new \ReflectionProperty(Cache::class, $prop);
@@ -719,5 +726,107 @@ class CacheTest extends TestCase
         // ...but get() cannot distinguish a stored null from a miss.
         $this->assertEquals('DEFAULT', Cache::get('k_null', 'DEFAULT'));
         $this->assertNull(Cache::get('k_null'));
+    }
+
+    // ---------------------------------------------------------------------
+    // snel(): de snelste opslag die er is, tot het bestand toe
+    // ---------------------------------------------------------------------
+
+    private function zetApcu(bool $aan): void
+    {
+        $p = new \ReflectionProperty(Cache::class, 'apcuAan');
+        $p->setAccessible(true);
+        $p->setValue(null, $aan);
+    }
+
+    public function testSnelZonderGeheugenBewaartInHetBestand(): void
+    {
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return ['a' => 1]; };
+        $this->assertEquals(['a' => 1], Cache::snel('snel_t1', $maak));
+        $this->assertEquals(['a' => 1], Cache::snel('snel_t1', $maak));
+        $this->assertSame(1, $keer, 'de tweede keer uit het cachebestand, zonder opnieuw te rekenen');
+    }
+
+    public function testSnelBewaartOokNullFalseEnLeeg(): void
+    {
+        foreach (['n' => null, 'f' => false, 'l' => [], 'nul' => 0, 'leeg' => ''] as $naam => $waarde) {
+            $keer = 0;
+            $maak = function () use (&$keer, $waarde) { $keer++; return $waarde; };
+            Cache::snel('snel_t2_' . $naam, $maak);
+            $this->assertSame($waarde, Cache::snel('snel_t2_' . $naam, $maak), $naam . ': de bewaarde waarde zelf');
+            $this->assertSame(1, $keer, $naam . ': een bewaarde ' . var_export($waarde, true) . ' is een treffer, geen misser');
+        }
+    }
+
+    public function testSnelZonderBestandRekentZonderGeheugenElkeKeer(): void
+    {
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return 'x'; };
+        Cache::snel('snel_t3', $maak, 60, false);
+        Cache::snel('snel_t3', $maak, 60, false);
+        $this->assertSame(2, $keer, 'alleen geheugen gevraagd en er is geen geheugen: gewoon rekenen');
+    }
+
+    public function testSnelMetDeCacheUitRekentAltijd(): void
+    {
+        \App\Library\Application::set('cma_caching', false);
+        $this->resetStatics();
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return 'x'; };
+        Cache::snel('snel_t4', $maak);
+        Cache::snel('snel_t4', $maak);
+        $this->assertSame(2, $keer);
+    }
+
+    public function testSnelWegHaaltDeUitkomstWeg(): void
+    {
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return 'x'; };
+        Cache::snel('snel_t5', $maak);
+        Cache::snelWeg('snel_t5');
+        Cache::snel('snel_t5', $maak);
+        $this->assertSame(2, $keer, 'na snelWeg() opnieuw gerekend');
+    }
+
+    public function testSnelSleutelStaatLosVanGewoneSleutels(): void
+    {
+        Cache::snel('snel_t6', fn() => 'van snel');
+        $this->assertNull(Cache::get('snel_t6'), 'snel() gebruikt een eigen sleutel met de map van de site, niet de kale naam');
+    }
+
+    public function testApcuGekozenMaarUitgezetValtTerugOpBestanden(): void
+    {
+        \App\Library\Application::set('cache_backend', 'apcu');
+        $this->resetStatics();
+        $this->zetApcu(false);
+        $this->assertEquals('file', Cache::getBackend(), 'APCu geladen maar uit (apc.enabled=0): anders mist elke vraag');
+    }
+
+    public function testGeheugenZonderApcuMistAltijd(): void
+    {
+        $this->assertFalse(Cache::geheugenBewaar('g_t1', 'x'));
+        $gevonden = true;
+        $this->assertNull(Cache::geheugenLees('g_t1', $gevonden));
+        $this->assertFalse($gevonden);
+    }
+
+    public function testGeheugenMetApcuTeltApart(): void
+    {
+        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+            $this->assertTrue(true, 'geen APCu in deze PHP (op de opdrachtregel: apc.enable_cli=1)');
+            return;
+        }
+        $this->zetApcu(true);
+        $keer = 0;
+        $maak = function () use (&$keer) { $keer++; return 'x'; };
+        Cache::snelWeg('snel_t7');
+        Cache::snel('snel_t7', $maak);
+        Cache::snel('snel_t7', $maak);
+        $this->assertSame(1, $keer, 'de tweede keer uit het geheugen');
+        $stats = Cache::requestStats();
+        $this->assertEquals(['hits' => 1, 'misses' => 1], $stats['geheugen'] ?? null, 'het geheugen telt apart in de cijfers per verzoek');
+        $this->assertSame(0, (int) $stats['hits'], 'en niet bij de gekozen opslag');
+        Cache::snelWeg('snel_t7');
     }
 }

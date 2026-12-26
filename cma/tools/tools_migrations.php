@@ -137,7 +137,7 @@ if ($action === 'apply_all') {
 $migrationService = new MigrationService(); // Reload to get fresh state
 // HIDDEN: Version display section - commented out per user request
 // $currentVersions = $migrationService->getCurrentVersions();
-$pendingMigrations = $migrationService->getPendingMigrationsCached(true);   // het migratiescherm rekent altijd opnieuw en ververst de opgeslagen uitkomst
+$pendingMigrations = $migrationService->getPendingMigrations();   // het migratiescherm rekent altijd opnieuw en zet hieronder het vlagbestand goed
 $allMigrations = $migrationService->getAllMigrations();
 // Welke openstaande updates de code nodig heeft (MigrationService::isNodig()); de rest kan wachten. En of de CMA hier eerst heen stuurde
 // (bijwerken=1, de schil zonder menu): dan na afloop de weg naar het dashboard.

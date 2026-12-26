@@ -42,8 +42,8 @@ class JsonFormLoaderApcuBronTest extends TestCase
         }
         JsonFormLoader::setFileCacheEnabled(false);
         $this->vergeetGeheugen();
-        apcu_delete('jfl_' . self::FORM . '_raw');
-        apcu_delete('jfl_' . self::FORM . '_legacy');
+        \App\Library\Cache::geheugenWeg('jfl_' . self::FORM . '_raw');
+        \App\Library\Cache::geheugenWeg('jfl_' . self::FORM . '_legacy');
     }
 
     public function tearDown(): void
@@ -58,8 +58,8 @@ class JsonFormLoaderApcuBronTest extends TestCase
         if ($this->assetsAangemaakt) {
             @rmdir(dirname($this->dir));
         }
-        apcu_delete('jfl_' . self::FORM . '_raw');
-        apcu_delete('jfl_' . self::FORM . '_legacy');
+        \App\Library\Cache::geheugenWeg('jfl_' . self::FORM . '_raw');
+        \App\Library\Cache::geheugenWeg('jfl_' . self::FORM . '_legacy');
         JsonFormLoader::setFileCacheEnabled(true);
         $this->vergeetGeheugen();
     }

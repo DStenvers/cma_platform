@@ -295,14 +295,23 @@ class PerformanceLogger
             if (!\App\Library\Arr::isArray($c)) {
                 continue;
             }
-            $b = (string) ($c['backend'] ?? '?');
-            $o = $out[$b] ?? ['requests' => 0, 'hits' => 0, 'misses' => 0, 'processen' => 0];
-            $o['requests']++;
-            $o['hits'] += (int) ($c['hits'] ?? 0);
-            $o['misses'] += (int) ($c['misses'] ?? 0);
-            $pids[$b][(int) ($c['pid'] ?? 0)] = true;
-            $o['processen'] = count($pids[$b]);
-            $out[$b] = $o;
+            // De gekozen opslag, en daarnaast het geheugen (Cache::snel(), geheugenLees()) als een eigen regel.
+            $delen = [];
+            if ((string) ($c['backend'] ?? '?') !== 'geheugen') {
+                $delen[(string) ($c['backend'] ?? '?')] = $c;
+            }
+            if (\App\Library\Arr::isArray($c['geheugen'] ?? null)) {
+                $delen['geheugen'] = $c['geheugen'];
+            }
+            foreach ($delen as $b => $d) {
+                $o = $out[$b] ?? ['requests' => 0, 'hits' => 0, 'misses' => 0, 'processen' => 0];
+                $o['requests']++;
+                $o['hits'] += (int) ($d['hits'] ?? 0);
+                $o['misses'] += (int) ($d['misses'] ?? 0);
+                $pids[$b][(int) ($c['pid'] ?? 0)] = true;
+                $o['processen'] = count($pids[$b]);
+                $out[$b] = $o;
+            }
         }
         return $out;
     }

@@ -91,14 +91,7 @@ class MigrationService
             ],
         ];
 
-        $extra = \App\Library\Application::get('migration_sources_extra', []);
-        if (!is_array($extra)) {
-            return;
-        }
-        foreach ($extra as $src) {
-            if (!is_array($src) || empty($src['name']) || empty($src['file'])) {
-                continue;
-            }
+        foreach (self::extraBronnen() as $src) {
             $name = (string)$src['name'];
             if ($name === 'platform' || isset($this->sources[$name])) {
                 continue; // 'platform' is reserved; ignore name collisions.
@@ -110,6 +103,42 @@ class MigrationService
                 'trackingTable' => (string)($src['trackingTable'] ?? ('_cma_' . $name . '_version')),
             ];
         }
+    }
+
+    /**
+     * De bronnen die de site registreert (Application 'migration_sources_extra'), alleen de bruikbare: met een naam en een bestand.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function extraBronnen(): array
+    {
+        $extra = \App\Library\Application::get('migration_sources_extra', []);
+        if (!is_array($extra)) {
+            return [];
+        }
+        return array_values(array_filter($extra, static fn($src) => is_array($src) && !empty($src['name']) && !empty($src['file'])));
+    }
+
+    /**
+     * Is een migratieregister (van het platform of van de site) gewijzigd sinds de laatste telling (MigrationFlag::geteldOp())? Dan
+     * moet er opnieuw geteld worden: een composer update of een nieuwe sitemigratie zet er een migratie bij. Alleen wijzigingstijden,
+     * geen database; nooit geteld telt ook als gewijzigd.
+     */
+    public static function registersNieuwerDanTelling(?string $root = null): bool
+    {
+        $geteld = MigrationFlag::geteldOp($root);
+        if ($geteld === null) {
+            return true;
+        }
+        $bestanden = array_merge([self::MIGRATIONS_FILE], array_map(static fn($src) => (string) $src['file'], self::extraBronnen()));
+        foreach ($bestanden as $bestand) {
+            clearstatcache(true, $bestand);
+            $t = @filemtime($bestand);
+            if ($t !== false && $t >= $geteld) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -349,9 +378,6 @@ class MigrationService
         }
     }
 
-    /** Hoe lang de lijst openstaande migraties in APCu blijft staan (seconden). */
-    public const PENDING_CACHE_TTL = 300;
-
     /**
      * Moet een beheerder met openstaande migraties eerst naar Platform updates? Geeft het adres, of null. Zuivere beslissing, los te
      * testen; of er een nodige migratie openstaat (isNodig()), beslist de aanroeper (bootstrap.inc).
@@ -477,81 +503,6 @@ class MigrationService
             $bron = (string) preg_replace(['~/\*.*?\*/~s', '~--[^\n]*~'], ' ', $bron);
         }
         return preg_match(self::STRUCTUUR_PATROON, $bron) === 1;
-    }
-
-    /** APCu is beschikbaar (ook in de CLI alleen met apc.enable_cli=1). */
-    private static function apcuBeschikbaar(): bool
-    {
-        return function_exists('apcu_fetch') && function_exists('apcu_enabled') && apcu_enabled();
-    }
-
-    /**
-     * De APCu-sleutel van de openstaande migraties: site (map), een generatieteller die elke uitvoer ophoogt, en de migratielijst zelf (bron,
-     * versie en mtime van elk migratiebestand), zodat een nieuwe migratie of een gewijzigd register meteen een andere sleutel geeft.
-     */
-    private function pendingCacheKey(): string
-    {
-        $mtimes = [];
-        foreach ($this->sources as $name => $source) {
-            $mtimes[$name] = is_file($source['file']) ? (int) @filemtime($source['file']) : 0;
-        }
-        $versies = array_map(static fn($m) => [($m['_source'] ?? ''), ($m['version'] ?? ''), !empty($m['disabled'])], $this->migrations);
-        $gen = (int) apcu_fetch('cma_mig_gen:' . md5(__DIR__)) . '-' . self::generationFileStamp();
-        return 'cma_mig_pending:' . md5(__DIR__) . ':' . $gen . ':' . md5(json_encode([$mtimes, $versies]));
-    }
-
-    /**
-     * Het bestand waarin de generatie van de openstaande-migratielijst staat. APCu is per php-cgi-proces (en de opdrachtregel heeft een eigen
-     * APCu): een uitvoer die in het ene proces draait, maakt de opgeslagen lijst van de andere processen niet ongeldig. Een bestand ziet elk proces.
-     */
-    private static function generationFile(): string
-    {
-        return dirname(__DIR__, 3) . '/.cache/cma_migrations_gen';
-    }
-
-    /** De inhoud van het generatiebestand ('0' als het er niet is). */
-    private static function generationFileStamp(): string
-    {
-        $inhoud = @file_get_contents(self::generationFile());
-        return $inhoud === false ? '0' : trim($inhoud);
-    }
-
-    /** Alle opgeslagen uitkomsten ongeldig maken (na een uitvoer of terugdraaien). */
-    public static function invalidatePendingCache(): void
-    {
-        if (self::apcuBeschikbaar()) {
-            $key = 'cma_mig_gen:' . md5(__DIR__);
-            apcu_add($key, 0);
-            apcu_inc($key);
-        }
-        $bestand = self::generationFile();
-        if (!is_dir(dirname($bestand))) {
-            @mkdir(dirname($bestand), 0777, true);
-        }
-        @file_put_contents($bestand, sprintf('%.6f', microtime(true)), LOCK_EX);
-    }
-
-    /**
-     * getPendingMigrations() voor een pagina die er bij élk request naar kijkt (de melding voor beheerders in cma/bootstrap.inc). De controle is
-     * duur: per afgeronde migratie met addColumn een tabel- en kolomlookup op de database. De uitkomst blijft daarom PENDING_CACHE_TTL seconden in
-     * APCu staan en vervalt direct bij een uitvoer (invalidatePendingCache()) of een gewijzigd migratieregister. Zonder APCu is dit gewoon
-     * getPendingMigrations(). Het migratiescherm vraagt $force aan: dat rekent altijd opnieuw en ververst de opgeslagen uitkomst.
-     */
-    public function getPendingMigrationsCached(bool $force = false): array
-    {
-        if (!self::apcuBeschikbaar()) {
-            return $this->getPendingMigrations();
-        }
-        $key = $this->pendingCacheKey();
-        if (!$force) {
-            $hit = apcu_fetch($key, $ok);
-            if ($ok && is_array($hit)) {
-                return $hit;
-            }
-        }
-        $pending = $this->getPendingMigrations();
-        apcu_store($key, $pending, self::PENDING_CACHE_TTL);
-        return $pending;
     }
 
     /**
@@ -1730,7 +1681,6 @@ class MigrationService
 
         // Clear cached versions so subsequent reads see the new state.
         $this->currentVersions = [];
-        self::invalidatePendingCache();
     }
 
     /**
@@ -2091,6 +2041,8 @@ class MigrationService
             MigrationFlag::sync($aantal, null, count(self::nodigeMigraties($pending)));
             return $aantal;
         } catch (\Throwable $e) {
+            // De vlag blijft dan zoals hij was; de fout komt in het log, Platform updates toont de echte stand.
+            \App\Library\ErrorHandler::report($e, 'Openstaande migraties niet geteld (vlagbestand niet bijgewerkt)');
             return 0;
         }
     }
@@ -2183,7 +2135,6 @@ class MigrationService
      */
     public static function clearCache(): void
     {
-        self::invalidatePendingCache();
         self::$migrationStatusCache = [];
         self::$columnExistsCache = [];
         // Also drop the front-end migration banner's file cache (header.inc's

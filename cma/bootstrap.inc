@@ -502,8 +502,8 @@ function cma_html_header($title = '', $extraHead = '', $closeHead = true) {
     }
 
     // Add migration notification script if pending migrations
-    if (!empty($GLOBALS['_pending_migrations'])) {
-        $count = count($GLOBALS['_pending_migrations']);
+    if (($GLOBALS['_migraties_open']['aantal'] ?? 0) > 0) {
+        $count = (int) $GLOBALS['_migraties_open']['aantal'];
         echo '<script>
         document.addEventListener("DOMContentLoaded", function() {
             // Check if toolbar exists and add migration notification
@@ -829,14 +829,11 @@ function cma_asset_version(): string {
  * @return array ['logo' => string, 'url' => string, 'backgroundColor' => string, 'height' => int]
  */
 function cma_get_app_logo(): array {
-    // Check APCu cache first
-    $cacheKey = 'cma_app_logo_config';
-    if (function_exists('apcu_fetch')) {
-        $cached = apcu_fetch($cacheKey);
-        if ($cached !== false) {
-            return $cached;
-        }
-    }
+    return \App\Library\Cache::snel('cma_app_logo_config', 'cma_app_logo_config_lezen', 3600);
+}
+
+/** De logo-instellingen zelf lezen (zie cma_get_app_logo(), die de uitkomst een uur bewaart). */
+function cma_app_logo_config_lezen(): array {
 
     require_once __DIR__ . '/classes/ConfigLoader.php';
 
@@ -916,11 +913,6 @@ function cma_get_app_logo(): array {
     // Sanitize background color (only allow valid hex colors)
     if (!preg_match('/^#[0-9A-Fa-f]{3,6}$/', $config['backgroundColor'])) {
         $config['backgroundColor'] = '#3F096E';
-    }
-
-    // Cache for 1 hour
-    if (function_exists('apcu_store')) {
-        apcu_store($cacheKey, $config, 3600);
     }
 
     return $config;
@@ -1662,9 +1654,12 @@ if (!$_skipLoginCheck) {
 // SECTION: Migration Check
 // =========================================================================
 
-// Check for pending migrations (only for admin users on non-API pages)
-// This stores pending migrations in a global for optional display in header
-$GLOBALS['_pending_migrations'] = [];
+// Openstaande migraties, voor beheerders op gewone pagina's (geen API). Geteld wordt bij het inloggen (SecurityHelper::startSession() roept
+// MigrationService::syncFlag() aan), na elke uitvoer en door de deploy (cma/migrate.php); hier alleen het vlagbestand lezen
+// (MigrationFlag): een bestandscontrole, geen database. $GLOBALS['_migraties_open'] = ['aantal' => …, 'nodig' => …] voor de werkbalk en
+// het dashboard. Hier wordt alleen opnieuw geteld als een migratieregister nieuwer is dan de laatste telling (een composer update, een
+// nieuwe sitemigratie) of de vlag onleesbaar is.
+$GLOBALS['_migraties_open'] = ['aantal' => 0, 'nodig' => 0];
 $GLOBALS['_migration_check_error'] = null;
 
 if (!$_skipLoginCheck && !$_isApiEndpoint) {
@@ -1672,10 +1667,14 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
     if (SecurityHelper::isAdmin()) {
         try {
             require_once __DIR__ . '/classes/Services/MigrationService.php';
-            $migrationService = new \Cma\Services\MigrationService();
-            $pendingMigrations = $migrationService->getPendingMigrationsCached();   // APCu: de schema-lookups niet bij elke adminpagina
-            if (!empty($pendingMigrations)) {
-                $GLOBALS['_pending_migrations'] = $pendingMigrations;
+            $_migAantal = \App\Library\MigrationFlag::count();
+            if ($_migAantal === null || \Cma\Services\MigrationService::registersNieuwerDanTelling()) {
+                $_migAantal = (new \Cma\Services\MigrationService())->syncFlag();
+            }
+            // Een vlag die niet zegt hoeveel er nodig zijn, telt als vereist (zoals de banner op de front-end).
+            $_migNodig = $_migAantal > 0 ? (\App\Library\MigrationFlag::nodig() ?? $_migAantal) : 0;
+            $GLOBALS['_migraties_open'] = ['aantal' => $_migAantal, 'nodig' => $_migNodig];
+            if ($_migAantal > 0) {
                 // Een nodige migratie eerst: een database zonder de nieuwe kolommen of tabellen laat schermen halverwege falen
                 // (dashboard: "Kan activiteit niet laden"), en de melding in de werkbalk ontbreekt op schermen zonder werkbalk. Een
                 // beheerder die een gewoon scherm opent, gaat daarom meteen naar Platform updates, in de schil met een leeg menu. Alleen
@@ -1688,8 +1687,7 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
                     \App\Library\Request::query('popup', '') !== '',
                     (string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')
                 ) : null;
-                if ($_migratiePagina !== null && !headers_sent()
-                    && \Cma\Services\MigrationService::nodigeMigraties($pendingMigrations) !== []) {
+                if ($_migratiePagina !== null && !headers_sent() && $_migNodig > 0) {
                     setcookie('CMA_MIGRATIES_GETOOND', '1', ['path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
                     header('Location: ' . $_migratiePagina, true, 302);
                     exit;
@@ -1708,7 +1706,7 @@ if (!$_skipLoginCheck && !$_isApiEndpoint) {
         }
     }
 }
-\Cma\Services\PerformanceLogger::phase('migrations');   // fase: de melding voor openstaande migraties (APCu)
+\Cma\Services\PerformanceLogger::phase('migrations');   // fase: de melding voor openstaande migraties (het vlagbestand)
 
 // =========================================================================
 // SECTION: Functions

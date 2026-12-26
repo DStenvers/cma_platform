@@ -12,12 +12,12 @@ namespace Cma;
  * "Cache legen"-getal uit .cache/cma/asset_version. Een gewijzigd of vervangen bestand (deploy, composer update) geeft vanzelf een andere
  * versie; een onveranderde set blijft gelijk, dus de browsercache blijft werken.
  *
- * Kosten: één stat() per bundelbestand (ruim zestig); die uitkomst staat AssetVersion::TTL seconden in APCu (per site), zonder APCu
- * eenmaal per request in het geheugen.
+ * Kosten: één stat() per bundelbestand (ruim zestig); die uitkomst staat AssetVersion::TTL seconden in de snelste opslag die er is
+ * (Cache::snel(): APCu, anders de gedeelde cache), en daarnaast eenmaal per request in het geheugen.
  */
 final class AssetVersion
 {
-    /** Hoe lang de berekende versie in APCu blijft staan (seconden). Een bewerkte JS in ontwikkeling is dus binnen 30 s zichtbaar. */
+    /** Hoe lang de berekende versie bewaard blijft (seconden). Een bewerkte JS in ontwikkeling is dus binnen 30 s zichtbaar. */
     public const TTL = 30;
 
     private static ?string $memo = null;
@@ -51,17 +51,7 @@ final class AssetVersion
             return self::$memo;
         }
         $key = 'cma_asset_ver:' . md5($siteKey . '|' . $bump);
-        if (function_exists('apcu_enabled') && apcu_enabled()) {
-            $hit = apcu_fetch($key, $ok);
-            if ($ok && is_string($hit) && $hit !== '') {
-                return self::$memo = $hit;
-            }
-        }
-        $version = self::compute($files, $bump);
-        if (function_exists('apcu_enabled') && apcu_enabled()) {
-            apcu_store($key, $version, self::TTL);
-        }
-        return self::$memo = $version;
+        return self::$memo = (string) \App\Library\Cache::snel($key, static fn() => self::compute($files, $bump), self::TTL);
     }
 
     /** Alleen voor de tests: het geheugen van dit request wissen. */

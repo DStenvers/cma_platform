@@ -211,10 +211,7 @@ class JsonFormLoader
      */
     private static function apcuFetchCurrent(string $apcuKey, string $formName): ?array
     {
-        if (!function_exists('apcu_fetch')) {
-            return null;
-        }
-        $entry = apcu_fetch($apcuKey);
+        $entry = \App\Library\Cache::geheugenLees($apcuKey);
         if (!Arr::isArray($entry) || !array_key_exists('__sourceMtime', $entry) || !Arr::isArray($entry['__data'] ?? null)) {
             return null;
         }
@@ -233,10 +230,7 @@ class JsonFormLoader
      */
     private static function apcuStoreCurrent(string $apcuKey, string $formName, array $data): void
     {
-        if (!function_exists('apcu_store')) {
-            return;
-        }
-        apcu_store($apcuKey, [
+        \App\Library\Cache::geheugenBewaar($apcuKey, [
             '__sourceMtime' => self::getFileMtime(self::getFilePath($formName)),
             '__data' => $data,
         ], 3600);
@@ -300,9 +294,8 @@ class JsonFormLoader
         $count = 0;
         self::$naamPerBronId = null;
         self::$dirListCache = [];
-        if (function_exists('apcu_store')) {
-            apcu_store('jfl_naam_per_bron_generatie', microtime(true));
-        }
+        // In de gedeelde cache (niet alleen het geheugen van dit proces): zo zien ook de andere processen een nieuwe lijst.
+        \App\Library\Cache::set('jfl_naam_per_bron_generatie', sprintf('%.6F', microtime(true)), 86400 * 30);
 
         if ($formName !== null) {
             // Normalize form name to lowercase
@@ -319,10 +312,8 @@ class JsonFormLoader
             unset(self::$cache[$formName]);
             unset(self::$cache['raw_' . $formName]);
             // Clear from APCu cache
-            if (function_exists('apcu_delete')) {
-                @apcu_delete('jfl_' . $formName . '_raw');
-                @apcu_delete('jfl_' . $formName . '_legacy');
-            }
+            \App\Library\Cache::geheugenWeg('jfl_' . $formName . '_raw');
+            \App\Library\Cache::geheugenWeg('jfl_' . $formName . '_legacy');
         } else {
             // Clear all cache files
             if (is_dir(self::CACHE_DIR)) {
@@ -798,14 +789,19 @@ class JsonFormLoader
         foreach ($mappen as $map) {
             $kenmerk[] = $map . '|' . (is_dir($map) ? (int) filemtime($map) . '|' . count(self::getJsonFilesInDir($map)) : '-');
         }
-        $kenmerk[] = function_exists('apcu_fetch') ? (string) apcu_fetch('jfl_naam_per_bron_generatie') : '';   // opgehoogd door clearCache()
+        $kenmerk[] = (string) \App\Library\Cache::get('jfl_naam_per_bron_generatie', '');   // opgehoogd door clearCache()
         $sleutel = 'jfl_naam_per_bron_' . md5(implode("\n", $kenmerk));
-        if (function_exists('apcu_fetch')) {
-            $uitCache = apcu_fetch($sleutel, $gevonden);
-            if ($gevonden && Arr::isArray($uitCache)) {
-                return self::$naamPerBronId = $uitCache;
-            }
-        }
+        return self::$naamPerBronId = (array) \App\Library\Cache::snel($sleutel, static fn() => self::leesNaamPerBronId($mappen), 300);
+    }
+
+    /**
+     * Alle definities lezen voor formNaamPerBronId(): per sourceFormId de naam van het eerste bestand dat hem draagt.
+     *
+     * @param string[] $mappen
+     * @return array<int, string>
+     */
+    private static function leesNaamPerBronId(array $mappen): array
+    {
         $lijst = [];
         foreach ($mappen as $map) {
             foreach (self::getJsonFilesInDir($map) as $bestand) {
@@ -816,10 +812,7 @@ class JsonFormLoader
                 }
             }
         }
-        if (function_exists('apcu_store')) {
-            apcu_store($sleutel, $lijst, 300);
-        }
-        return self::$naamPerBronId = $lijst;
+        return $lijst;
     }
 
     /**

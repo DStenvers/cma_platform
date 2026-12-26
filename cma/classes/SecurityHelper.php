@@ -500,6 +500,10 @@ class SecurityHelper
         Cookie::set(self::COOKIE_USERID, (string) $userId, $lifetime);
         Cookie::set(self::COOKIE_USERGUID, $guid, $lifetime);
         self::clearUserCache();
+        // Bij het inloggen één keer echt tellen welke migraties openstaan (ook schema-drift: een database die buiten de CMA om is
+        // teruggezet) en het vlagbestand bijwerken; de CMA-pagina's lezen daarna alleen dat bestand (cma/bootstrap.inc).
+        require_once dirname(__DIR__) . '/classes/Services/MigrationService.php';
+        (new \Cma\Services\MigrationService())->syncFlag();
     }
 
     /**

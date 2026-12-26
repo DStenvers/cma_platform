@@ -215,13 +215,15 @@ class PerformanceLoggerPhasesTest extends TestCase
             $p->setValue(null, $waarde);
         };
         $oud = [];
-        foreach (['backend', 'enabled', 'hits', 'misses'] as $prop) {
+        foreach (['backend', 'enabled', 'hits', 'misses', 'geheugenHits', 'geheugenMisses'] as $prop) {
             $p = $c->getProperty($prop);
             $p->setAccessible(true);
             $oud[$prop] = $p->getValue();
         }
         try {
             $zet('backend', null);
+            $zet('geheugenHits', 0);
+            $zet('geheugenMisses', 0);
             PerformanceLogger::beginPhases(microtime(true));
             PerformanceLogger::flushPhases();
             $this->assertFalse(isset($this->regels()[0]['ctx']['cache']), 'cache niet gebruikt: geen cache in de regel');
@@ -237,6 +239,14 @@ class PerformanceLoggerPhasesTest extends TestCase
             $regel = $this->regels()[1]['ctx']['cache'];
             $this->assertEquals(['backend' => 'apcu', 'hits' => 3, 'misses' => 2, 'pid' => (int) getmypid()], $regel, 'opslag, treffers, missers en proces');
 
+            $zet('geheugenHits', 4);
+            $zet('geheugenMisses', 1);
+            $this->assertEquals(['backend' => 'apcu', 'hits' => 3, 'misses' => 2, 'geheugen' => ['hits' => 4, 'misses' => 1]],
+                \App\Library\Cache::requestStats(), 'het geheugen (Cache::snel) apart');
+            $zet('backend', null);
+            $this->assertSame('geheugen', \App\Library\Cache::requestStats()['backend'], 'alleen het geheugen gebruikt: toch een regel');
+
+            $zet('backend', 'apcu');
             $zet('enabled', false);
             $this->assertSame('uit', \App\Library\Cache::requestStats()['backend'], 'uitgezet: uit');
         } finally {
@@ -252,9 +262,15 @@ class PerformanceLoggerPhasesTest extends TestCase
                 'ctx' => ['phases' => ['handler' => 10], 'cache' => ['backend' => $b, 'hits' => $h, 'misses' => $m, 'pid' => $pid]]]);
         }
         $regels[] = json_encode(['ts' => '10:00:09', 'type' => 'phase', 'name' => 'a.php', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10]]]);
+        // het geheugen naast de bestandsopslag, en een request dat alleen het geheugen gebruikte
+        $regels[] = json_encode(['ts' => '10:00:10', 'type' => 'phase', 'name' => 'c.php', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10],
+            'cache' => ['backend' => 'file', 'hits' => 1, 'misses' => 0, 'geheugen' => ['hits' => 6, 'misses' => 1], 'pid' => 20]]]);
+        $regels[] = json_encode(['ts' => '10:00:11', 'type' => 'phase', 'name' => 'c.php', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10],
+            'cache' => ['backend' => 'geheugen', 'hits' => 0, 'misses' => 0, 'geheugen' => ['hits' => 2, 'misses' => 0], 'pid' => 21]]]);
         file_put_contents($this->dir . "/perf_$dag.log", implode("\n", $regels) . "\n");
-        $this->assertEquals(['apcu' => ['requests' => 3, 'hits' => 3, 'misses' => 7, 'processen' => 2], 'file' => ['requests' => 1, 'hits' => 5, 'misses' => 1, 'processen' => 1]],
-            PerformanceLogger::phaseCache($dag), 'per opslag: requests, treffers, missers en processen; een regel zonder cache telt niet');
+        $this->assertEquals(['apcu' => ['requests' => 3, 'hits' => 3, 'misses' => 7, 'processen' => 2], 'file' => ['requests' => 2, 'hits' => 6, 'misses' => 1, 'processen' => 1],
+            'geheugen' => ['requests' => 2, 'hits' => 8, 'misses' => 1, 'processen' => 2]],
+            PerformanceLogger::phaseCache($dag), 'per opslag: requests, treffers, missers en processen; het geheugen een eigen regel; een regel zonder cache telt niet');
         $s = PerformanceLogger::phaseSummary($dag);
         $this->assertSame([3, 7], [$s['a.php']['cache_hits'], $s['a.php']['cache_misses']], 'per pagina opgeteld');
         $this->assertSame('apcu', PerformanceLogger::phaseSlowest($dag, 1)[0]['cache']['backend'], 'de traagste requests tonen de cache');

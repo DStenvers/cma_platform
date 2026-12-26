@@ -693,20 +693,14 @@ class JsonFormService extends BaseFormService
 
                 if (empty($optSql)) continue;
 
-                // Check APCu cache first (5-minute TTL)
-                $apcuKey = 'combo_opts_' . md5($optSql);
-                if (function_exists('apcu_fetch')) {
-                    $cached = apcu_fetch($apcuKey);
-                    if ($cached !== false) {
-                        $comboOptions[$fieldName] = $cached;
-                        continue;
-                    }
-                }
-
+                // De keuzes van deze query, 5 minuten bewaard: in het geheugen, anders in de gedeelde cache (Cache::snel).
                 try {
-                    $optRs = Database::openRS($optSql, $conn);
-                    if ($optRs) {
-                        $comboOptions[$fieldName] = [];
+                    $comboOptions[$fieldName] = \App\Library\Cache::snel('combo_opts_' . md5($optSql), function () use ($optSql, $conn, $fkIdField, $displayField): array {
+                        $optRs = Database::openRS($optSql, $conn);
+                        if (!$optRs) {
+                            throw new \RuntimeException('Geen resultaat voor de keuzelijst: ' . $optSql);
+                        }
+                        $opties = [];
                         while (!$optRs->EOF) {
                             $row = \App\Library\Str::toUtf8($optRs->fetchAssoc());
 
@@ -720,19 +714,15 @@ class JsonFormService extends BaseFormService
                             }
                             $optId = (string)$optId;
                             if ($optId !== '') {
-                                $comboOptions[$fieldName][] = [
+                                $opties[] = [
                                     'id' => $optId,
                                     'text' => trim($optText),
                                 ];
                             }
                             $optRs->MoveNext();
                         }
-
-                        // Store in APCu cache (5-minute TTL)
-                        if (function_exists('apcu_store')) {
-                            apcu_store($apcuKey, $comboOptions[$fieldName], 300);
-                        }
-                    }
+                        return $opties;
+                    }, 300);
                 } catch (\Exception $e) {
                     \App\Library\ErrorHandler::report($e, 'Keuzelijst niet gevuld (' . $fieldName . ')');
                 }

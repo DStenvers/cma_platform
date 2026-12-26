@@ -28,10 +28,8 @@ class AssetVersionTest extends TestCase
         }
         @rmdir($this->dir);
         AssetVersion::forget();
-        if (function_exists('apcu_enabled') && apcu_enabled()) {
-            apcu_delete('cma_asset_ver:' . md5('test-site|'));
-            apcu_delete('cma_asset_ver:' . md5('test-site|20261129'));
-        }
+        \App\Library\Cache::snelWeg('cma_asset_ver:' . md5('test-site|'));
+        \App\Library\Cache::snelWeg('cma_asset_ver:' . md5('test-site|20261129'));
     }
 
     private function bestand(string $naam, string $inhoud, ?int $mtime = null): string
@@ -82,19 +80,21 @@ class AssetVersionTest extends TestCase
         $this->assertTrue(AssetVersion::compute([$a, $b]) !== AssetVersion::compute([$b, $a]), 'de bundelvolgorde is onderdeel van de bundel');
     }
 
-    public function testCurrentOnthoudtDeUitkomstInHetRequestEnInApcu(): void
+    public function testCurrentOnthoudtDeUitkomstInHetRequestEnDaarna(): void
     {
+        $sleutel = 'cma_asset_ver:' . md5('test-site|');
+        \App\Library\Cache::snelWeg($sleutel);
         $a = $this->bestand('a.js', 'x');
         $v1 = AssetVersion::current([$a], 'test-site');
         $this->bestand('a.js', 'veranderd', 1700009999);
         $this->assertSame($v1, AssetVersion::current([$a], 'test-site'), 'binnen het request en de TTL ongewijzigd');
         AssetVersion::forget();
-        if (function_exists('apcu_enabled') && apcu_enabled()) {
-            $this->assertSame($v1, AssetVersion::current([$a], 'test-site'), 'ook een nieuw request ziet APCu (TTL ' . AssetVersion::TTL . ' s)');
-            apcu_delete('cma_asset_ver:' . md5('test-site|'));
-            AssetVersion::forget();
-        }
+        $this->assertSame($v1, AssetVersion::current([$a], 'test-site'),
+            'ook een nieuw request ziet de bewaarde versie (Cache::snel: APCu of de gedeelde cache, TTL ' . AssetVersion::TTL . ' s)');
+        \App\Library\Cache::snelWeg($sleutel);
+        AssetVersion::forget();
         $this->assertTrue(AssetVersion::current([$a], 'test-site') !== $v1, 'na het verlopen van de cache: de nieuwe bestanden');
+        \App\Library\Cache::snelWeg($sleutel);
     }
 
     public function testDeBootstrapHeeftGeenVasteVersieMeer(): void

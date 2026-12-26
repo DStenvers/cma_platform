@@ -114,9 +114,7 @@ class ListRenderSnapshotTest extends TestCase
             ['name' => 'naam', 'type' => 'textbox', 'caption' => 'Naam'],
             ['name' => 'soort', 'type' => 'combobox', 'caption' => 'Soort', 'sourceTable' => 'tblSoort', 'idField' => 'ID', 'displayField' => 'Omschrijving'],
         ]);
-        if (function_exists('apcu_delete')) {
-            @apcu_delete('combo_opts_' . md5('SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving]'));
-        }
+        \App\Library\Cache::snelWeg('combo_opts_' . md5('SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving]'));
         $this->leg('04_combo', 'snap_combo', [], [[['cnt' => 3]], $this->rijen(), [['ID' => 1, 'Omschrijving' => 'Een'], ['ID' => 2, 'Omschrijving' => 'Twee']]]);
 
         // 5. zoeken

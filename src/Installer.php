@@ -147,6 +147,9 @@ class Installer
         'cma/template_post.php',
         'cma/classes/Services/TemplateService.php',
         'cma/tests/TemplateServiceTest.php',
+        // Retired: the APCu cache of the pending-migration list. A CMA page reads the flag file (MigrationFlag) instead; the count happens
+        // at login, after a run and when a migration register is newer than the last count (MigratieTellingTest).
+        'cma/tests/MigrationPendingCacheTest.php',
         // Retired: the classic-frameset menu-rendering page. It
         // emitted the l/n/f JS arrays into a `parent.window.frames['C']` frameset
         // (glow_tabs / menu_init()) — dead since the CMA moved to the sidebar

@@ -24,7 +24,21 @@ class MigrationFlagTest extends TestCase
     public function tearDown(): void
     {
         MigrationFlag::sync(0, $this->dir);
+        @unlink(MigrationFlag::tellingPath($this->dir));
+        @rmdir($this->dir . DIRECTORY_SEPARATOR . '.cache');
         @rmdir($this->dir);
+    }
+
+    public function testElkeTellingNoteertHetMomentOokZonderOpenstaande(): void
+    {
+        $this->assertNull(MigrationFlag::geteldOp($this->dir), 'nooit geteld');
+        MigrationFlag::sync(0, $this->dir);
+        $this->assertFalse(MigrationFlag::exists($this->dir), 'niets open: geen vlag');
+        $t = MigrationFlag::geteldOp($this->dir);
+        $this->assertNotNull($t, 'maar het moment van tellen staat er wel');
+        $this->assertTrue(abs($t - time()) <= 2, 'het moment is nu');
+        MigrationFlag::sync(2, $this->dir);
+        $this->assertNotNull(MigrationFlag::geteldOp($this->dir), 'ook met openstaande migraties');
     }
 
     public function testOpenstaandZetDeVlagMetHetAantal(): void

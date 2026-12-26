@@ -1086,12 +1086,12 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
     <?php
     // Show migration notification for admin/developer users
     $showMigrationNotice = ($isAdmin || $isDeveloper)
-        && !empty($GLOBALS['_pending_migrations']);
+        && ($GLOBALS['_migraties_open']['aantal'] ?? 0) > 0;
     if ($showMigrationNotice):
-        $pendingCount = count($GLOBALS['_pending_migrations']);
+        $pendingCount = (int) $GLOBALS['_migraties_open']['aantal'];
         // Vereist (een waarschuwing) alleen als de code er een nodig heeft (MigrationService::isNodig()); anders een gewone kaart die zegt
         // dat de CMA ook zonder werkt, met het icoon van Platform updates in het menu.
-        $nodigCount = count(\Cma\Services\MigrationService::nodigeMigraties($GLOBALS['_pending_migrations']));
+        $nodigCount = (int) $GLOBALS['_migraties_open']['nodig'];
     ?>
     <div class="dashboard-card<?= $nodigCount > 0 ? ' warning' : '' ?>">
         <div class="dashboard-card-header">

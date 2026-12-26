@@ -101,9 +101,7 @@ class RowRenderSnapshotTest extends TestCase
         $this->form('snaprow_g', $this->velden(), ['listQuery' => 'SELECT ID, naam, prijs FROM tblProducts', 'listColumns' => [['field' => 'naam', 'title' => 'Naam'], ['field' => 'prijs', 'title' => 'Prijs']]]);
         $this->leg('07_listquery', 'snaprow_g', '7', 2, ['naam', 'prijs'], [$this->rij()]);
         $this->form('snaprow_h', [['name' => 'naam', 'type' => 'textbox', 'caption' => 'Naam'], ['name' => 'soort', 'type' => 'combobox', 'caption' => 'Soort', 'sourceTable' => 'tblSoort', 'idField' => 'ID', 'displayField' => 'Omschrijving']]);
-        if (function_exists('apcu_delete')) {
-            @apcu_delete('combo_opts_' . md5('SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving]'));
-        }
+        \App\Library\Cache::snelWeg('combo_opts_' . md5('SELECT [ID], [Omschrijving] FROM [tblSoort] ORDER BY [Omschrijving]'));
         $this->leg('08_combo', 'snaprow_h', '7', 2, ['naam', 'soort'], [[['ID' => 7, 'naam' => 'x', 'soort' => 2]], [['ID' => 1, 'Omschrijving' => 'Een'], ['ID' => 2, 'Omschrijving' => 'Twee']]]);
         // 9. geen gevraagde kolommen, wel listColumns in de definitie (de kolomkeuze valt terug op de definitie)
         $this->form('snaprow_i', $this->velden(), ['listColumns' => [['field' => 'naam', 'title' => 'Naam'], ['field' => 'prijs', 'title' => 'Prijs'], ['field' => 'actief', 'title' => 'Actief']]]);

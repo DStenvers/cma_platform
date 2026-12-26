@@ -166,24 +166,11 @@ class Bootstrap
 
         $mtime = @filemtime(self::composerPath());
         $cacheKey = 'cma_platform_version_' . ($mtime ?: 0);
-        if (function_exists('apcu_fetch')) {
-            $hit = apcu_fetch($cacheKey);
-            if (is_string($hit) && $hit !== '') {
-                return $memo = $hit;
-            }
-        } elseif (!empty($_SESSION[$cacheKey]) && is_string($_SESSION[$cacheKey])) {
-            return $memo = $_SESSION[$cacheKey];
+        // Alleen het geheugen: één klein JSON-bestand lezen is niet trager dan een cachebestand. Zonder autoloader (een los script) gewoon lezen.
+        if (class_exists(Cache::class)) {
+            return $memo = (string) Cache::snel($cacheKey, static fn() => self::readVersionFromComposer(), 86400, false);
         }
-
-        $memo = self::readVersionFromComposer();
-
-        if (function_exists('apcu_store')) {
-            apcu_store($cacheKey, $memo, 86400);
-        } elseif (session_id() !== '' && !headers_sent()) {
-            Session::set($cacheKey, $memo);
-        }
-
-        return $memo;
+        return $memo = self::readVersionFromComposer();
     }
 
     /**
@@ -283,10 +270,12 @@ class Bootstrap
         @ini_set('session.gc_probability', '1');
         @ini_set('session.gc_divisor', '100');
 
-        // Cache session directory check in APCu (v2 key: the pre-.sessions
-        // flag must not skip the existence check for the renamed dir)
+        // Cache session directory check in memory (v2 key: the pre-.sessions
+        // flag must not skip the existence check for the renamed dir); without
+        // APCu the check itself is as cheap as reading a cache file.
         $sessionDirChecked = false;
-        if (function_exists('apcu_fetch') && apcu_fetch('session_dir_ok2') === true) {
+        $sessionDirCache = class_exists(Cache::class);
+        if ($sessionDirCache && Cache::geheugenLees('session_dir_ok2') === true) {
             session_save_path($sessionDir);
             $sessionDirChecked = true;
         }
@@ -296,8 +285,8 @@ class Bootstrap
                 self::bootstrapError("Failed to create session directory: $sessionDir", 'BOOTSTRAP_SESSION_DIR_CREATE');
             } else {
                 session_save_path($sessionDir);
-                if (function_exists('apcu_store')) {
-                    apcu_store('session_dir_ok2', true, 3600);
+                if ($sessionDirCache) {
+                    Cache::geheugenBewaar('session_dir_ok2', true, 3600);
                 }
             }
         } elseif (!$sessionDirChecked) {
@@ -306,8 +295,8 @@ class Bootstrap
                 @chmod($sessionDir, 0777);
             } else {
                 session_save_path($sessionDir);
-                if (function_exists('apcu_store')) {
-                    apcu_store('session_dir_ok2', true, 3600);
+                if ($sessionDirCache) {
+                    Cache::geheugenBewaar('session_dir_ok2', true, 3600);
                 }
             }
         }
@@ -673,13 +662,7 @@ class Bootstrap
             return;
         }
 
-        $classFiles = function_exists('apcu_fetch') ? apcu_fetch('bootstrap_class_files') : false;
-        if ($classFiles === false) {
-            $classFiles = glob($classesDir . '/class_*.inc');
-            if (function_exists('apcu_store')) {
-                apcu_store('bootstrap_class_files', $classFiles, 3600);
-            }
-        }
+        $classFiles = Cache::snel('bootstrap_class_files', static fn() => glob($classesDir . '/class_*.inc'), 3600, false);
 
         if ($classFiles) {
             foreach ($classFiles as $classFile) {
@@ -695,13 +678,7 @@ class Bootstrap
             return;
         }
 
-        $legacyFiles = function_exists('apcu_fetch') ? apcu_fetch('bootstrap_legacy_lib_files') : false;
-        if ($legacyFiles === false) {
-            $legacyFiles = glob($libraryDir . '/lib_*.inc');
-            if (function_exists('apcu_store')) {
-                apcu_store('bootstrap_legacy_lib_files', $legacyFiles, 3600);
-            }
-        }
+        $legacyFiles = Cache::snel('bootstrap_legacy_lib_files', static fn() => glob($libraryDir . '/lib_*.inc'), 3600, false);
 
         if ($legacyFiles) {
             foreach ($legacyFiles as $file) {
