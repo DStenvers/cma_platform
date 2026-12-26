@@ -397,7 +397,7 @@ final class Settings
             'label' => 'Cachemap', 'hint' => 'Map voor de bestandscache. Leeg = de tijdelijke map van de server.',
             'doc' => 'Cache (bestandsbackend) en de cache-leegmaker. Leeg = sys_get_temp_dir()/cma_cache.'],
         'opcache_revalidate_freq' => ['env' => 'OPCACHE_REVALIDATE_FREQ', 'type' => 'int', 'default' => -1, 'min' => -1, 'max' => 3600, 'group' => 'cache_backend',
-            'label' => 'Controle op gewijzigde PHP (s)', 'hint' => 'Hoe vaak OPcache kijkt of een PHP-bestand veranderd is. -1 = automatisch: 60 op test, acceptatie en productie, bij ontwikkeling de waarde van php.ini.',
+            'label' => 'Controle op gewijzigde PHP (s)', 'hint' => 'Hoe vaak OPcache kijkt of een PHP-bestand veranderd is. -1 = automatisch: 60 op acceptatie en productie, elders de waarde van php.ini.',
             'doc' => 'Opcache::stelControleIn(): opcache.revalidate_freq voor dit verzoek. Een deploy en Cache leegmaken verversen gewijzigde scripts zelf (Opcache::ververs()).'],
         'redis_host' => ['env' => 'REDIS_HOST', 'type' => 'text', 'default' => '127.0.0.1', 'group' => 'cache_backend', 'app' => 'redis_host',
             'label' => 'Redis-server', 'hint' => 'Hostnaam of IP.', 'doc' => 'Cache (Redis-backend) en de cache-leegmaker.'],

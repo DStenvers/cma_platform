@@ -77,14 +77,14 @@ final class Opcache
         return $uitkomst;
     }
 
-    /** Hoe vaak OPcache op test, acceptatie en productie kijkt of een bestand veranderd is, als de instelling automatisch is. */
+    /** Hoe vaak OPcache op acceptatie en productie kijkt of een bestand veranderd is, als de instelling automatisch is. */
     public const CONTROLE_SERVER = 60;
 
     /**
      * Hoe vaak OPcache kijkt of een bestand veranderd is (opcache.revalidate_freq, seconden), voor de rest van dit verzoek. Elke
      * controle is een stat() per geladen bestand, onder Windows ongeveer 20 µs: bij 100 tot 450 bestanden per verzoek 2 tot 9 ms.
-     * De instelling opcache_revalidate_freq; automatisch (-1) is dat CONTROLE_SERVER op test, acceptatie en productie, en bij
-     * ontwikkeling (O, L) de waarde van php.ini, want daar moet een gewijzigd bestand meteen gelden. Een deploy (deploy.php) en Cache
+     * De instelling opcache_revalidate_freq; automatisch (-1) is dat CONTROLE_SERVER op acceptatie en productie, en elders de waarde
+     * van php.ini: een ontwikkelmachine staat vaak op test (T), en daar moet een bewerkt bestand meteen gelden. Een deploy (deploy.php) en Cache
      * leegmaken verversen de gewijzigde scripts zelf (ververs()), dus op een server mag de controle zelden. Kan tijdens het verzoek
      * (PHP_INI_ALL) en geldt voor de bestanden die daarna geladen worden. Zonder OPcache doet dit niets.
      */
@@ -95,7 +95,7 @@ final class Opcache
         }
         $seconden = (int) Settings::get('opcache_revalidate_freq', -1);
         if ($seconden < 0) {
-            if (in_array(strtoupper($omgeving), ['O', 'L'], true)) {
+            if (!in_array(strtoupper($omgeving), ['A', 'P'], true)) {
                 return;
             }
             $seconden = self::CONTROLE_SERVER;

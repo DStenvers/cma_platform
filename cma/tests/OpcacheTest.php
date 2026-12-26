@@ -104,12 +104,12 @@ class OpcacheTest extends TestCase
             $this->assertTrue(true, 'OPcache is in deze PHP niet geladen');
             return;
         }
-        ini_set('opcache.revalidate_freq', '2');
-        Opcache::stelControleIn('O');
-        $this->assertSame('2', ini_get('opcache.revalidate_freq'), 'ontwikkeling: de waarde van php.ini');
-        Opcache::stelControleIn('L');
-        $this->assertSame('2', ini_get('opcache.revalidate_freq'));
-        foreach (['T', 'A', 'P'] as $omgeving) {
+        foreach (['O', 'L', 'T'] as $omgeving) {
+            ini_set('opcache.revalidate_freq', '2');
+            Opcache::stelControleIn($omgeving);
+            $this->assertSame('2', ini_get('opcache.revalidate_freq'), $omgeving . ': de waarde van php.ini (een ontwikkelmachine staat vaak op T)');
+        }
+        foreach (['A', 'P'] as $omgeving) {
             ini_set('opcache.revalidate_freq', '2');
             Opcache::stelControleIn($omgeving);
             $this->assertSame((string) Opcache::CONTROLE_SERVER, ini_get('opcache.revalidate_freq'), $omgeving . ': zelden controleren');
