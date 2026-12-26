@@ -173,18 +173,18 @@ if ($opcache && !empty($opcache['opcache_enabled'])) {
     $restrict = (string) $waarde('opcache.restrict_api');
     $geblokt = $restrict !== '' && strpos($pad(dirname(__DIR__) . '/tools/tools_clearcache.php'), $pad($restrict)) !== 0;
     $checks[] = ['opcache.restrict_api', $restrict !== '' ? $restrict : '(leeg)', $restrict === '' ? 'pass' : ($geblokt ? 'fail' : 'warn'),
-        $restrict === '' ? 'Niet beperkt: Cache leegmaken mag opcache_reset() aanroepen.'
-            : ($geblokt ? 'Blokkeert opcache_reset() vanuit Cache leegmaken: het pad valt buiten de toegestane prefix. Haal de instelling weg of neem het CMA-pad erin op.'
+        $restrict === '' ? 'Niet beperkt: Cache leegmaken mag OPcache verversen.'
+            : ($geblokt ? 'Blokkeert het verversen van OPcache vanuit Cache leegmaken: het pad valt buiten de toegestane prefix. Haal de instelling weg of neem het CMA-pad erin op.'
                 : 'Ingesteld, maar Cache leegmaken valt binnen de toegestane prefix.')];
     $fileCache = (string) $waarde('opcache.file_cache');
     $checks[] = ['opcache.file_cache', $fileCache !== '' ? $fileCache : '(uit)', $fileCache !== '' ? 'warn' : 'pass',
-        $fileCache !== '' ? 'De bytecode staat ook op schijf: na een herstart vult OPcache zich daaruit weer, en opcache_reset() wist die map niet.'
-            : 'Geen schijfcache: legen of herstarten maakt OPcache helemaal leeg.'];
+        $fileCache !== '' ? 'De bytecode staat ook op schijf: na een herstart vult OPcache zich daaruit weer.'
+            : 'Geen schijfcache: een herstart maakt OPcache helemaal leeg.'];
     $validate = (int) $waarde('opcache.validate_timestamps');
     $freq = (int) $waarde('opcache.revalidate_freq');
-    $checks[] = ['opcache.validate_timestamps', $validate ? '1 (revalidate_freq=' . $freq . ')' : '0', $validate ? ($freq > 5 ? 'warn' : 'pass') : 'fail',
-        $validate ? ($freq > 5 ? 'Een gewijzigd bestand wordt pas na hoogstens ' . $freq . ' seconden opgepikt; zet revalidate_freq op 0 tot 2.' : 'Een gewijzigd bestand wordt vanzelf opgepikt.')
-            : 'Uit: een gewijzigd .php-bestand wordt niet opgepikt; na elke deploy moet OPcache geleegd of de webserver herstart worden.'];
+    $checks[] = ['opcache.validate_timestamps', $validate ? '1 (revalidate_freq=' . $freq . ')' : '0', $validate ? 'pass' : 'fail',
+        $validate ? 'Een gewijzigd bestand wordt na hoogstens ' . $freq . ' seconden vanzelf opgepikt (instelling Controle op gewijzigde PHP); een deploy en Cache leegmaken verversen het meteen.'
+            : 'Uit: een gewijzigd .php-bestand wordt niet vanzelf opgepikt; alleen een deploy en Cache leegmaken verversen het.'];
     $cli = (int) $waarde('opcache.enable_cli');
     $checks[] = ['opcache.enable_cli', (string) $cli, $cli ? 'pass' : 'fail',
         $cli ? 'Aan voor de opdrachtregel: een reset daar raakt dezelfde cache.' : 'Uit voor de opdrachtregel: een reset met php raakt de cache van de webserver niet.'];
@@ -195,6 +195,8 @@ if ($opcache && !empty($opcache['opcache_enabled'])) {
             . Server::htmlEncode($tekst) . '</td></tr>';
     }
     echo '</tbody></table>';
+} elseif ($opcache && !empty($opcache['restart_pending'])) {
+    echo '<lib-message type="warning" closable="false">OPcache staat uit: er wacht een herstart (na <code>opcache_reset()</code> of een vol geheugen), en die gaat pas door als geen enkel php-proces nog een verzoek afhandelt. Tot dan compileert elk verzoek alle PHP opnieuw. Een herstart van IIS helpt.</lib-message>';
 }
 ?>
 </div>

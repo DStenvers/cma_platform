@@ -101,6 +101,9 @@ class Bootstrap
         self::initApplication();
         self::recordTiming('app_init');
 
+        // How often OPcache checks a file for changes, now that the environment is known (Opcache::stelControleIn()).
+        Opcache::stelControleIn((string) Application::get('omgeving', 'P'));
+
         self::registerErrorHandler();
         self::loadSpecificHelpers();
         self::defineAdoConstants();

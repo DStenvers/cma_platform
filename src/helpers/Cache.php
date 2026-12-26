@@ -144,6 +144,9 @@ class Cache
     /** @var bool|null Staat APCu aan in dit proces (apcuAan()); null = nog niet gekeken */
     private static $apcuAan = null;
 
+    /** @var string|null De generatie van het geheugen in dit request (geheugenGeneratie()); null = nog niet gelezen */
+    private static $geheugenGeneratie = null;
+
     /**
      * @var bool Whether to log cache hits/misses
      */
@@ -540,8 +543,8 @@ class Cache
      *
      * This is a comprehensive cache clear that clears:
      * - Application cache (Redis/File/APCu)
-     * - PHP OPcache (compiled script cache)
-     * - APCu user cache
+     * - PHP OPcache: the scripts that changed on disk (Opcache::ververs(), no restart)
+     * - the memory (APCu) of every php process (geheugenLegen())
      *
      * Use this when you need to ensure all caches are completely cleared,
      * such as after code deployment or configuration changes.
@@ -559,15 +562,11 @@ class Cache
         // Clear application cache
         $status['application_cache'] = self::clear();
 
-        // Clear OPcache (compiled PHP scripts)
-        if (function_exists('opcache_reset')) {
-            $status['opcache'] = opcache_reset();
-        }
+        // OPcache: the scripts that changed on disk, without a restart (Opcache::ververs())
+        $status['opcache'] = Opcache::ververs()['aan'];
 
-        // Clear APCu user cache (separate from application cache backend)
-        if (function_exists('apcu_clear_cache')) {
-            $status['apcu'] = apcu_clear_cache();
-        }
+        // The memory of every php process (APCu), via a new generation
+        $status['apcu'] = self::geheugenLegen();
 
         return $status;
     }
@@ -1013,6 +1012,7 @@ class Cache
         self::$misses = 0;
         self::$geheugenHits = 0;
         self::$geheugenMisses = 0;
+        self::$geheugenGeneratie = null;
     }
 
     /**
@@ -1415,7 +1415,7 @@ class Cache
         if (!self::apcuAan()) {
             return null;
         }
-        $item = apcu_fetch(self::snelSleutel($key), $ok);
+        $item = apcu_fetch(self::geheugenSleutel($key), $ok);
         $gevonden = $ok && is_array($item) && array_key_exists('v', $item);
         $gevonden ? self::$geheugenHits++ : self::$geheugenMisses++;
         return $gevonden ? $item['v'] : null;
@@ -1427,7 +1427,7 @@ class Cache
         if (!self::apcuAan()) {
             return false;
         }
-        return (bool) apcu_store(self::snelSleutel($key), ['v' => $waarde], $ttl);
+        return (bool) apcu_store(self::geheugenSleutel($key), ['v' => $waarde], $ttl);
     }
 
     /**
@@ -1447,8 +1447,54 @@ class Cache
     public static function geheugenWeg(string $key): void
     {
         if (self::apcuAan()) {
-            apcu_delete(self::snelSleutel($key));
+            apcu_delete(self::geheugenSleutel($key));
         }
+    }
+
+    /**
+     * Het geheugen van alle php-processen van de site leeg. APCu is per proces: apcu_clear_cache() raakt alleen het proces dat deze
+     * aanroep afhandelt. Daarom staat er een generatie in elke sleutel van het geheugen, en zet dit een nieuwe generatie in een
+     * bestand dat alle processen delen (geheugenGeneratieBestand()): een ander proces vindt zijn oude kopie dan niet meer en leest
+     * opnieuw. False als dat bestand niet te schrijven is; dan houden andere processen hun kopie tot de bewaartijd om is.
+     */
+    public static function geheugenLegen(): bool
+    {
+        $geleegd = self::apcuAan() ? (bool) apcu_clear_cache() : true;
+        $bestand = self::geheugenGeneratieBestand();
+        if (!is_dir(dirname($bestand))) {
+            @mkdir(dirname($bestand), 0775, true);
+        }
+        $generatie = sprintf('%.6F', microtime(true));
+        $geschreven = @file_put_contents($bestand, $generatie, LOCK_EX) !== false;
+        if ($geschreven) {
+            self::$geheugenGeneratie = $generatie;
+        }
+        return $geleegd && $geschreven;
+    }
+
+    /** Het bestand met de generatie van het geheugen (geheugenLegen()), in de cachemap van de site. */
+    public static function geheugenGeneratieBestand(): string
+    {
+        return DatabaseRelease::root() . DIRECTORY_SEPARATOR . '.cache' . DIRECTORY_SEPARATOR . 'geheugen_generatie';
+    }
+
+    /**
+     * De generatie van het geheugen, één keer per request gelezen: een klein bestand, alleen met APCu (zonder APCu is er geen
+     * geheugen om ongeldig te maken). Zonder bestand: 0.
+     */
+    private static function geheugenGeneratie(): string
+    {
+        if (self::$geheugenGeneratie === null) {
+            $generatie = @file_get_contents(self::geheugenGeneratieBestand());
+            self::$geheugenGeneratie = $generatie === false || trim($generatie) === '' ? '0' : trim($generatie);
+        }
+        return self::$geheugenGeneratie;
+    }
+
+    /** De sleutel in APCu: die van snel() met de generatie van het geheugen erin. */
+    private static function geheugenSleutel(string $key): string
+    {
+        return self::snelSleutel($key) . ':g' . self::geheugenGeneratie();
     }
 
     /**

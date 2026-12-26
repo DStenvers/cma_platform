@@ -636,6 +636,23 @@ if (!$failed && $migrate !== '0' && $migrate !== '-' && $migrate !== '') {
     }
 }
 
+// 4e2. Refresh OPcache on success: the scripts this deploy changed on disk, for every php process at once (Opcache::ververs(),
+//      no opcache_reset() and no restart). The new code then runs straight away, also when OPcache checks files rarely
+//      (Opcache::stelControleIn()) and when the recycle below does not restart the php processes. Loads only that one class file,
+//      so the hatch stays self-sufficient; best effort.
+if (!$failed) {
+    $opcacheFile = $ROOT . '/vendor/stenversonline/platform/src/helpers/Opcache.php';
+    if (!class_exists(\App\Library\Opcache::class, false) && is_file($opcacheFile)) {
+        @require_once $opcacheFile;
+    }
+    if (class_exists(\App\Library\Opcache::class, false)) {
+        $ververs = \App\Library\Opcache::ververs();
+        $log('OPCACHE: ' . ($ververs['aan']
+            ? $ververs['ververst'] . ' of ' . $ververs['scripts'] . ' cached scripts refreshed' . ($ververs['mislukt'] > 0 ? ', ' . $ververs['mislukt'] . ' failed' : '')
+            : 'not refreshed (' . $ververs['reden'] . ')'));
+    }
+}
+
 // 4f. Recycle on success. Touching web.config recycles the IIS app pool, which on
 //     IIS kills THIS request (the FastCGI response is buffered until the script
 //     ends) and surfaces as a 500. So on Windows, fire a short-delayed *detached*

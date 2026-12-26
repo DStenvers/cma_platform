@@ -2,12 +2,11 @@
 /**
  * OPcache en caches leegmaken (alleen developers, zie page_levels)
  *
- * Access this file via browser to reset OPcache and reload all PHP files.
+ * Access this file via browser to refresh OPcache (the scripts that changed on disk) and empty the memory caches.
  * This is needed when helper class files are updated but PHP is caching
  * the old version.
  */
 
-// No dependencies - standalone file
 header('Content-Type: text/html; charset=utf-8');
 ?>
 <!DOCTYPE html>
@@ -59,21 +58,18 @@ header('Content-Type: text/html; charset=utf-8');
         }
 
         if (isset($_POST['reset'])) {
-            if (function_exists('opcache_reset')) {
-                $result = opcache_reset();
-                if ($result) {
-                    echo '<p class="success">OPcache leeggemaakt.</p>';
-                } else {
-                    echo '<p class="error">OPcache gaf false terug (mogelijk was hij al leeg).</p>';
-                }
+            // No opcache_reset(): that schedules a restart, and OPcache is off until it happens. Refresh the scripts that changed on
+            // disk instead (Opcache::ververs()), and the memory of every php process (Cache::geheugenLegen()).
+            $ververs = \App\Library\Opcache::ververs();
+            if ($ververs['aan'] && $ververs['mislukt'] === 0) {
+                echo '<p class="success">OPcache ververst: ' . $ververs['ververst'] . ' gewijzigde scripts van de ' . $ververs['scripts'] . '.</p>';
             } else {
-                echo '<p class="error">OPcache is op deze server niet beschikbaar.</p>';
+                echo '<p class="error">OPcache niet ververst: ' . htmlspecialchars($ververs['reden'] !== '' ? $ververs['reden'] : $ververs['mislukt'] . ' scripts lukten niet') . '.</p>';
             }
-
-            // Also try APCu if available
-            if (function_exists('apcu_clear_cache')) {
-                apcu_clear_cache();
-                echo '<p class="success">APCu-cache helemaal leeggemaakt.</p>';
+            if (\App\Library\Cache::geheugenLegen()) {
+                echo '<p class="success">Het geheugen (APCu) van alle php-processen is geleegd.</p>';
+            } else {
+                echo '<p class="error">Het geheugen (APCu) is niet geleegd: de map .cache van de site is niet schrijfbaar.</p>';
             }
         }
         ?>

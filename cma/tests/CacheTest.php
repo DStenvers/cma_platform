@@ -41,6 +41,8 @@ class CacheTest extends TestCase
         \App\Library\Application::set('cache_backend', 'file');
         \App\Library\Application::set('cache_directory', $this->tmpDir);
         \App\Library\Application::set('cache_log_enabled', false);
+        // De generatie van het geheugen (Cache::geheugenLegen()) in de tijdelijke map, niet in die van een site.
+        \App\Library\DatabaseRelease::useRoot($this->tmpDir);
 
         $this->resetStatics();
     }
@@ -48,6 +50,7 @@ class CacheTest extends TestCase
     public function tearDown(): void
     {
         $this->resetStatics();
+        \App\Library\DatabaseRelease::useRoot(null);
         // Na deze klasse kijkt de cache weer zelf of APCu aanstaat (resetStatics() zet het voor de bestandspaden uit).
         $p = new \ReflectionProperty(Cache::class, 'apcuAan');
         $p->setAccessible(true);
@@ -83,6 +86,7 @@ class CacheTest extends TestCase
             'geheugenHits' => 0,
             'geheugenMisses' => 0,
             'apcuAan' => false,   // de bestandspaden; een test die APCu wil, zet hem zelf aan
+            'geheugenGeneratie' => null,
         ];
         foreach ($reset as $prop => $value) {
             $p = new \ReflectionProperty(Cache::class, $prop);
@@ -809,6 +813,44 @@ class CacheTest extends TestCase
         $gevonden = true;
         $this->assertNull(Cache::geheugenLees('g_t1', $gevonden));
         $this->assertFalse($gevonden);
+    }
+
+    public function testGeheugenLegenSchrijftEenNieuweGeneratie(): void
+    {
+        $bestand = Cache::geheugenGeneratieBestand();
+        $this->assertSame($this->tmpDir . DIRECTORY_SEPARATOR . '.cache' . DIRECTORY_SEPARATOR . 'geheugen_generatie', $bestand);
+        $this->assertFalse(is_file($bestand));
+        $this->assertTrue(Cache::geheugenLegen(), 'zonder APCu: alleen het bestand, en dat lukt');
+        $eerste = (string) file_get_contents($bestand);
+        $this->assertNotEquals('', $eerste);
+        usleep(2000);
+        $this->assertTrue(Cache::geheugenLegen());
+        $this->assertNotEquals($eerste, (string) file_get_contents($bestand), 'elke keer een nieuwe generatie');
+    }
+
+    public function testNaGeheugenLegenVindtEenAnderProcesZijnKopieNietMeer(): void
+    {
+        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+            $this->assertTrue(true, 'geen APCu in deze PHP (op de opdrachtregel: apc.enable_cli=1)');
+            return;
+        }
+        $this->zetApcu(true);
+        $this->assertTrue(Cache::geheugenBewaar('gen_t1', 'oud', 60));
+        $gevonden = false;
+        $this->assertSame('oud', Cache::geheugenLees('gen_t1', $gevonden));
+        $this->assertTrue($gevonden);
+        // Een ander proces legt het geheugen leeg: het schrijft een nieuwe generatie. Dit proces leest die bij zijn volgende request
+        // (de generatie geldt per request); zijn APCu heeft de oude kopie nog, onder de oude generatie.
+        @mkdir(dirname(Cache::geheugenGeneratieBestand()), 0775, true);
+        file_put_contents(Cache::geheugenGeneratieBestand(), 'ander-proces');
+        $p = new \ReflectionProperty(Cache::class, 'geheugenGeneratie');
+        $p->setAccessible(true);
+        $p->setValue(null, null);
+        $this->assertNull(Cache::geheugenLees('gen_t1', $gevonden));
+        $this->assertFalse($gevonden, 'een nieuwe generatie: de oude kopie telt niet meer');
+        Cache::geheugenBewaar('gen_t1', 'nieuw', 60);
+        $this->assertSame('nieuw', Cache::geheugenLees('gen_t1', $gevonden));
+        Cache::geheugenWeg('gen_t1');
     }
 
     public function testEenLeegGeheugenLeestEerstHetGedeeldeBestand(): void

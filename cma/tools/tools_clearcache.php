@@ -105,13 +105,9 @@ if (isset($_GET['api']) && $_GET['api'] === '1') {
         }
     }
 
-    // Clear memory caches (APCu, OPcache) to invalidate form templates
-    if (function_exists('apcu_clear_cache')) {
-        @apcu_clear_cache();
-    }
-    if (function_exists('opcache_reset')) {
-        @opcache_reset();
-    }
+    // The memory of every php process (APCu) and the scripts that changed on disk (OPcache, without a restart)
+    \App\Library\Cache::geheugenLegen();
+    \App\Library\Opcache::ververs();
     cma_bump_asset_version($_cmaCacheDir);
 
     echo json_encode(['success' => true, 'cleared' => $cleared]);
@@ -376,31 +372,11 @@ if ($_hadInvalidationSignals) {
 // PHASE 1b: Capture and clear OPcache/APCu BEFORE bootstrap
 // This ensures we capture what was actually cached, not files loaded by this request
 // ============================================================================
-$_preOpcacheStats = null;
-$_preOpcacheScripts = 0;
-$_preOpcacheResult = false;
-if (function_exists('opcache_get_status')) {
-    $_preOpcacheStats = @opcache_get_status(false);
-    $_preOpcacheScripts = $_preOpcacheStats['opcache_statistics']['num_cached_scripts'] ?? 0;
-}
-if (function_exists('opcache_reset')) {
-    $_preOpcacheResult = @opcache_reset();
-}
-// OPcache reset is DEFERRED: opcache_reset() only schedules a restart that the
-// engine performs at the START OF THE NEXT request — the SHM is NOT emptied mid-
-// request. So num_cached_scripts stays at the pre-count here even on a successful
-// reset (unlike APCu, which clears synchronously). The only reliable in-request
-// signal that the flush is queued is restart_pending; combined with the boolean
-// opcache_reset() result it tells us whether the reset took.
-$_postOpcacheScripts = null;
-$_postOpcacheRestartPending = null;
-if (function_exists('opcache_get_status')) {
-    $_postStats = @opcache_get_status(false);
-    if (is_array($_postStats)) {
-        $_postOpcacheScripts = $_postStats['opcache_statistics']['num_cached_scripts'] ?? null;
-        $_postOpcacheRestartPending = $_postStats['restart_pending'] ?? null;
-    }
-}
+// OPcache: no opcache_reset(). That only schedules a restart, and while it waits OPcache is off for every request (on a busy
+// server, or with a stuck process, until IIS restarts). Opcache::ververs() invalidates exactly the scripts that changed on disk,
+// at once, for every process, and OPcache stays on.
+$_preOpcacheStats = function_exists('opcache_get_status') ? (@opcache_get_status(false) ?: null) : null;
+$_opcacheVervers = \App\Library\Opcache::ververs();
 
 $_preApcuInfo = null;
 $_preApcuCount = 0;
@@ -410,7 +386,8 @@ if (function_exists('apcu_cache_info')) {
     $_preApcuCount = $_preApcuInfo['num_entries'] ?? 0;
 }
 if (function_exists('apcu_clear_cache')) {
-    $_preApcuResult = @apcu_clear_cache();
+    // This process at once, the other processes through a new generation of the memory (Cache::geheugenLegen()).
+    $_preApcuResult = \App\Library\Cache::geheugenLegen();
 }
 cma_bump_asset_version($_cmaCacheDir);
 // APCu baseline straight after clearing, before bootstrap repopulates it.
@@ -426,13 +403,7 @@ if (function_exists('apcu_cache_info')) {
 // SILENT MODE: Just clear caches and exit (for AJAX calls from migrations)
 // ============================================================================
 if (isset($_GET['silent']) && $_GET['silent'] === '1') {
-    // Clear remaining memory caches
-    if (function_exists('opcache_reset')) {
-        @opcache_reset();
-    }
-    if (function_exists('apcu_clear_cache')) {
-        @apcu_clear_cache();
-    }
+    // OPcache and the memory were refreshed above (Phase 1b)
     clearstatcache(true);
 
     // Clear invalidation file
@@ -446,12 +417,11 @@ if (isset($_GET['silent']) && $_GET['silent'] === '1') {
     exit;
 }
 
-// Fallback for a failed OPcache reset: touch the site-root web.config so IIS
-// recycles the application pool, which flushes OPcache + APCu wholesale (the
-// same mechanism the deploy uses). Manual page only — the silent/migration path
-// returned above, so a recycle can never interrupt a migration. Best-effort.
+// Fallback when OPcache is loaded but cannot be refreshed from here (opcache.restrict_api, or off until a pending restart): touch
+// the site-root web.config so IIS recycles the application pool (the same mechanism the deploy uses). Manual page only — the
+// silent/migration path returned above, so a recycle can never interrupt a migration. Best-effort.
 $_opcacheRecycleFallback = false;
-if ($_preOpcacheResult === false) {
+if (function_exists('opcache_get_status') && !$_opcacheVervers['aan']) {
     $_rootWebConfig = dirname(__DIR__, 2) . '/web.config';
     if (is_file($_rootWebConfig) && is_writable($_rootWebConfig)) {
         $_opcacheRecycleFallback = @touch($_rootWebConfig);
@@ -490,35 +460,31 @@ $_ditVerzoekBestanden = count(get_included_files());
 
 $caches = [];
 
-// 1. OPcache - use pre-captured stats from Phase 1b
-if (function_exists('opcache_reset')) {
-    // Distinguish a real in-process reset from the web.config-recycle fallback.
-    // A false opcache_reset() means the flush did NOT happen in this process
-    // (commonly blocked by opcache.restrict_api). Touching web.config only
-    // *initiates* an app-pool recycle asynchronously — we cannot verify from
-    // here that it emptied OPcache — so surface it as a warning, not a green ✓.
-    $_opcacheReset = ($_preOpcacheResult === true);
-    $_opcacheRecycled = (!$_opcacheReset && $_opcacheRecycleFallback);
+// 1. OPcache - refreshed in Phase 1b
+if (function_exists('opcache_get_status')) {
+    // Touching web.config only *initiates* an app-pool recycle asynchronously — we cannot verify from here that it helped — so
+    // that is a warning, not a green check.
+    $_opcacheAan = $_opcacheVervers['aan'];
+    $_opcacheRecycled = (!$_opcacheAan && $_opcacheRecycleFallback);
     $caches['OPcache'] = [
         'available' => true,
-        'result' => $_opcacheReset || $_opcacheRecycled,
+        'result' => ($_opcacheAan && $_opcacheVervers['mislukt'] === 0) || $_opcacheRecycled,
         'warn' => $_opcacheRecycled,
-        'detail' => $_opcacheReset
-            ? 'PHP bytecode gewist'
+        'detail' => $_opcacheAan
+            ? ($_opcacheVervers['ververst'] . ' gewijzigde scripts ververst'
+                . ($_opcacheVervers['mislukt'] > 0 ? ', ' . $_opcacheVervers['mislukt'] . ' niet' : ''))
             : ($_opcacheRecycled
-                ? 'reset gaf false — app-pool recycle gestart via web.config (niet verifieerbaar; controleer bij herladen of "Gecachte scripts" daalt)'
-                : 'reset mislukt en geen recycle mogelijk (web.config niet schrijfbaar)'),
-        'count' => $_preOpcacheScripts,
+                ? $_opcacheVervers['reden'] . ' — app-pool recycle gestart via web.config (niet verifieerbaar)'
+                : $_opcacheVervers['reden'] . ', en geen recycle mogelijk (web.config niet schrijfbaar)'),
+        'count' => $_opcacheVervers['ververst'],
         'extra' => $_preOpcacheStats ? [
             'Geheugen gebruikt' => number_format(($_preOpcacheStats['memory_usage']['used_memory'] ?? 0) / 1024 / 1024, 2) . ' MB',
             'Geheugen vrij' => number_format(($_preOpcacheStats['memory_usage']['free_memory'] ?? 0) / 1024 / 1024, 2) . ' MB',
-            'Gecachte scripts' => $_preOpcacheScripts,
-            'Reset uitgevoerd' => ($_preOpcacheResult === true ? 'ja (opcache_reset gaf true)' : 'nee (opcache_reset gaf false — geblokkeerd, meestal opcache.restrict_api)'),
-            'Herstart gepland' => ($_postOpcacheRestartPending === null ? 'onbekend'
-                : ($_postOpcacheRestartPending ? 'ja — SHM wordt geleegd bij het volgende request (uitgestelde flush; daarom blijft de telling nu staan)' : 'nee')),
-            'Telling direct na reset' => ($_postOpcacheScripts === null ? 'onbekend' : $_postOpcacheScripts . ' — blijft gelijk aan vóór, óók bij succes: OPcache flusht uitgesteld, niet in dit request'),
-            'Dit verzoek compileert zelf' => $_ditVerzoekBestanden . ' bestanden — de bodem van de telling: '
-                . 'na de herstart compileert het volgende verzoek deze opnieuw, dus daar begint de teller weer',
+            'Gecachte scripts' => $_opcacheVervers['scripts'],
+            'Ververst' => $_opcacheVervers['ververst'] . ' — de scripts die op schijf veranderd zijn; de rest is gelijk aan het bestand',
+            'Herstart gepland' => !empty($_preOpcacheStats['restart_pending'])
+                ? 'ja — OPcache staat uit tot die doorgaat; een herstart van IIS helpt' : 'nee',
+            'Dit verzoek compileert zelf' => $_ditVerzoekBestanden . ' bestanden',
             'Cache hits' => number_format($_preOpcacheStats['opcache_statistics']['hits'] ?? 0),
             'Cache misses' => number_format($_preOpcacheStats['opcache_statistics']['misses'] ?? 0),
         ] : null
@@ -1052,7 +1018,7 @@ echo '<div id="c" class="tools">';
 if ($anyFailed) {
     echo '<lib-message class="cache-melding" type="warning">Sommige caches konden niet worden geleegd</lib-message>';
 } elseif ($anyWarn) {
-    echo '<lib-message class="cache-melding" type="warning">Caches geleegd, maar ' . htmlspecialchars(implode(', ', $warnCaches)) . ' kon niet in dit proces worden gewist — er is een app-pool recycle gestart die niet vanaf hier te verifiëren is. Herlaad deze pagina en controleer of "Gecachte scripts" onder OPcache daalt.</lib-message>';
+    echo '<lib-message class="cache-melding" type="warning">Caches geleegd, maar ' . htmlspecialchars(implode(', ', $warnCaches)) . ' kon niet vanaf hier worden ververst — er is een app-pool recycle gestart die niet vanaf hier te verifiëren is.</lib-message>';
 } else {
     echo '<lib-message class="cache-melding" type="success">Alle beschikbare caches zijn geleegd</lib-message>';
 }
@@ -1060,15 +1026,15 @@ if ($anyFailed) {
 // De stand van OPcache en APCu, hun instellingen en wat er in de cache staat: het scherm Cache (tools_cache.php).
 if (!$caches['OPcache']['available'] || ($caches['OPcache']['warn'] ?? false)) {
     echo '<lib-message class="cache-melding" type="warning" closable="false">'
-        . (!$caches['OPcache']['available'] ? 'OPcache staat uit.' : 'opcache_reset() gaf false terug.')
+        . (!$caches['OPcache']['available'] ? 'OPcache staat uit.' : htmlspecialchars($_opcacheVervers['reden']) . '.')
         . ' De instellingen die dat bepalen staan op het scherm <a href="tools_cache.php">Cache</a>.</lib-message>';
 }
 
 // ==================== DETAILS TABLE ====================
 // Info descriptions for each cache type (Dutch)
 $cacheInfo = [
-    'OPcache' => 'PHP bytecode cache. Slaat gecompileerde PHP scripts op in geheugen voor snellere uitvoering. Wordt geleegd met opcache_reset().',
-    'APCu' => 'PHP gebruikerscache. Slaat applicatiedata op in gedeeld geheugen. Wordt geleegd met apcu_clear_cache().',
+    'OPcache' => 'PHP bytecode cache. Slaat gecompileerde PHP scripts op in geheugen voor snellere uitvoering. De scripts die op schijf veranderd zijn, worden ververst (opcache_invalidate()), zonder herstart.',
+    'APCu' => 'PHP gebruikerscache, per php-proces. Dit proces wordt geleegd, de andere vinden hun oude waarden niet meer door een nieuwe generatie (Cache::geheugenLegen()).',
     'App Cache' => 'Applicatie-cache (Redis, APCu of Bestand). Slaat database queries, formulierdefinities en andere data op. Configureer CACHE_DIRECTORY in .env naar een map binnen de site (bijv. /.cache/cma).',
     'File Cache' => 'Bestandsgebaseerde cache map. Bevat geserialiseerde cachedata op schijf.',
     'Minify' => 'Geminificeerde CSS/JS bestanden. Gecomprimeerde versies van stylesheets en scripts voor sneller laden.',
@@ -1103,8 +1069,8 @@ foreach ($caches as $name => $info) {
     if (!$info['available']) {
         echo '<td class="status na">n/a</td>';
     } elseif (!empty($info['warn'])) {
-        // Handled-but-unverified (e.g. OPcache flushed via web.config recycle
-        // instead of a working opcache_reset()). Reuse the amber "pending" style.
+        // Handled-but-unverified (e.g. OPcache handed to a web.config recycle
+        // because it could not be refreshed from here). Reuse the amber "pending" style.
         echo '<td class="status pending">⚠</td>';
     } elseif ($info['result']) {
         // Check if this is an "always runs" type (like Realpath, Groups)
@@ -1346,8 +1312,8 @@ function toggleDetails() {
 // ==================== OPCACHE RECYCLE FALLBACK NOTICE ====================
 if (!empty($_opcacheRecycleFallback)) {
     echo '<lib-message type="information" closable>';
-    echo '<span class="cma-tool__strong">OPcache geleegd via app-pool recycle</span><br>';
-    echo 'opcache_reset() faalde, dus <code>web.config</code> is aangeraakt. IIS herstart nu de applicatiepool — dat leegt OPcache én APCu volledig. De eerstvolgende paginalading kan iets trager zijn (koude start).';
+    echo '<span class="cma-tool__strong">OPcache via een recycle van de applicatiepool</span><br>';
+    echo 'OPcache was vanaf hier niet te verversen (' . htmlspecialchars($_opcacheVervers['reden']) . '), dus <code>web.config</code> is aangeraakt. IIS herstart nu de applicatiepool. De eerstvolgende paginalading kan iets trager zijn (koude start).';
     echo '</lib-message>';
 }
 
@@ -1359,8 +1325,8 @@ if ($anyFailed) {
 
     // Default hints per cache type (Dutch) - may contain safe HTML (links)
     $defaultHints = [
-        'OPcache' => 'opcache_reset() is mislukt. <a href="javascript:location.reload()">Probeer het nog een keer</a>, dit kan een tijdelijk probleem zijn. Blijft het falen, controleer dan of OPcache is ingeschakeld in php.ini.',
-        'APCu' => 'apcu_clear_cache() is mislukt. Controleer of APCu is ingeschakeld in php.ini',
+        'OPcache' => 'OPcache is niet ververst. De instellingen die dat bepalen (opcache.enable, opcache.restrict_api) staan op het scherm <a href="tools_cache.php">Cache</a>; staat er een herstart gepland, dan helpt een herstart van IIS.',
+        'APCu' => 'Het geheugen is niet geleegd. Controleer of APCu aan staat in php.ini en of de map <code>.cache</code> van de site schrijfbaar is (de generatie van het geheugen).',
         'App Cache' => 'Controleer cache backend verbinding en rechten',
         'File Cache' => 'Controleer schrijfrechten op cache map: ' . htmlspecialchars($_appCacheDir),
         'Minify' => 'Controleer schrijfrechten op: ' . htmlspecialchars($_cmaCacheDir),
