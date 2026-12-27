@@ -875,6 +875,38 @@ body.tool-testrunner p.tr-tip { margin-top: 15px; color: var(--text-muted); }
 body.tool-testrunner pre.tr-foutuitvoer { background: #1e1e1e; color: #ff6b6b; padding: 10px; max-height: 300px; overflow: auto; }
 body.tool-testrunner p.tr-wachttijd { color: var(--text-muted); font-size: var(--font-size-sm); }
 
+/* Geplande taken: /cma/tools/tools_cron.php. De opdracht voor de Taakplanner en het voorbeeld bij Toevoegen breken af in plaats van
+   het venster te verbreden; de schakelaar en de knoppen blijven op één regel. */
+body.tool-cron .cma-cron__opdracht,
+body.tool-cron .cma-cron__voorbeeld {
+    white-space: pre-wrap;
+    word-break: break-all;
+    font-size: var(--font-size-sm);
+    background: var(--bg-surface-alt);
+    border: 1px solid var(--border-color);
+    padding: 8px;
+}
+body.tool-cron .cma-cron__knoppen,
+body.tool-cron .cma-cron__aan {
+    white-space: nowrap;
+}
+
+/* De details van een taak in het zijpaneel: /cma/tools/tools_cron_taak.php?taak=<sleutel>. De opbouw is die van een record in form.php
+   (form.css: #detailToolbar, #maintable, .last-modified, cma-fold, #subformSection); hier alleen de breedte van de labelkolom, de
+   getalvelden, en in de historie moment, duur en de link naar de log zonder afbreken. */
+body.tool-cron-taak .form-layout {
+    --label-column-width: 150px;
+}
+body.tool-cron-taak #maintable td.c1_g {
+    width: var(--label-column-width);
+}
+body.tool-cron-taak .cma-cron-taak__getal {
+    width: 70px;
+}
+body.tool-cron-taak .cma-cron__kort {
+    white-space: nowrap;
+}
+
 /* Logbestanden: /cma/tools/logreader.php */
 body.tool-logreader .toolbar-filters {
     display: flex;

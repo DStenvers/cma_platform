@@ -683,52 +683,6 @@ cma-groupbox:hover .groupbox-chevron::before,
     color: var(--color-error, #c0392b);
 }
 
-/* Geplande taken (tools/tools_cron.php): de opdracht voor de Taakplanner en het voorbeeld bij Toevoegen breken af in plaats van het venster te
-   verbreden; de schakelaar en de knoppen blijven op één regel. */
-.tool-cron .cma-cron__opdracht,
-.tool-cron .cma-cron__voorbeeld {
-    white-space: pre-wrap;
-    word-break: break-all;
-    font-size: var(--font-size-sm);
-    background: var(--bg-surface-alt);
-    border: 1px solid var(--border-color);
-    padding: 8px;
-}
-.tool-cron .cma-cron__knoppen,
-.tool-cron .cma-cron__aan {
-    white-space: nowrap;
-}
-/* De details van een taak in het zijpaneel (tools/tools_cron_taak.php): de gegevens als twee kolommen, de velden onder elkaar, Annuleren
-   links en de acties rechts; in de historie breken moment, duur en de link naar de log niet af. */
-.tool-cron-taak .cma-cron__kort {
-    white-space: nowrap;
-}
-.tool-cron-taak .cma-cron__gegevens {
-    display: grid;
-    grid-template-columns: max-content 1fr;
-    gap: 4px 16px;
-    margin: 0 0 16px;
-}
-.tool-cron-taak .cma-cron__gegevens dt {
-    font-weight: 600;
-}
-.tool-cron-taak .cma-cron__gegevens dd {
-    margin: 0;
-}
-.tool-cron-taak .cma-cron-taak__formulier {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
-}
-.tool-cron-taak .cma-cron-taak__knoppen {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.tool-cron-taak #cronAnnuleren {
-    margin-right: auto;
-}
-
 /* Preferences table with groupbox sections - matches storybook pattern */
 .preferences-table {
     width: 100%;

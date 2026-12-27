@@ -123,7 +123,7 @@ document.addEventListener('DOMContentLoaded', function () {
     try {
         var bewaard = JSON.parse(sessionStorage.getItem(KEY) || 'null');
         sessionStorage.removeItem(KEY);
-        if (bewaard) { libToast.show(bewaard.tekst, bewaard.type); }
+        if (bewaard && bewaard.tekst) { libToast.show(bewaard.tekst, bewaard.type); }
     } catch (e) { /* geen sessionStorage: dan geen melding na het vernieuwen */ }
 
     var kopieer = document.getElementById('cronKopieer');
@@ -182,7 +182,8 @@ document.addEventListener('DOMContentLoaded', function () {
         link.addEventListener('click', function (e) {
             e.preventDefault();
             var adres = new URL(this.getAttribute('href'), location.href);
-            var paneel = lib_OpenSidePanel(adres.pathname + adres.search, 'cron_taak', 760, this.dataset.naam);
+            // Even breed als een formulier in een zijpaneel (main.js): smaller dan 768px toont de werkbalk alleen iconen
+            var paneel = lib_OpenSidePanel(adres.pathname + adres.search, 'cron_taak', Math.round((window.top || window).innerWidth * 0.85), this.dataset.naam);
             if (!paneel) { return; }
             var wacht = setInterval(function () {
                 if (paneel.isConnected) { return; }
