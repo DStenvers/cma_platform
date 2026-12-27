@@ -103,6 +103,8 @@ class Installer
         'cma/assets/forms/definitions/moduleparameters.json',
         // Retired: subform.php was a numeric-FormID page (FormID=N) that no page linked to; subforms are served by api/form_subform.php.
         'cma/subform.php',
+        // Renamed: the side panel of Geplande taken became the details of a task (Instellingen and Historie), tools_cron_taak.php.
+        'cma/tools/tools_cron_wijzigen.php',
         'cma/copyright.php',
         'cma/tools/tools_dev_copymod.php',
         'cma/tools/tools_generate_forms.php',

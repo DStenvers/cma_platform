@@ -1,21 +1,19 @@
 <?php
 /**
- * Geplande taken — de taken van cma/cron.php (Cma\Cron\Scheduler), zoals de Windows Taakplanner ze toont: per taak de status, de
- * planning in cron-notatie, de volgende en de laatste run met de uitkomst, en de bewaartermijn van de logs; daaronder de historie van de
- * gekozen taak. Aan en uit (een lib-switch) en Nu uitvoeren gaan via api/cron.php; Wijzigen (planning, looptijd, bewaartermijn per server)
- * opent tools_cron_wijzigen.php in een zijpaneel. Toevoegen legt uit dat een taak een klasse in de code is. Tikt de klok niet, dan staat hier
- * de opdracht om cron.php in de Taakplanner te zetten. Beheerders en hoger; de log van een run (Logbestanden lezen) alleen voor ontwikkelaars.
+ * Geplande taken — de taken van cma/cron.php (Cma\Cron\Scheduler), zoals de Windows Taakplanner ze toont: per taak aan of uit (een
+ * lib-switch) met wat er nu gebeurt, de planning in cron-notatie, de volgende en de laatste run met de uitkomst, en de bewaartermijn van de
+ * logs. Aan en uit en Nu uitvoeren gaan via api/cron.php. De naam of het potlood opent de details van de taak in een zijpaneel
+ * (tools_cron_taak.php: Instellingen en Historie). Toevoegen legt uit dat een taak een klasse in de code is. Tikt de klok niet, dan staat hier
+ * de opdracht om cron.php in de Taakplanner te zetten. Beheerders en hoger.
  */
 
-use App\Library\Date;
-use App\Library\Request;
 use App\Library\Server;
 use Cma\Cron\Scheduler;
-use Cma\Cron\Task;
 use Cma\SecurityHelper;
 use Cma\ToolbarHelper;
 
 require_once __DIR__ . '/../bootstrap.inc';
+require_once __DIR__ . '/tools_cron.inc';
 // Een tool-pagina met de lichte JS-bundel (zie cma_js_bundle_light() in bootstrap.inc)
 define('CMA_JS_PROFILE', 'light');
 
@@ -29,36 +27,20 @@ $planner = Scheduler::forSite();
 $taken = $planner->tasks();
 $nu = new DateTimeImmutable();
 $klok = $planner->clock();
-$ontwikkelaar = SecurityHelper::isDeveloper();
-$gekozen = $taken[(string) Request::query('taak', '')] ?? ($taken === [] ? null : reset($taken));
 
 $h = static fn(string $s): string => Server::htmlEncode($s);
-$moment = static fn(?int $ts): string => $ts ? Date::longDate($ts) . ' ' . date('H:i', $ts) : '';
-// Midden in een zin: "vandaag", "gisteren" met een kleine letter
-$momentInZin = static fn(?int $ts): string => mb_strtolower($moment($ts));
-$duur = static function (int $s): string {
-    return $s < 60 ? $s . ' s' : intdiv($s, 60) . ' min' . ($s % 60 ? ' ' . ($s % 60) . ' s' : '');
-};
-$uitkomst = static function (string $status) use ($h): string {
-    [$type, $tekst] = match ($status) {
-        Task::OK => ['success', 'OK'],
-        Task::WARNING => ['warning', 'Waarschuwing'],
-        default => ['error', 'Fout'],
-    };
-    return '<lib-label type="' . $type . '">' . $h($tekst) . '</lib-label>';
-};
 
 cma_html_header('Geplande taken');
 echo '<body class="contentbody tools tool-cron">';
 ob_start();
 ToolbarHelper::button('javascript:document.getElementById(\'cronToevoegen\').open()', 'lnr-plus-circle', true, 'Toevoegen', 'Een taak toevoegen');
 $acties = ob_get_clean();
-ToolbarHelper::tool('Geplande taken', $klok ? 'Laatste tik van de klok: ' . $momentInZin($klok['time']) : '', $acties);
+ToolbarHelper::tool('Geplande taken', $klok ? 'Laatste tik van de klok: ' . cma_cron_moment($klok['time'], true) : '', $acties);
 echo '<div id="c" class="tools">';
 
 if (!$planner->clockTicking()) {
     echo '<lib-message type="warning"><p>' . ($klok === null ? 'De klok tikt niet: cma/cron.php is op deze server nog nooit gestart.'
-        : 'De klok tikt niet: cma/cron.php is sinds ' . $h($momentInZin($klok['time'])) . ' niet meer gestart.') . ' Geplande taken lopen pas als de '
+        : 'De klok tikt niet: cma/cron.php is sinds ' . $h(cma_cron_moment($klok['time'], true)) . ' niet meer gestart.') . ' Geplande taken lopen pas als de '
         . (PHP_OS_FAMILY === 'Windows' ? 'Windows Taakplanner hem elke minuut start. Eén keer, in PowerShell als beheerder:' : 'cron hem elke minuut start. Eén keer, in crontab:')
         . '</p><pre class="cma-cron__opdracht" id="cronOpdracht">' . $h($planner->registerCommand()) . '</pre>'
         . '<p><button type="button" class="btn" id="cronKopieer"><span class="lnr lnr-copy"></span> Kopiëren</button></p></lib-message>';
@@ -89,69 +71,29 @@ if ($taken === []) {
             default => '',
         };
         $laatste = isset($s['last_start']) ? (int) $s['last_start'] : null;
-        echo '<tr' . ($gekozen === $taak ? ' class="cma-cron__gekozen"' : '') . '>';
-        echo '<td><a href="?taak=' . rawurlencode($key) . '" title="' . $h($taak->description()) . '">' . $h($taak->name()) . '</a></td>';
+        $details = 'tools_cron_taak.php?taak=' . rawurlencode($key);
+        echo '<tr>';
+        echo '<td><a class="cron-details" href="' . $h($details) . '" data-naam="' . $h($taak->name()) . '" title="' . $h($taak->description()) . '">' . $h($taak->name()) . '</a></td>';
         echo '<td class="cma-cron__aan" data-filter="' . ($aan ? 'Ja' : 'Nee') . '" data-sort="' . ($aan ? 1 : 0) . '"><lib-switch slider class="cron-aan" labels="Aan:Uit"'
             . ($aan ? ' checked' : '') . ' data-task="' . $h($key) . '" data-naam="' . $h($taak->name()) . '" title="' . $h($taak->name()) . ($aan ? ' uitzetten' : ' aanzetten') . '"></lib-switch>'
             . $status . '</td>';
         echo '<td><code>' . $h($planner->schedule($taak)) . '</code>' . ($planner->schedule($taak) !== $taak->schedule()
             ? ' <span class="text-muted" title="Standaard: ' . $h($taak->schedule()) . '">gewijzigd</span>' : '') . '</td>';
-        echo '<td data-sort="' . ($volgende?->getTimestamp() ?? 0) . '">' . $h($volgende ? $moment($volgende->getTimestamp()) : '') . '</td>';
-        echo '<td data-sort="' . ($laatste ?? 0) . '">' . $h($moment($laatste)) . (isset($s['last_duration']) ? ' <span class="text-muted">(' . $h($duur((int) $s['last_duration'])) . ')</span>' : '') . '</td>';
-        echo '<td>' . (isset($s['last_status']) ? $uitkomst((string) $s['last_status']) . ' ' . $h((string) ($s['last_summary'] ?? '')) : '') . '</td>';
+        echo '<td data-sort="' . ($volgende?->getTimestamp() ?? 0) . '">' . $h(cma_cron_moment($volgende?->getTimestamp())) . '</td>';
+        echo '<td data-sort="' . ($laatste ?? 0) . '">' . $h(cma_cron_moment($laatste)) . (isset($s['last_duration']) ? ' <span class="text-muted">(' . $h(cma_cron_duur((int) $s['last_duration'])) . ')</span>' : '') . '</td>';
+        echo '<td>' . (isset($s['last_status']) ? cma_cron_uitkomst((string) $s['last_status']) . ' ' . $h((string) ($s['last_summary'] ?? '')) : '') . '</td>';
         echo '<td data-sort="' . $planner->logRetentionDays($taak) . '">' . $planner->logRetentionDays($taak) . ' dagen</td>';
         echo '<td class="cma-cron__knoppen">';
         if ($aan) {
             echo '<button type="button" class="btn cron-actie" data-action="run" data-task="' . $h($key) . '">Nu uitvoeren</button> ';
         }
-        echo '<button type="button" class="btn cron-wijzig" data-task="' . $h($key) . '" data-naam="' . $h($taak->name()) . '" title="Planning, looptijd en bewaartermijn wijzigen">'
-            . '<span class="lnr lnr-pencil"></span></button>';
+        echo '<a class="btn cron-details" href="' . $h($details) . '" data-naam="' . $h($taak->name()) . '" title="Instellingen en historie">'
+            . '<span class="lnr lnr-pencil"></span></a>';
         echo '</td></tr>';
     }
     echo '</tbody></table></lib-table>';
 }
 
-if ($gekozen !== null) {
-    $key = $gekozen->key();
-    $s = $planner->state($key);
-    $standaard = $gekozen->enabledOn($planner->environment());
-    echo '<h3 class="cma-cron__kop">' . $h($gekozen->name()) . '</h3>';
-    echo '<dl class="cma-cron__gegevens">';
-    echo '<dt>Wat</dt><dd>' . $h($gekozen->description()) . '</dd>';
-    echo '<dt>Opdracht</dt><dd><code>php ' . $h(implode(' ', $gekozen->command())) . '</code></dd>';
-    echo '<dt>Hoogstens</dt><dd>' . $h($duur($planner->maxRuntime($gekozen))) . '</dd>';
-    if ($planner->isChanged($gekozen)) {
-        echo '<dt>Gewijzigd</dt><dd>' . (($s['changed_by'] ?? '') !== '' ? 'Door ' . $h((string) $s['changed_by']) . ' op ' : 'Op ') . $h($momentInZin((int) ($s['changed_at'] ?? 0)))
-            . '; standaard ' . $h($gekozen->schedule()) . ', hoogstens ' . $h($duur($gekozen->maxRuntime())) . ', logs ' . $gekozen->logRetentionDays() . ' dagen</dd>';
-    }
-    if ($planner->isOverridden($gekozen)) {
-        echo '<dt>Aan of uit</dt><dd>' . ($planner->isEnabled($gekozen) ? 'Aangezet' : 'Uitgezet') . (($s['enabled_by'] ?? '') !== '' ? ' door ' . $h((string) $s['enabled_by']) : '')
-            . (isset($s['enabled_at']) ? ' op ' . $h($momentInZin((int) $s['enabled_at'])) : '') . '; zonder die keuze ' . ($standaard ? 'aan' : 'uit') . ' op deze omgeving</dd>';
-    }
-    echo '</dl>';
-
-    $runs = $planner->history($key);
-    if ($runs === []) {
-        echo '<p class="text-muted">Nog niet gedraaid.</p>';
-    } else {
-        echo '<lib-table resizable><table><thead><tr><th data-type="number">Start</th><th data-type="number">Duur</th><th>Resultaat</th><th>Samenvatting</th>'
-            . '<th>Aanleiding</th>' . ($ontwikkelaar ? '<th data-no-filter></th>' : '') . '</tr></thead><tbody>';
-        foreach ($runs as $run) {
-            $start = (int) $run['start'];
-            echo '<tr><td data-sort="' . $start . '">' . $h($moment($start)) . '</td>';
-            echo '<td data-sort="' . (int) ($run['duration'] ?? 0) . '">' . $h($duur((int) ($run['duration'] ?? 0))) . '</td>';
-            echo '<td>' . $uitkomst((string) ($run['status'] ?? '')) . '</td>';
-            echo '<td>' . $h((string) ($run['summary'] ?? '')) . '</td>';
-            echo '<td>' . $h(Scheduler::triggerText((string) ($run['trigger'] ?? ''), (string) ($run['by'] ?? ''))) . '</td>';
-            if ($ontwikkelaar) {
-                echo '<td><a href="logreader.php?log=taak_' . rawurlencode($key) . '&amp;date=' . date('Y-m-d', $start) . '" title="De log van ' . $h(date('Y-m-d', $start))
-                    . ' in Logbestanden lezen"><span class="lnr lnr-list"></span> Log</a></td>';
-            }
-            echo '</tr>';
-        }
-        echo '</tbody></table></lib-table>';
-    }
-}
 $map = str_replace('\\', '/', $planner->tasksDir());
 $wortel = str_replace('\\', '/', $planner->root()) . '/';
 $map = str_starts_with($map, $wortel) ? substr($map, strlen($wortel)) : $map;
@@ -235,11 +177,12 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     });
 
-    // Wijzigen in een zijpaneel; na Opslaan (dan staat er een melding klaar) dit scherm vernieuwen.
-    document.querySelectorAll('.cron-wijzig').forEach(function (knop) {
-        knop.addEventListener('click', function () {
-            var adres = new URL('tools_cron_wijzigen.php?taak=' + encodeURIComponent(this.dataset.task), location.href);
-            var paneel = lib_OpenSidePanel(adres.pathname + adres.search, 'cron_wijzigen', 480, this.dataset.naam + ' wijzigen');
+    // De details van een taak in een zijpaneel; na Opslaan (dan staat er een melding klaar) dit scherm vernieuwen.
+    document.querySelectorAll('.cron-details').forEach(function (link) {
+        link.addEventListener('click', function (e) {
+            e.preventDefault();
+            var adres = new URL(this.getAttribute('href'), location.href);
+            var paneel = lib_OpenSidePanel(adres.pathname + adres.search, 'cron_taak', 760, this.dataset.naam);
             if (!paneel) { return; }
             var wacht = setInterval(function () {
                 if (paneel.isConnected) { return; }

@@ -162,7 +162,7 @@ test('een record dichtdoen geeft het adres van de lijst', () => {
 });
 
 test('een paneel zonder record (een tool-pagina) laat het adres staan', () => {
-    assert.gelijk(sluitPaneel('/cma/tools/cron', '/cma/tools/tools_cron_wijzigen.php?taak=stb_sync'), '/cma/tools/cron');
+    assert.gelijk(sluitPaneel('/cma/tools/cron', '/cma/tools/tools_cron_taak.php?taak=stb_sync'), '/cma/tools/cron');
 });
 
 /**

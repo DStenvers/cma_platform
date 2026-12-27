@@ -1,6 +1,6 @@
 <?php
 /**
- * Geplande taken — de acties van het scherm (cma/tools/tools_cron.php) en van het zijpaneel Wijzigen (cma/tools/tools_cron_wijzigen.php).
+ * Geplande taken — de acties van het scherm (cma/tools/tools_cron.php) en van de details van een taak in het zijpaneel (cma/tools/tools_cron_taak.php).
  * Beheerders en hoger.
  *
  *   POST {action: "run",     task}  → {success, melding, waarschuwing}  Nu uitvoeren: de volgende tik van de klok start de taak
