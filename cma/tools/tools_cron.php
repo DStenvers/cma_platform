@@ -33,6 +33,8 @@ $gekozen = $taken[(string) Request::query('taak', '')] ?? ($taken === [] ? null 
 
 $h = static fn(string $s): string => Server::htmlEncode($s);
 $moment = static fn(?int $ts): string => $ts ? Date::longDate($ts) . ' ' . date('H:i', $ts) : '';
+// Midden in een zin: "vandaag", "gisteren" met een kleine letter
+$momentInZin = static fn(?int $ts): string => mb_strtolower($moment($ts));
 $duur = static function (int $s): string {
     return $s < 60 ? $s . ' s' : intdiv($s, 60) . ' min' . ($s % 60 ? ' ' . ($s % 60) . ' s' : '');
 };
@@ -47,12 +49,12 @@ $uitkomst = static function (string $status) use ($h): string {
 
 cma_html_header('Geplande taken');
 echo '<body class="contentbody tools tool-cron">';
-ToolbarHelper::tool('Geplande taken', $klok ? 'Laatste tik van de klok: ' . $moment($klok['time']) : '');
+ToolbarHelper::tool('Geplande taken', $klok ? 'Laatste tik van de klok: ' . $momentInZin($klok['time']) : '');
 echo '<div id="c" class="tools">';
 
 if (!$planner->clockTicking()) {
     echo '<lib-message type="warning"><p>' . ($klok === null ? 'De klok tikt niet: cma/cron.php is op deze server nog nooit gestart.'
-        : 'De klok tikt niet: cma/cron.php is sinds ' . $h($moment($klok['time'])) . ' niet meer gestart.') . ' Geplande taken lopen pas als de '
+        : 'De klok tikt niet: cma/cron.php is sinds ' . $h($momentInZin($klok['time'])) . ' niet meer gestart.') . ' Geplande taken lopen pas als de '
         . (PHP_OS_FAMILY === 'Windows' ? 'Windows Taakplanner hem elke minuut start. Eén keer, in PowerShell als beheerder:' : 'cron hem elke minuut start. Eén keer, in crontab:')
         . '</p><pre class="cma-cron__opdracht" id="cronOpdracht">' . $h($planner->registerCommand()) . '</pre>'
         . '<p><button type="button" class="btn" id="cronKopieer"><span class="lnr lnr-copy"></span> Kopiëren</button></p></lib-message>';
@@ -114,7 +116,7 @@ if ($gekozen !== null) {
     echo '<dt>Hoogstens</dt><dd>' . $h($duur($gekozen->maxRuntime())) . '</dd>';
     if ($planner->isOverridden($gekozen)) {
         echo '<dt>Aan of uit</dt><dd>' . ($planner->isEnabled($gekozen) ? 'Aangezet' : 'Uitgezet') . (($s['enabled_by'] ?? '') !== '' ? ' door ' . $h((string) $s['enabled_by']) : '')
-            . (isset($s['enabled_at']) ? ' op ' . $h($moment((int) $s['enabled_at'])) : '') . '; zonder die keuze ' . ($standaard ? 'aan' : 'uit') . ' op deze omgeving</dd>';
+            . (isset($s['enabled_at']) ? ' op ' . $h($momentInZin((int) $s['enabled_at'])) : '') . '; zonder die keuze ' . ($standaard ? 'aan' : 'uit') . ' op deze omgeving</dd>';
     }
     echo '</dl>';
 
