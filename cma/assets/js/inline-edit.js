@@ -2272,6 +2272,8 @@
                     fn(rowId, guid, guid2);
                 } catch (e) {
                     cmaLog.error('[executeExtraButton] JS error:', e);
+                    // Ook in het foutlog (JavaScript Errors), niet alleen in het debuglog
+                    window.CmaErrorHandler?.report('script', 'Knop (javascript:): ' + e.message, { stack: e.stack || '', code: url.slice(0, 500) });
                 }
                 return;
             }

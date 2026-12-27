@@ -1582,6 +1582,7 @@ $_excludedPages = [
     'sso_callback.php',   // SSO callback from IDP
     'minify.php',         // Static resource handler (CSS/JS)
     'api/test_ip_match.php',  // Test endpoint for IP CIDR matching (env-protected)
+    'api/js_fout.php',        // JavaScript-fouten uit de browser, ook van de front-end (zonder CMA-sessie); Cma\Services\JsFoutLog
 ];
 $_skipLoginCheck = false;
 

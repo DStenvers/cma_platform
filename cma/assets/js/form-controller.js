@@ -2251,6 +2251,9 @@ class CmaFormController {
             fn(recordId);
         } catch (e) {
             cmaLog.error('executeOnLoadJS error:', e, 'code:', onLoadJS);
+            // Ook in het foutlog (JavaScript Errors): een fout in de onLoadJS van een formulier viel anders alleen in het debuglog
+            window.CmaErrorHandler?.report('script', 'onLoadJS van formulier ' + (this.jsonForm || this.formId || '') + ': ' + e.message,
+                { stack: e.stack || '', code: String(onLoadJS).slice(0, 500) });
         }
     }
 
@@ -10977,6 +10980,7 @@ class CmaFormController {
                 fn(id, recordGuid, recordGuid2);
             } catch (e) {
                 cmaLog.error('handleExtraButtonClick JS error:', e);
+                window.CmaErrorHandler?.report('script', 'Knop (javascript:): ' + e.message, { stack: e.stack || '', code: url.slice(0, 500) });
                 this.showError('Fout bij uitvoeren actie: ' + e.message);
             }
             return;

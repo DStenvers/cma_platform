@@ -27,7 +27,8 @@ class SnelleToegangTest extends TestCase
             if (preg_match('#^tools\.php\?tool=(.+)$#', $tegel['href'], $m)) {
                 $this->assertTrue(in_array($m[1], $sleutels, true), $tegel['label'] . ': tools.php kent tool=' . $m[1]);
             } else {
-                $this->assertTrue(str_starts_with($tegel['href'], 'form.php?form='), $tegel['label'] . ' opent een tool of een formulier');
+                $this->assertTrue(str_starts_with($tegel['href'], 'form.php?form=') || preg_match('#^/[^/]#', $tegel['href']) === 1,
+                    $tegel['label'] . ' opent een tool, een formulier of een pagina van de site');
             }
         }
     }
@@ -40,6 +41,9 @@ class SnelleToegangTest extends TestCase
         $this->assertFalse(in_array('SQL uitvoeren', $beheerder, true), 'geen SQL voor een beheerder');
         $this->assertTrue(in_array('SQL uitvoeren', $ontwikkelaar, true), 'SQL voor een ontwikkelaar');
         $this->assertTrue(count($ontwikkelaar) > count($beheerder), 'een ontwikkelaar heeft meer tegels');
+        $this->assertTrue(in_array('Geplande taken', $beheerder, true), 'Geplande taken voor de beheerder');
+        $this->assertFalse(in_array('Deployment', $beheerder, true), 'Deployment forceren niet voor een beheerder');
+        $this->assertTrue(in_array('Deployment', $ontwikkelaar, true), 'wel voor een ontwikkelaar');
         foreach (cmaSnelleToegang(false) as $tegel) {
             $this->assertFalse($tegel['developer'], $tegel['label'] . ' is geen tegel voor ontwikkelaars');
         }

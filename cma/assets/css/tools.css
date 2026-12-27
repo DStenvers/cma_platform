@@ -918,6 +918,19 @@ body.tool-logreader .toolbar-filters {
 html.cma-tool-framed body.tool-logreader .toolbar-filters {
     margin-left: 0;
 }
+/* Op een telefoon: de keuze van het log en het filter op de eerste regel, zo breed als er is; de knoppen eronder. */
+@media screen and (max-width: 768px) {
+    body.tool-logreader .toolbar-filters {
+        flex: 1 1 100%;
+        flex-wrap: wrap;
+        min-width: 0;
+        margin-left: 0;
+    }
+    body.tool-logreader .toolbar-filters .form-control {
+        flex: 1 1 140px;
+        min-width: 0;
+    }
+}
 body.tool-logreader .toolbar-filters .form-control {
     height: 28px;
     padding: 2px 8px;
@@ -2396,3 +2409,10 @@ body.tool-storybook .sb-fw600-mt8 { font-weight: 600; margin-top: 8px; }
 body.tool-storybook .sb-m0-fsfsxs-bgsurface-p6-rond4 { margin: 0; font-size: var(--font-size-xs); background: var(--bg-surface); padding: 6px; border-radius: 4px; }
 body.tool-storybook .icon-item.icon-item-toegevoegd { border-color: var(--success); }
 body.tool-storybook .sb-uitgeschakeld { opacity: 0.6; }
+
+/* Deployment forceren: /cma/tools/tools_deploy_force.php. De uitvoer van de laatste run in de console van Platform updates (.log-output);
+   een lange run schuift binnen het vak, de knoppen en de status blijven in beeld. */
+body.tool-deploy-force .log-output {
+    max-height: 60vh;
+    margin-bottom: 16px;
+}

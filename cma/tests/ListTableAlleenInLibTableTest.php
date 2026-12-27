@@ -34,9 +34,11 @@ class ListTableAlleenInLibTableTest extends TestCase
                 continue;
             }
             foreach ($m[0] as [$_, $pos]) {
-                $voor = substr($tekst, max(0, $pos - 40), min(40, $pos));
-                // Witruimte ertussen mag, ook \r\n: in een site haalt composer het platform op Windows met CRLF binnen
-                if (!preg_match('/<lib-table\b[^>]*>\s*$/i', $voor)) {
+                // Ver genoeg terug voor een <lib-table> met zijn attributen over meer regels (logreader.php)
+                $voor = substr($tekst, max(0, $pos - 600), min(600, $pos));
+                // Witruimte ertussen mag, ook \r\n: in een site haalt composer het platform op Windows met CRLF binnen. In het label mag
+                // een PHP-echo staan (in export-filename van de 404-tabel), met een groter-dan-teken erin.
+                if (!preg_match('/<lib-table\b(?:<\?.*?\?>|[^<>])*>\s*$/is', $voor)) {
                     $fout[] = basename($pad) . ' (regel ' . (substr_count(substr($tekst, 0, $pos), "\n") + 1) . ')';
                 }
             }

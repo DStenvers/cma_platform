@@ -1258,6 +1258,15 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     }'></lib-statusbars>
 </div>
 
+<div class="demo-row">
+    <span class="demo-label">Meter (max en text per rij, note eronder): normaal, traag, overbelast</span>
+</div>
+<div style="max-width:560px;">
+    <lib-statusbars data='{"rows":[{"label":"Normaal","max":2000,"text":"120 ms","segments":[{"label":"Normaal","value":120,"kind":"success"}]}],"legend":false,"note":"Drempel 1000 ms"}'></lib-statusbars>
+    <lib-statusbars data='{"rows":[{"label":"Traag","max":2000,"text":"1300 ms","segments":[{"label":"Traag","value":1300,"kind":"warning"}]}],"legend":false}'></lib-statusbars>
+    <lib-statusbars data='{"rows":[{"label":"Overbelast","max":2000,"text":"2600 ms","segments":[{"label":"Overbelast","value":2600,"kind":"error"}]}],"legend":false,"note":"Drempel 1000 ms, overbelast sinds 14:05"}'></lib-statusbars>
+</div>
+
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
     <span class="demo-label">update() demo:</span>
@@ -1276,7 +1285,7 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                 <h4>Attributen</h4>
                 <dl>
                     <dt>data</dt>
-                    <dd>JSON: <code>{rows:[{label, link?, segments:[{label, value, kind}]}], legend?}</code></dd>
+                    <dd>JSON: <code>{rows:[{label, link?, max?, text?, segments:[{label, value, kind}]}], legend?, note?}</code>. <code>max</code>: de schaal van de balk (een meter: de segmenten vullen value/max, de rest blijft leeg); <code>text</code>: rechts in plaats van het totaal; <code>note</code>: een korte regel onder de rijen</dd>
                     <dt>bar-height</dt>
                     <dd>Balkhoogte in px (default: 18)</dd>
                     <dt>show-legend</dt>

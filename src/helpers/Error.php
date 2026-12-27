@@ -441,6 +441,15 @@ class Error
     private static function sendErrorEmail(string $errorMessage): void
     {
         try {
+            // Fouten één keer per dag mailen: dan gaat de melding in de foutlog (de mail was haar enige spoor), en mailt ErrorDigest
+            // 's avonds het overzicht, waarin [FOUTMELDING] als fout telt.
+            if (EnvFile::flag('ERROR_MAIL_BUNDEL')) {
+                $tekst = trim((string) preg_replace('/\s+/', ' ', html_entity_decode(strip_tags((string) preg_replace('/<(br|p)\b[^>]*>/i', ' ', $errorMessage)), ENT_QUOTES, 'UTF-8')));
+                if ($tekst !== '') {
+                    error_log('[FOUTMELDING] ' . mb_strimwidth($tekst, 0, 2000, '…') . (isset($_SERVER['REQUEST_URI']) ? ' (URL: ' . $_SERVER['REQUEST_URI'] . ')' : ''));
+                }
+                return;
+            }
             $to = trim((string) EnvFile::value('ERROR_MAIL_TO'));
             if ($to === '') {
                 return;

@@ -633,6 +633,10 @@ class ErrorHandler
             if (PHP_SAPI === 'cli' || !EnvFile::flag('ERROR_MAIL_ENABLED')) {
                 return;
             }
+            // Fouten één keer per dag mailen: dan staat de fout alleen in de foutlog, en mailt ErrorDigest 's avonds het overzicht.
+            if (EnvFile::flag('ERROR_MAIL_BUNDEL')) {
+                return;
+            }
             $to = trim((string) EnvFile::value('ERROR_MAIL_TO'));
             if ($to === '') {
                 return;

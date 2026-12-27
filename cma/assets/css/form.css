@@ -3504,15 +3504,32 @@ body.mode-table .extra-button.requires-record {
 
     /* === TOOLBAR === */
 
+    /* Wat niet op één regel past, gaat naar de volgende: de hoogte groeit dan mee (met de vaste hoogte van desktop viel de tweede regel
+       over wat eronder staat), en de knoppen en velden links en rechts lopen ook binnen hun eigen helft door. */
     .toolbar {
         flex-wrap: wrap;
         padding: 4px;
+        height: auto;
+        row-gap: 4px;
     }
 
     .toolbar-left {
         flex: 1 1;
         /* Zonder deze ruimte schoof de toolbar op de telefoon links het scherm af. */
         padding-left: 8px;
+    }
+
+    .toolbar-left,
+    .toolbar-right {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        min-width: 0;
+    }
+
+    .toolbar input,
+    .toolbar select {
+        max-width: 100%;
+        min-width: 0;
     }
 
     .toolbar-center {

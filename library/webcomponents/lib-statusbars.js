@@ -28,8 +28,17 @@
  *   chart.data = payload;            // same shape as the attribute JSON
  *   container.replaceChildren(chart);
  *
+ * Meter (one value against a scale, e.g. a response time against twice its alarm threshold):
+ *   <lib-statusbars data='{ "rows": [ { "label": "Normaal", "max": 2000, "text": "120 ms",
+ *       "segments": [ { "label": "Normaal", "value": 120, "kind": "success" } ] } ],
+ *       "legend": false, "note": "Drempel 1000 ms" }'></lib-statusbars>
+ *
  * Data shape:
- *   - rows: [{ label, link?, segments: [{ label, value, kind? }] }]
+ *   - rows: [{ label, link?, max?, text?, segments: [{ label, value, kind? }] }]
+ *     max: scale of the track (the segments fill value/max of it, the rest stays empty; above max the track is full);
+ *          without max the segments fill the whole track in proportion
+ *     text: shown at the right instead of the row total
+ *   - note: a short line under the rows (optional)
  *   - kind: "success" | "info" | "warning" | "error" | "muted"
  *     (unknown kinds fall back to muted; unknown keys anywhere are ignored,
  *     which is the forward-compatibility contract)
@@ -138,6 +147,9 @@ class LibStatusbars extends HTMLElement {
             return s && Number(s.value) > 0;
         }) : [];
         const total = segments.reduce(function (sum, s) { return sum + Number(s.value); }, 0);
+        // A meter: the track is the scale, so the segments take value/max of it (together never more than all of it)
+        const max = Number(row.max) > 0 ? Number(row.max) : 0;
+        const scale = max > 0 ? Math.max(max, total) : total;
 
         const label = this._escape(row.label || '');
         const labelHtml = row.link
@@ -146,7 +158,7 @@ class LibStatusbars extends HTMLElement {
 
         let track = '';
         for (const segment of segments) {
-            const pct = (Number(segment.value) / total) * 100;
+            const pct = (Number(segment.value) / scale) * 100;
             track += '<span class="segment" style="width:' + pct.toFixed(3) + '%;'
                 + 'background:' + this._kindColor(segment.kind) + '" title="'
                 + this._escape(segment.label || segment.kind || '') + ': '
@@ -154,7 +166,7 @@ class LibStatusbars extends HTMLElement {
         }
 
         const totalHtml = this._showTotals()
-            ? '<span class="row-total">' + this._formatValue(total) + '</span>'
+            ? '<span class="row-total">' + (typeof row.text === 'string' ? this._escape(row.text) : this._formatValue(total)) + '</span>'
             : '';
 
         return '<div class="row">' + labelHtml
@@ -201,12 +213,16 @@ class LibStatusbars extends HTMLElement {
 
         let body = '';
         if (rows.length === 0) {
-            body = '<div class="empty">Geen gegevens</div>';
+            // A note alone (e.g. "niet gemeten") says more than "Geen gegevens"
+            body = (data && typeof data.note === 'string' && data.note !== '') ? '' : '<div class="empty">Geen gegevens</div>';
         } else {
             body = rows.map(this._buildRow.bind(this)).join('');
             if (this._showLegend(data)) {
                 body += this._buildLegend(rows);
             }
+        }
+        if (data && typeof data.note === 'string' && data.note !== '') {
+            body += '<div class="note">' + this._escape(data.note) + '</div>';
         }
 
         this.shadowRoot.innerHTML = '<style>'
@@ -226,6 +242,7 @@ class LibStatusbars extends HTMLElement {
             + '.legend-item { display: inline-flex; align-items: center; gap: 5px;'
             + ' color: var(--color-text-secondary, #666666); font-size: 12px; }'
             + '.swatch { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }'
+            + '.note { margin-top: 6px; color: var(--color-text-secondary, #666666); font-size: 12px; }'
             + '.empty { color: var(--color-text-secondary, #999999); font-style: italic; padding: 8px 0; }'
             + '</style>'
             + (title ? '<div class="title">' + this._escape(title) + '</div>' : '')

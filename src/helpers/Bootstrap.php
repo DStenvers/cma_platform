@@ -115,6 +115,8 @@ class Bootstrap
 
         // Yesterday's 404 digest, when the site asks for one (Systeeminstellingen).
         NotFoundDigest::maybeSend(self::$config['log_dir'] . '/404');
+        // Het foutenoverzicht van gisteren, als de geplande taak het niet verstuurde (de klok tikte niet).
+        ErrorDigest::maybeSendYesterday();
 
         self::registerEmailLog();
 

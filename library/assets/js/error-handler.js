@@ -461,7 +461,9 @@
         formData.append('userAgent', navigator.userAgent);
         formData.append('extraInfo', JSON.stringify(errorData.extra || {}));
 
-        const endpoint = '/cma/form_api.php';
+        // Buiten de logincontrole van de CMA: ook een fout van een bezoeker van de front-end, zonder CMA-sessie, komt zo in het log
+        // (form_api.php weigerde die met 401).
+        const endpoint = '/cma/api/js_fout.php';
 
         if (navigator.sendBeacon) {
             navigator.sendBeacon(endpoint, formData);

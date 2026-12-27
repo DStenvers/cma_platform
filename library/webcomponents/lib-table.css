@@ -1091,7 +1091,8 @@ lib-table .lib-table-cols-notice button.lib-table-cols-link {
    aanraakscherm). Elke regel een kaart: de kop (de eerste zichtbare kolom), de volgende kolommen tot kaart-velden, de rest onder het
    pijltje rechtsboven; lege velden niet. De kolomkoppen een rij knoppen erboven die opzij schuift (sorteren en filteren zoals altijd).
    Verborgen kolommen (Kolommen kiezen) blijven weg: die regel is !important. */
-lib-table .lt-kaart-hint { margin: 0 0 8px; font-size: 12px; color: var(--text-muted, #666) }
+/* Op de lijn van de tekst in de kaarten (--kader-binnen), niet op de rand van het scherm. */
+lib-table .lt-kaart-hint { margin: 8px var(--kader-binnen, 16px) 0; font-size: 12px; color: var(--text-muted, #666) }
 lib-table .lt-kaart-hint[hidden], lib-table:not(.lt-kaarten) .lt-kaart-hint, lib-table:not(.lt-kaarten) .lt-kaart-meer { display: none }
 lib-table .lt-kaart-hint button.lib-table-cols-link { cursor: pointer; border: 0; background: none; box-shadow: none; padding: 0; font: inherit; color: inherit; text-decoration: underline }
 lib-table.lt-kaarten { overflow-x: visible }

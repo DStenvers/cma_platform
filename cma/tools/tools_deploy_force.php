@@ -7,13 +7,15 @@
  * composer, test gate, migrations, recycle, log) runs unchanged. The secret is
  * read server-side from the active env file and never reaches the browser.
  * deploy.php answers immediately and finishes in the background; progress is
- * read from the public /deploy_status.php.
+ * read from the public /deploy_status.php; the output of the last run (the whole run, not only the 40 lines deploy_status.php returns)
+ * comes from the deploy log itself via ?action=log (Cma\Services\DeployLog) and is shown as a console, like Platform updates.
  */
 
 use App\Library\Request;
 use App\Library\Response;
 use App\Library\Server;
 use Cma\SecurityHelper;
+use Cma\Services\DeployLog;
 use Cma\ToolbarHelper;
 
 require_once __DIR__ . '/../bootstrap.inc';
@@ -42,6 +44,13 @@ foreach (['.env', '.env.production', '.env.acceptance', '.env.test', '.env.local
 }
 $secret = $env['DEPLOY_SECRET'] ?? '';
 $branch = ($env['DEPLOY_BRANCH'] ?? '') !== '' ? $env['DEPLOY_BRANCH'] : 'main';
+// De uitvoer van de laatste run, voor de console onder de knop.
+if (Request::query('action', '') === 'log') {
+    Response::noCache();
+    Response::json(DeployLog::laatsteRun($siteRoot . '/.logs/deploy/deploy.log'));
+    exit;
+}
+
 $deployUrl = (Server::getVar('HTTPS', 'off') !== 'off' ? 'https://' : 'http://') . Server::getVar('HTTP_HOST', '') . '/deploy.php';
 
 if (Request::method() === 'POST' && Request::post('action', '') === 'run') {
@@ -95,30 +104,83 @@ if ($secret === '') {
     echo '<p><label><input type="checkbox" id="forcerefresh"> Composer-cache eerst legen (een zojuist gepushte tag wordt anders gemist)</label></p>';
     echo '<p><label><input type="checkbox" id="nocomposer"> Composer overslaan (alleen git pull en herstart)</label></p>';
     echo '<p><button type="button" class="btn btn-primary" id="deployStart"><span class="lnr lnr-rocket"></span> Deployment starten</button></p>';
-    echo '<div id="deployStatus"></div>';
 }
-echo '<p>Het volledige verloop van een deployment staat in het deploy-log. '
-   . '<a class="btn" href="logreader.php?log=deploy"><span class="lnr lnr-file-empty"></span> Deploy-log openen</a></p>';
+// De laatste deployment: hoe hij afliep en zijn hele uitvoer, ook als je het scherm later opent.
+echo '<div id="deployStatus"></div>';
+echo '<div id="deployUitvoer" hidden><h3>Uitvoer van de laatste deployment</h3><div class="log-output" id="deployLog"></div></div>';
+echo '<p><a class="btn" href="logreader.php?log=deploy"><span class="lnr lnr-file-empty"></span> Het hele deploy-log</a></p>';
 ?>
 </div>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var knop = document.getElementById('deployStart');
-    if (!knop) { return; }
     var uit = document.getElementById('deployStatus');
+    var blok = document.getElementById('deployUitvoer');
+    var console_ = document.getElementById('deployLog');
+    var bezig = false;
     function toon(type, tekst) {
         uit.innerHTML = '<lib-message type="' + type + '"></lib-message>';
         uit.firstChild.textContent = tekst;
+    }
+    // Een regel uit het log, gekleurd zoals de console van Platform updates.
+    function regelKlasse(r) {
+        if (/FAILED|fatal:|\bERROR\b|\bError\b|EXIT: [1-9]|EXIT: -/.test(r)) { return 'log-error'; }
+        if (/, OK\)|EXIT: 0\b|\bOK\b: /.test(r)) { return 'log-success'; }
+        if (/warning|WARN/i.test(r)) { return 'log-warning'; }
+        if (/^deploy (started|ended):|\bRUN: /.test(r)) { return 'log-heading'; }
+        return '';
+    }
+    function toonLog(a) {
+        if (!a || !a.gevonden) { blok.hidden = true; return; }
+        var onderaan = console_.scrollHeight - console_.scrollTop - console_.clientHeight < 40;
+        var frag = document.createDocumentFragment();
+        if (a.ingekort) {
+            var k = document.createElement('div');
+            k.className = 'log-warning';
+            k.textContent = '(het begin van deze run staat alleen in het hele deploy-log)';
+            frag.appendChild(k);
+        }
+        a.regels.forEach(function (r) {
+            var d = document.createElement('div');
+            var kl = regelKlasse(r);
+            if (kl) { d.className = kl; }
+            d.textContent = r === '' ? '\u00a0' : r;
+            frag.appendChild(d);
+        });
+        console_.replaceChildren(frag);
+        blok.hidden = false;
+        if (onderaan || bezig) { console_.scrollTop = console_.scrollHeight; }
+    }
+    function laadLog() {
+        return fetch(location.pathname + '?action=log', { cache: 'no-store' })
+            .then(function (r) { return r.json(); })
+            .then(toonLog)
+            .catch(function () { /* de status hierboven zegt al wat er is; de console blijft dan staan zoals hij was */ });
+    }
+    function statusTekst(s) {
+        var c = s.commit && s.commit !== 'unknown' ? ' (commit ' + s.commit + ')' : '';
+        if (s.status === 'RUNNING') { return ['info', 'Deployment bezig' + c + (s.started_at ? ', gestart ' + s.started_at : '')]; }
+        if (s.status === 'FAILED') { return ['error', 'De laatste deployment is mislukt' + c + (s.ended_at ? ', ' + s.ended_at : '') + '. De oorzaak staat in de uitvoer hieronder.']; }
+        if (s.status === 'OK') { return ['success', 'De laatste deployment is gelukt' + c + (s.ended_at ? ', ' + s.ended_at : '')]; }
+        return ['info', 'Status van de laatste deployment: ' + (s.status || 'onbekend')];
     }
     function volg() {
         fetch('/deploy_status.php?format=json', { cache: 'no-store' })
             .then(function (r) { return r.json(); })
             .then(function (s) {
-                toon(s.status === 'FAILED' ? 'error' : 'info', 'Status: ' + (s.status || 'onbekend') + (s.commit ? ' (' + s.commit + ')' : ''));
-                if (s.status === 'RUNNING') { setTimeout(volg, 3000); }
+                var t = statusTekst(s);
+                toon(t[0], t[1]);
+                bezig = s.status === 'RUNNING';
+                return laadLog().then(function () {
+                    if (bezig) { setTimeout(volg, 3000); }
+                    else if (knop) { knop.disabled = false; }
+                });
             })
             .catch(function () { setTimeout(volg, 3000); });
     }
+    // Meteen bij het openen: hoe de laatste deployment afliep, met zijn uitvoer.
+    volg();
+    if (!knop) { return; }
     knop.addEventListener('click', async function () {
         var ok = await libConfirm('Nu een deployment starten? De site wordt aan het eind herstart.', {
             title: 'Deployment forceren', confirmText: 'Starten', cancelText: 'Annuleren'
@@ -136,7 +198,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 });
             })
             .then(function (a) {
-                if (a.success) { toon('info', 'Deployment gestart.'); setTimeout(volg, 3000); }
+                if (a.success) { toon('info', 'Deployment gestart.'); bezig = true; setTimeout(volg, 3000); }
                 else { toon('error', 'Starten mislukt: ' + (a.error || 'onbekende reden')); knop.disabled = false; }
             })
             .catch(function (e) { toon('error', 'Starten mislukt: ' + (e && e.message ? e.message : 'geen verbinding')); knop.disabled = false; });

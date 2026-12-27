@@ -53,6 +53,47 @@ class ToolsVervangenTest extends TestCase
         $this->assertContains('/beheer/volledige_test.php', $hrefs, 'het item van de site staat erin');
     }
 
+    public function testEenGroepMetDeNaamVanEenPlatformmapKomtInDieMap(): void
+    {
+        $boom = $this->catalogusMet(['groups' => [['label' => 'Site gezondheid', 'items' => [
+            ['label' => 'Belasting', 'href' => '/beheer/belasting.php', 'target' => 'R'],
+        ]]]], false);
+        if ($boom === null) {
+            $this->markTestSkipped('data/cma_tools.json bestaat al naast het pakket');
+            return;
+        }
+        $mappen = array_values(array_filter($boom, static fn($f) => ($f['label'] ?? '') === 'Site gezondheid'));
+        $this->assertCount(1, $mappen, 'één map Site gezondheid, geen tweede ernaast');
+        $hrefs = $this->hrefs($mappen[0]['children']);
+        $this->assertSame('tools/logreader.php', $hrefs[0], 'eerst de hulpmiddelen van het platform');
+        $this->assertSame('/beheer/belasting.php', end($hrefs), 'dan dat van de site');
+    }
+
+    public function testSnelOpEenItemVanDeSiteGeeftEenTegel(): void
+    {
+        $bestand = dirname(__DIR__, 2) . '/data/cma_tools.json';
+        if (is_file($bestand)) {
+            $this->markTestSkipped('data/cma_tools.json bestaat al naast het pakket');
+            return;
+        }
+        @mkdir(dirname($bestand), 0777, true);
+        file_put_contents($bestand, json_encode(['groups' => [['label' => 'Beheer', 'items' => [
+            ['label' => 'Sync-logs', 'href' => '/beheer/logs.php', 'snel' => true],
+            ['label' => 'Zonder tegel', 'href' => '/beheer/stil.php'],
+            ['label' => 'Alleen voor ontwikkelaars', 'href' => '/beheer/dev.php', 'badge' => 'D', 'snel' => 'Dev'],
+        ]]]]));
+        try {
+            $beheerder = cmaSnelleToegang(false);
+            $ontwikkelaar = cmaSnelleToegang(true);
+        } finally {
+            @unlink($bestand);
+        }
+        $this->assertContains('/beheer/logs.php', array_column($beheerder, 'href'), 'een item met snel is een tegel');
+        $this->assertFalse(in_array('/beheer/stil.php', array_column($beheerder, 'href'), true), 'zonder snel geen tegel');
+        $this->assertFalse(in_array('Dev', array_column($beheerder, 'label'), true), 'een item voor ontwikkelaars niet bij een beheerder');
+        $this->assertContains('Dev', array_column($ontwikkelaar, 'label'), 'wel bij een ontwikkelaar, met de korte naam');
+    }
+
     public function testZonderReplacesStaanDePlatformtoolsErGewoon(): void
     {
         $boom = $this->catalogusMet(['groups' => [['label' => 'Testen', 'items' => [

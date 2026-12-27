@@ -1269,74 +1269,10 @@ try {
             break;
 
         case 'logJsError':
-            // Log JavaScript errors from client
-            // No authentication required - we want to capture errors for all users
+            // Het oude adres van error-handler.js; dat stuurt nu naar api/js_fout.php, dat zonder CMA-login bereikbaar is (hier kwam een
+            // fout van de front-end nooit door de logincontrole). Zelfde codepad: Cma\Services\JsFoutLog.
             addDebug('case:logJsError');
-
-            $message = Request::post('message', '');
-            $url = Request::post('url', '');
-            $line = Request::postInt('line');
-            $column = Request::postInt('column');
-            $stack = Request::post('stack', '');
-            $pageUrl = Request::post('pageUrl', '');
-            $userAgent = Request::post('userAgent', '');
-            $extraInfo = Request::post('extraInfo', '');
-
-            // Get current user if logged in
-            $userLogin = '';
-            if (SecurityHelper::isLoggedIn()) {
-                $userLogin = SecurityHelper::getCurrentUserName();
-            }
-
-            // Rate limit: JS_ERROR_RATE_LIMIT per IP per JS_ERROR_RATE_WINDOW (Systeeminstellingen)
-            $clientIp = Request::ip();
-            $rateLimitKey = 'jsError_' . md5($clientIp);
-            $errorCount = (int)(\App\Library\Cache::get($rateLimitKey) ?? 0);
-
-            if ($errorCount >= (int) \App\Library\Settings::get('js_error_rate_limit')) {
-                addDebug('Rate limited');
-                outputJson(['success' => false, 'error' => 'Rate limited']);
-                break;
-            }
-
-            \App\Library\Cache::set($rateLimitKey, $errorCount + 1, (int) \App\Library\Settings::get('js_error_rate_window'));
-
-            try {
-                $dataConn = \App\Library\Database::getConnection('data');
-
-                // Insert error into database (tblCMAJavascriptErrors is in data database)
-                $sql = "INSERT INTO tblCMAJavascriptErrors
-                        (datestamp, error_message, error_url, error_line, error_column, error_stack,
-                         user_login, user_agent, page_url, extra_info)
-                        VALUES (Now(), ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-
-                \App\Library\Database::query($sql, [
-                    substr($message, 0, 2000),
-                    substr($url, 0, 500),
-                    $line,
-                    $column,
-                    substr($stack, 0, 4000),
-                    substr($userLogin, 0, 100),
-                    substr($userAgent, 0, 500),
-                    substr($pageUrl, 0, 500),
-                    substr($extraInfo, 0, 2000)
-                ], $dataConn);
-
-                addDebug('Error logged successfully');
-                outputJson(['success' => true]);
-            } catch (\Exception $e) {
-                // addDebug is no-op in production. Without Logger::error
-                // the JS-error logger going dark (because tblCMAJavascriptErrors
-                // is missing, locked, or schema-changed) is itself
-                // invisible — every client error disappears with no trace.
-                addDebug('Failed to log error: ' . $e->getMessage());
-                Logger::error('logJsError DB write failed', [
-                    'message' => $message,
-                    'url'     => $url,
-                    'error'   => $e->getMessage(),
-                ]);
-                outputJson(['success' => false, 'error' => 'Database error']);
-            }
+            outputJson(\Cma\Services\JsFoutLog::bewaarVerzoek());
             break;
 
         case 'logPerformance':

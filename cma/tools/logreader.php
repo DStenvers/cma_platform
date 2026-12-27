@@ -15,6 +15,10 @@ use App\Library\Settings;
 use App\Library\Cookie;
 use Cma\SecurityHelper;
 use Cma\ToolbarHelper;
+
+// Gegevens die als JavaScript in de pagina gaan. Een melding uit een log kan ongeldige UTF-8 bevatten (dan gaf json_encode false en
+// stond er "var x = ;": het hele script viel om en geen rij was meer aan te klikken) of de tekst </script> (die sloot het script af).
+defined('LOGREADER_JSON_IN_SCRIPT') || define('LOGREADER_JSON_IN_SCRIPT', JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_HEX_TAG | JSON_HEX_AMP);
 use Cma\Services\SystemSettings;
 
 require_once __DIR__ . '/../bootstrap.inc';
@@ -692,7 +696,7 @@ document.addEventListener('click', function(e) {
         export-filename="javascript-errors"
         storage-key="logreader_jserrors"
     >
-        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th class="lr-w140" data-type="datetime" data-field="datestamp">Datum/tijd</th>
@@ -706,8 +710,8 @@ document.addEventListener('click', function(e) {
                     <td class="lr-tijd" data-field="datestamp"><?= Server::htmlEncode($row['datestamp']) ?></td>
                     <td data-field="message" class="lr-bericht" title="<?= Server::htmlEncode($row['message']) ?>"><?php
                         if (!empty($row['message'])) {
-                            echo Server::htmlEncode(substr($row['message'], 0, 150));
-                            if (strlen($row['message']) > 150) echo '...';
+                            echo Server::htmlEncode(mb_substr($row['message'], 0, 150));
+                            if (mb_strlen($row['message']) > 150) echo '...';
                         } else {
                             echo '<span class="empty-value">(leeg)</span>';
                         }
@@ -716,7 +720,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table></lib-table>
+        </table>
     </lib-table>
 
     <lib-dialog id="jsErrorDetailDialog" heading="JavaScript Error Details" size="large">
@@ -724,7 +728,7 @@ document.addEventListener('click', function(e) {
     </lib-dialog>
     <script>
     (function() {
-        var jsErrorData = <?= json_encode($jsErrorsData, JSON_UNESCAPED_UNICODE) ?>;
+        var jsErrorData = <?= json_encode($jsErrorsData, LOGREADER_JSON_IN_SCRIPT) ?>;
 
         document.getElementById('jsErrorsTable').addEventListener('click', function(e) {
             // Ignore clicks on resize handles
@@ -781,7 +785,7 @@ document.addEventListener('click', function(e) {
         export-filename="performance-log"
         storage-key="logreader_perf"
     >
-        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th class="lr-w180" data-type="string" data-field="tijd">Datum/tijd</th>
@@ -802,7 +806,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table></lib-table>
+        </table>
     </lib-table>
     <?php elseif ($selectedLog === '404'): ?>
     <?php
@@ -829,7 +833,7 @@ document.addEventListener('click', function(e) {
         export-filename="404-<?= $lijst === '' ? 'errors' : $lijst ?>"
         storage-key="logreader_404<?= $lijst === '' ? '' : '_' . $lijst ?>"
     >
-        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th class="lr-w140" data-type="string" data-field="tijd">Datum/tijd</th>
@@ -858,7 +862,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table></lib-table>
+        </table>
     </lib-table>
     <?php endif; ?>
     </div>
@@ -931,7 +935,7 @@ document.addEventListener('click', function(e) {
     </lib-dialog>
     <script>
     (function() {
-        var notFoundData = <?= json_encode($logContent, JSON_UNESCAPED_UNICODE) ?>;
+        var notFoundData = <?= json_encode($logContent, LOGREADER_JSON_IN_SCRIPT) ?>;
         var lijstLabels = <?= json_encode(NotFoundLists::LABELS, JSON_UNESCAPED_UNICODE) ?>;
 
         // Eén aanroep voor toevoegen en verwijderen; na een wijziging laadt de pagina
@@ -1099,7 +1103,7 @@ document.addEventListener('click', function(e) {
         export-filename="unauthorized-access"
         storage-key="logreader_unauthorized"
     >
-        <lib-table><table class="listtable filtering" cellspacing="0" cellpadding="0">
+        <table class="listtable filtering" cellspacing="0" cellpadding="0">
             <thead>
                 <tr class="listheader">
                     <th class="lr-w140" data-type="string" data-field="tijd">Datum/tijd</th>
@@ -1134,7 +1138,7 @@ document.addEventListener('click', function(e) {
                 </tr>
                 <?php endforeach; ?>
             </tbody>
-        </table></lib-table>
+        </table>
     </lib-table>
 
     <?php elseif (!empty($logContent)): ?>
@@ -1196,7 +1200,7 @@ document.addEventListener('click', function(e) {
 </lib-dialog>
 <script>
 (function() {
-    var logData = <?= json_encode($logContent, JSON_UNESCAPED_UNICODE) ?>;
+    var logData = <?= json_encode($logContent, LOGREADER_JSON_IN_SCRIPT) ?>;
     var selectedDate = <?= json_encode($selectedDate) ?>;
 
     document.getElementById('perfLogTable').addEventListener('click', function(e) {

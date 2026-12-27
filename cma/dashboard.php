@@ -846,12 +846,23 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             text-decoration: underline;
         }
 
-        .stats-loading {
-            text-align: center;
-            padding: 20px;
-            color: var(--text-muted, #666);
-            font-size: var(--font-size);
+        /* .stats-loading (het grijze vlak met de spinner) staat in assets/css/style.css: ook de beheerpagina's van een site gebruiken hem */
+        .stats-loading-ruim { margin: 16px; }
+        .stats-leeg { margin: 0; color: var(--text-muted, #666); }
+
+        /* Inklappen: de hele titelbalk is de knop; op desktop een chevron helemaal rechts (na de actie-iconen) */
+        .kop-inklapbaar { cursor: pointer; user-select: none; }
+        .kop-inklapbaar:focus-visible { outline: 2px solid var(--color-accent, #204496); outline-offset: -2px; }
+        .kop-chevron { margin-left: auto; transition: transform .15s ease; }
+        .header-action ~ .kop-chevron, .header-actions ~ .kop-chevron { margin-left: 4px; }
+        .ingeklapt .kop-chevron { transform: rotate(-90deg); }
+        .ingeklapt > :not(:first-child) { display: none !important; }
+        .ingeklapt { align-self: start; }
+        .ingeklapt > .dashboard-card-header, .ingeklapt > .stats-card-header { border-bottom: 0; border-radius: inherit; }
+        @media (max-width: 768px) {
+            .kop-inklapbaar > .kop-chevron { display: none; }
         }
+        .alle-formulieren > .dashboard-card-body { background: var(--bg-surface, #f5f5f5); }
 
         .stats-error {
             color: var(--color-error, #dc3545);
@@ -1075,6 +1086,9 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             font-size: var(--font-size);
         }
     </style>
+    <?php // escapeHtml() en ucfirst() komen uit cma-utils.js; zonder dat bestand viel Mijn recente activiteit stil om ("Kan activiteit niet laden") ?>
+    <?php cma_script('assets/js/cma-utils.js'); ?>
+    <?php cma_script('../library/webcomponents/lib-loader.js'); ?>
     <?php cma_script('../library/webcomponents/lib-dialog.js'); ?>
     <?php cma_script('../library/webcomponents/lib-histogram.js'); ?>
     <?php cma_script('../library/webcomponents/lib-tip.js'); ?>
@@ -1127,6 +1141,44 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             De hack-URL's zijn <?= $laatsteAnalyse ? 'voor het laatst op ' . \App\Library\Date::displayDate($laatsteAnalyse) . ' met de 404-analyse bijgewerkt' : 'nog nooit met de 404-analyse bijgewerkt' ?>. Draai hem opnieuw om nieuwe scanpatronen te vinden.
             <br>
             <a href="tools.php?tool=hackurls" class="migration-link">Naar Hack-URL's</a>
+        </div>
+    </div>
+    <?php endif; ?>
+
+    <?php
+    // Geplande taken (beheerders): een kaart alleen als er iets mis is: de klok tikt niet terwijl er taken aan staan, of de laatste run
+    // van een taak is mislukt. Het dashboard mag hier nooit op vallen.
+    $cronMis = [];
+    $cronKlokStil = false;
+    if ($isAdmin || $isDeveloper) {
+        try {
+            $cronPlanner = \Cma\Cron\Scheduler::forSite();
+            $cronAan = array_filter($cronPlanner->tasks(), static fn($t) => $cronPlanner->isEnabled($t));
+            $cronKlokStil = $cronAan !== [] && !$cronPlanner->clockTicking();
+            foreach ($cronAan as $cronTaak) {
+                $cronStand = $cronPlanner->state($cronTaak->key());
+                if (($cronStand['last_status'] ?? '') === \Cma\Cron\Task::ERROR) {
+                    $cronMis[] = $cronTaak->name() . ((string) ($cronStand['last_summary'] ?? '') !== '' ? ': ' . $cronStand['last_summary'] : '');
+                }
+            }
+        } catch (\Throwable $e) {
+            $cronMis = ['De geplande taken zijn niet te lezen: ' . $e->getMessage()];
+        }
+    }
+    if ($cronKlokStil || $cronMis !== []):
+    ?>
+    <div class="dashboard-card warning" id="geplandeTakenCard">
+        <div class="dashboard-card-header">
+            <span class="lnr lnr-clock"></span>
+            <?= $cronKlokStil ? 'De klok van de geplande taken tikt niet' : (count($cronMis) === 1 ? 'Een geplande taak is mislukt' : 'Geplande taken zijn mislukt') ?>
+        </div>
+        <div class="dashboard-card-body">
+            <?php if ($cronKlokStil): ?>Er start geen geplande taak tot cma/cron.php weer elke minuut draait.<?php endif; ?>
+            <?php foreach ($cronMis as $cronRegel): ?>
+                <div><?= htmlspecialchars($cronRegel) ?></div>
+            <?php endforeach; ?>
+            <br>
+            <a href="tools.php?tool=cron" class="migration-link">Naar Geplande taken</a>
         </div>
     </div>
     <?php endif; ?>
@@ -1201,7 +1253,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 Vaak gebruikt
             </div>
             <div class="dashboard-card-body" id="frequentForms">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
 
@@ -1220,7 +1272,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </div>
             </div>
             <div class="dashboard-card-body" id="recentActivity" style="padding: 0;">
-                <div class="stats-loading" style="padding: 16px;">Laden...</div>
+                <div class="stats-loading stats-loading-ruim"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
     </div>
@@ -1243,7 +1295,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 <?php endif; ?>
             </div>
             <div class="stats-card-body" data-site-card-endpoint="<?= htmlspecialchars($siteCard['endpoint']) ?>">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
         <?php endforeach; ?>
@@ -1265,7 +1317,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </a>
             </div>
             <div class="stats-card-body" id="healthStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
             <div class="log-settings-panel" id="logSettingsPanel" style="display:none;">
                 <div class="log-settings-content">
@@ -1282,7 +1334,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </a>
             </div>
             <div class="stats-card-body" id="cacheStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
     </div>
@@ -1298,16 +1350,16 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </a>
             </div>
             <div class="stats-card-body" id="activityStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
-        <div class="stats-card">
+        <div class="stats-card" id="formsStatsCard" data-standaard-ingeklapt="1">
             <div class="stats-card-header">
                 <span class="lnr lnr-layers"></span>
                 Meest gebruikte formulieren
             </div>
             <div class="stats-card-body" id="formsStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
     </div>
@@ -1320,7 +1372,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 Beveiligingsoverzicht
             </div>
             <div class="stats-card-body" id="securityStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
         <?php if ($isDeveloper): ?>
@@ -1330,7 +1382,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 Prestaties
             </div>
             <div class="stats-card-body" id="performanceStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
         <?php endif; ?>
@@ -1347,7 +1399,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </a>
             </div>
             <div class="stats-card-body" id="notFoundStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
         <div class="stats-card" id="notFoundTopCard">
@@ -1356,7 +1408,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 Meest gemiste URLs
             </div>
             <div class="stats-card-body" id="notFoundTop">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
     </div>
@@ -1373,7 +1425,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 </a>
             </div>
             <div class="stats-card-body" id="jslogStats">
-                <div class="stats-loading">Laden...</div>
+                <div class="stats-loading"><lib-loader active delay="0" size="small"></lib-loader></div>
             </div>
         </div>
     </div>
@@ -1410,6 +1462,13 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
        at the bottom of every dashboard regardless of role. Earlier
        gated to normal-users-only, but admins/developers also want it
        back as the quick-jump panel under the stats widgets. */ ?>
+    <?php if ($menuGroups !== []): ?>
+    <div class="dashboard-card alle-formulieren" id="alleFormulierenCard" data-standaard-ingeklapt="1">
+        <div class="dashboard-card-header">
+            <span class="lnr lnr-list"></span>
+            Alle formulieren
+        </div>
+        <div class="dashboard-card-body">
     <div class="menu-grid">
         <?php foreach ($menuGroups as $groupName => $items): ?>
         <div class="menu-card">
@@ -1422,8 +1481,57 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
         </div>
         <?php endforeach; ?>
     </div>
+        </div>
+    </div>
+    <?php endif; ?>
 
     <script>
+    // Inklappen per sectie: een klik op de titelbalk (niet op een actie-icoon of link erin) klapt de kaart in of uit. De stand blijft
+    // bewaard per kaart (localStorage); een kaart met data-standaard-ingeklapt begint ingeklapt tot iemand hem openklapt.
+    (function () {
+        'use strict';
+        var SLEUTEL = 'cma_dashboard_ingeklapt';
+        var stand = {};
+        try { stand = JSON.parse(localStorage.getItem(SLEUTEL) || '{}') || {}; } catch (e) { stand = {}; }
+        function bewaar() {
+            try { localStorage.setItem(SLEUTEL, JSON.stringify(stand)); } catch (e) { /* privévenster: alleen deze keer */ }
+        }
+        document.querySelectorAll('.dashboard-container .dashboard-card > .dashboard-card-header, .dashboard-container .stats-card > .stats-card-header').forEach(function (kop) {
+            var kaart = kop.parentElement;
+            var naam = kaart.id || kop.textContent.replace(/\s+/g, ' ').trim();
+            if (naam === '') return;
+            var chevron = document.createElement('span');
+            chevron.className = 'lnr lnr-chevron-down kop-chevron';
+            chevron.setAttribute('aria-hidden', 'true');
+            kop.appendChild(chevron);
+            kop.classList.add('kop-inklapbaar');
+            kop.setAttribute('role', 'button');
+            kop.setAttribute('tabindex', '0');
+            function zet(dicht) {
+                kaart.classList.toggle('ingeklapt', dicht);
+                kop.setAttribute('aria-expanded', dicht ? 'false' : 'true');
+                chevron.setAttribute('data-tooltip', dicht ? 'Uitklappen' : 'Inklappen');
+            }
+            zet(Object.prototype.hasOwnProperty.call(stand, naam) ? !!stand[naam] : kaart.hasAttribute('data-standaard-ingeklapt'));
+            function wissel() {
+                var dicht = !kaart.classList.contains('ingeklapt');
+                zet(dicht);
+                stand[naam] = dicht;
+                bewaar();
+            }
+            kop.addEventListener('click', function (e) {
+                if (e.target.closest('a, button, input, select, .header-action, .header-actions')) return;
+                wissel();
+            });
+            kop.addEventListener('keydown', function (e) {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === kop) {
+                    e.preventDefault();
+                    wissel();
+                }
+            });
+        });
+    })();
+
     (function() {
         'use strict';
 
@@ -1525,8 +1633,9 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                     chart.data = payload;
                     body.replaceChildren(chart);
                 })
-                .catch(function () {
+                .catch(function (error) {
                     body.innerHTML = '<div class="stats-error">Kan status niet laden</div>';
+                    throw error; // naar de foutafhandeling (JavaScript-log), niet stil
                 });
         });
 
@@ -1549,6 +1658,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 })
                 .catch(function(error) {
                     frequentForms.innerHTML = '<div class="stats-error">Kan formulieren niet laden</div>';
+                    throw error; // naar de foutafhandeling (JavaScript-log), niet stil
                 });
         }
 
@@ -1585,6 +1695,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                 })
                 .catch(function(error) {
                     recentActivity.innerHTML = '<div class="stats-error">Kan activiteit niet laden</div>';
+                    throw error; // naar de foutafhandeling (JavaScript-log), niet stil
                 });
         }
 
@@ -2294,7 +2405,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
 
         function renderJSLogStats(jslog) {
             if (!jslog) {
-                jslogStats.innerHTML = '<div class="stats-loading">Geen data</div>';
+                jslogStats.innerHTML = '<p class="stats-leeg">Geen JavaScript-fouten deze week.</p>';
                 return;
             }
 

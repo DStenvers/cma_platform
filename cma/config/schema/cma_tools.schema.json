@@ -28,7 +28,7 @@
         "label": {
           "type": "string",
           "default": "Site",
-          "description": "Folder title"
+          "description": "Folder title. A group with the title of a platform folder (Site gezondheid) is merged into that folder, after its own tools."
         },
         "icon": {
           "type": "string",
@@ -69,6 +69,10 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "Hrefs of platform tools this item takes over, e.g. tools/tools_phpunit.php. They are left out of the tools menu for anyone who sees this item; the pages themselves keep working."
+        },
+        "snel": {
+          "type": ["boolean", "string"],
+          "description": "Also a tile in Snelle toegang on the dashboard (cmaSnelleToegang()); a string is a shorter tile label."
         },
         "badge": {
           "type": "string",
