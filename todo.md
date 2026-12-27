@@ -23,6 +23,14 @@ tool overslaan met de reden erbij.
       weggehaalde paden als gegevensbestand in het pakket zetten en dat bij het draaien uit `$platformDir` lezen. Na de
       livegang van 28 december oppakken.
 
+## Min-bestanden: een wijziging alleen in commentaar laat de bron onverkleind serveren
+
+- [ ] Verandert een bron alleen in commentaar (zoals `lib-switch.js` in 1.59.370), dan geeft het bouwen dezelfde `.min`, en git slaat
+      hem niet opnieuw op. Na een `composer update` (een git-checkout) is de bron dan nieuwer dan zijn `.min`, en serveren `header.inc`
+      en `cma/minify.php` de onverkleinde bron tot de cache-clear-tool hem opnieuw bouwt (in mijnRINO 27 december 2026: 8 KB, de werking
+      is gelijk). Oplossing: een regel met de hash van de bron vooraan in elke `.min` (terser `preamble`, bij CSS een commentaar), zodat
+      elke wijziging aan de bron ook de `.min` verandert; eenmalig worden dan alle `.min`-bestanden opnieuw gebouwd. Eerst overleggen.
+
 ## Globals: één plan om ze allemaal te vervangen
 
 Doel: geen gedeelde state die niet weet bij welk formulier, venster of verzoek
