@@ -683,9 +683,10 @@ cma-groupbox:hover .groupbox-chevron::before,
     color: var(--color-error, #c0392b);
 }
 
-/* Geplande taken (tools/tools_cron.php): de opdracht voor de Taakplanner breekt af in plaats van het venster te verbreden; de gekozen taak
-   licht op; de gegevens van die taak als twee kolommen. */
-.tool-cron .cma-cron__opdracht {
+/* Geplande taken (tools/tools_cron.php): de opdracht voor de Taakplanner en het voorbeeld bij Toevoegen breken af in plaats van het venster te
+   verbreden; de gekozen taak licht op; de gegevens van die taak als twee kolommen. */
+.tool-cron .cma-cron__opdracht,
+.tool-cron .cma-cron__voorbeeld {
     white-space: pre-wrap;
     word-break: break-all;
     font-size: var(--font-size-sm);
@@ -696,7 +697,8 @@ cma-groupbox:hover .groupbox-chevron::before,
 .tool-cron tr.cma-cron__gekozen > td {
     background: var(--bg-hover);
 }
-.tool-cron .cma-cron__knoppen {
+.tool-cron .cma-cron__knoppen,
+.tool-cron .cma-cron__aan {
     white-space: nowrap;
 }
 .tool-cron .cma-cron__gegevens {
@@ -710,6 +712,20 @@ cma-groupbox:hover .groupbox-chevron::before,
 }
 .tool-cron .cma-cron__gegevens dd {
     margin: 0;
+}
+/* Wijzigen in het zijpaneel (tools/tools_cron_wijzigen.php): de velden onder elkaar; Annuleren links, de acties rechts. */
+.tool-cron-wijzigen .cma-cron-wijzigen {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.tool-cron-wijzigen .cma-cron-wijzigen__knoppen {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.tool-cron-wijzigen #cronAnnuleren {
+    margin-right: auto;
 }
 
 /* Preferences table with groupbox sections - matches storybook pattern */

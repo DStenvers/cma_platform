@@ -2052,6 +2052,11 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
     <span class="demo-label">Met tekst (label):</span>
     <label class="lib-switch-label"><lib-switch name="switch5"></lib-switch> Kopiëren toegestaan</label>
 </div>
+<div class="demo-row">
+    <span class="demo-label">In een lijst:</span>
+    <lib-table><table><thead><tr><th>Standaard</th><th>slider</th></tr></thead>
+        <tbody><tr><td><lib-switch checked></lib-switch> <lib-switch></lib-switch></td><td><lib-switch slider checked></lib-switch> <lib-switch slider></lib-switch></td></tr></tbody></table></lib-table>
+</div>
 
 <p><span class="storybook__strong">Methodes</span></p>
 <div class="demo-row">
@@ -2082,6 +2087,8 @@ if (localStorage.getItem('storybook-darkmode') === '1') {
                     <dd>Waarde bij checked (default: "J", unchecked: "N")</dd>
                     <dt>labels</dt>
                     <dd>Labels formaat "aan:uit" (default: "Ja:Nee")</dd>
+                    <dt>slider</dt>
+                    <dd>In een lijst (<code>lib-table</code>, <code>.listtable</code>) toont een schakelaar standaard een vinkje of kruisje; met <code>slider</code> blijft het de schuifknop. Voor een actie per regel, zoals aan of uit in Geplande taken.</dd>
                     <dt>data-field</dt>
                     <dd>Veldnaam voor inline editing (default: <code>name</code>)</dd>
                 </dl>

@@ -70,7 +70,7 @@ if ($lijst) {
     foreach ($taken as $taak) {
         $s = $planner->state($taak->key());
         $volgende = $planner->nextRun($taak, $nu);
-        echo $taak->key() . ' (' . $taak->name() . '): ' . $taak->schedule() . ', ' . ($planner->isEnabled($taak) ? 'aan' : 'uit')
+        echo $taak->key() . ' (' . $taak->name() . '): ' . $planner->schedule($taak) . ', ' . ($planner->isEnabled($taak) ? 'aan' : 'uit')
             . ', volgende ' . ($volgende ? $volgende->format('Y-m-d H:i') : '-')
             . (isset($s['last_start']) ? ', laatste ' . date('Y-m-d H:i', (int) $s['last_start']) . ' ' . ($s['last_status'] ?? '?') . ': ' . ($s['last_summary'] ?? '') : '') . "\n";
     }

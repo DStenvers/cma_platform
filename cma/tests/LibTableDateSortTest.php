@@ -37,6 +37,29 @@ class LibTableDateSortTest extends TestCase
         $this->assertStringContainsString("o.sorteren === 'datum' ? ['Oud - Nieuw', 'Nieuw - Oud']", $js);
     }
 
+    /**
+     * Een eigen sorteerwaarde op een cel heet data-sort (cell.dataset.sort). data-sort-value leest lib-table niet: dan sorteerde een kolom met
+     * "vandaag 06:00" of "12 MB" op de tekst.
+     */
+    public function testEenEigenSorteerwaardeHeetDataSort(): void
+    {
+        $this->assertStringContainsString('cell.dataset.sort', $this->lees('lib-table.js'));
+        $root = dirname(__DIR__, 2);
+        $fout = [];
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/cma', FilesystemIterator::SKIP_DOTS));
+        foreach (array_merge(iterator_to_array($it, false), glob($root . '/library/webcomponents/*.js') ?: []) as $bestand) {
+            $pad = str_replace('\\', '/', (string) $bestand);
+            if (!preg_match('/\.(php|inc|js)$/', $pad) || str_contains($pad, '.min.') || str_contains($pad, '/node_modules/') || str_contains($pad, '/vendor/')
+                || basename($pad) === basename(__FILE__)) {
+                continue;
+            }
+            if (str_contains((string) file_get_contents($pad), 'data-sort-value')) {
+                $fout[] = substr($pad, strlen(str_replace('\\', '/', $root)) + 1);
+            }
+        }
+        $this->assertSame([], $fout, 'data-sort-value in plaats van data-sort');
+    }
+
     public function testMinBestandIsBijgewerkt(): void
     {
         $this->assertStringContainsString('_maanden', $this->lees('lib-table.min.js'));

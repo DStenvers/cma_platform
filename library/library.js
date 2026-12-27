@@ -2967,6 +2967,22 @@ function lib_setPopupStylePreference(style) {
  *
  * @param {Window} topWindow The window owning the sidepanel stack + CMA.url
  */
+/**
+ * Het adres van het record in een zijpaneel (de URL van zijn iframe, met form=), of null: een paneel zonder iframe (losse HTML) of zonder
+ * form (een tool-pagina) toont geen record. Alleen een paneel met een record staat in het adres van het venster: lib_sidepanel_syncUrl
+ * schrijft het bij het openen, lib_sidepanel_syncUrlNaSluiten haalt het bij het sluiten weer weg.
+ */
+function lib_sidepanel_recordAdres(panel, topWindow) {
+	var iframe = panel ? panel.querySelector('iframe') : null;
+	if (!iframe || !iframe.src) return null;
+	try {
+		var adres = new URL(iframe.src, topWindow.location.origin);
+		return adres.searchParams.get('form') ? adres : null;
+	} catch (e) {
+		return null;
+	}
+}
+
 function lib_sidepanel_syncUrl(topWindow) {
 	try {
 		if (!topWindow || !topWindow.CMA || !topWindow.CMA.url) return;
@@ -2977,12 +2993,9 @@ function lib_sidepanel_syncUrl(topWindow) {
 		// Read the panel that was just opened; a panel without an iframe (plain
 		// htmlContent) carries no record and must not rewrite the URL.
 		var top = stack[stack.length - 1];
-		var iframe = top && top.panel ? top.panel.querySelector('iframe') : null;
-		if (!iframe || !iframe.src) return;
-
-		var opened = new URL(iframe.src, topWindow.location.origin);
+		var opened = lib_sidepanel_recordAdres(top && top.panel, topWindow);
+		if (!opened) return;
 		var form = opened.searchParams.get('form');
-		if (!form) return;
 		var id = opened.searchParams.get('id') || opened.searchParams.get('ID') || null;
 		var isNew = !id;
 		var parentId = opened.searchParams.get('parentID') || null;
@@ -3653,8 +3666,25 @@ async function lib_CloseSidePanel(skipConfirm) {
 		}
 	}
 
-	// Update URL to reflect current popup stack state
+	// Het adres volgt de panelen die nog open zijn; een paneel zonder record liet het adres bij het openen staan en doet dat nu ook
+	lib_sidepanel_syncUrlNaSluiten(topWindow, panel);
+
+	// Dispatch event to notify that sidepanel closed (for resetting active rows)
+	try {
+		document.dispatchEvent(new CustomEvent('sidepanel-closed', { detail: { panelId: panelId } }));
+	} catch (e) {
+		// CustomEvent not supported
+	}
+}
+
+/**
+ * Het adres na het sluiten van een zijpaneel (gesloten: het paneel dat dichtgaat, de stapel is al zonder hem): terug naar de lijst of het
+ * record van het paneel eronder. Een paneel zonder record (lib_sidepanel_recordAdres) schreef bij het openen geen adres en laat het staan:
+ * anders zette het sluiten van een tool-pagina in een paneel het adres op de lijst van geen formulier, en gaf verversen het dashboard.
+ */
+function lib_sidepanel_syncUrlNaSluiten(topWindow, gesloten) {
 	// Uses clean URL format: /cma/form/formname/recordId/subform/subformId
+	if (!lib_sidepanel_recordAdres(gesloten, topWindow)) return;
 	try {
 		var currentStack = topWindow.lib_sidepanel_stack || [];
 
@@ -3736,13 +3766,6 @@ async function lib_CloseSidePanel(skipConfirm) {
 		}
 	} catch (e) {
 		libLog.warn('[lib_CloseSidePanel] Could not update URL:', e.message);
-	}
-
-	// Dispatch event to notify that sidepanel closed (for resetting active rows)
-	try {
-		document.dispatchEvent(new CustomEvent('sidepanel-closed', { detail: { panelId: panelId } }));
-	} catch (e) {
-		// CustomEvent not supported
 	}
 }
 

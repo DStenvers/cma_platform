@@ -22,7 +22,10 @@ class BooleanCelVinkjeTest extends TestCase
     public function testSchakelaarInLijstToontVinkjeEnKruisje(): void
     {
         $css = (string) file_get_contents(dirname(__DIR__, 2) . '/library/webcomponents/lib-table.css');
-        $this->assertStringContainsString('lib-table lib-switch .lib-switch--checked::before', $css);
+        $this->assertStringContainsString('lib-table lib-switch:not([slider]) .lib-switch--checked::before', $css);
+        // Met het attribuut slider blijft het de schuifknop: elke regel van het vinkje slaat hem over
+        $this->assertStringContainsString('lib-table lib-switch:not([slider]) .lib-switch__thumb,', $css);
+        $this->assertSame(0, preg_match('/(lib-table|\.listtable) lib-switch \.lib-switch/', $css), 'een regel zonder :not([slider])');
         $this->assertStringContainsString('content: "\\2713"', $css);
         $this->assertStringContainsString('content: "\\2717"', $css);
     }

@@ -120,10 +120,10 @@ if ($inv['soorten'] === []) {
         echo '<td>' . Server::htmlEncode($soortNaam[$soort] ?? $soort) . '</td>';
         echo '<td><code>' . Server::htmlEncode($s['naam']) . '</code></td>';
         echo '<td>' . $s['aantal'] . '</td>';
-        echo '<td data-sort-value="' . $s['bytes'] . '">' . $grootte($s['bytes']) . '</td>';
+        echo '<td data-sort="' . $s['bytes'] . '">' . $grootte($s['bytes']) . '</td>';
         echo '<td>' . ($s['verlopen'] ?: '') . '</td>';
-        echo '<td data-sort-value="' . (int) $s['oudste'] . '">' . $moment($s['oudste']) . '</td>';
-        echo '<td data-sort-value="' . (int) $s['nieuwste'] . '">' . $moment($s['nieuwste']) . '</td>';
+        echo '<td data-sort="' . (int) $s['oudste'] . '">' . $moment($s['oudste']) . '</td>';
+        echo '<td data-sort="' . (int) $s['nieuwste'] . '">' . $moment($s['nieuwste']) . '</td>';
         echo '<td>' . ($s['legen'] && $s['aantal'] > 0 ? $legenKnop($s['id'], $s['naam']) : '') . '</td>';
         echo '</tr>';
     }
@@ -148,8 +148,8 @@ if (!$apcuAan) {
         echo '<lib-table>';
         echo '<table><thead><tr><th>Naam</th><th data-type="number">Aantal</th><th data-type="number">Grootte</th><th data-type="number">Nieuwste</th><th data-no-filter></th></tr></thead><tbody>';
         foreach ($apcu as $s) {
-            echo '<tr><td><code>' . Server::htmlEncode($s['naam']) . '</code></td><td>' . $s['aantal'] . '</td><td data-sort-value="' . $s['bytes'] . '">' . $grootte($s['bytes'])
-                . '</td><td data-sort-value="' . (int) $s['nieuwste'] . '">' . $moment($s['nieuwste']) . '</td><td>' . $legenKnop('apcu:' . $s['naam'], $s['naam']) . '</td></tr>';
+            echo '<tr><td><code>' . Server::htmlEncode($s['naam']) . '</code></td><td>' . $s['aantal'] . '</td><td data-sort="' . $s['bytes'] . '">' . $grootte($s['bytes'])
+                . '</td><td data-sort="' . (int) $s['nieuwste'] . '">' . $moment($s['nieuwste']) . '</td><td>' . $legenKnop('apcu:' . $s['naam'], $s['naam']) . '</td></tr>';
         }
         echo '</tbody></table></lib-table>';
     }

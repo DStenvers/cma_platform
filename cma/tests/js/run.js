@@ -84,6 +84,17 @@ global.assert = {
     }
 };
 
+/**
+ * Wacht tot voorwaarde() waar is (elke 7 ms, hoogstens maxStappen keer) en geeft de uitkomst. Voor een test die op een timer of een
+ * gebeurtenis wacht: een vaste wachttijd is onder belasting (de hele suite) soms te kort.
+ */
+global.wachtTot = async (voorwaarde, maxStappen = 400) => {
+    for (let i = 0; i < maxStappen && !voorwaarde(); i++) {
+        await new Promise((r) => setTimeout(r, 7));
+    }
+    return voorwaarde();
+};
+
 const bestanden = fs.readdirSync(TEST_DIR)
     .filter(f => f.endsWith('.test.js'))
     .filter(f => !filter || f.includes(filter));

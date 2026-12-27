@@ -162,11 +162,11 @@ test('kiezen haalt de melding meteen weg: een rondje via zijn label en een datum
     const regel = (t) => Array.from(w.document.querySelectorAll('div.form_errors li')).find((li) => li.textContent.indexOf(t) > -1);
     assert.waar(!!(regel('Geslacht') && regel('Geboortedatum')), 'beide velden staan in het vlak: ' + vlakTekst(w));
     w.document.querySelector('label[for=v]').click();   // niet het rondje waar de melding aan hangt, en zonder focus
-    await new Promise((r) => setTimeout(r, 20));
+    await wachtTot(() => !regel('Geslacht'));
     assert.onwaar(!!regel('Geslacht'), 'de regel van het gekozen veld is weg');
     assert.waar(!!regel('Geboortedatum'), 'het andere veld blijft staan');
     dp.value = '1975-04-12';
     dp.dispatchEvent(new w.CustomEvent('change', { bubbles: true, composed: true }));
-    await new Promise((r) => setTimeout(r, 20));
+    await wachtTot(() => vlak(w) === null);
     assert.gelijk(vlak(w), null, 'alles hersteld: het vlak is weg');
 });

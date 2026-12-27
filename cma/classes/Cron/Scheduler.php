@@ -7,12 +7,15 @@
  * volgende tik over; omdat de Taakplanner elke minuut een nieuwe tik start (ook als de vorige nog bezig is), houdt een lange taak de
  * andere niet op. Een fout in één taak stopt de rest niet.
  *
- * Aan de beurt: het laatste geplande moment ligt na de laatste start (en na het moment dat de taak voor het eerst gezien of weer aangezet
- * is). Een gemiste run (de klok stond stil) loopt dus één keer bij de volgende tik, niet voor elke gemiste keer. Een verzoek uit het scherm
- * (Nu uitvoeren) loopt bij de volgende tik. Tijdens onderhoud (maintenance.flag) tikt de klok wel, maar start er niets.
+ * Aan de beurt: het laatste geplande moment ligt na de laatste start (en na het moment dat de taak voor het eerst gezien, weer aangezet of
+ * van planning veranderd is). Een gemiste run (de klok stond stil) loopt dus één keer bij de volgende tik, niet voor elke gemiste keer. Een
+ * verzoek uit het scherm (Nu uitvoeren) loopt bij de volgende tik. Tijdens onderhoud (maintenance.flag) tikt de klok wel, maar start er niets.
+ *
+ * Planning, maximale looptijd en bewaartermijn staan in de taak; het scherm kan ze per server wijzigen. Lees ze daarom
+ * altijd via schedule(), maxRuntime() en logRetentionDays() van de planner, niet van de taak.
  *
  * Bestanden, per site:
- *   .cache/cron/<key>.json        toestand: aan/uit, verzoek, laatste run (+ .json.lock)
+ *   .cache/cron/<key>.json        toestand: aan/uit, gewijzigde instellingen, verzoek, laatste run (+ .json.lock)
  *   .cache/cron/<key>.run.lock    slot zolang de taak draait
  *   .cache/cron/clock.json        de laatste tik van de klok
  *   .logs/cron/<key>/<key>_<datum>.log  alle uitvoer van die dag, per run een kop- en slotregel (Logbestanden lezen: Taak: <naam>)
@@ -234,6 +237,82 @@ final class Scheduler
         });
     }
 
+    // ---- Instellingen: planning, maximale looptijd, bewaartermijn ----
+
+    /** De planning in cron-notatie: zoals in het scherm gewijzigd, anders die van de taak. */
+    public function schedule(Task $task): string
+    {
+        $s = $this->state($task->key())['schedule'] ?? null;
+        return is_string($s) ? $s : $task->schedule();
+    }
+
+    /** De maximale looptijd in seconden: zoals in het scherm gewijzigd, anders die van de taak. */
+    public function maxRuntime(Task $task): int
+    {
+        $s = $this->state($task->key())['max_runtime'] ?? null;
+        return is_int($s) ? $s : $task->maxRuntime();
+    }
+
+    /** De bewaartermijn van logs en historie in dagen: zoals in het scherm gewijzigd, anders die van de taak. */
+    public function logRetentionDays(Task $task): int
+    {
+        $s = $this->state($task->key())['log_retention_days'] ?? null;
+        return is_int($s) ? $s : $task->logRetentionDays();
+    }
+
+    /** True als planning, looptijd of bewaartermijn in het scherm gewijzigd is. */
+    public function isChanged(Task $task): bool
+    {
+        $s = $this->state($task->key());
+        return isset($s['schedule']) || isset($s['max_runtime']) || isset($s['log_retention_days']);
+    }
+
+    /**
+     * Planning, maximale looptijd (seconden) en bewaartermijn (dagen) bewaren. Een waarde gelijk aan die van de taak wordt niet bewaard:
+     * dan geldt de taak weer, ook als die later verandert. Een nieuwe planning telt vanaf nu: een moment dat al voorbij is, loopt niet meer.
+     *
+     * @return array<string, string> fout per veld (schedule, max_runtime, log_retention_days); leeg = bewaard
+     */
+    public function saveSettings(Task $task, string $schedule, int $maxRuntime, int $logRetentionDays, string $by): array
+    {
+        $normaal = static fn(string $planning): string => (string) preg_replace('/\s+/', ' ', trim($planning));
+        $schedule = $normaal($schedule);
+        $fouten = [];
+        try {
+            new CronExpression($schedule);
+        } catch (\InvalidArgumentException $e) {
+            $fouten['schedule'] = $e->getMessage();
+        }
+        if ($maxRuntime < 1) {
+            $fouten['max_runtime'] = 'De maximale looptijd is een heel aantal seconden, minstens 1.';
+        }
+        if ($logRetentionDays < 1) {
+            $fouten['log_retention_days'] = 'De bewaartermijn is een heel aantal dagen, minstens 1.';
+        }
+        if ($fouten !== []) {
+            return $fouten;
+        }
+        $nieuw = ['schedule' => $schedule, 'max_runtime' => $maxRuntime, 'log_retention_days' => $logRetentionDays];
+        $standaard = ['schedule' => $normaal($task->schedule()), 'max_runtime' => $task->maxRuntime(), 'log_retention_days' => $task->logRetentionDays()];
+        $oud = $this->schedule($task);
+        $this->updateState($task->key(), static function (array $s) use ($nieuw, $standaard, $oud, $by): array {
+            foreach ($nieuw as $veld => $waarde) {
+                if ($waarde === $standaard[$veld]) {
+                    unset($s[$veld]);
+                } else {
+                    $s[$veld] = $waarde;
+                }
+            }
+            if ($nieuw['schedule'] !== $oud) {
+                $s['since'] = time();
+            }
+            $s['changed_by'] = $by;
+            $s['changed_at'] = time();
+            return $s;
+        });
+        return [];
+    }
+
     /** Nu uitvoeren: de volgende tik start de taak. */
     public function requestRun(Task $task, string $by): void
     {
@@ -272,14 +351,14 @@ final class Scheduler
         if (!$this->isEnabled($task) || !isset($s['since'])) {
             return null;
         }
-        $previous = (new CronExpression($task->schedule()))->previous($now);
+        $previous = (new CronExpression($this->schedule($task)))->previous($now);
         return $previous !== null && $previous->getTimestamp() > max((int) ($s['last_start'] ?? 0), (int) $s['since']) ? 'schedule' : null;
     }
 
     /** Het volgende geplande moment; null als de taak uit staat of nooit meer loopt. */
     public function nextRun(Task $task, \DateTimeImmutable $now): ?\DateTimeImmutable
     {
-        return $this->isEnabled($task) ? (new CronExpression($task->schedule()))->next($now) : null;
+        return $this->isEnabled($task) ? (new CronExpression($this->schedule($task)))->next($now) : null;
     }
 
     // ---- De klok ----
@@ -385,7 +464,7 @@ final class Scheduler
             $cwd = getcwd();
             @chdir($this->root);
             try {
-                $runner = new ProcessRunner($this->stateDir() . '/tmp', $task->maxRuntime());
+                $runner = new ProcessRunner($this->stateDir() . '/tmp', $this->maxRuntime($task));
                 $r = $runner->runSync($this->commandLine($task), static function (string $chunk) use ($schrijf, $out): void {
                     $schrijf($chunk);
                     if ($out !== null) {
@@ -397,7 +476,7 @@ final class Scheduler
                 $stderr = (string) $r['errors'];
             } catch (\Throwable $e) {
                 $mislukt = str_contains($e->getMessage(), 'timed out')
-                    ? 'Gestopt na ' . $task->maxRuntime() . ' s: langer dan de maximale looptijd'
+                    ? 'Gestopt na ' . $this->maxRuntime($task) . ' s: langer dan de maximale looptijd'
                     : 'Niet gestart: ' . $e->getMessage();
             } finally {
                 if ($cwd !== false) {
@@ -501,7 +580,7 @@ final class Scheduler
     {
         $now ??= time();
         $key = $task->key();
-        $grens = $now - $task->logRetentionDays() * 86400;
+        $grens = $now - $this->logRetentionDays($task) * 86400;
         $runs = $this->history($key, PHP_INT_MAX);
         $blijft = [];
         foreach ($runs as $i => $run) {

@@ -1,10 +1,13 @@
 <?php
 /**
- * Geplande taken — de knoppen van het scherm (cma/tools/tools_cron.php). Beheerders en hoger.
+ * Geplande taken — de acties van het scherm (cma/tools/tools_cron.php) en van het zijpaneel Wijzigen (cma/tools/tools_cron_wijzigen.php).
+ * Beheerders en hoger.
  *
  *   POST {action: "run",     task}  → {success, melding, waarschuwing}  Nu uitvoeren: de volgende tik van de klok start de taak
  *   POST {action: "enable",  task}  → {success, melding}               aanzetten (haalt geen gemiste runs in)
  *   POST {action: "disable", task}  → {success, melding}               uitzetten
+ *   POST {action: "save", task, schedule, max_runtime_minutes, log_retention_days}
+ *                                   → {success, melding} of {success: false, errors: {veld: melding}}  Wijzigen (het zijpaneel)
  *
  * Dit start zelf geen proces: een proces vanuit IIS stopt met het verzoek of met de FastCGI-time-out. cma/cron.php draait de taak.
  */
@@ -60,6 +63,22 @@ switch ((string) ($invoer['action'] ?? '')) {
         $aan = $invoer['action'] === 'enable';
         $planner->setEnabled($taak, $aan, $door);
         $antwoord(['success' => true, 'melding' => $taak->name() . ($aan ? ' staat aan.' : ' staat uit.')]);
+        // no break: $antwoord stopt
+
+    case 'save':
+        // Minuten in het scherm, seconden in de planner. Staat er de standaard (naar boven afgerond op minuten), dan blijft die precies.
+        $minuten = filter_var($invoer['max_runtime_minutes'] ?? null, FILTER_VALIDATE_INT);
+        $dagen = filter_var($invoer['log_retention_days'] ?? null, FILTER_VALIDATE_INT);
+        $seconden = $minuten === false ? 0 : ($minuten === (int) ceil($taak->maxRuntime() / 60) ? $taak->maxRuntime() : $minuten * 60);
+        $fouten = $planner->saveSettings($taak, (string) ($invoer['schedule'] ?? ''), $seconden, $dagen === false ? 0 : $dagen, $door);
+        if (isset($fouten['max_runtime'])) {
+            $fouten['max_runtime'] = 'De maximale looptijd is een heel aantal minuten, minstens 1.';
+        }
+        if ($fouten !== []) {
+            $veld = ['schedule' => 'schedule', 'max_runtime' => 'max_runtime_minutes', 'log_retention_days' => 'log_retention_days'];
+            $antwoord(['success' => false, 'errors' => array_combine(array_map(static fn(string $k): string => $veld[$k], array_keys($fouten)), $fouten)]);
+        }
+        $antwoord(['success' => true, 'melding' => $taak->name() . ': wijzigingen bewaard.']);
         // no break: $antwoord stopt
 
     default:

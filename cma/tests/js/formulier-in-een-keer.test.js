@@ -50,12 +50,6 @@ function knipFunctie(src, naam) {
 // tests lopen; een vaste timer (bv. 80 ms) zou bovendien in één groep vallen met de timers van andere tests en hun
 // volgorde verstoren (Node voert verlopen timers met dezelfde wachttijd samen uit).
 // Een maximum in stappen, niet in kloktijd: zolang de loper nog bestanden inleest, staat de klok niet stil.
-async function wachtTot(voorwaarde, maxStappen = 400) {
-    for (let i = 0; i < maxStappen && !voorwaarde(); i++) {
-        await new Promise((r) => setTimeout(r, 7));
-    }
-    return voorwaarde();
-}
 const stappen = async (n) => { for (let i = 0; i < n; i++) await new Promise((r) => setTimeout(r, 7)); };
 
 /** Een controller met de echte methoden uit form-controller.js en stubs voor de rest. */

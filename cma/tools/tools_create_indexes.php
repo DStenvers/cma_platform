@@ -297,11 +297,11 @@ function cma_idx_render_gecombineerd(array $rijen, array $resultaten): void
         echo '<tr><td>' . htmlspecialchars((string) $idx['bron']) . '<br><span class="text-muted">' . htmlspecialchars($idx['table']) . '</span></td>';
         echo '<td><span class="cma-tool__strong">' . htmlspecialchars(implode(', ', $idx['columns'])) . '</span><br><span class="text-muted">' . htmlspecialchars((string) $idx['reden']) . '</span></td>';
         if ($m !== null) {
-            echo '<td data-sort-value="' . $m['count'] . '">' . $m['count'] . '</td>';
-            echo '<td data-sort-value="' . (int) round($m['total'] / max(1, $m['count'])) . '">' . number_format($m['total'] / max(1, $m['count']), 0, ',', '.') . ' ms</td>';
-            echo '<td data-sort-value="' . (int) round($m['total']) . '">' . number_format($m['total'] / 1000, 1, ',', '.') . ' s</td>';
+            echo '<td data-sort="' . $m['count'] . '">' . $m['count'] . '</td>';
+            echo '<td data-sort="' . (int) round($m['total'] / max(1, $m['count'])) . '">' . number_format($m['total'] / max(1, $m['count']), 0, ',', '.') . ' ms</td>';
+            echo '<td data-sort="' . (int) round($m['total']) . '">' . number_format($m['total'] / 1000, 1, ',', '.') . ' s</td>';
         } else {
-            echo '<td data-sort-value="0">-</td><td data-sort-value="0">-</td><td data-sort-value="0">-</td>';
+            echo '<td data-sort="0">-</td><td data-sort="0">-</td><td data-sort="0">-</td>';
         }
         echo '<td>' . (isset($resultaten[$key]) ? cma_idx_resultaat($resultaten[$key]) : ($idx['log'] ? '<span class="tool-status-ok"><span class="cma-tool__strong">Aangemaakt</span></span> ' . htmlspecialchars(substr((string) $idx['log']['aangemaakt'], 0, 10)) : $status)) . '</td>';
         echo '<td>' . ($idx['log'] ? cma_idx_effect($idx['log'], $m) : '<span class="text-muted">-</span>') . '</td><td>';

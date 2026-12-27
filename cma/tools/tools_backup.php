@@ -603,22 +603,22 @@ echo '<div id="tabCreate"' . ($tab === 'create' ? '' : ' hidden') . '>';
 
             if ($exists) {
                 $size = filesize($db['path']);
-                echo '<td data-sort-value="' . $size . '">' . formatSize($size) . '</td>';
+                echo '<td data-sort="' . $size . '">' . formatSize($size) . '</td>';
             } else {
-                echo '<td data-sort-value="0">-</td>';
+                echo '<td data-sort="0">-</td>';
             }
 
             // Status (vergrendelingsbestand) en de knop om de database vrij te geven
             $st = $dbStatusLower[strtolower((string) ($db['name'] ?? ''))] ?? null;
             $own = in_array(strtolower((string) ($db['name'] ?? '')), $selfUsed, true);
             if ($st === null) {
-                echo '<td data-sort-value="3"><span class="text-muted">-</span></td><td></td>';
+                echo '<td data-sort="3"><span class="text-muted">-</span></td><td></td>';
             } elseif (!$st['exists']) {
-                echo '<td data-sort-value="2"><span class="tool-status-waarsch">bestand niet gevonden</span></td><td></td>';
+                echo '<td data-sort="2"><span class="tool-status-waarsch">bestand niet gevonden</span></td><td></td>';
             } elseif (!$st['locked']) {
-                echo '<td data-sort-value="0"><span class="tool-status-ok"><span class="cma-tool__strong">Vrij</span></span></td><td></td>';
+                echo '<td data-sort="0"><span class="tool-status-ok"><span class="cma-tool__strong">Vrij</span></span></td><td></td>';
             } else {
-                echo '<td data-sort-value="1"><span class="tool-status-waarsch"><span class="cma-tool__strong">In gebruik</span></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
+                echo '<td data-sort="1"><span class="tool-status-waarsch"><span class="cma-tool__strong">In gebruik</span></span> (sinds ' . htmlspecialchars(date('H:i:s', $st['lockSince'])) . ')</td>';
                 echo $own
                     ? '<td><span class="text-muted" title="De CMA gebruikt deze database zelf, ook voor deze pagina.">Niet mogelijk</span></td>'
                     : '<td><button type="submit" form="releaseForm" class="btn btn-primary" title="De site in onderhoud zetten en de app-pool herstarten"><span class="lnr lnr-lock"></span> Vrijgeven</button></td>';
@@ -728,8 +728,8 @@ echo '<div id="tabManage"' . ($tab === 'manage' ? '' : ' hidden') . '>';
                 echo '<td>' . htmlspecialchars($file['name']) . '</td>';
                 echo '<td><span class="backup-description">' . htmlspecialchars($file['description'] ?? '') . '</span></td>';
                 echo '<td>' . getBackupTypeLabel($file['ext']) . '</td>';
-                echo '<td data-sort-value="' . $file['size'] . '">' . formatSize($file['size']) . '</td>';
-                echo '<td data-sort-value="' . $file['modified'] . '">' . \App\Library\Date::displayDate($file['modified'], true) . '</td>';
+                echo '<td data-sort="' . $file['size'] . '">' . formatSize($file['size']) . '</td>';
+                echo '<td data-sort="' . $file['modified'] . '">' . \App\Library\Date::displayDate($file['modified'], true) . '</td>';
                 echo '<td class="col-actions">';
                 echo '<button type="button" class="btn btn-sm btn-edit-description" data-file="' . htmlspecialchars($file['name']) . '" data-description="' . htmlspecialchars($file['description'] ?? '') . '" title="Omschrijving bewerken"><span class="lnr lnr-pencil"></span></button> ';
                 echo '<a href="?tab=manage&file=' . urlencode($file['name']) . '" class="btn btn-sm" title="Herstellen"><span class="lnr lnr-undo"></span></a> ';

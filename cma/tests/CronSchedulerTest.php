@@ -194,6 +194,46 @@ class CronSchedulerTest extends TestCase
         $this->assertEquals([], $p->tick($nu->modify('+3 minutes')));
     }
 
+    public function testPlanningLooptijdEnBewaartermijnPerServerWijzigen(): void
+    {
+        $this->taak('dag', '0 6 * * *', $this->script('dag', 'echo "OK\n";'));
+        $p = $this->planner();
+        $taak = $p->task('dag');
+        $p->tick(self::nu()->modify('-7 days'));   // een week geleden gezien; daarna stond de klok stil
+
+        $fouten = $p->saveSettings($taak, '0 6 * *', 0, 0, 'beheerder@example.org');
+        $this->assertEquals(['schedule', 'max_runtime', 'log_retention_days'], array_keys($fouten), 'elk fout veld een eigen melding');
+        $this->assertStringContainsString('vijf velden', $fouten['schedule']);
+        $this->assertFalse($p->isChanged($taak), 'een fout bewaart niets');
+
+        $this->assertEquals([], $p->saveSettings($taak, '  30   5 * * * ', 60, 7, 'beheerder@example.org'));
+        $this->assertEquals('30 5 * * *', $p->schedule($taak), 'spaties rechtgezet');
+        $this->assertEquals(60, $p->maxRuntime($taak));
+        $this->assertEquals(7, $p->logRetentionDays($taak));
+        $this->assertTrue($p->isChanged($taak));
+        $this->assertEquals('beheerder@example.org', $p->state('dag')['changed_by']);
+        $this->assertEquals('05:30', $p->nextRun($taak, self::nu())->format('H:i'));
+        $this->assertEquals('0 6 * * *', $taak->schedule(), 'de taak zelf blijft de standaard');
+        $this->assertEquals([], $p->tick(self::nu()), 'een nieuwe planning haalt geen gemiste run in');
+
+        // Alleen wat afwijkt wordt bewaard; de standaard weer invullen haalt de wijziging weg
+        $this->assertEquals([], $p->saveSettings($taak, '30 5 * * *', 3600, 30, 'beheerder@example.org'));
+        $this->assertEquals(['schedule'], array_values(array_intersect(['schedule', 'max_runtime', 'log_retention_days'], array_keys($p->state('dag')))));
+        $this->assertEquals([], $p->saveSettings($taak, '0 6 * * *', 3600, 30, 'beheerder@example.org'));
+        $this->assertFalse($p->isChanged($taak));
+        $this->assertEquals('0 6 * * *', $p->schedule($taak));
+
+        // De gewijzigde looptijd geldt bij het draaien
+        $this->taak('traag', '* * * * *', $this->script('traag', 'sleep(10); echo "OK\n";'));
+        $p = $this->planner();   // de lijst met taken is per planner geladen
+        $traag = $p->task('traag');
+        $p->saveSettings($traag, '* * * * *', 1, 30, 'beheerder@example.org');
+        $begin = time();
+        $run = $p->run($traag, 'cli');
+        $this->assertTrue(time() - $begin < 8, 'het proces is gestopt');
+        $this->assertStringContainsString('Gestopt na 1 s', $run['summary']);
+    }
+
     public function testOnderhoudTiktMaarStartNiets(): void
     {
         $this->taak('elke', '* * * * *', $this->script('elke', 'echo "OK\n";'));

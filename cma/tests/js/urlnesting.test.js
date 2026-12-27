@@ -22,9 +22,9 @@ const { JSDOM } = require('jsdom');
 const URL_MANAGER = path.join(__dirname, '..', '..', 'assets', 'js', 'url-manager.js');
 const LIBRARY = path.join(__dirname, '..', '..', '..', 'library', 'library.js');
 
-/** Knip lib_sidepanel_syncUrl uit de echte bron, met de helper lib_sidepanel_stapel die hij gebruikt. */
+/** Knip lib_sidepanel_syncUrl uit de echte bron, met de helpers lib_sidepanel_stapel en lib_sidepanel_recordAdres die hij gebruikt. */
 function haalSyncUitBron() {
-    return knipFunctie('lib_sidepanel_stapel') + '\n' + knipFunctie('lib_sidepanel_syncUrl');
+    return knipFunctie('lib_sidepanel_stapel') + '\n' + knipFunctie('lib_sidepanel_recordAdres') + '\n' + knipFunctie('lib_sidepanel_syncUrl');
 }
 
 function knipFunctie(naam) {
@@ -130,6 +130,39 @@ test('een paneel zonder iframe schrijft niets', () => {
 
     dom.window.__sync(dom.window);
     assert.gelijk(dom.window.location.pathname, '/cma/form/deelnemers/837');
+});
+
+suite('URL bij het sluiten van een zijpaneel');
+
+/**
+ * Venster op `pad` waarin het paneel met iframe-adres `src` net dichtgaat (de stapel is al leeg), met de echte url-manager en de echte
+ * lib_sidepanel_syncUrlNaSluiten.
+ */
+function sluitPaneel(pad, src) {
+    const dom = new JSDOM('<!doctype html><html><body></body></html>', { runScripts: 'dangerously', url: 'http://localhost' + pad });
+    const win = dom.window;
+    const doc = win.document;
+    const script = doc.createElement('script');
+    script.textContent = 'var libLog = { warn: function () {} };\n' + fs.readFileSync(URL_MANAGER, 'utf8') + '\n'
+        + knipFunctie('lib_sidepanel_recordAdres') + '\n' + knipFunctie('lib_sidepanel_syncUrlNaSluiten')
+        + '\nwindow.__sluit = lib_sidepanel_syncUrlNaSluiten;';
+    doc.body.appendChild(script);
+    const paneel = doc.createElement('div');
+    const iframe = doc.createElement('iframe');
+    iframe.src = src;
+    paneel.appendChild(iframe);
+    doc.body.appendChild(paneel);
+    win.lib_sidepanel_stack = [];
+    win.__sluit(win, paneel);
+    return win.location.pathname;
+}
+
+test('een record dichtdoen geeft het adres van de lijst', () => {
+    assert.gelijk(sluitPaneel('/cma/form/deelnemers/837', '/cma/form.php?form=deelnemers&id=837'), '/cma/form/deelnemers');
+});
+
+test('een paneel zonder record (een tool-pagina) laat het adres staan', () => {
+    assert.gelijk(sluitPaneel('/cma/tools/cron', '/cma/tools/tools_cron_wijzigen.php?taak=stb_sync'), '/cma/tools/cron');
 });
 
 /**

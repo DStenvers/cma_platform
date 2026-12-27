@@ -1168,9 +1168,10 @@ lib-table tfoot tr.lt-sum-row > td.lt-num {
 .lib-bool--ja { color: darkgreen; }
 .lib-bool--nee { color: #b94a48; }
 
-/* Schakelaar in een lijst: een vinkje voor ja en een kruisje voor nee (klikken werkt nog steeds), in plaats van de brede schuifknop */
-lib-table lib-switch .lib-switch,
-.listtable lib-switch .lib-switch {
+/* Schakelaar in een lijst: een vinkje voor ja en een kruisje voor nee (klikken werkt nog steeds), in plaats van de brede schuifknop. Met het
+   attribuut slider blijft het de schuifknop (een actie per regel, zoals aan of uit in Geplande taken). */
+lib-table lib-switch:not([slider]) .lib-switch,
+.listtable lib-switch:not([slider]) .lib-switch {
     width: auto;
     height: auto;
     background: none;
@@ -1181,12 +1182,12 @@ lib-table lib-switch .lib-switch,
     font-size: 1.25em;
     line-height: 1;
 }
-lib-table lib-switch .lib-switch__thumb,
-.listtable lib-switch .lib-switch__thumb { display: none; }
-lib-table lib-switch .lib-switch::before,
-.listtable lib-switch .lib-switch::before { content: "\2717"; color: #b94a48; }
-lib-table lib-switch .lib-switch--checked::before,
-.listtable lib-switch .lib-switch--checked::before { content: "\2713"; color: darkgreen; }
+lib-table lib-switch:not([slider]) .lib-switch__thumb,
+.listtable lib-switch:not([slider]) .lib-switch__thumb { display: none; }
+lib-table lib-switch:not([slider]) .lib-switch::before,
+.listtable lib-switch:not([slider]) .lib-switch::before { content: "\2717"; color: #b94a48; }
+lib-table lib-switch:not([slider]) .lib-switch--checked::before,
+.listtable lib-switch:not([slider]) .lib-switch--checked::before { content: "\2713"; color: darkgreen; }
 
 /* Onderliggende regels: <tr data-group="k"> met <tr data-group-parent="k"> eronder (lib-table.js, _initializeRowGroups). De hoofdregel
    is klikbaar en heeft vooraan een pijltje dat bij uitklappen naar beneden wijst; de onderdelen springen in. */

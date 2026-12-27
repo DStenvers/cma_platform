@@ -16,6 +16,7 @@
  *   - disabled: Prevent interaction
  *   - value: Value when checked (default: "J")
  *   - labels: Custom labels as "on:off" (default: "Ja:Nee")
+ *   - slider: Keep the sliding switch inside a list (lib-table, .listtable); there a switch shows a check mark or a cross by default
  *   - data-field: Field name for inline editing (same as name if not set)
  *
  * Events:
