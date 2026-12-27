@@ -158,6 +158,37 @@ class LogreaderBronnenTest extends TestCase
         $this->logmapWeg();
     }
 
+    public function testDeLogsVanEenGeplandeTaakPerDag(): void
+    {
+        // cma/cron.php schrijft per taak cron/<sleutel>/<sleutel>_<datum>.log (Cma\Cron\Scheduler::logPath())
+        foreach (['stb_sync', 'ander'] as $taak) {
+            mkdir($this->tmp . '/cron/' . $taak, 0755, true);
+            foreach (['2026-12-01', '2026-12-02'] as $dag) {
+                file_put_contents($this->tmp . '/cron/' . $taak . '/' . $taak . '_' . $dag . '.log', "regel\n");
+            }
+        }
+        file_put_contents($this->tmp . '/cron/stb_sync/history.jsonl', "{}\n");
+        try {
+            $this->assertTrue(cma_logreader_per_dag('taak_stb_sync'));
+            $this->assertTrue(cma_logreader_per_dag('perf'));
+            $this->assertFalse(cma_logreader_per_dag('cache'));
+            $this->assertEquals('stb_sync', cma_logreader_taak('taak_stb_sync'));
+            $this->assertNull(cma_logreader_taak('taak_../perf'), 'de sleutel wordt een pad: alleen kleine letters, cijfers en _');
+            $this->assertEquals([], cma_logreader_bestanden('taak_../cron', $this->tmp));
+
+            $this->assertEquals(2, count(cma_logreader_bestanden('taak_stb_sync', $this->tmp)), 'de historie is geen log');
+            cma_logreader_leegmaken(cma_logreader_bestanden('taak_stb_sync', $this->tmp, '', '2026-12-01'));
+            $this->assertFalse(is_file($this->tmp . '/cron/stb_sync/stb_sync_2026-12-01.log'));
+            $this->assertTrue(is_file($this->tmp . '/cron/stb_sync/stb_sync_2026-12-02.log'));
+            $this->assertTrue(is_file($this->tmp . '/cron/ander/ander_2026-12-01.log'), 'een andere taak blijft staan');
+            $this->assertTrue(is_file($this->tmp . '/cron/stb_sync/history.jsonl'));
+        } finally {
+            foreach ((glob($this->tmp . '/cron/*/*') ?: []) as $f) { @unlink($f); }
+            foreach ((glob($this->tmp . '/cron/*', GLOB_ONLYDIR) ?: []) as $d) { @rmdir($d); }
+            @rmdir($this->tmp . '/cron');
+        }
+    }
+
     public function testBijDePhpLogHorenAlleDagenEnHetIngesteldeBestandEenKeer(): void
     {
         $map = $this->logmap();

@@ -106,16 +106,35 @@ function LogreaderLaatsteRegels(string $pad, int $aantal, string $filter = '', i
 const CMA_LOGREADER_PER_DAG = ['perf', 'debug', '404'];
 
 /**
+ * De sleutel van een geplande taak in een bron taak_<sleutel> (de logs van cma/cron.php: cron/<sleutel>/<sleutel>_<datum>.log), of null.
+ * De sleutel komt uit ?log= en wordt een pad: alleen kleine letters, cijfers en _.
+ */
+function cma_logreader_taak(string $log): ?string
+{
+    return preg_match('/^taak_([a-z0-9_]+)$/', $log, $m) === 1 ? $m[1] : null;
+}
+
+/** Heeft deze soort een bestand per dag (en dus een datumkeuze en leegmaken per dag)? */
+function cma_logreader_per_dag(string $log): bool
+{
+    return in_array($log, CMA_LOGREADER_PER_DAG, true) || cma_logreader_taak($log) !== null;
+}
+
+/**
  * De logbestanden van één soort die er nu zijn. Met $datum alleen die dag (bij een soort per dag), zonder alle dagen. De PHP-log
- * heeft ook een bestand per dag (php_errors_<datum>.log): daar horen alle dagen bij, naast het ingestelde bestand zelf.
+ * heeft ook een bestand per dag (php_errors_<datum>.log): daar horen alle dagen bij, naast het ingestelde bestand zelf. Een geplande
+ * taak (taak_<sleutel>) heeft zijn logs in cron/<sleutel>/.
  *
  * @param string $phpLog ini_get('error_log')
  * @return list<string>
  */
 function cma_logreader_bestanden(string $log, string $logsBase, string $phpLog = '', ?string $datum = null): array
 {
-    if (in_array($log, CMA_LOGREADER_PER_DAG, true)) {
-        $dag = $datum ?? '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
+    $dag = $datum ?? '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]';
+    $taak = cma_logreader_taak($log);
+    if ($taak !== null) {
+        $bestanden = (glob($logsBase . '/cron/' . $taak . '/' . $taak . '_' . $dag . '.log') ?: []);
+    } elseif (in_array($log, CMA_LOGREADER_PER_DAG, true)) {
         $bestanden = (glob($logsBase . '/' . $log . '/' . $log . '_' . $dag . '.log') ?: []);
     } else {
         $bestanden = match ($log) {

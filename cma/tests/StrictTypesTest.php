@@ -22,6 +22,7 @@ class StrictTypesTest extends TestCase
         'cma/classes/*.php',
         'cma/classes/Services/*.php',
         'cma/classes/Sql/*.php',
+        'cma/classes/Cron/*.php',
         'cma/api/*.php',
         'src/helpers/*.php',
     ];

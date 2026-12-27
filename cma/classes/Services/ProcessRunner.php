@@ -37,9 +37,27 @@ class ProcessRunner
     }
 
     /**
+     * De PHP voor de opdrachtregel (php.exe), ook onder IIS. Daar is PHP_BINARY php-cgi.exe: die leest de omgeving van het webverzoek en
+     * voert het script niet uit (geen uitvoer, exitcode 0, dus "geslaagd" zonder dat er iets gebeurde). Daarom php.exe uit dezelfde map.
+     */
+    public static function phpCli(): string
+    {
+        if (PHP_SAPI === 'cli') {
+            return PHP_BINARY;
+        }
+        $map = dirname(PHP_BINARY);
+        foreach ([PHP_BINARY, $map . DIRECTORY_SEPARATOR . 'php.exe', $map . DIRECTORY_SEPARATOR . 'php', PHP_BINDIR . DIRECTORY_SEPARATOR . 'php'] as $kandidaat) {
+            if (is_file($kandidaat) && !preg_match('/php-cgi(\.exe)?$|php-fpm/i', basename($kandidaat))) {
+                return $kandidaat;
+            }
+        }
+        throw new \RuntimeException('De PHP voor de opdrachtregel is niet gevonden naast ' . PHP_BINARY . '.');
+    }
+
+    /**
      * Run a command synchronously with real-time output
      *
-     * @param string $command The command to run
+     * @param string|list<string> $command The command to run (a list runs without a shell)
      * @param callable|null $outputCallback Called with each output chunk
      * @return array ['output' => string, 'errors' => string, 'exitCode' => int, 'duration' => int]
      */
@@ -73,7 +91,7 @@ class ProcessRunner
                 @unlink($outFile);
                 @unlink($errFile);
             }
-            throw new \Exception("Failed to start process: $command");
+            throw new \Exception('Failed to start process: ' . (is_array($command) ? implode(' ', $command) : $command));
         }
 
         // Close stdin
@@ -160,8 +178,12 @@ class ProcessRunner
             // Check timeout
             $elapsed = time() - $startTime;
             if ($elapsed > $this->timeout) {
-                // proc_terminate() only stops the shell proc_open() started; the command it launched keeps running (and finishes its work).
-                self::killTree((int) $status['pid']);
+                // A command string runs through a shell: proc_terminate() only stops that shell, the command it launched keeps running (and
+                // finishes its work), so the whole tree goes. A command list starts the program itself, without a shell; on Windows
+                // proc_terminate() then stops the program, and taskkill is skipped: on some machines it hangs for half a minute or more.
+                if (!is_array($command) || !$windows) {
+                    self::killTree((int) $status['pid']);
+                }
                 proc_terminate($process, 9);
                 if ($windows) {
                     @unlink($outFile);

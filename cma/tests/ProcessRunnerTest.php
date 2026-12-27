@@ -157,6 +157,24 @@ class ProcessRunnerTest extends TestCase
         $this->assertFalse(is_file($vlag), 'het proces is echt gedood en maakte zijn werk niet af');
     }
 
+    public function testEenOpdrachtAlsLijstStoptBijEenTimeOutOokOpWindows(): void
+    {
+        // Zonder shell is het proces zelf het kind van proc_open: proc_terminate() stopt het (zo draait cma/cron.php zijn taken)
+        $vlag = $this->dir . DIRECTORY_SEPARATOR . 'klaar_lijst.txt';
+        $script = $this->dir . DIRECTORY_SEPARATOR . 'slaap.php';
+        file_put_contents($script, '<?php sleep(6); file_put_contents(' . var_export($vlag, true) . ', "nog gedraaid");');
+        $start = microtime(true);
+        try {
+            $this->runner(1)->runSync([PHP_BINARY, $script]);
+            $this->assertTrue(false, 'een time-out moet een uitzondering geven');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('timed out after 1 seconds', $e->getMessage());
+        }
+        $this->assertLessThan(5.0, microtime(true) - $start, 'de aanroeper wacht niet tot het proces klaar is');
+        sleep(7);
+        $this->assertFalse(is_file($vlag), 'het proces is echt gestopt en maakte zijn werk niet af');
+    }
+
     // ---------------------------------------------------------------- runAsync / getStatus / waitFor / cleanup
 
     public function testEenAchtergrondtaakLoopt(): void

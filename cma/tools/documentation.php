@@ -92,6 +92,7 @@ $topics = [
             'logs'         => ['label' => 'Logs & monitoring',     'icon' => 'lnr-list',        'render' => 'render_doc_logs'],
             'security'     => ['label' => 'Beveiliging',           'icon' => 'lnr-lock',        'render' => 'render_doc_security'],
             'hack_attempts' => ['label' => 'Hackpogingen & IP-blokkades', 'icon' => 'lnr-shield-alert', 'render' => 'render_doc_hack_attempts'],
+            'cron'         => ['label' => 'Geplande taken',        'icon' => 'lnr-clock',       'render' => 'render_doc_cron'],
             'iis_config'   => ['label' => 'IIS-configuratie',      'icon' => 'lnr-server',      'render' => 'render_doc_iis_config'],
             'portability'  => ['label' => 'Portabiliteit (niet-IIS)', 'icon' => 'lnr-sync',    'render' => 'render_doc_portability'],
         ],
@@ -2171,6 +2172,49 @@ function cma_doc_check_llm_fallback_key(): array {
             'fix' => 'Zet <code>LLM_KEY</code>, of <code>OCR_VISION_KEY</code> met <code>OCR_VISION_PROVIDER=anthropic</code>.'];
 }
 
+/** Geplande taken: tikt de klok (cma/cron.php in de Taakplanner of cron)? */
+function cma_doc_check_cron_clock(): array {
+    $label = 'De klok (cma/cron.php elke minuut)';
+    $planner = \Cma\Cron\Scheduler::forSite();
+    $klok = $planner->clock();
+    if ($planner->clockTicking()) {
+        return ['label' => $label, 'status' => 'pass', 'detail' => 'Laatste tik ' . date('H:i', $klok['time']) . ($klok['maintenance'] ? ', tijdens onderhoud (er start niets)' : '') . '.', 'fix' => ''];
+    }
+    return ['label' => $label, 'status' => 'fail',
+        'detail' => $klok === null ? 'cma/cron.php is op deze server nog nooit gestart.' : 'Laatste tik ' . date('Y-m-d H:i', $klok['time']) . ': langer dan ' . \Cma\Cron\Scheduler::CLOCK_STALE_MINUTES . ' minuten geleden.',
+        'fix' => 'Zet cma/cron.php in de Taakplanner met de opdracht onder <span class="cma-tool__strong">De klok instellen</span>; staat hij er al, kijk dan in de Taakplanner naar het laatste resultaat.'];
+}
+
+/** Geplande taken: laden alle taakbestanden? */
+function cma_doc_check_cron_tasks(): array {
+    $label = 'Taken in ' . (string) \App\Library\Settings::get('cron_tasks_dir');
+    $planner = \Cma\Cron\Scheduler::forSite();
+    $taken = $planner->tasks();
+    if ($planner->loadErrors() !== []) {
+        return ['label' => $label, 'status' => 'fail', 'detail' => htmlspecialchars(implode('; ', $planner->loadErrors())),
+            'fix' => 'Herstel het bestand; zie <span class="cma-tool__strong">Een taak toevoegen</span>.'];
+    }
+    if ($taken === []) {
+        return ['label' => $label, 'status' => 'info', 'detail' => 'Geen taken' . (is_dir($planner->tasksDir()) ? '.' : ': de map bestaat niet.'), 'fix' => ''];
+    }
+    return ['label' => $label, 'status' => 'pass', 'detail' => htmlspecialchars(implode(', ', array_map(static fn($t) => $t->name() . ' (' . $t->schedule() . ')', $taken))) . '.', 'fix' => ''];
+}
+
+/** Geplande taken: kan deze webserver de toestand schrijven (Nu uitvoeren, Aanzetten, Uitzetten)? */
+function cma_doc_check_cron_writable(): array {
+    $label = 'Schrijfrecht op .cache/cron';
+    $map = \App\Library\DatabaseRelease::root() . '/.cache/cron';
+    if (!is_dir($map)) {
+        $ouder = dirname($map);
+        return is_dir($ouder) && is_writable($ouder)
+            ? ['label' => $label, 'status' => 'info', 'detail' => 'De map ontstaat bij de eerste tik.', 'fix' => '']
+            : ['label' => $label, 'status' => 'fail', 'detail' => '.cache bestaat niet of is niet beschrijfbaar.', 'fix' => 'Geef het account van de webserver en dat van de Taakplanner schrijfrecht op .cache.'];
+    }
+    return is_writable($map)
+        ? ['label' => $label, 'status' => 'pass', 'detail' => 'Beschrijfbaar voor deze webserver.', 'fix' => '']
+        : ['label' => $label, 'status' => 'fail', 'detail' => 'Niet beschrijfbaar voor deze webserver: de knoppen van Geplande taken werken niet.', 'fix' => 'Geef het account van de webserver schrijfrecht op .cache/cron; de Taakplanner maakt de bestanden aan als zijn eigen account.'];
+}
+
 // === TOPIC RENDERERS ====================================================
 // One render_doc_<slug>() function per leaf topic. Output goes into the
 // right pane. Use the standard tools-page classes (cma-tool__strong,
@@ -3619,6 +3663,115 @@ function render_doc_portability(): void
     <div class="seealso">
         Zie ook: <a href="documentation.php?topic=iis_config">IIS-configuratie</a> (wat er nu in web.config staat), <a href="documentation.php?topic=database">Database &amp; RecordSet</a> (de verbindingslaag), <a href="documentation.php?topic=deployment">Deployment</a> (recycle + cache-flush), <a href="documentation.php?topic=routing">URL-routing</a> (het contract dat rewrites moeten leveren).
     </div>
+    <?php
+}
+
+function render_doc_cron(): void
+{
+    $planner = \Cma\Cron\Scheduler::forSite();
+    ?>
+    <h1>Geplande taken</h1>
+    <p class="docs-meta">Taken die op vaste tijden draaien (een import, een controle, een mail), met één klok, één scherm en één manier van loggen.</p>
+
+    <?php
+    cma_doc_render_check_table('Geplande taken — live check op deze site', cma_doc_run_checks([
+        'cma_doc_check_cron_clock',
+        'cma_doc_check_cron_tasks',
+        'cma_doc_check_cron_writable',
+    ]));
+    ?>
+
+    <h2>Hoe het werkt</h2>
+    <ul>
+        <li><span class="cma-tool__strong">De klok</span> is de Windows Taakplanner (of cron op Linux): die start <code>cma/cron.php</code> elke minuut, via de opdrachtregel.</li>
+        <li>Elke tik kijkt welke taken aan de beurt zijn en draait ze, elk in een <span class="cma-tool__strong">eigen PHP-proces</span> met een eigen slot en een maximale looptijd. Een taak die nog loopt, start niet opnieuw. De Taakplanner start elke minuut een nieuwe tik, ook als de vorige nog bezig is, dus een lange taak houdt de andere niet op. Een fout in één taak stopt de rest niet.</li>
+        <li>Elke taak is een eigen klasse in één map van de site (instelling <code>cron_tasks_dir</code>, standaard <code>src/admin/tasks</code>). Het platform kent geen bestandsnamen van een site: het leest alleen die map.</li>
+        <li>Het scherm is <a href="tools.php?tool=cron" target="_top">Geplande taken</a> (beheerders): per taak de status, de planning in cron-notatie, de volgende en de laatste run met de uitkomst, en de bewaartermijn van de logs; daaronder de historie van de gekozen taak.</li>
+    </ul>
+
+    <h2>De klok instellen</h2>
+    <p>Eén keer per server. Op deze server<?= PHP_OS_FAMILY === 'Windows' ? ', in PowerShell als beheerder' : ', in crontab' ?>:</p>
+    <pre><code><?= htmlspecialchars($planner->registerCommand()) ?></code></pre>
+    <?php if (PHP_OS_FAMILY === 'Windows'): ?>
+    <ul>
+        <li><code>-MultipleInstances Parallel</code>: een nieuwe tik start ook als de vorige nog loopt. Zonder dat wacht de Taakplanner tot een lange taak klaar is, en tikt de klok zo lang niet.</li>
+        <li><code>-User SYSTEM</code>: draaien zonder dat er iemand is aangemeld. Een ander account kan ook; het heeft schrijfrecht nodig op de site (de database, <code>.cache</code> en <code>.logs</code>).</li>
+        <li>Controleer daarna in de Taakplanner: <span class="cma-tool__strong">Herhalen: elke 1 minuut, voor onbepaalde tijd</span>, en na een minuut <span class="cma-tool__strong">Laatste resultaat</span> 0x0. Het scherm Geplande taken toont dan de laatste tik.</li>
+    </ul>
+    <?php endif; ?>
+
+    <h2>Wanneer een taak loopt</h2>
+    <ul>
+        <li>Aan de beurt is een taak als het laatste geplande moment ná zijn laatste start ligt. Stond de klok stil (de server was uit), dan loopt een gemiste run één keer bij de volgende tik, niet voor elke gemiste keer.</li>
+        <li>Een nieuwe taak loopt pas op zijn eerste geplande moment na de tik die hem voor het eerst zag.</li>
+        <li><span class="cma-tool__strong">Aan of uit</span>: de taak zegt per omgeving (O, L, T, A, P) of hij aan staat. In het scherm is dat per server om te zetten; terugzetten naar de stand van de taak haalt de keuze weer weg. Aanzetten haalt de runs van toen hij uit stond niet in.</li>
+        <li><span class="cma-tool__strong">Nu uitvoeren</span> (alleen als hij aan staat) start de taak bij de volgende tik, binnen een minuut. Het scherm start zelf geen proces: een proces vanuit IIS stopt met het verzoek of met de FastCGI-time-out.</li>
+        <li>Tijdens <span class="cma-tool__strong">onderhoud</span> (<code>maintenance.flag</code>, een deploy) tikt de klok wel, maar start er niets; daarna loopt wat gemist is.</li>
+    </ul>
+
+    <h2>Logs en historie</h2>
+    <ul>
+        <li>Per taak één log per dag: <code>.logs/cron/&lt;sleutel&gt;/&lt;sleutel&gt;_&lt;datum&gt;.log</code>, met alle uitvoer van het script en per run een kop- en slotregel (start, aanleiding, uitkomst, exitcode, duur). In <a href="tools.php?tool=logs" target="_top">Logbestanden lezen</a> als <span class="cma-tool__strong">Taak: &lt;naam&gt;</span>, met een datumkeuze.</li>
+        <li>Per run één regel in <code>.logs/cron/&lt;sleutel&gt;/history.jsonl</code>: start, einde, duur, status, samenvatting, exitcode en aanleiding (gepland, Nu uitvoeren met de naam van wie, of de opdrachtregel). Daaruit komt de historie in het scherm.</li>
+        <li>Na de bewaartermijn van de taak (standaard 30 dagen) gaan logs en historie weg; de laatste 10 runs blijven altijd, ook van een taak die zelden loopt.</li>
+        <li>De toestand (aan of uit, een verzoek, de laatste run) staat in <code>.cache/cron/&lt;sleutel&gt;.json</code>, het slot van een lopende taak in <code>.cache/cron/&lt;sleutel&gt;.run.lock</code>, de laatste tik in <code>.cache/cron/clock.json</code>. Cache leegmaken raakt die niet.</li>
+    </ul>
+
+    <h2>Een taak toevoegen</h2>
+    <p>Eén bestand in <code><?= htmlspecialchars((string) \App\Library\Settings::get('cron_tasks_dir')) ?></code>, met dezelfde naam als de klasse, zonder namespace; de naam eindigt op <code>Task</code>. Het script van de taak mag in dezelfde map staan: de planner laadt alleen de bestanden <code>*Task.php</code>, want een script laden zou het uitvoeren.</p>
+    <pre><code><?= htmlspecialchars(<<<'PHP'
+<?php
+declare(strict_types=1);
+
+final class VoorbeeldTask extends \Cma\Cron\Task
+{
+    public function key(): string { return 'voorbeeld'; }
+    public function name(): string { return 'Voorbeeld'; }
+    public function description(): string { return 'Wat de taak doet, in één zin.'; }
+    public function schedule(): string { return '0 6 * * *'; }            // elke dag om 6:00
+    public function command(): array { return ['src/admin/tasks/task_voorbeeld.php', 'optie=1']; }
+    public function maxRuntime(): int { return 3600; }                    // seconden
+    public function logRetentionDays(): int { return 30; }
+    public function enabledOn(string $environment): bool { return $environment === 'P'; }
+}
+PHP) ?></code></pre>
+    <table class="listtable">
+        <thead><tr class="listheader"><th>Methode</th><th>Betekenis</th></tr></thead>
+        <tbody>
+            <tr><td><code>key()</code></td><td>Unieke sleutel: kleine letters, cijfers en <code>_</code>. De map van de logs en de bron <code>taak_&lt;sleutel&gt;</code> in Logbestanden lezen.</td></tr>
+            <tr><td><code>name()</code>, <code>description()</code></td><td>Naam en omschrijving in het scherm.</td></tr>
+            <tr><td><code>schedule()</code></td><td>Cron-notatie: minuut uur dag maand weekdag. Per veld <code>*</code>, een getal, een reeks (<code>1-5</code>), een stap (<code>*/15</code>) en lijsten (<code>0,30</code>); weekdag 0 en 7 zijn zondag. Zijn dag én weekdag beperkt, dan loopt de taak als één van beide klopt. Een tijd die door de zomertijd niet bestaat (2:30 eind maart), slaat die dag over.</td></tr>
+            <tr><td><code>command()</code></td><td>Het PHP-script (vanaf de root van de site) en zijn argumenten, elk los. Het draait met <code>php.exe</code> vanuit de root, zonder shell en zonder webverzoek: het script laadt zelf de bootstrap.</td></tr>
+            <tr><td><code>maxRuntime()</code></td><td>Daarna wordt het proces gestopt en is de run een fout. Standaard 3600.</td></tr>
+            <tr><td><code>logRetentionDays()</code></td><td>Bewaartermijn van logs en historie. Standaard 30.</td></tr>
+            <tr><td><code>enabledOn()</code></td><td>Aan op deze omgeving, zolang niemand hem in het scherm omzette. Standaard overal.</td></tr>
+            <tr><td><code>result()</code></td><td>Van exitcode en uitvoer naar een status (<code>self::OK</code>, <code>self::WARNING</code>, <code>self::ERROR</code>) en een samenvatting van één regel. Standaard: exitcode 0 is ok, en de eerste regel van de uitvoer is de samenvatting. <code>self::lines($output)</code> geeft de niet-lege regels.</td></tr>
+        </tbody>
+    </table>
+    <p>Een fout bestand (geen klasse met die naam, een ongeldige planning, een script dat niet bestaat, een sleutel die al bestaat) staat bovenaan het scherm en in de live check hierboven; de andere taken lopen gewoon.</p>
+
+    <h2>Opdrachtregel</h2>
+    <table class="listtable">
+        <thead><tr class="listheader"><th>Opdracht</th><th>Wat</th></tr></thead>
+        <tbody>
+            <tr><td><code>php cma/cron.php</code></td><td>Eén tik: draai wat aan de beurt is (dit start de Taakplanner).</td></tr>
+            <tr><td><code>php cma/cron.php --taak=&lt;sleutel&gt;</code></td><td>Draai die taak nu en toon zijn uitvoer, ook als hij uit staat of niet gepland is.</td></tr>
+            <tr><td><code>php cma/cron.php --lijst</code></td><td>De taken met hun planning, aan of uit, de volgende run en de laatste uitkomst.</td></tr>
+        </tbody>
+    </table>
+    <p>Exitcode 0: in orde; 1: een taak eindigde met een fout, liep nog (bij <code>--taak</code>) of is niet te laden; 2: verkeerd aangeroepen. Via de webserver geeft <code>cma/cron.php</code> een 404.</p>
+
+    <h2>Problemen</h2>
+    <table class="listtable">
+        <thead><tr class="listheader"><th>Wat je ziet</th><th>Oorzaak</th><th>Oplossing</th></tr></thead>
+        <tbody>
+            <tr><td>De klok tikt niet</td><td><code>cma/cron.php</code> staat niet in de Taakplanner, of de taak daar faalt (verkeerd pad naar <code>php.exe</code>, een account zonder rechten).</td><td>De opdracht onder <span class="cma-tool__strong">De klok instellen</span>; in de Taakplanner het laatste resultaat en de geschiedenis van de taak bekijken.</td></tr>
+            <tr><td>De klok tikt alleen tussen lange taken door</td><td>De taak in de Taakplanner start geen nieuw exemplaar zolang het vorige loopt.</td><td>Instellingen van de taak: <span class="cma-tool__strong">Een nieuw exemplaar parallel uitvoeren</span>, of de opdracht opnieuw uitvoeren.</td></tr>
+            <tr><td>Een taak start niet</td><td>Hij staat uit op deze omgeving, het bestand is niet te laden (bovenaan het scherm), of er is onderhoud.</td><td>Aanzetten in het scherm, het bestand herstellen, of wachten tot het onderhoud voorbij is.</td></tr>
+            <tr><td>Resultaat: <span class="cma-tool__strong">Gestopt na … s</span></td><td>De taak duurde langer dan zijn maximale looptijd.</td><td>De oorzaak in de log van die dag; zo nodig <code>maxRuntime()</code> ruimer.</td></tr>
+            <tr><td>De knoppen melden dat de toestand niet te schrijven is</td><td>Het account van de webserver mag niet schrijven in <code>.cache/cron</code>, waar de Taakplanner de bestanden als zijn eigen account aanmaakt.</td><td>Schrijfrecht voor beide accounts op <code>.cache</code> en <code>.logs</code>.</td></tr>
+        </tbody>
+    </table>
     <?php
 }
 

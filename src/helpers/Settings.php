@@ -475,6 +475,9 @@ final class Settings
         'cma_monitoring' => ['env' => 'CMA_MONITORING', 'type' => 'bool', 'default' => false, 'group' => 'misc', 'app' => 'cma_monitoring',
             'label' => 'Wijzigingen bijhouden', 'hint' => 'Legt per record vast wie wat wanneer heeft aangepast (CMA Monitoring).',
             'doc' => 'FormDataProvider::logMonitoring() — schrijft tblCMAMonitoring bij elke save en delete.'],
+        'cron_tasks_dir' => ['env' => 'CRON_TASKS_DIR', 'type' => 'text', 'default' => 'src/admin/tasks', 'group' => 'misc',
+            'label' => 'Map met geplande taken', 'hint' => 'Vanaf de root van de site: één klassebestand per taak (Geplande taken).',
+            'doc' => 'Cma\\Cron\\Scheduler::forSite() — de taken die cma/cron.php elke minuut nakijkt.'],
 
         // ---- Foutweergave ----
         'force_debug' => ['env' => 'FORCE_DEBUG', 'type' => 'flag', 'default' => false, 'group' => 'debug',

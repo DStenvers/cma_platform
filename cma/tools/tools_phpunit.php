@@ -48,27 +48,9 @@ if (is_dir($testsDir)) {
  * Run a single test file in a subprocess
  * Returns associative array with name, passed, failed, success, output
  */
-/**
- * De PHP voor de opdrachtregel. Onder IIS is PHP_BINARY php-cgi.exe: die leest de omgeving van het webverzoek en voert het testbestand
- * niet uit (geen uitvoer, exitcode 0, dus "geslaagd" zonder dat er iets getest is). Daarom php.exe uit dezelfde map.
- */
-function phpCliBinary(): string
-{
-    if (PHP_SAPI === 'cli') {
-        return PHP_BINARY;
-    }
-    $map = dirname(PHP_BINARY);
-    foreach ([PHP_BINARY, $map . DIRECTORY_SEPARATOR . 'php.exe', $map . DIRECTORY_SEPARATOR . 'php', PHP_BINDIR . DIRECTORY_SEPARATOR . 'php'] as $kandidaat) {
-        if (is_file($kandidaat) && !preg_match('/php-cgi(\.exe)?$|php-fpm/i', basename($kandidaat))) {
-            return $kandidaat;
-        }
-    }
-    throw new \RuntimeException('De PHP voor de opdrachtregel is niet gevonden naast ' . PHP_BINARY . '; de tests kunnen niet draaien.');
-}
-
 function runTestSubprocess(string $testPath, string $testName): array
 {
-    $phpBinary = escapeshellarg(phpCliBinary());
+    $phpBinary = escapeshellarg(\Cma\Services\ProcessRunner::phpCli());
     // Elke test krijgt zijn eigen tijd (anders telt de looptijd van eerdere tests mee).
     set_time_limit(120);
 

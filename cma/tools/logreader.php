@@ -55,7 +55,7 @@ $sqlThreshold = (int)Cookie::get('cma_sql_threshold', '-1');
 // Leegmaken: één dag (alleen bij een soort met een bestand per dag) of alle bestanden van de gekozen soort.
 if ($deleteAction) {
     $deleteResult = false;
-    $deleteAlles = Request::query('alles') === '1' || !in_array($selectedLog, CMA_LOGREADER_PER_DAG, true);
+    $deleteAlles = Request::query('alles') === '1' || !cma_logreader_per_dag((string) $selectedLog);
 
     if ($selectedLog === 'jserrors') {
         try {
@@ -187,12 +187,29 @@ $logSources = [
     ]
 ];
 
+// De geplande taken van cma/cron.php (Cma\Cron\Scheduler): per taak een log per dag. Lukt het laden van de taken niet, dan ontbreken ze
+// hier; het scherm Geplande taken meldt waarom.
+$logDatums = ['perf' => $perfLogDates, 'debug' => $debugLogDates, '404' => $notFoundLogDates];
+try {
+    $cronPlanner = \Cma\Cron\Scheduler::forSite();
+    foreach ($cronPlanner->tasks() as $cronKey => $cronTaak) {
+        $logSources['taak_' . $cronKey] = [
+            'name' => 'Taak: ' . $cronTaak->name(),
+            'path' => $cronPlanner->logPath($cronKey, $selectedDate),
+            'pattern' => null,
+            'hasDateSelect' => true
+        ];
+        $logDatums['taak_' . $cronKey] = $cronPlanner->logDates($cronKey);
+    }
+} catch (\Throwable $e) {
+    error_log('[logreader] geplande taken niet te laden: ' . $e->getMessage());
+}
+
 // Een onbekende ?log= valt terug op de standaardbron.
 if (!isset($logSources[$selectedLog])) {
     $selectedLog = 'perf';
 }
 
-$logDatums = ['perf' => $perfLogDates, 'debug' => $debugLogDates, '404' => $notFoundLogDates];
 // De JS-fouten komen uit een tabel die migratie 9.13.0 aanmaakt; op een site die
 // nog niet zo ver is bestaat hij niet.
 $logTabelCheck = static function (): bool {
@@ -322,7 +339,7 @@ if ($selectedLog === 'jserrors') {
     // Only show error if we didn't just delete the file
     if (empty($currentLog['path'])) {
         $error = 'Log pad niet geconfigureerd';
-    } elseif ($selectedLog === 'perf' || $selectedLog === 'debug' || $selectedLog === '404' || $selectedLog === 'unauthorized') {
+    } elseif (isset($logDatums[$selectedLog]) || $selectedLog === 'unauthorized') {
         // Date-based logs (+ the unauthorized log, which simply may not exist until
         // the first denial): show a friendly message rather than a path error.
         $error = null; // Will show "Geen log entries gevonden" instead
@@ -424,14 +441,7 @@ ToolbarHelper::title('Logbestanden lezen');
     </select>
     <?php
     // Determine which date list to show based on log type
-    $datesToShow = [];
-    if ($selectedLog === 'perf' && !empty($perfLogDates)) {
-        $datesToShow = $perfLogDates;
-    } elseif ($selectedLog === 'debug' && !empty($debugLogDates)) {
-        $datesToShow = $debugLogDates;
-    } elseif ($selectedLog === '404' && !empty($notFoundLogDates)) {
-        $datesToShow = $notFoundLogDates;
-    }
+    $datesToShow = $logDatums[$selectedLog] ?? [];
     if (!empty($datesToShow)):
     ?>
     <select name="date" onchange="submitLogFilter()" class="form-control lr-w100">
@@ -523,7 +533,7 @@ function submitLogFilter() {
 ToolbarHelper::button('javascript:location.reload()', 'lnr-sync', true, 'Vernieuwen');
 
 // Per soort: de gekozen dag (alleen bij een soort met een bestand per dag), en altijd alles van die soort.
-if (in_array($selectedLog, CMA_LOGREADER_PER_DAG, true) && in_array($selectedDate, $logDatums[$selectedLog], true)) {
+if (cma_logreader_per_dag((string) $selectedLog) && in_array($selectedDate, $logDatums[$selectedLog] ?? [], true)) {
     ToolbarHelper::button('javascript:logLeegmaken(false)', 'lnr-trash', true, 'Deze dag leegmaken', 'De log van ' . $selectedDate . ' leegmaken', 'logDagLeegmaken');
 }
 ToolbarHelper::button('javascript:logLeegmaken(true)', 'lnr-trash', true, 'Alles leegmaken', 'Alle logs van de soort ' . $currentLog['name'] . ' leegmaken', 'logAllesLeegmaken');
