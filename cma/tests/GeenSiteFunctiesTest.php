@@ -25,21 +25,13 @@ class GeenSiteFunctiesTest extends TestCase
 
     public function testPlatformRoeptGeenSiteFunctiesAan(): void
     {
-        $root = dirname(__DIR__, 2);
         $treffers = [];
-        foreach (self::DIRS as $dir) {
-            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $file) {
-                $pad = str_replace('\\', '/', $file->getPathname());
-                if (!preg_match('/\.(php|inc)$/', $pad) || preg_match('#/(node_modules|vendor|tests)/#', $pad)) {
-                    continue;
-                }
-                foreach (file($pad) ?: [] as $nr => $regel) {
-                    foreach (self::SITE_FUNCTIONS as $fn) {
-                        // a call, not a method (->hasValue) or static (::hasValue) of our own
-                        if (preg_match('/(?<![\w>:$])' . $fn . '\s*\(/', $regel) && !preg_match('/function\s+' . $fn . '\b/', $regel)) {
-                            $treffers[] = substr($pad, strlen($root) + 1) . ':' . ($nr + 1) . '  ' . trim($regel);
-                        }
+        foreach ($this->platformBestanden(self::DIRS, 'php|inc') as $rel => $pad) {
+            foreach (file($pad) ?: [] as $nr => $regel) {
+                foreach (self::SITE_FUNCTIONS as $fn) {
+                    // a call, not a method (->hasValue) or static (::hasValue) of our own
+                    if (preg_match('/(?<![\w>:$])' . $fn . '\s*\(/', $regel) && !preg_match('/function\s+' . $fn . '\b/', $regel)) {
+                        $treffers[] = $rel . ':' . ($nr + 1) . '  ' . trim($regel);
                     }
                 }
             }

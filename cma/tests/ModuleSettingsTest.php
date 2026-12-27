@@ -226,16 +226,10 @@ class ModuleSettingsTest extends TestCase
 
     public function testNietsInCmaLeestNogDeOudeTabelBehalveDeMigratie(): void
     {
-        $root = dirname(__DIR__);
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
         $gevonden = [];
-        foreach ($it as $f) {
-            $pad = str_replace('\\', '/', $f->getPathname());
-            if (preg_match('#/(tests|cypress|node_modules|vendor)/#', $pad) || !preg_match('/\.(php|inc|json|js)$/', $pad) || preg_match('/\.min\./', $pad)) {
-                continue;
-            }
-            if (stripos((string) file_get_contents($pad), 'tblCMAModuleParameters') !== false) {
-                $gevonden[] = substr($pad, strlen($root) + 1);
+        foreach ($this->platformBestanden(['cma'], 'php|inc|json|js', ['tests', 'cypress', 'node_modules', 'vendor']) as $rel => $pad) {
+            if (!str_contains($rel, '.min.') && stripos((string) file_get_contents($pad), 'tblCMAModuleParameters') !== false) {
+                $gevonden[] = substr($rel, strlen('cma/'));   // de lijst hieronder telt vanaf cma/
             }
         }
         sort($gevonden);

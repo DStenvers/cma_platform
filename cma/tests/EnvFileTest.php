@@ -157,28 +157,22 @@ class EnvFileTest extends TestCase
     public function testGeenGetenvZonderEnvVoorop(): void
     {
         $os = 'SystemRoot|WINDIR|PATH|Path|COMSPEC|USERPROFILE|HOME|USERNAME|USER|TEMP|TMP';
-        $basis = dirname(__DIR__, 2);
         $fout = [];
-        foreach (['src', 'cma', 'library', 'templates'] as $map) {
-            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($basis . '/' . $map, \FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $f) {
-                $pad = str_replace('\\', '/', (string) $f);
-                if (!preg_match('/\.(php|inc|template)$/', $pad) || preg_match('#/(tests|node_modules|vendor)/#', $pad)
-                    || str_ends_with($pad, 'src/helpers/EnvFile.php')) {
+        foreach ($this->platformBestanden(['src', 'cma', 'library', 'templates'], 'php|inc|template') as $rel => $pad) {
+            if ($rel === 'src/helpers/EnvFile.php') {
+                continue;
+            }
+            foreach (file($pad) ?: [] as $nr => $regel) {
+                if (!str_contains($regel, 'getenv(') || preg_match('#^\s*(//|\*|/\*)#', $regel)
+                    || str_contains($regel, '$_ENV') || preg_match("/getenv\\('($os)'\\)/", $regel)
+                    || preg_match("/getenv\\('GIT_[A-Z_]+'\\)/", $regel)           // voor het git-kindproces (deploy)
+                    || str_contains($regel, '$env[$key] ?? getenv($key)')) {        // eigen .env-lezer met terugval (deploy)
                     continue;
                 }
-                foreach (file($pad) ?: [] as $nr => $regel) {
-                    if (!str_contains($regel, 'getenv(') || preg_match('#^\s*(//|\*|/\*)#', $regel)
-                        || str_contains($regel, '$_ENV') || preg_match("/getenv\\('($os)'\\)/", $regel)
-                        || preg_match("/getenv\\('GIT_[A-Z_]+'\\)/", $regel)           // voor het git-kindproces (deploy)
-                        || str_contains($regel, '$env[$key] ?? getenv($key)')) {        // eigen .env-lezer met terugval (deploy)
-                        continue;
-                    }
-                    if (str_ends_with($pad, 'cma/tools/tools_testrunner.php') && str_contains($regel, '$env = getenv();')) {
-                        continue; // de omgeving voor een kindproces; $_ENV wordt er direct daarna bij gezet
-                    }
-                    $fout[] = substr($pad, strlen(str_replace('\\', '/', $basis)) + 1) . ':' . ($nr + 1);
+                if (str_ends_with($pad, 'cma/tools/tools_testrunner.php') && str_contains($regel, '$env = getenv();')) {
+                    continue; // de omgeving voor een kindproces; $_ENV wordt er direct daarna bij gezet
                 }
+                $fout[] = $rel . ':' . ($nr + 1);
             }
         }
         $this->assertSame([], $fout, 'getenv() zonder $_ENV voorop (gebruik EnvFile::value()): ' . implode(', ', $fout));

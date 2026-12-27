@@ -30,19 +30,8 @@ class CmaLoginControleTest extends TestCase
     /** Alle PHP-bronbestanden van het platform, zonder tests, vendor en SecurityHelper zelf. */
     private function bronbestanden(): array
     {
-        $wortel = realpath(__DIR__ . '/../..');
-        $uit = [];
-        foreach (['cma', 'src'] as $map) {
-            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($wortel . '/' . $map, FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $f) {
-                $pad = str_replace('\\', '/', $f->getPathname());
-                if (!preg_match('/\.(php|inc)$/', $pad)) continue;
-                if (preg_match('#/(tests|vendor|node_modules)/#', $pad)) continue;
-                if (str_ends_with($pad, 'classes/SecurityHelper.php')) continue;
-                $uit[] = $pad;
-            }
-        }
-        return $uit;
+        return array_values(array_filter($this->platformBestanden(['cma', 'src'], 'php|inc'),
+            static fn(string $pad): bool => !str_ends_with($pad, 'classes/SecurityHelper.php')));
     }
 
     public function testNiemandLeestDeLoginCookiesBuitenSecurityHelper(): void

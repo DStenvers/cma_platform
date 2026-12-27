@@ -118,26 +118,15 @@ class OpcacheTest extends TestCase
 
     public function testNergensOpcacheReset(): void
     {
-        $wortel = dirname(__DIR__, 2);
         $treffers = [];
-        foreach (['src', 'cma', 'library', 'templates'] as $map) {
-            if (!is_dir($wortel . '/' . $map)) {
-                continue;
-            }
-            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($wortel . '/' . $map, FilesystemIterator::SKIP_DOTS));
-            foreach ($it as $f) {
-                $pad = str_replace('\\', '/', $f->getPathname());
-                if (!preg_match('/\.(php|inc|template)$/', $pad) || preg_match('#/(node_modules|vendor|tests)/#', $pad)) {
+        foreach ($this->platformBestanden(['src', 'cma', 'library', 'templates'], 'php|inc|template', ['node_modules', 'vendor', 'tests']) as $rel => $pad) {
+            foreach (file($pad) ?: [] as $nr => $regel) {
+                $code = ltrim($regel);
+                if (str_starts_with($code, '//') || str_starts_with($code, '*') || str_starts_with($code, '/*')) {
                     continue;
                 }
-                foreach (file($pad) ?: [] as $nr => $regel) {
-                    $code = ltrim($regel);
-                    if (str_starts_with($code, '//') || str_starts_with($code, '*') || str_starts_with($code, '/*')) {
-                        continue;
-                    }
-                    if (preg_match('/\bopcache_reset\s*\(\s*\)\s*;/', $code)) {
-                        $treffers[] = substr($pad, strlen(str_replace('\\', '/', $wortel)) + 1) . ':' . ($nr + 1);
-                    }
+                if (preg_match('/\bopcache_reset\s*\(\s*\)\s*;/', $code)) {
+                    $treffers[] = $rel . ':' . ($nr + 1);
                 }
             }
         }

@@ -20,32 +20,10 @@ class ApcuAlleenViaCacheTest extends TestCase
 {
     private const PATROON = '/\bapcu_(fetch|store|add|inc|dec|delete|exists|cas|entry)\s*\(/';
 
-    /** @return string[] */
-    private function bronbestanden(): array
-    {
-        $root = dirname(__DIR__, 2);
-        $files = [];
-        foreach (['src', 'cma', 'library', 'templates'] as $map) {
-            if (!is_dir($root . '/' . $map)) {
-                continue;
-            }
-            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $map, \FilesystemIterator::SKIP_DOTS),
-                \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
-            foreach ($it as $f) {
-                $pad = str_replace('\\', '/', $f->getPathname());
-                if (preg_match('#/(tests|cypress|node_modules|vendor)/#', $pad) || !preg_match('/\.(php|inc|template)$/', $pad)) {
-                    continue;
-                }
-                $files[substr($pad, strlen(str_replace('\\', '/', $root)) + 1)] = $pad;
-            }
-        }
-        return $files;
-    }
-
     public function testGeenApcuBuitenDeCache(): void
     {
         $fout = [];
-        $bestanden = $this->bronbestanden();
+        $bestanden = $this->platformBestanden(['src', 'cma', 'library', 'templates'], 'php|inc|template', ['tests', 'cypress', 'node_modules', 'vendor']);
         $this->assertTrue(isset($bestanden['src/helpers/Bootstrap.php'], $bestanden['cma/bootstrap.inc']), 'de test leest de bronnen');
         foreach ($bestanden as $rel => $pad) {
             if (in_array($rel, ['src/helpers/Cache.php', 'cma/tools/opcache_reset.php', 'cma/tools/documentation.php'], true)) {

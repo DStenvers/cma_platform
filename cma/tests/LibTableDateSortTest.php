@@ -44,17 +44,13 @@ class LibTableDateSortTest extends TestCase
     public function testEenEigenSorteerwaardeHeetDataSort(): void
     {
         $this->assertStringContainsString('cell.dataset.sort', $this->lees('lib-table.js'));
-        $root = dirname(__DIR__, 2);
         $fout = [];
-        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/cma', FilesystemIterator::SKIP_DOTS));
-        foreach (array_merge(iterator_to_array($it, false), glob($root . '/library/webcomponents/*.js') ?: []) as $bestand) {
-            $pad = str_replace('\\', '/', (string) $bestand);
-            if (!preg_match('/\.(php|inc|js)$/', $pad) || str_contains($pad, '.min.') || str_contains($pad, '/node_modules/') || str_contains($pad, '/vendor/')
-                || basename($pad) === basename(__FILE__)) {
+        foreach ($this->platformBestanden(['cma', 'library/webcomponents'], 'php|inc|js', ['node_modules', 'vendor']) as $rel => $pad) {
+            if (str_contains($rel, '.min.') || basename($pad) === basename(__FILE__)) {
                 continue;
             }
             if (str_contains((string) file_get_contents($pad), 'data-sort-value')) {
-                $fout[] = substr($pad, strlen(str_replace('\\', '/', $root)) + 1);
+                $fout[] = $rel;
             }
         }
         $this->assertSame([], $fout, 'data-sort-value in plaats van data-sort');

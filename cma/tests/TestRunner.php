@@ -194,6 +194,42 @@ class TestCase
         }
     }
 
+    /**
+     * De bronbestanden van het platform onder $mappen (ten opzichte van de wortel van het platform), als pad binnen de wortel => volledig
+     * pad, met '/' als scheiding, gesorteerd. De mappen in $overslaan tellen alleen binnen de wortel: in een site staat het hele platform
+     * zelf onder vendor/ (vendor/stenversonline/platform), en een filter op het volledige pad sloeg daar elk bestand over, zodat de test
+     * niets las en toch slaagde. Vindt hij niets, dan faalt de test: een controle die niets las, zegt niets.
+     *
+     * @param string[] $mappen    bv. ['src', 'cma']
+     * @param string   $soorten   de extensies, bv. 'php|inc'
+     * @param string[] $overslaan mapnamen die nergens in het pad binnen de wortel mogen staan
+     * @return array<string, string>
+     */
+    protected function platformBestanden(array $mappen, string $soorten, array $overslaan = ['tests', 'vendor', 'node_modules']): array
+    {
+        $wortel = str_replace('\\', '/', dirname(__DIR__, 2));
+        $weg = '#(^|/)(' . implode('|', array_map(static fn(string $m): string => preg_quote($m, '#'), $overslaan)) . ')/#';
+        $uit = [];
+        foreach ($mappen as $map) {
+            if (!is_dir($wortel . '/' . $map)) {
+                continue;
+            }
+            $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($wortel . '/' . $map, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::LEAVES_ONLY, \RecursiveIteratorIterator::CATCH_GET_CHILD);
+            foreach ($it as $f) {
+                $pad = str_replace('\\', '/', $f->getPathname());
+                $rel = substr($pad, strlen($wortel) + 1);
+                if (!preg_match('/\.(' . $soorten . ')$/', $rel) || ($overslaan !== [] && preg_match($weg, $rel))) {
+                    continue;
+                }
+                $uit[$rel] = $pad;
+            }
+        }
+        ksort($uit);
+        $this->assertNotEmpty($uit, 'geen bronbestanden gevonden in ' . implode(', ', $mappen) . ' van ' . $wortel);
+        return $uit;
+    }
+
     /** Skip unless every named PHP extension is loaded. */
     protected function requireExtensions(string ...$extensions): void
     {

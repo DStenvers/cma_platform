@@ -18,17 +18,8 @@ class ListTableAlleenInLibTableTest extends TestCase
     /** @return string[] */
     private function bronbestanden(): array
     {
-        $root = dirname(__DIR__);
-        $files = [];
-        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
-        foreach ($it as $f) {
-            $pad = str_replace('\\', '/', $f->getPathname());
-            if (preg_match('#/(tests|cypress|node_modules|vendor|migrations|ckeditor)/#', $pad) || !preg_match('/\.(php|js)$/', $pad) || preg_match('/\.min\.js$/', $pad)) {
-                continue;
-            }
-            $files[] = $pad;
-        }
-        return $files;
+        return array_values(array_filter($this->platformBestanden(['cma'], 'php|js', ['tests', 'cypress', 'node_modules', 'vendor', 'migrations', 'ckeditor']),
+            static fn(string $pad): bool => !str_ends_with($pad, '.min.js')));
     }
 
     public function testElkeListtableStaatInEenLibTable(): void
@@ -44,7 +35,8 @@ class ListTableAlleenInLibTableTest extends TestCase
             }
             foreach ($m[0] as [$_, $pos]) {
                 $voor = substr($tekst, max(0, $pos - 40), min(40, $pos));
-                if (!preg_match('/<lib-table\b[^>]*>$/i', $voor)) {
+                // Witruimte ertussen mag, ook \r\n: in een site haalt composer het platform op Windows met CRLF binnen
+                if (!preg_match('/<lib-table\b[^>]*>\s*$/i', $voor)) {
                     $fout[] = basename($pad) . ' (regel ' . (substr_count(substr($tekst, 0, $pos), "\n") + 1) . ')';
                 }
             }
