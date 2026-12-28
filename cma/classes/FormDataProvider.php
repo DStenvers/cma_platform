@@ -2378,7 +2378,22 @@ class FormDataProvider
             $norm = \App\Library\Date::normalize($date);
             $dateText = $norm ? \App\Library\Date::displayDate($norm) : (string)$date;
         }
-        return ['lastModifiedUser' => $name !== '' ? $name : ('gebruiker ' . $user), 'lastModifiedDate' => $dateText];
+        return ['lastModifiedUser' => self::lastModifiedUserText($user, $name), 'lastModifiedDate' => $dateText];
+    }
+
+    /**
+     * Who changed the record last, as text. A number without a name in tblUsers is a user that no longer exists (deleted, or a
+     * number from a users database that was rebuilt since): the number stays visible, with that remark.
+     */
+    private static function lastModifiedUserText(mixed $user, string $name): string
+    {
+        if ($name !== '') {
+            return $name;
+        }
+        if ((int)$user > 0) {
+            return 'gebruiker ' . (int)$user . ' (waarschijnlijk verwijderd)';
+        }
+        return 'onbekend';
     }
 
     /**
