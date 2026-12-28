@@ -665,23 +665,16 @@ class PerformanceLogger
     public static function eachLog(?string $date = null, ?string $type = null): \Generator
     {
         $file = self::getLogDir() . '/perf_' . ($date ?? date('Y-m-d')) . '.log';
-        $handle = is_file($file) ? fopen($file, 'r') : false;
-        if (!$handle) {
-            return;
-        }
         $merk = $type === null ? null : '"type":' . json_encode($type);
-        try {
-            while (($line = fgets($handle)) !== false) {
-                if ($merk !== null && strpos($line, $merk) === false) {
-                    continue;
-                }
-                $entry = json_decode(trim($line), true);
-                if (is_array($entry) && ($type === null || ($entry['type'] ?? '') === $type)) {
-                    yield $entry;
-                }
+        // GedeeldBestand: andere requests schrijven tegelijk (LOCK_EX); met fgets() stopte de lezing op Windows dan halverwege.
+        foreach (\App\Library\GedeeldBestand::regels($file) as $line) {
+            if ($merk !== null && strpos($line, $merk) === false) {
+                continue;
             }
-        } finally {
-            fclose($handle);
+            $entry = json_decode(trim($line), true);
+            if (is_array($entry) && ($type === null || ($entry['type'] ?? '') === $type)) {
+                yield $entry;
+            }
         }
     }
 

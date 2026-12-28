@@ -80,16 +80,10 @@ function LogreaderLaatsteRegels(string $pad, int $aantal, string $filter = '', i
     if ($grootte === false || $grootte === 0 || $aantal < 1) {
         return [];
     }
-    $handle = @fopen($pad, 'r');
-    if (!$handle) {
-        return [];
-    }
-    if ($grootte > $maxBytes) {
-        fseek($handle, -$maxBytes, SEEK_END);
-        fgets($handle); // de aangesneden eerste regel
-    }
+    // GedeeldBestand: er wordt tegelijk in geschreven (LOCK_EX); met fgets() stopte de lezing op Windows dan halverwege. Vanaf een
+    // positie slaat hij de aangesneden eerste regel over.
     $regels = [];
-    while (($regel = fgets($handle)) !== false) {
+    foreach (\App\Library\GedeeldBestand::regels($pad, max(0, $grootte - $maxBytes)) as $regel) {
         if (trim($regel) === '' || ($filter !== '' && stripos($regel, $filter) === false)) {
             continue;
         }
@@ -98,7 +92,6 @@ function LogreaderLaatsteRegels(string $pad, int $aantal, string $filter = '', i
             $regels = array_slice($regels, -$aantal); // houd het geheugen klein: alleen de staart telt
         }
     }
-    fclose($handle);
     return count($regels) > $aantal ? array_slice($regels, -$aantal) : $regels;
 }
 

@@ -57,7 +57,7 @@ final class MigrationFlag
         if (!self::exists($root)) {
             return 0;
         }
-        $d = json_decode((string) @file_get_contents(self::path($root)), true);
+        $d = json_decode((string) GedeeldBestand::lees(self::path($root)), true);   // syncFlag() schrijft met LOCK_EX
         return is_array($d) && isset($d['n']) ? (int) $d['n'] : null;
     }
 
@@ -67,7 +67,7 @@ final class MigrationFlag
         if (!self::exists($root)) {
             return 0;
         }
-        $d = json_decode((string) @file_get_contents(self::path($root)), true);
+        $d = json_decode((string) GedeeldBestand::lees(self::path($root)), true);   // syncFlag() schrijft met LOCK_EX
         return is_array($d) && isset($d['nodig']) ? (int) $d['nodig'] : null;
     }
 

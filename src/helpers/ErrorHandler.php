@@ -3637,46 +3637,20 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
             return [];
         }
         
-        // Use efficient approach to read the last N lines without loading the whole file
-        $lines = [];
-        $fp = fopen($logFile, 'r');
-        
-        // Get the file size
-        fseek($fp, 0, SEEK_END);
-        $fileSize = ftell($fp);
-        
-        // No lines if the file is empty
+        // De laatste regels zonder het hele bestand te laden: vanaf ongeveer het aantal regels keer een gemiddelde lengte van het eind.
+        // GedeeldBestand: er wordt tegelijk in geschreven; met fgets() stopte de lezing op Windows dan halverwege.
+        $fileSize = (int) @filesize($logFile);
         if ($fileSize === 0) {
-            fclose($fp);
             return [];
         }
-        
-        // Average line length - adjust based on your log format
-        $avgLineLength = 300; 
-        
-        // Calculate the approximate position to start reading
-        // Read extra lines to ensure we get at least the number requested
+        $avgLineLength = 300;
         $seekPosition = max(0, $fileSize - ($numLines * $avgLineLength * 2));
-        
-        // Seek to the position
-        fseek($fp, $seekPosition);
-        
-        // If we're not at the beginning of the file, discard the first line
-        // because it's likely to be a partial line
-        if ($seekPosition > 0) {
-            fgets($fp);
-        }
-        
-        // Read all remaining lines
         $allLines = [];
-        while (!feof($fp)) {
-            $line = fgets($fp);
-            if ($line !== false && !empty(trim($line))) {
+        foreach (GedeeldBestand::regels($logFile, $seekPosition) as $line) {
+            if (trim($line) !== '') {
                 $allLines[] = rtrim($line);
             }
         }
-        
-        fclose($fp);
         
         // Take only the requested number of lines, most recent first
         $lines = array_slice(array_reverse($allLines), 0, $numLines);

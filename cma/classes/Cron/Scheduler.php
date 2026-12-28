@@ -28,6 +28,7 @@ namespace Cma\Cron;
 
 use App\Library\Application;
 use App\Library\DatabaseRelease;
+use App\Library\GedeeldBestand;
 use App\Library\Settings;
 use Cma\Services\ProcessRunner;
 
@@ -561,7 +562,8 @@ final class Scheduler
      */
     public function history(string $key, int $limit = 100): array
     {
-        $regels = @file($this->historyPath($key), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
+        // GedeeldBestand: een run schrijft tegelijk (LOCK_EX); file() gaf dan op Windows niets, en een lege historie.
+        $regels = array_filter(array_map('rtrim', iterator_to_array(GedeeldBestand::regels($this->historyPath($key)), false)), static fn(string $r): bool => $r !== '');
         $runs = [];
         foreach (array_reverse($regels) as $regel) {
             $run = json_decode($regel, true);

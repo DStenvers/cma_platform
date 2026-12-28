@@ -185,6 +185,76 @@ class AccessSchrijfpauzeTest extends TestCase
         unset($voorbereid);
     }
 
+    /**
+     * Een tweede AccessPdo op dezelfde DSN (na Database::closeAll() midden in het request vraagt de volgende query een nieuwe) deelt de
+     * blijvende handle: een open resultaat van het eerste object blokkeerde het vastleggen van het tweede (HY011 aan het eind van het
+     * request). Aan het eind gaan de resultaten van elk object op die DSN dicht.
+     */
+    public function testAanHetEindOokDeResultatenVanEenAnderObjectOpDezelfdeDsn(): void
+    {
+        $eerste = $this->sqlite();
+        $eerste->exec('CREATE TABLE t (a INT)');
+        $eerste->exec('INSERT INTO t (a) VALUES (1), (2)');
+        AccessPdo::legAllesVast();
+        $open = $eerste->query('SELECT a FROM t ORDER BY a');
+        $open->fetch();
+
+        $tweede = $this->sqlite();
+        $tweede->exec('CREATE TABLE u (b INT)');
+        $anders = new AccessPdo('sqlite::memory:');
+        $anders->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $anders->volgSchrijfacties('odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=C:\\proef\\ander.mdb');
+        $anders->exec('CREATE TABLE v (c INT)');
+        $anders->exec('INSERT INTO v (c) VALUES (1), (2)');
+        $opEenAnderBestand = $anders->query('SELECT c FROM v ORDER BY c');
+        $opEenAnderBestand->fetch();
+
+        $tweede->legVast(true);
+        $this->assertFalse($open->fetch(), 'het open resultaat van het eerste object is gesloten');
+        $this->assertSame(2, (int) $opEenAnderBestand->fetchColumn(), 'een resultaat op een ander bestand blijft open');
+        @unlink(Database::writeStampFile('odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=C:\\proef\\ander.mdb'));
+    }
+
+    /** Hetzelfde met de echte Access-driver en een blijvende verbinding, in een eigen proces (dan laat de handle het bestand daarna los). */
+    public function testAccessTweeObjectenOpEenBlijvendeVerbinding(): void
+    {
+        $mdb = (string) getenv('CMA_TEST_ACCESS_MDB');
+        if ($mdb === '' || !is_file($mdb) || !in_array('odbc', PDO::getAvailableDrivers(), true) || cma_test_autoload() === null) {
+            $this->markTestSkipped('zet CMA_TEST_ACCESS_MDB op een .mdb (met pdo_odbc) om tegen Access te proeven');
+        }
+        $kopie = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_accesspdo_twee_' . getmypid() . '.mdb';
+        copy($mdb, $kopie);
+        $log = $kopie . '.log';
+        $script = 'require ' . var_export(cma_test_autoload(), true) . ';'
+            . '\\App\\Library\\DatabaseRelease::useRoot(' . var_export($this->root, true) . ');'
+            . 'ini_set("error_log", ' . var_export($log, true) . ');'
+            . '$dsn = "odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=" . ' . var_export($kopie, true) . ';'
+            . '$maak = function () use ($dsn) { $c = new \\App\\Library\\AccessPdo($dsn, null, null, [PDO::ATTR_PERSISTENT => true]);'
+            . ' $c->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); $c->volgSchrijfacties($dsn); return $c; };'
+            . '$eerste = $maak(); $eerste->exec("CREATE TABLE proef_twee (a INTEGER)"); $eerste->exec("INSERT INTO proef_twee (a) VALUES (1)");'
+            . '\\App\\Library\\AccessPdo::legAllesVast();'
+            . '$open = $eerste->query("SELECT a FROM proef_twee"); $open->fetch();'
+            . '$tweede = $maak(); $tweede->exec("INSERT INTO proef_twee (a) VALUES (2)");'
+            . '\\App\\Library\\AccessPdo::legAllesVastAanHetEind();';
+        try {
+            // Zonder shell (een array): escapeshellarg() haalt op Windows de dubbele aanhalingstekens uit het script.
+            $proces = proc_open([PHP_BINARY, '-r', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pijpen);
+            $uitvoer = stream_get_contents($pijpen[1]) . stream_get_contents($pijpen[2]);
+            fclose($pijpen[1]);
+            fclose($pijpen[2]);
+            $code = proc_close($proces);
+            $this->assertSame(0, $code, 'het proces liep: ' . $uitvoer);
+            $this->assertFalse(is_file($log) && str_contains((string) file_get_contents($log), '[AccessPdo]'),
+                'geen "Attribute cannot be set now": ' . (is_file($log) ? (string) file_get_contents($log) : ''));
+            $vers = new PDO('odbc:Driver={Microsoft Access Driver (*.mdb, *.accdb)};Dbq=' . $kopie);
+            $this->assertSame(2, (int) $vers->query('SELECT COUNT(*) FROM proef_twee')->fetchColumn(), 'beide schrijfacties staan in het bestand');
+            unset($vers);
+        } finally {
+            @unlink($log);
+            @unlink($kopie);
+        }
+    }
+
     /** Hetzelfde met de echte Access-driver, op een kopie van CMA_TEST_ACCESS_MDB (Windows-PHP met pdo_odbc). */
     public function testAccessLegtVastMetEenOpenResultaat(): void
     {

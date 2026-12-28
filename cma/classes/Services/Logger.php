@@ -301,16 +301,15 @@ class Logger
         }
 
         $entries = [];
-        $handle = fopen($file, 'r');
-
-        if ($handle) {
-            while (($line = fgets($handle)) !== false && count($entries) < $limit) {
-                $entry = json_decode(trim($line), true);
-                if ($entry && ($level === null || ($entry['level'] ?? '') === $level)) {
-                    $entries[] = $entry;
-                }
+        // GedeeldBestand: andere requests schrijven tegelijk (LOCK_EX); met fgets() stopte de lezing op Windows dan halverwege.
+        foreach (\App\Library\GedeeldBestand::regels($file) as $line) {
+            if (count($entries) >= $limit) {
+                break;
             }
-            fclose($handle);
+            $entry = json_decode(trim($line), true);
+            if ($entry && ($level === null || ($entry['level'] ?? '') === $level)) {
+                $entries[] = $entry;
+            }
         }
 
         return $entries;

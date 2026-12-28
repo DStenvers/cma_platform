@@ -577,7 +577,7 @@ class Database
             @mkdir(dirname($bestand), 0755, true);
         }
         $nu = microtime(true);
-        $vorige = @file_get_contents($bestand);
+        $vorige = GedeeldBestand::lees($bestand);
         @file_put_contents($bestand, sprintf('%.6F', $nu), LOCK_EX);
         // Het moment ook in het dagbestand (writeMomentsFile()), hooguit één regel per seconde: een import met duizenden rijen
         // schrijft er dan geen duizenden. Daaruit rekent persistentPauseShare() hoe vaak de vaste verbinding uitstond.
@@ -636,7 +636,7 @@ class Database
         $begin = (float) strtotime($dag . ' ' . sprintf('%02d:00:00', $vanUur));
         $eind = min((float) strtotime($dag . ' ' . sprintf('%02d:00:00', $totUur)), microtime(true));
         $momenten = [];
-        foreach (@file(self::writeMomentsFile($dsn, $dag), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [] as $regel) {
+        foreach (GedeeldBestand::regels(self::writeMomentsFile($dsn, $dag)) as $regel) {
             if (is_numeric(trim($regel))) {
                 $momenten[] = (float) trim($regel);
             }
@@ -669,7 +669,9 @@ class Database
     /** Seconden sinds de laatste schrijfactie op dit Access-bestand, of null als die niet bekend is. */
     public static function secondsSinceWrite(string $dsn): ?float
     {
-        $inhoud = @file_get_contents(self::writeStampFile($dsn));
+        // GedeeldBestand: noteWrite() schrijft de stempel tegelijk (LOCK_EX); file_get_contents() gaf dan op Windows false, en dus
+        // "geen schrijfactie bekend" vlak na een schrijfactie.
+        $inhoud = GedeeldBestand::lees(self::writeStampFile($dsn));
         if ($inhoud === false || !is_numeric(trim($inhoud))) {
             return null;
         }

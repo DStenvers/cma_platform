@@ -683,7 +683,7 @@ class Cache
                                 continue;
                             }
                             $gelezen++;
-                            $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
+                            $data = @unserialize((string) GedeeldBestand::lees($f), ['allowed_classes' => false]);
                             $sleutel = is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : '(onleesbaar)';
                             $tel('item:' . self::sleutelVoorvoegsel($sleutel), (int) @filesize($f), is_array($data) && isset($data['created']) ? (int) $data['created'] : ((int) @filemtime($f) ?: null),
                                 is_array($data) && isset($data['expires']) && (int) $data['expires'] < $nu);
@@ -792,7 +792,7 @@ class Cache
                     if (preg_match('/^[0-9a-f]{32}\.cache$/', basename($f)) !== 1) {
                         continue;
                     }
-                    $data = @unserialize((string) @file_get_contents($f), ['allowed_classes' => false]);
+                    $data = @unserialize((string) GedeeldBestand::lees($f), ['allowed_classes' => false]);
                     $sleutel = is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : '(onleesbaar)';
                     if (self::sleutelVoorvoegsel($sleutel) === $naam && @unlink($f)) {
                         $weg++;
@@ -850,7 +850,7 @@ class Cache
         if (preg_match('/s:7:"expires";i:(-?\d+);s:7:"created";i:-?\d+;\}$/', $eind, $m) === 1) {
             return (int) $m[1];
         }
-        $data = @unserialize((string) @file_get_contents($pad), ['allowed_classes' => false]);
+        $data = @unserialize((string) GedeeldBestand::lees($pad), ['allowed_classes' => false]);
         return is_array($data) && isset($data['expires']) ? (int) $data['expires'] : null;
     }
 
@@ -1326,7 +1326,7 @@ class Cache
         if (preg_match('/^a:\d+:\{s:3:"key";s:(\d+):"/', $begin, $m) === 1 && strlen($begin) >= strlen($m[0]) + (int) $m[1] + 2) {
             return substr($begin, strlen($m[0]), (int) $m[1]);
         }
-        $data = @unserialize((string) @file_get_contents($pad), ['allowed_classes' => false]);
+        $data = @unserialize((string) GedeeldBestand::lees($pad), ['allowed_classes' => false]);
         return is_array($data) && is_string($data['key'] ?? null) ? $data['key'] : null;
     }
 
@@ -1485,7 +1485,8 @@ class Cache
     private static function geheugenGeneratie(): string
     {
         if (self::$geheugenGeneratie === null) {
-            $generatie = @file_get_contents(self::geheugenGeneratieBestand());
+            // GedeeldBestand: geheugenLegen() schrijft hem met LOCK_EX, en daaronder geeft file_get_contents() op Windows false (generatie 0).
+            $generatie = GedeeldBestand::lees(self::geheugenGeneratieBestand());
             self::$geheugenGeneratie = $generatie === false || trim($generatie) === '' ? '0' : trim($generatie);
         }
         return self::$geheugenGeneratie;
@@ -1699,7 +1700,7 @@ class Cache
             return null;
         }
 
-        $content = @file_get_contents($filename);
+        $content = GedeeldBestand::lees($filename);
 
         if ($content === false) {
             return null;
@@ -1807,7 +1808,7 @@ class Cache
         $filename = self::getCacheFilename($identifier);
         if (file_exists($filename)) {
             // Try to load from file
-            $fileContent = @file_get_contents($filename);
+            $fileContent = GedeeldBestand::lees($filename);
             if ($fileContent !== false) {
                 $data = @unserialize($fileContent, ['allowed_classes' => false]);
                 if ($data !== false && is_array($data)) {
@@ -2147,7 +2148,7 @@ class Cache
             return;
         }
 
-        $content = @file_get_contents(self::$invalidationFile);
+        $content = GedeeldBestand::lees(self::$invalidationFile);
         if ($content === false) {
             return;
         }
@@ -2235,7 +2236,7 @@ class Cache
         // Read existing data
         $data = [];
         if (self::$invalidationFile !== null && file_exists(self::$invalidationFile)) {
-            $content = @file_get_contents(self::$invalidationFile);
+            $content = GedeeldBestand::lees(self::$invalidationFile);
             if ($content !== false) {
                 $data = @json_decode($content, true) ?? [];
             }
@@ -2349,7 +2350,7 @@ class Cache
             return 0;
         }
 
-        $content = @file_get_contents(self::$invalidationFile);
+        $content = GedeeldBestand::lees(self::$invalidationFile);
         if ($content === false) {
             return 0;
         }

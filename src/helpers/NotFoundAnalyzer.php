@@ -44,14 +44,8 @@ final class NotFoundAnalyzer
     public static function allLines(string $logDir): \Generator
     {
         foreach (glob(rtrim($logDir, '/\\') . '/404_*.log') ?: [] as $file) {
-            $handle = fopen($file, 'rb');
-            if ($handle === false) {
-                throw new \RuntimeException('Kan ' . $file . ' niet lezen');
-            }
-            while (($line = fgets($handle)) !== false) {
-                yield $line;
-            }
-            fclose($handle);
+            // GedeeldBestand: 404.php schrijft tegelijk (LOCK_EX); met fgets() stopte de lezing op Windows dan halverwege.
+            yield from GedeeldBestand::regels($file);
         }
     }
 

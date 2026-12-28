@@ -22,9 +22,12 @@ use PDO;
  *  - vastleggen aan het eind en niet direct na de statement: dan blijft SELECT @@IDENTITY na een INSERT ongemoeid, en een verse verbinding
  *    schrijft ook pas weg als hij aan het eind van het request sluit.
  *  - de lege transactie zet de autocommit uit, en dat weigert de ODBC-driver zolang er op de verbinding een resultaat openstaat (HY011,
- *    "Attribute cannot be set now"): een recordset die niet tot het eind gelezen is en nog in een variabele staat. Aan het eind van het
- *    request leest niemand meer, dus dan gaan die resultaten eerst dicht (sluitResultaten()). Midden in een request (closeAll(),
- *    nativeOdbc()) niet: daar kan code een resultaat nog doorlopen.
+ *    "Attribute cannot be set now"). Bij de Access-driver staat elk uitgevoerd SELECT-resultaat open tot closeCursor(), ook als het
+ *    helemaal gelezen is (fetch() tot false, fetchAll()). En de verbinding is gedeeld: een tweede AccessPdo op dezelfde DSN (na
+ *    Database::closeAll() midden in het request vraagt de volgende query een nieuwe) krijgt dezelfde blijvende handle, dus een resultaat
+ *    van het eerste object blokkeert ook het tweede. Aan het eind van het request leest niemand meer, dus dan gaan de resultaten van
+ *    elk object op deze DSN eerst dicht (sluitResultaten()). Midden in een request (closeAll(), nativeOdbc()) niet: daar kan code een
+ *    resultaat nog doorlopen.
  */
 class AccessPdo extends PDO
 {
@@ -35,8 +38,8 @@ class AccessPdo extends PDO
     /** @var array<int,\WeakReference> verbindingen met schrijfacties die nog vastgelegd moeten worden; zwak, zodat closeAll() ze echt loslaat */
     private static array $open = [];
     private static bool $afsluiterGezet = false;
-    /** @var \WeakMap<\PDOStatement,bool>|null de statements van deze verbinding die nog bestaan (om hun resultaat aan het eind te sluiten) */
-    private ?\WeakMap $statements = null;
+    /** @var \WeakMap<\PDOStatement,string>|null de statements die nog bestaan, met de DSN van hun verbinding (om hun resultaat aan het eind te sluiten) */
+    private static ?\WeakMap $resultaten = null;
     /** @var \WeakMap<\PDOStatement,bool> voorbereide schrijfacties => al gemeld */
     private \WeakMap $voorbereid;
     private int $aantalVoorbereid = 0;
@@ -47,7 +50,7 @@ class AccessPdo extends PDO
     {
         $this->stempelDsn = $dsn;
         $this->voorbereid = new \WeakMap();
-        $this->statements = new \WeakMap();
+        self::$resultaten ??= new \WeakMap();
     }
 
     /** Is dit een statement die de database wijzigt? Een vals positief kost alleen een paar seconden zonder blijvende verbinding. */
@@ -76,8 +79,8 @@ class AccessPdo extends PDO
     public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): \PDOStatement|false
     {
         $resultaat = $fetchMode === null ? parent::query($query) : parent::query($query, $fetchMode, ...$fetchModeArgs);
-        if ($resultaat !== false && $this->statements !== null) {
-            $this->statements[$resultaat] = true;
+        if ($resultaat !== false && $this->volgt()) {
+            self::$resultaten[$resultaat] = $this->stempelDsn;
         }
         if ($resultaat !== false && $this->volgt() && self::isSchrijfactie($query)) {
             $this->naRijen($query, $resultaat->rowCount());
@@ -88,8 +91,8 @@ class AccessPdo extends PDO
     public function prepare(string $query, array $options = []): \PDOStatement|false
     {
         $stmt = parent::prepare($query, $options);
-        if ($stmt !== false && $this->statements !== null) {
-            $this->statements[$stmt] = true;
+        if ($stmt !== false && $this->volgt()) {
+            self::$resultaten[$stmt] = $this->stempelDsn;
         }
         if ($stmt !== false && $this->volgt() && self::isSchrijfactie($query)) {
             if (self::isDdl($query)) {
@@ -216,10 +219,16 @@ class AccessPdo extends PDO
         $this->aantalGemeld = $this->aantalVoorbereid;
     }
 
-    /** Het resultaat van elke statement van deze verbinding die nog bestaat sluiten (alleen aan het eind van het request). */
+    /**
+     * Het resultaat van elke statement op deze DSN die nog bestaat sluiten (alleen aan het eind van het request): ook die van een ander
+     * AccessPdo-object op dezelfde DSN, want dat deelt de blijvende handle.
+     */
     private function sluitResultaten(): void
     {
-        foreach ($this->statements ?? [] as $stmt => $ignore) {
+        foreach (self::$resultaten ?? [] as $stmt => $dsn) {
+            if ($dsn !== $this->stempelDsn) {
+                continue;
+            }
             try {
                 $stmt->closeCursor();
             } catch (\Throwable) {
