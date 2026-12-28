@@ -72,16 +72,17 @@ if ($taken === []) {
         };
         $laatste = isset($s['last_start']) ? (int) $s['last_start'] : null;
         $details = 'tools_cron_taak.php?taak=' . rawurlencode($key);
-        echo '<tr>';
+        // data-task en de klassen cma-cron__status, __volgende, __laatste en __resultaat: cmaCronBijwerken() werkt die cellen bij
+        echo '<tr data-task="' . $h($key) . '">';
         echo '<td><a class="cron-details" href="' . $h($details) . '" data-naam="' . $h($taak->name()) . '" title="' . $h($taak->description()) . '">' . $h($taak->name()) . '</a></td>';
         echo '<td class="cma-cron__aan" data-filter="' . ($aan ? 'Ja' : 'Nee') . '" data-sort="' . ($aan ? 1 : 0) . '"><lib-switch slider class="cron-aan" labels="Aan:Uit"'
             . ($aan ? ' checked' : '') . ' data-task="' . $h($key) . '" data-naam="' . $h($taak->name()) . '" title="' . $h($taak->name()) . ($aan ? ' uitzetten' : ' aanzetten') . '"></lib-switch>'
-            . $status . '</td>';
+            . '<span class="cma-cron__status">' . $status . '</span></td>';
         echo '<td><code>' . $h($planner->schedule($taak)) . '</code>' . ($planner->schedule($taak) !== $taak->schedule()
             ? ' <span class="text-muted" title="Standaard: ' . $h($taak->schedule()) . '">gewijzigd</span>' : '') . '</td>';
-        echo '<td data-sort="' . ($volgende?->getTimestamp() ?? 0) . '">' . $h(cma_cron_moment($volgende?->getTimestamp())) . '</td>';
-        echo '<td data-sort="' . ($laatste ?? 0) . '">' . $h(cma_cron_moment($laatste)) . (isset($s['last_duration']) ? ' <span class="text-muted">(' . $h(cma_cron_duur((int) $s['last_duration'])) . ')</span>' : '') . '</td>';
-        echo '<td>' . (isset($s['last_status']) ? cma_cron_uitkomst((string) $s['last_status']) . ' ' . $h((string) ($s['last_summary'] ?? '')) : '') . '</td>';
+        echo '<td class="cma-cron__volgende" data-sort="' . ($volgende?->getTimestamp() ?? 0) . '">' . $h(cma_cron_moment($volgende?->getTimestamp())) . '</td>';
+        echo '<td class="cma-cron__laatste" data-sort="' . ($laatste ?? 0) . '">' . $h(cma_cron_moment($laatste)) . (isset($s['last_duration']) ? ' <span class="text-muted">(' . $h(cma_cron_duur((int) $s['last_duration'])) . ')</span>' : '') . '</td>';
+        echo '<td class="cma-cron__resultaat">' . (isset($s['last_status']) ? cma_cron_uitkomst((string) $s['last_status']) . ' ' . $h((string) ($s['last_summary'] ?? '')) : '') . '</td>';
         echo '<td data-sort="' . $planner->logRetentionDays($taak) . '">' . $planner->logRetentionDays($taak) . ' dagen</td>';
         echo '<td class="cma-cron__knoppen">';
         if ($aan) {
@@ -118,8 +119,66 @@ $voorbeeld = str_replace('{map}', $map, $voorbeeld);
     <p><a href="documentation.php?topic=cron#cron-toevoegen">Een taak toevoegen in de documentatie</a>: alle methoden, aan of uit per omgeving en de uitkomst van een run.</p>
 </lib-dialog>
 <script>
+// cmaCronBijwerken:begin
+/**
+ * Werkt de lijst (document) bij uit een verse kopie van dit scherm (nieuw): per taak de status naast de schakelaar, de volgende en de
+ * laatste run en het resultaat, in de cellen zelf. Zo blijven sortering, filter, scrollstand en een open zijpaneel staan. stand onthoudt
+ * per taak de status van de vorige keer (taak → tekst van het label, '' als er niets loopt of wacht) en wordt hier bijgewerkt.
+ * Geeft de taken die sinds de vorige keer klaar zijn ({naam, type, tekst} voor een toast) en of er nog een loopt of op de klok wacht.
+ */
+function cmaCronBijwerken(lijst, nieuw, stand) {
+    var CELLEN = ['.cma-cron__status', '.cma-cron__volgende', '.cma-cron__laatste', '.cma-cron__resultaat'];
+    var tekst = function (el) { return el ? el.textContent.trim() : ''; };
+    var rijen = {};
+    lijst.querySelectorAll('tr[data-task]').forEach(function (rij) { rijen[rij.dataset.task] = rij; });
+    var klaar = [];
+    nieuw.querySelectorAll('tr[data-task]').forEach(function (vers) {
+        var taak = vers.dataset.task;
+        var rij = rijen[taak];
+        if (!rij) { return; }
+        CELLEN.forEach(function (sel) {
+            var oud = rij.querySelector(sel), nu = vers.querySelector(sel);
+            if (!oud || !nu || oud.innerHTML === nu.innerHTML) { return; }
+            oud.innerHTML = nu.innerHTML;
+            if (nu.hasAttribute('data-sort')) { oud.setAttribute('data-sort', nu.getAttribute('data-sort')); }
+        });
+        var status = tekst(vers.querySelector('.cma-cron__status'));
+        if (stand[taak] && !status) {
+            var label = vers.querySelector('.cma-cron__resultaat lib-label');
+            var uitkomst = tekst(label);
+            var samenvatting = tekst(vers.querySelector('.cma-cron__resultaat')).slice(uitkomst.length).trim();
+            klaar.push({
+                naam: vers.querySelector('a.cron-details').dataset.naam,
+                type: label ? label.getAttribute('type') : 'info',
+                tekst: uitkomst + (samenvatting ? ': ' + samenvatting : '')
+            });
+        }
+        stand[taak] = status;
+    });
+    return { klaar: klaar, actief: Object.keys(stand).some(function (t) { return stand[t] !== ''; }) };
+}
+// cmaCronBijwerken:eind
+
 document.addEventListener('DOMContentLoaded', function () {
     var KEY = 'cma.cron.melding';
+
+    // Loopt er een taak of wacht er een op de volgende tik: elke 10 seconden de lijst bijwerken, tot er niets meer loopt of wacht.
+    // Een taak die in die tijd klaar is, meldt zijn uitkomst met een toast.
+    var stand = {};
+    function straks(actief) { if (actief) { setTimeout(bijwerken, 10000); } }
+    async function bijwerken() {
+        var actief = true;
+        try {
+            var r = await fetch(location.href, { cache: 'no-store', credentials: 'same-origin' });
+            if (r.ok) {
+                var uit = cmaCronBijwerken(document, new DOMParser().parseFromString(await r.text(), 'text/html'), stand);
+                uit.klaar.forEach(function (k) { libToast.show(k.naam + ': ' + k.tekst, k.type); });
+                actief = uit.actief;
+            }
+        } catch (e) { /* geen verbinding: de volgende keer opnieuw */ }
+        straks(actief);
+    }
+    straks(cmaCronBijwerken(document, document, stand).actief);
     try {
         var bewaard = JSON.parse(sessionStorage.getItem(KEY) || 'null');
         sessionStorage.removeItem(KEY);
