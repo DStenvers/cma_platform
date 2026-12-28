@@ -3,7 +3,7 @@
  * Tests for four small CMA form fixes (2026-10-26):
  *  - gebruikersscherm: groepen zonder naam niet als lege knopjes (JsonFormRenderer::renderSecurityGroups);
  *  - .checklist-item-inline: vinkje en tekst verticaal gecentreerd (was line-height:7px, tekst te laag);
- *  - mobiel: .toolbar-left padding-left:8px (de toolbar schoof het scherm af);
+ *  - mobiel: .toolbar-left padding-left:8px (de toolbar schoof het scherm af), en de toolbar breekt pas af als het niet past;
  *  - actief item in boom/lijst in de kleur van het actieve sidebar-item (--sidebar-active).
  *
  * Run with: php cma/tests/TestRunner.php CmaFormDetailsTest
@@ -43,7 +43,19 @@ class CmaFormDetailsTest extends TestCase
 
     public function testMobileToolbarLeftHasPadding(): void
     {
-        $this->assertEquals(1, preg_match('/\.toolbar-left \{\s*flex: 1 1;[^}]*padding-left: 8px;/', $this->css()));
+        $this->assertEquals(1, preg_match('/\.toolbar-left \{\s*flex: 1 1 auto;[^}]*padding-left: 8px;/', $this->css()));
+    }
+
+    /**
+     * Op de telefoon breekt de toolbar pas af als de knoppen er echt niet naast passen: beide delen met basis auto (hun eigen breedte).
+     * Met flex: 1 1 (basis 0) tegen 3 1 auto voor de titel kregen de knoppen een kwart van de ruimte en stonden er vier op twee regels.
+     */
+    public function testMobileToolbarBreaksOnlyWhenNeeded(): void
+    {
+        $css = $this->css();
+        $this->assertEquals(0, preg_match('/\.toolbar-left \{\s*flex: 1 1;/', $css), 'knoppendeel zonder basis 0');
+        $this->assertEquals(0, preg_match('/\.toolbar-right \{\s*flex: 3 1 auto;/', $css), 'titeldeel niet 3x zoveel ruimte');
+        $this->assertEquals(1, preg_match('/\.toolbar-right \{\s*flex: 1 1 auto;\s*\}/', $css));
     }
 
     public function testActiveTreeItemUsesSidebarActive(): void

@@ -3513,8 +3513,12 @@ body.mode-table .extra-button.requires-record {
         row-gap: 4px;
     }
 
+    /* Elk deel zo breed als zijn inhoud (basis auto): wat er niet meer naast past, gaat als geheel naar de volgende regel, en de
+       knoppen lopen pas binnen hun deel door als ze samen breder zijn dan de toolbar. Met een basis van 0 kregen de knoppen naar
+       verhouding ruimte (1 tegen 3 voor de titel) en stonden vier knoppen al op twee regels. Allebei groeien ze mee, zodat de knoppen
+       links blijven staan, ook als de titel op een eigen regel staat. */
     .toolbar-left {
-        flex: 1 1;
+        flex: 1 1 auto;
         /* Zonder deze ruimte schoof de toolbar op de telefoon links het scherm af. */
         padding-left: 8px;
     }
@@ -3537,7 +3541,7 @@ body.mode-table .extra-button.requires-record {
     }
 
     .toolbar-right {
-        flex: 3 1 auto;
+        flex: 1 1 auto;
     }
 
     /* Smaller buttons on mobile */
