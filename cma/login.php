@@ -418,16 +418,16 @@ function main()
             }
             echo '</div></div></form>' . PHP_EOL;
             if (!$bSsoDown) {
-            // Inloggegevens vergeten: een inlogcode per e-mail (LoginCodeService), daarna kan de gebruiker zijn wachtwoord wijzigen.
-            echo '<div id="login_vergeten_frm" onkeydown="event.stopPropagation()">' . PHP_EOL;
-                echo '<div id=login_vergeten_form' . ($bShowForgotten ? ' style="display:block"' : '') . '>';
-                if ($strCodeMelding === '' && $strCodeFout === '') {
-                    echo '<div class="login-row">We sturen een inlogcode naar je e-mailadres.<br>&nbsp;</div>';
-                }
-                $codeMeldingen();
-                $codeStap('<span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span>');
+                // Inloggegevens vergeten: een inlogcode per e-mail (LoginCodeService), daarna kan de gebruiker zijn wachtwoord wijzigen.
+                echo '<div id="login_vergeten_frm" onkeydown="event.stopPropagation()">' . PHP_EOL;
+                    echo '<div id=login_vergeten_form' . ($bShowForgotten ? ' style="display:block"' : '') . '>';
+                    if ($strCodeMelding === '' && $strCodeFout === '') {
+                        echo '<div class="login-row">We sturen een inlogcode naar je e-mailadres.<br>&nbsp;</div>';
+                    }
+                    $codeMeldingen();
+                    $codeStap('<span class=login_vergeten><a href=# onclick="jQuery(\'#loginForm\').show();jQuery(\'#login_vergeten_form\').hide();jQuery(\'#txtLogin\').focus()">Terug naar inloggen</a></span>');
+                    echo '</div>' . PHP_EOL;
                 echo '</div>' . PHP_EOL;
-            echo '</div>' . PHP_EOL;
             }
             echo '</div>' . PHP_EOL;
             }

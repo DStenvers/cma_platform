@@ -110,6 +110,11 @@ $GLOBALS['Application']['migration_sources_extra'] = [
 
 - Maak een IIS Website aan die naar je project root wijst
 - Stel PHP FastCGI in (server level, niet in web.config)
+- **FastCGI `idleTimeout` (aanbevolen bij blijvende DB-verbindingen / APCu):** standaard stopt IIS een inactief `php-cgi.exe`-proces na `300` s (5 min), waardoor persistente PDO-verbindingen en proces-lokale APCu steeds opnieuw opbouwen. Verhoog dit op serverniveau (bijv. naar 30 min) en houd App Pool *Idle Time-out (minutes)* (standaard `20`) gelijk of hoger. Na een PHP-update (nieuwe map) opnieuw instellen:
+  ```cmd
+  %windir%\system32\inetsrv\appcmd.exe list config -section:system.webServer/fastCgi
+  %windir%\system32\inetsrv\appcmd.exe set config -section:system.webServer/fastCgi /"[fullPath='C:\Program Files\PHP\8.5.14\php-cgi.exe'].idleTimeout:1800" /commit:apphost
+  ```
 - Voeg Server Variables toe aan IIS URL Rewrite:
   - `HTTP_X_ORIGINAL_FILE` (allowed)
   - `HTTP_X_TOOL_NAME` (allowed)

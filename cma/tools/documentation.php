@@ -2023,6 +2023,43 @@ function cma_doc_check_opcache_jit(): array {
 }
 
 /**
+ * Levensduur van PHP-processen onder Windows IIS FastCGI (zonder adminrechten of appcmd):
+ * meet via PerformanceLogger::phaseCache() hoeveel requests per uniek PHP-proces lopen.
+ * Als processen telkens opnieuw starten (bijv. standaard idleTimeout van 300 s), gaan
+ * blijvende databaseverbindingen (zoals een externe Postgres/realtime-db) en APCu per proces
+ * verloren.
+ */
+function cma_doc_check_fastcgi_idle(): array {
+    $label = 'FastCGI-proceshergebruik';
+    if (stripos(PHP_OS, 'WIN') !== 0 || PHP_SAPI !== 'cgi-fcgi') {
+        return ['label' => $label, 'status' => 'info',
+            'detail' => 'Draait niet onder Windows IIS FastCGI (<code>' . htmlspecialchars(PHP_SAPI) . '</code>).',
+            'fix' => ''];
+    }
+    $fix = 'Controleer op serverniveau: <code>%windir%\\system32\\inetsrv\\appcmd.exe list config -section:system.webServer/fastCgi</code>. '
+         . 'Zie <span class="cma-tool__strong">IIS FastCGI: idleTimeout</span> hieronder (ook App Pool Idle Time-out gelijk of hoger zetten).';
+    if (!class_exists('\Cma\Services\PhpAdvice')) {
+        require_once __DIR__ . '/../classes/Services/PhpAdvice.php';
+    }
+    $best = \Cma\Services\PhpAdvice::fastcgiSample();
+    $datum = $best['datum'];
+    if ($best['requests'] < \Cma\Services\PhpAdvice::MIN_FASTCGI_REQUESTS || $best['processen'] <= 0) {
+        return ['label' => $label, 'status' => 'info',
+            'detail' => 'Nog te weinig fase-logs (minder dan 20 requests op vandaag/gisteren) om hergebruik van PHP-processen te meten.',
+            'fix' => $fix];
+    }
+    $ratio = $best['requests'] / $best['processen'];
+    $ratioTxt = number_format($ratio, 1, ',', '.');
+    $detail = $best['requests'] . ' requests over ' . $best['processen'] . ' PHP-processen op ' . $datum . ' (gem. ' . $ratioTxt . ' per proces).';
+    if ($ratio < \Cma\Services\PhpAdvice::MIN_REQUESTS_PER_PROCESS) {
+        return ['label' => $label, 'status' => 'warn',
+            'detail' => $detail . ' Processen leven kort: blijvende databaseverbindingen en APCu worden nauwelijks hergebruikt.',
+            'fix' => $fix];
+    }
+    return ['label' => $label, 'status' => 'pass', 'detail' => $detail, 'fix' => ''];
+}
+
+/**
  * The extensions the platform actually calls into. mbstring is hard-required
  * (App\Library\Str is mb_* end to end); the rest degrade a feature, not the app.
  */
@@ -2315,6 +2352,7 @@ function render_doc_installation(): void
         'cma_doc_check_php_version',
         'cma_doc_check_php_extensions',
         'cma_doc_check_opcache_jit',
+        'cma_doc_check_fastcgi_idle',
         'cma_doc_check_composer_script_handlers',
     ]));
     ?>
@@ -2334,6 +2372,18 @@ function render_doc_installation(): void
     <p>IIS start voor PHP hoogstens <code>maxInstances</code> processen van <code>php-cgi.exe</code>; elk proces verwerkt één verzoek tegelijk en de rest wacht in de rij. Zonder instelling is dat 4: bij een paar trage pagina's tegelijk wacht dan iedereen. Zet hem op 32, in PowerShell als administrator (pas het pad aan naar de eigen <code>php-cgi.exe</code>):</p>
     <pre><code>Import-Module WebAdministration; Set-WebConfigurationProperty -PSPath 'MACHINE/WEBROOT/APPHOST' -Filter "system.webServer/fastCgi/application[@fullPath='C:\Program Files\php\php-cgi.exe']" -Name maxInstances -Value 32; iisreset</code></pre>
     <p>Het dashboard (kaart <span class="cma-tool__strong">PHP-versie en prestatie-instellingen</span>) en <span class="cma-tool__strong">Server informatie</span> (Omgeving, tabel Server) tonen de waarde die IIS gebruikt, met dit commando als hij lager is: PHP leest hem uit de configuratie van de eigen applicatiegroep in <code>inetpub\temp\appPools</code> (<code>PhpAdvice::fastCgi()</code>). Het geldt voor de hele server, dus voor alle sites op die PHP. IIS op Windows zonder Server (10/11) verwerkt daarnaast hoogstens 3 (Home) of 10 (Pro) verzoeken tegelijk, wat <code>maxInstances</code> ook zegt: daar meet je geen belasting.</p>
+
+    <h2>IIS FastCGI: idleTimeout en levensduur van PHP-processen</h2>
+    <p>Standaard stopt IIS een idle <code>php-cgi.exe</code>-proces na <span class="cma-tool__strong">300 seconden</span> (5 minuten) via <code>idleTimeout</code> in <code>applicationHost.config</code>. Op rustige omgevingen of met meerdere FastCGI-processen start daardoor bijna elk verzoek in een nieuw PHP-proces: blijvende databaseverbindingen (zoals een externe Postgres/realtime-database via <code>PDO::ATTR_PERSISTENT</code>) en APCu (dat per proces leeft) worden dan nauwelijks hergebruikt. De check-tabel hierboven meet dit op basis van de fase-logs.</p>
+    <p>Instellen gebeurt op <span class="cma-tool__strong">serverniveau</span> (niet in <code>web.config</code>) en per exact PHP-pad (bij een PHP-update naar een nieuwe map opnieuw zetten):</p>
+    <ul>
+        <li><span class="cma-tool__strong">IIS Manager:</span> servernaam → FastCGI Settings → dubbelklik op <code>php-cgi.exe</code> → Idle Timeout verhogen (bijv. <code>1800</code> voor 30 min of <code>3600</code> voor 1 uur).</li>
+        <li><span class="cma-tool__strong">Via <code>appcmd</code> (Administrator):</span>
+            <pre><code>%windir%\system32\inetsrv\appcmd.exe list config -section:system.webServer/fastCgi
+%windir%\system32\inetsrv\appcmd.exe set config -section:system.webServer/fastCgi /"[fullPath='C:\Program Files\PHP\8.5.14\php-cgi.exe'].idleTimeout:1800" /commit:apphost</code></pre>
+        </li>
+        <li><span class="cma-tool__strong">App Pool Idle Time-out:</span> zet in Application Pools → Advanced Settings → Idle Time-out (minutes) (standaard <code>20</code>) een waarde die gelijk is aan of hoger ligt dan FastCGI <code>idleTimeout</code> (of <code>0</code> om niet te stoppen). Anders beëindigt IIS alsnog de hele worker en daarmee de PHP-processen.</li>
+    </ul>
 
     <h2>Server-level: server variables ontgrendelen</h2>
     <p>De <span class="cma-tool__strong">site-root</span> <code>web.config</code> (uit <code>web.config.template</code>) zet custom server variables (<code>HTTP_X_ORIGINAL_FILE</code>, <code>HTTP_X_TOOL_NAME</code>) in z'n friendly-URL rewrites — die rewrites routen via <code>_bootstrap_wrapper.php</code> dat de variabele weer uitleest. IIS lockt de <code>allowedServerVariables</code>-sectie standaard op server-niveau af, dus eenmalig als Administrator uitvoeren:</p>

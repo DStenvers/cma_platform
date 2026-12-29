@@ -935,7 +935,7 @@ form#login .shake {animation:shake 0.4s ease-in-out}
 body.login-page > div {min-width:0;max-width:100%}
 form#login div.kader {padding:0;overflow:hidden;background-color: var(--bg-surface);width:445px;max-width:100%;box-sizing:border-box}
 form#login .login-header {border-radius:0.5em 0.5em 0 0}
-form#login #loginForm {padding:20px}
+form#login #loginForm , form#login #loginForm {padding:20px}
 form#login .login-row {position:relative;margin-bottom:12px}
 form#login .login-row.login-actions {margin-bottom:0;margin-top:32px}
 form#login .sso-down .login-row.login-actions {margin-top:0;margin-bottom:32px}
@@ -944,7 +944,7 @@ form#login label { display:block; background-color: var(--bg-surface);height: 28
 form#login label > input.invalid { border:1px solid var(--color-error) }
 form#login label span {overflow:hidden;display:inline-block;margin-left: 30px;text-align:center;white-space:nowrap}
 form#login .login-row:has(input:focus) label span::before { border-style:dashed}
-form#login label span::before { font-family:'Linearicons';margin-left: -30px;border: 1px solid #dedede;background-color: var(--input-bg);position:absolute;font-size:15px;width:28px;height:26px;text-align:center;color:var(--color-primary)}
+form#login label span::before { font-family:'Linearicons';margin-left: -30px;background-color: var(--input-bg);position:absolute;font-size:15px;width:28px;height:26px;text-align:center;color:var(--color-primary)}
 form#login label.password span::before { content: "\e66b" }
 form#login label.naam span::before { content: "\e71e" }
 form#login label.email span::before { content: "\e696"}
@@ -958,13 +958,12 @@ form#login span.note {display:block;margin-left:6px;color:var(--text-secondary)}
 form#login span.login_vergeten {float:right;padding-top:8px; color:var(--text-secondary)}
 form#login span.login_vergeten a {text-decoration:none}
 form#login span.login_vergeten a:hover {background-color:transparent; text-decoration:underline}
-form#login #login_vergeten_form {display:none;padding:12px}
-/* Na een aanvraag volgt het codeveld onder de knoppen: de zwevende link "Terug naar inloggen" blijft in zijn eigen regel. */
+form#login #login_vergeten_form {display:none}
 form#login #login_vergeten_form .login-actions {display:flow-root}
-/* De inlogcode (lib-code): de zes vakjes over de volle breedte, net als de velden erboven; geen icoon ervoor. */
 form#login lib-code {display:block}
 form#login lib-code .lib-code {display:grid;grid-auto-columns:1fr}
 form#login hr {flex:1;border:none;border-top:1px solid #ccc;}
+
 
 div.blockedit { margin-top:-4px;padding-top:4px;padding-bottom:4px}
 div.blockedit[data-sortable] div.blockedit_block {cursor:move}

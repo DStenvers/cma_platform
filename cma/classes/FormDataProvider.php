@@ -326,7 +326,7 @@ class FormDataProvider
             // Resolve FK display labels for combobox fields
             // This allows the UI to immediately display the correct text for FK fields
             // even when the combo options haven't been fully loaded yet (lazy loading)
-            $fkLabels = self::resolveJsonFormFkLabels($jsonData, $record, $conn);
+            $fkLabels = self::resolveJsonFormFkLabels($jsonData, $record, $conn, (string) $recordId);
             $record = array_merge($record, $fkLabels);
 
             // Strip sensitive fields (passwords, ignorefields) - never send to client
@@ -1138,20 +1138,8 @@ class FormDataProvider
             $displayField = $fieldDef['displayField'] ?? '';
 
             // Record-dependent SQL: [ID]/[ProdID]/[recordId] is the current record.
-            // For a new record "= [ID]" becomes "IS NULL" and a bare [ID] becomes -1
-            // (old edit.inc/details.asp), so the query still runs.
-            if (!empty($sql) && preg_match('/\[(id|prodid|recordId)\]/i', $sql)) {
-                $ctxRecordId = trim((string)($filterContext['_recordId'] ?? ''));
-                unset($filterContext['_recordId']);
-                if ($ctxRecordId !== '' && strtolower($ctxRecordId) !== 'new') {
-                    $sql = preg_replace('/\[(id|prodid|recordId)\]/i', SQL::postNumber($ctxRecordId), $sql);
-                } else {
-                    $sql = preg_replace('/=\s*\[(id|prodid|recordId)\]/i', ' IS NULL', $sql);
-                    $sql = preg_replace('/\[(id|prodid|recordId)\]/i', '-1', $sql);
-                }
-            } else {
-                unset($filterContext['_recordId']);
-            }
+            $sql = self::fillRecordId($sql, (string)($filterContext['_recordId'] ?? ''));
+            unset($filterContext['_recordId']);
 
             // Get the connection first to determine database type
             $fieldDatabase = $fieldDef['database'] ?? $database;
@@ -1171,7 +1159,7 @@ class FormDataProvider
 
             // If looking up a specific ID, return just that record's label
             if ($lookupId !== '') {
-                $baseSql = $fieldDef['sql'] ?? $fieldDef['dataSource'] ?? '';
+                $baseSql = $sql;
 
                 // If we have a custom SQL, use it but filter by ID
                 if (!empty($baseSql)) {
@@ -1801,6 +1789,20 @@ class FormDataProvider
     }
 
     /**
+     * Fill [ID]/[ProdID]/[recordId] in the SQL of a field with the current record. For a new record "= [ID]" becomes "IS NULL" and a
+     * bare [ID] becomes -1 (old edit.inc/details.asp), so the query still runs.
+     */
+    private static function fillRecordId(string $sql, string $recordId): string
+    {
+        $recordId = trim($recordId);
+        if ($recordId !== '' && strtolower($recordId) !== 'new') {
+            return (string) preg_replace('/\[(id|prodid|recordId)\]/i', (string) SQL::postNumber($recordId), $sql);
+        }
+        $sql = (string) preg_replace('/=\s*\[(id|prodid|recordId)\]/i', ' IS NULL', $sql);
+        return (string) preg_replace('/\[(id|prodid|recordId)\]/i', '-1', $sql);
+    }
+
+    /**
      * Resolve FK display labels for combobox fields in JSON forms
      *
      * For each combobox field with a value, looks up the display text from the source table.
@@ -1812,9 +1814,10 @@ class FormDataProvider
      * @param array $jsonData Form definition JSON data
      * @param array $record Record field values
      * @param mixed $conn Database connection
+     * @param string $recordId The record on screen, for [ID] in the SQL of a field
      * @return array Array of fieldName__label => displayText
      */
-    private static function resolveJsonFormFkLabels(array $jsonData, array $record, $conn): array
+    private static function resolveJsonFormFkLabels(array $jsonData, array $record, $conn, string $recordId): array
     {
         $labels = [];
         $fieldDefs = $jsonData['fields'] ?? [];
@@ -1886,7 +1889,7 @@ class FormDataProvider
                     } else {
                         $qualifiedId = self::quoteIdentifier($idField, $isSqlite);
                     }
-                    $sql = SQL::addWhere($sqlList, "$qualifiedId = $valueEscaped");
+                    $sql = SQL::addWhere(self::fillRecordId($sqlList, $recordId), "$qualifiedId = $valueEscaped");
                     $sql = SQL::addTop($sql, 1);
                 } else {
                     // Simple lookup from source table

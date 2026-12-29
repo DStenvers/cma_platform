@@ -18,6 +18,12 @@ class PhpAdvice
     /** Below this version PDO_ODBC mangles long string literals on write. */
     public const MIN_PHP_VERSION = '8.3.14';
 
+    /** Minimum requests before judging FastCGI process reuse (avoids noise right after a recycle). */
+    public const MIN_FASTCGI_REQUESTS = 20;
+
+    /** Below this average requests per PHP process, persistent DB connections and APCu barely pay off. */
+    public const MIN_REQUESTS_PER_PROCESS = 10;
+
     /** FastCGI maxInstances: what IIS uses when the attribute is absent, and the advised value (one PHP process per request at the same time). */
     public const FASTCGI_IIS_STANDAARD = 4;
     public const FASTCGI_AANBEVOLEN = 32;
@@ -74,9 +80,11 @@ class PhpAdvice
      * @param bool   $apcu         APCu available
      * @param int    $realpathKb   realpath_cache_size in KB
      * @param array|null $fastCgi  fastCgi(): null when not under IIS
+     * @param int    $fastcgiRequests   Requests measured on the day (0 = skip the reuse check)
+     * @param int    $fastcgiProcesses  Unique PHP processes handling those requests (0 = skip the reuse check)
      * @return string[] HTML fragments, one per warning; empty when all is well
      */
-    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb, ?array $fastCgi = null): array
+    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb, ?array $fastCgi = null, int $fastcgiRequests = 0, int $fastcgiProcesses = 0): array
     {
         $w = [];
         if (version_compare($phpVersion, self::MIN_PHP_VERSION, '<')) {
@@ -104,7 +112,44 @@ class PhpAdvice
                     . 'Geschikt om te ontwikkelen; belasting meet je op de server.';
             }
         }
+        if ($fastcgiRequests >= self::MIN_FASTCGI_REQUESTS && $fastcgiProcesses > 0) {
+            $ratio = $fastcgiRequests / $fastcgiProcesses;
+            if ($ratio < self::MIN_REQUESTS_PER_PROCESS) {
+                $ratioTxt = number_format($ratio, 1, ',', '.');
+                $w[] = '<span class="cma-page__strong">FastCGI-proceshergebruik</span> is laag ('
+                    . $fastcgiRequests . ' requests over ' . $fastcgiProcesses . ' PHP-processen, gem. ' . $ratioTxt
+                    . ' per proces). Verhoog IIS FastCGI <code>idleTimeout</code> (in seconden, bijv. <code>1800</code>) en houd App Pool Idle Time-out gelijk of hoger.';
+            }
+        }
         return $w;
+    }
+
+    /**
+     * Reads today's (or yesterday's, when today has fewer than MIN_FASTCGI_REQUESTS) request/process
+     * counts from PerformanceLogger::phaseCache() for Windows IIS FastCGI.
+     *
+     * @return array{requests:int,processen:int,datum:string}
+     */
+    public static function fastcgiSample(): array
+    {
+        if (stripos(PHP_OS, 'WIN') !== 0 || PHP_SAPI !== 'cgi-fcgi'
+            || !class_exists('\Cma\Services\PerformanceLogger')
+            || !method_exists('\Cma\Services\PerformanceLogger', 'phaseCache')) {
+            return ['requests' => 0, 'processen' => 0, 'datum' => ''];
+        }
+        foreach ([date('Y-m-d'), date('Y-m-d', strtotime('-1 day'))] as $datum) {
+            $best = ['requests' => 0, 'processen' => 0, 'datum' => $datum];
+            foreach (\Cma\Services\PerformanceLogger::phaseCache($datum) as $s) {
+                if ((int) ($s['requests'] ?? 0) > $best['requests']) {
+                    $best['requests'] = (int) ($s['requests'] ?? 0);
+                    $best['processen'] = (int) ($s['processen'] ?? 0);
+                }
+            }
+            if ($best['requests'] >= self::MIN_FASTCGI_REQUESTS) {
+                return $best;
+            }
+        }
+        return ['requests' => 0, 'processen' => 0, 'datum' => ''];
     }
 
 }

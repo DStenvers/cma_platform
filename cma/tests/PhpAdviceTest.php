@@ -54,6 +54,21 @@ class PhpAdviceTest extends TestCase
         $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 0), 'an unknown realpath size is not a warning');
     }
 
+    public function testFastcgiProcessReuse(): void
+    {
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, null, 100, 5), 'gezond hergebruik (20 req/proces)');
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, null, 10, 5), 'te weinig requests voor oordeel');
+        $this->assertSame([], PhpAdvice::warnings('8.4.2', true, true, 4096, null, 50, 0), 'geen procesaantal = geen melding');
+
+        $w = PhpAdvice::warnings('8.4.2', true, true, 4096, null, 88, 24);
+        $this->assertCount(1, $w);
+        $this->assertStringContainsString('FastCGI', $w[0]);
+        $this->assertStringContainsString('idleTimeout', $w[0]);
+        $this->assertStringContainsString('88', $w[0]);
+        $this->assertStringContainsString('24', $w[0]);
+        $this->assertFalse((bool) preg_match('/<(b|i|strong|em)\b/', $w[0]), 'geen nadruk-tags');
+    }
+
     public function testNoEmphasisTags(): void
     {
         foreach (PhpAdvice::warnings('8.3.11', false, false, 16) as $w) {
