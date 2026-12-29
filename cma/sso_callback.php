@@ -37,6 +37,13 @@ if (!empty($error)) {
     exit;
 }
 
+// De inlogpagina stond te lang open: opnieuw beginnen in plaats van een foutmelding. De startpagina van het CMA, niet die van de site.
+if (!empty($code) && SsoService::restartExpiredLogin((string) $state)) {
+    SsoService::clearSsoCookies();
+    header('Location: ./');
+    exit;
+}
+
 // Valideer state parameter (CSRF bescherming)
 if (!SsoService::validateState($state)) {
     handleError('Ongeldige state parameter. Mogelijk CSRF aanval of verlopen sessie.');

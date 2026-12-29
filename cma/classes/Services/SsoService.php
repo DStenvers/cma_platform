@@ -24,6 +24,8 @@ class SsoService
     private const COOKIE_SSO_NONCE = 'cma_sso_nonce';
     private const COOKIE_SSO_CODE_VERIFIER = 'cma_sso_code_verifier';
     private const COOKIE_SSO_RETURN_URL = 'cma_sso_return_url';
+    /** Rem op het opnieuw beginnen na een verlopen inlogpoging (zie restartExpiredLogin()). */
+    private const COOKIE_SSO_RESTART = 'cma_sso_opnieuw';
     /** Zelf uitgelogd: de volgende SSO-login met prompt=login (zie forcedLoginUrl()). */
     public const COOKIE_SSO_LOGGED_OUT = 'cma_sso_uitgelogd';
 
@@ -149,6 +151,24 @@ class SsoService
         }
 
         return hash_equals($storedState, $state);
+    }
+
+    /**
+     * Hoort deze terugkeer van de IdP niet (meer) bij de inlogpoging van deze browser, en mag het inloggen opnieuw beginnen? State en
+     * PKCE-verifier staan in cookies tot de browser sluit: na een herstart zijn ze weg, en een nieuwere poging in een ander tabblad
+     * overschrijft ze. Eén keer per twee minuten: ontbreken de cookies steeds, dan volgt de foutmelding in plaats van een lus.
+     */
+    public static function restartExpiredLogin(string $state): bool
+    {
+        $storedState = (string) Cookie::get(self::COOKIE_SSO_STATE, '');
+        if ($storedState !== '' && hash_equals($storedState, $state) && (string) Cookie::get(self::COOKIE_SSO_CODE_VERIFIER, '') !== '') {
+            return false;
+        }
+        if ((string) Cookie::get(self::COOKIE_SSO_RESTART, '') !== '') {
+            return false;
+        }
+        Cookie::set(self::COOKIE_SSO_RESTART, '1', 120, '/', '', null, true);
+        return true;
     }
 
     /**
