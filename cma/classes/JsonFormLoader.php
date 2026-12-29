@@ -573,7 +573,7 @@ class JsonFormLoader
      * form with the problem list on screen when anything is wrong — a form whose
      * JSON is missing crucial information must fail loudly, not silently half-work
      * (e.g. a checklist whose relation columns are absent saves nothing — see
-     * RecordService::saveChecklistValues).
+     * FormDataProvider::saveChecklistFields).
      *
      * Checks are intentionally narrow so a correctly-configured form never trips
      * them: only genuinely-crucial, save-or-render-breaking omissions are flagged.

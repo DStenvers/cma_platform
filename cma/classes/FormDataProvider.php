@@ -115,22 +115,6 @@ class FormDataProvider
     }
 
     /**
-     * Save checklist values
-     */
-    private static function saveChecklistValues(array|\ArrayAccess $arrRep, string|int $recordId, array $data, $conn): void
-    {
-        // Implementation for saving checklist relations
-    }
-
-    /**
-     * Save sortlist values
-     */
-    private static function saveSortlistValues(array|\ArrayAccess $arrRep, string|int $recordId, array $data, $conn): void
-    {
-        // Implementation for saving sortlist order
-    }
-
-    /**
      * Get single row HTML for JSON form targeted refresh after popup save
      */
     public static function getJsonFormRowHtml(string $formName, string $recordId, int $displayMode = 2, array $columns = []): array
@@ -327,7 +311,7 @@ class FormDataProvider
             // This allows the UI to immediately display the correct text for FK fields
             // even when the combo options haven't been fully loaded yet (lazy loading)
             $fkLabels = self::resolveJsonFormFkLabels($jsonData, $record, $conn, (string) $recordId);
-            $record = array_merge($record, $fkLabels);
+            $record = array_merge($record, $fkLabels, self::volgordelijsten($jsonData, $recordId, $conn));
 
             // Strip sensitive fields (passwords, ignorefields) - never send to client
             // For password fields, we only want the value visible when adding new records
@@ -513,7 +497,10 @@ class FormDataProvider
             Logger::debug("SAVE: SQL", ['sql' => $sql]);
 
             // Check for empty SET clause (no valid fields to save)
-            if (!$isNew && empty($sets)) {
+            // Een formulier of wijziging met alleen aanvink- of volgordelijsten heeft geen kolommen in de hoofdtabel
+            $alleenLijsten = !$isNew && empty($sets)
+                && array_filter($checklistFields, static fn($def) => self::gekozenIds($def, $data) !== null) !== [];
+            if (!$isNew && empty($sets) && !$alleenLijsten) {
                 $errorMsg = "Geen geldige velden om op te slaan voor formulier '$formName'";
                 Logger::error("SAVE: No valid fields to save", ['form' => $formName]);
                 return self::error($errorMsg);
@@ -527,9 +514,9 @@ class FormDataProvider
             // Execute the query and CHECK FOR ERRORS
             // $params carries bound numeric values (numeric fields use '?'); all
             // other values are inlined into $sql by formatValueForSql().
-            $stmt = Database::query($sql, $params, $conn);
+            $stmt = $alleenLijsten ? null : Database::query($sql, $params, $conn);
 
-            if ($stmt === null) {
+            if ($stmt === null && !$alleenLijsten) {
                 // Query failed - check which columns are missing
                 $sqlFields = $isNew ? $fields : array_map(fn($s) => explode(' = ', $s)[0], $sets);
                 $missingColumns = [];
@@ -585,7 +572,7 @@ class FormDataProvider
             }
 
             // For UPDATE, verify rows were affected
-            if (!$isNew) {
+            if (!$isNew && $stmt !== null) {
                 $rowCount = $stmt->rowCount();
                 Logger::debug("SAVE: Rows affected", ['count' => $rowCount]);
 
@@ -894,36 +881,110 @@ class FormDataProvider
     }
 
     /**
-     * De checklistvelden (koppeltabellen) van het record opslaan.
+     * De aanvinklijsten (koppeltabel) en volgordelijsten (kolom SortOrder) van het record opslaan. Een fout gaat naar de aanroeper: de gebruiker
+     * mag geen "opgeslagen" zien als zijn keuzes niet bewaard zijn. Tabel- en kolomnamen komen uit de formulierdefinitie, waarden zijn gehele getallen.
      */
     private static function saveChecklistFields($checklistFields, $data, $conn, $isSqlite, $recordId)
     {
-        // Persist checklist (many-to-many) fields to their junction tables: clear the
-        // record's existing rows, then insert the selected option IDs. sourceTable /
-        // idField (record FK) / displayField (value FK) come from the form definition.
-        // Values are cast to int (injection-safe); identifiers come from trusted JSON.
-        foreach ($checklistFields as $clName => $clDef) {
-            if (!array_key_exists($clName, $data)) { continue; }
-            $junction = (string)($clDef['sourceTable'] ?? '');
-            $recFk    = (string)($clDef['idField'] ?? '');
-            $valFk    = (string)($clDef['displayField'] ?? '');
-            if ($junction === '' || $recFk === '' || $valFk === '') { continue; }
-            $raw = $data[$clName];
-            $ids = is_array($raw) ? $raw : ($raw === '' || $raw === null ? [] : explode(',', (string)$raw));
-            try {
-                $conn->exec("DELETE FROM " . self::quoteIdentifier($junction, $isSqlite)
-                    . " WHERE " . self::quoteIdentifier($recFk, $isSqlite) . " = " . (int)$recordId);
-                foreach ($ids as $vid) {
-                    $vid = trim((string)$vid);
-                    if ($vid === '' || !is_numeric($vid)) { continue; }
-                    $conn->exec("INSERT INTO " . self::quoteIdentifier($junction, $isSqlite)
-                        . " (" . self::quoteIdentifier($recFk, $isSqlite) . ", " . self::quoteIdentifier($valFk, $isSqlite) . ")"
-                        . " VALUES (" . (int)$recordId . ", " . (int)$vid . ")");
+        foreach ($checklistFields as $naam => $def) {
+            $ids = self::gekozenIds($def, $data);
+            if ($ids === null) {
+                continue;
+            }
+            $tabel = (string)($def['sourceTable'] ?? '');
+            $idVeld = (string)($def['idField'] ?? '');
+            $waardeVeld = (string)($def['displayField'] ?? '');
+            $volgorde = $def['type'] === 'sortlist';
+            if ($tabel === '' || $idVeld === '' || (!$volgorde && $waardeVeld === '')) {
+                throw new \RuntimeException("De keuzes bij '" . ($def['caption'] ?? $naam) . "' zijn niet opgeslagen: de formulierdefinitie noemt geen koppeltabel.");
+            }
+            $doel = empty($def['database']) ? $conn : self::getJsonFormConnection($def['database']);
+            $q = static fn(string $kolom): string => self::quoteIdentifier($kolom, $isSqlite);
+            if ($volgorde) {
+                // Per rij: Access kent geen CASE in een UPDATE
+                foreach ($ids as $positie => $id) {
+                    $doel->exec("UPDATE {$q($tabel)} SET {$q('SortOrder')} = $positie WHERE {$q($idVeld)} = $id");
                 }
-            } catch (\Throwable $e) {
-                Logger::error("SAVE: checklist persist failed for '$clName'", ['error' => $e->getMessage()]);
+                continue;
+            }
+            // Alleen het verschil: een bestaande koppeling kan eigen gegevens hebben (bv. de volgorde binnen een categorie)
+            $record = (int)$recordId;
+            $oud = [];
+            $rs = $doel->query("SELECT {$q($waardeVeld)} FROM {$q($tabel)} WHERE {$q($idVeld)} = $record");
+            while ($rs && ($rij = $rs->fetch(\PDO::FETCH_NUM))) {
+                $oud[] = (int)$rij[0];
+            }
+            $weg = array_diff($oud, $ids);
+            if ($weg !== []) {
+                $doel->exec("DELETE FROM {$q($tabel)} WHERE {$q($idVeld)} = $record AND {$q($waardeVeld)} IN (" . implode(',', array_unique($weg)) . ')');
+            }
+            foreach (array_diff($ids, $oud) as $id) {
+                $doel->exec("INSERT INTO {$q($tabel)} ({$q($idVeld)}, {$q($waardeVeld)}) VALUES ($record, $id)");
             }
         }
+    }
+
+    /**
+     * De gekozen id's van een aanvink- of volgordelijst uit de ingestuurde gegevens; null = niet meegestuurd, dan blijft alles zoals het was.
+     * De browser stuurt chklst_<veld> (met alle mogelijkheden in chklstall_<veld>) of srtlst_<veld>_info. Is chklstall_ leeg, dan is de lijst
+     * niet geladen en zegt een lege keuze niets.
+     *
+     * @return int[]|null
+     */
+    private static function gekozenIds(array $def, array $data): ?array
+    {
+        $naam = (string)$def['name'];
+        if ($def['type'] === 'sortlist') {
+            $ruw = $data['srtlst_' . $naam . '_info'] ?? $data[$naam] ?? '';
+            if ($ruw === '' || $ruw === []) {
+                return null;
+            }
+        } elseif (array_key_exists('chklst_' . $naam, $data)) {
+            if (($data['chklstall_' . $naam] ?? '') === '') {
+                return null;
+            }
+            $ruw = $data['chklst_' . $naam];
+        } elseif (array_key_exists($naam, $data)) {
+            $ruw = $data[$naam];
+        } else {
+            return null;
+        }
+        $ids = is_array($ruw) ? $ruw : explode(',', (string)$ruw);
+        return array_values(array_unique(array_map('intval', array_filter($ids, static fn($id) => is_numeric(trim((string)$id))))));
+    }
+
+    /** De query van een lijstveld met het record ingevuld; een nieuw record is -1 (er is dan nog niets gekozen). */
+    private static function lijstSql(string $sql, string|int $recordId): string
+    {
+        return str_ireplace(['[ID]', '[ProdID]'], (string)(is_numeric($recordId) ? (int)$recordId : -1), $sql);
+    }
+
+    /**
+     * De regels van de volgordelijsten van een record, als srtlst_<veld> (zie populateSortlist in form-controller.js).
+     *
+     * @return array<string, array<int, array{id: mixed, name: string}>>
+     */
+    private static function volgordelijsten(array $jsonData, string $recordId, $conn): array
+    {
+        $lijsten = [];
+        foreach ($jsonData['fields'] ?? [] as $def) {
+            if (($def['type'] ?? '') !== 'sortlist' || empty($def['sql'])) {
+                continue;
+            }
+            $doel = empty($def['database']) ? $conn : self::getJsonFormConnection($def['database']);
+            $rs = Database::openRS(self::lijstSql($def['sql'], $recordId), $doel);
+            if ($rs === null) {
+                throw new \RuntimeException("De volgordelijst '" . ($def['caption'] ?? $def['name']) . "' kan niet worden geladen: " . Database::getLastError());
+            }
+            $regels = [];
+            while (!$rs->EOF) {
+                $rij = new \App\Library\CaseArray($rs->fetchAssoc());
+                $regels[] = ['id' => $rij['ID'], 'name' => \App\Library\Database::fromOdbc(Str::toUtf8((string)($rij['DisplayName'] ?? '')))];
+                $rs->MoveNext();
+            }
+            $lijsten['srtlst_' . $def['name']] = $regels;
+        }
+        return $lijsten;
     }
 
     /**
@@ -1367,16 +1428,20 @@ class FormDataProvider
         $debug['recordId'] = $recordId;
 
         try {
-            if (!SecurityHelper::isAdmin()) {
-                return self::error('Geen toegang tot dit formulier');
-            }
-
             $formDef = JsonFormLoader::load($formName);
             if ($formDef === null) {
                 return self::error("Formulier '$formName' niet gevonden");
             }
 
             $jsonData = $formDef['_json'] ?? [];
+            // Wie het formulier mag openen, mag ook de keuzes zien (dezelfde regel als bij het record)
+            $bronId = (int)($jsonData['sourceFormId'] ?? 0);
+            $toegang = $bronId > 0
+                ? SecurityHelper::checkFormRights((int)SecurityHelper::getCurrentUserId(), $bronId) !== SecurityHelper::ACCESS_NONE
+                : SecurityHelper::isAdmin();
+            if (!$toegang) {
+                return self::error('Geen toegang tot dit formulier');
+            }
             $database = $jsonData['database'] ?? '';
             $debug['formDatabase'] = $database;
             $debug['fieldCount'] = count($jsonData['fields'] ?? []);
@@ -1405,7 +1470,7 @@ class FormDataProvider
             }
 
             // Replace ID placeholders
-            $sql = str_ireplace(['[ID]', '[ProdID]'], (string)$recordId, $sql);
+            $sql = self::lijstSql($sql, $recordId);
             $debug['sqlAfter'] = $sql;
 
             // Get the connection for this field's database (may differ from form database)
@@ -1426,10 +1491,12 @@ class FormDataProvider
             $selected = [];
 
             while (!$rs->EOF) {
-                $row = $rs->fetchAssoc();
+                $row = new \App\Library\CaseArray($rs->fetchAssoc());
                 $id = $row['ID'] ?? '';
                 $text = $row['DisplayName'] ?? '';
-                $isSelected = (bool)($row['selected'] ?? $row['Selected'] ?? false);
+                // Access geeft -1.0 of 0.0 als tekst, en (bool)'0.0' is waar
+                $gekozen = $row['Selected'] ?? false;
+                $isSelected = is_numeric($gekozen) ? (float)$gekozen != 0 : self::toBool($gekozen);
 
                 $options[] = [
                     'id' => $id,

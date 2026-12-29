@@ -3473,8 +3473,9 @@ class CmaFormController {
     /**
      * Load checklist options for all checklist fields
      * @param {string} recordId - The record ID to load selections for
+     * @param {boolean} [copy] - Selections of the record a new one is copied from: they count as changes
      */
-    async loadChecklists(recordId) {
+    async loadChecklists(recordId, copy = false) {
         if (!this.checklistElements || Object.keys(this.checklistElements).length === 0) {
             return;
         }
@@ -3512,6 +3513,13 @@ class CmaFormController {
                     const allField = this.mainForm.querySelector(`input[name="chklstall_${controlId}"]`);
                     if (infoField) infoField.value = data.options.length;
                     if (allField) allField.value = allIds;
+                    // The options arrive after captureOriginalValues(): without this every save and every
+                    // "unsaved changes" question listed all checklists as changed.
+                    if (!copy) {
+                        [selectElement, infoField, allField].forEach(field => {
+                            if (field) field.dataset.originalValue = this.componentFieldValue(field);
+                        });
+                    }
                 } else if (data.success && data.options && !Array.isArray(data.options)) {
                     cmaLog.error(`[Checklist] Invalid options format for ${fieldName}: expected array, got`, typeof data.options);
                 }
@@ -8304,7 +8312,7 @@ class CmaFormController {
                 });
                 // Checklist selections of the source record come along with the copy
                 // (details.asp copied them; they were lost here)
-                this.loadChecklists(sourceRecordId).catch(error => {
+                this.loadChecklists(sourceRecordId, true).catch(error => {
                     cmaLog.error('loadChecklists error (copy):', error);
                 });
 
@@ -8419,7 +8427,7 @@ class CmaFormController {
         }
 
         for (const [name, value] of Object.entries(fields)) {
-            // Sortlists come as srtlst_{controlId} item arrays (RecordService::getSortlistValues)
+            // Sortlists come as srtlst_{controlId} item arrays (FormDataProvider::volgordelijsten)
             // and populate a cma-sortlist component instead of a plain form field
             if (name.toLowerCase().startsWith('srtlst_') && Array.isArray(value)) {
                 this.populateSortlist(name, value);
@@ -8775,10 +8783,10 @@ class CmaFormController {
 
     /**
      * Populate a sortlist control from record data.
-     * RecordService::getSortlistValues supplies srtlst_{controlId} as
+     * FormDataProvider::volgordelijsten supplies srtlst_{controlId} as
      * [{id, name, sortOrder}] in current order; the cma-sortlist component
      * handles reordering and the hidden srtlst_{controlId}_info input carries
-     * the comma-separated id order that RecordService::saveSortlistValues reads.
+     * the comma-separated id order that FormDataProvider::gekozenIds reads.
      * @param {string} key - Field key, e.g. "srtlst_12"
      * @param {Array} items - Items in current sort order
      */
@@ -10054,7 +10062,7 @@ class CmaFormController {
                 // array-append path below would post the key repeatedly and PHP $_POST
                 // keeps only the LAST value — losing every selection but one. Join to a
                 // comma string, matching the chklstall_ format and the server contract
-                // (RecordService::saveChecklistValues explode(',', ...)).
+                // (FormDataProvider::saveChecklistFields explode(',', ...)).
                 const comboValue = combo.value;
                 data[comboName] = Array.isArray(comboValue) ? comboValue.join(',') : comboValue;
             }

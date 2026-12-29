@@ -1536,6 +1536,33 @@ class MigrationService
     }
 
     /**
+     * Een migratiescript dat alleen een klasse Migration_<versie>_<naam> met up() definieert, voert zelf niets uit; dat doet de loper dan.
+     * Een script dat zelf iets teruggeeft (geen 1, de standaardwaarde van include) blijft zoals het is.
+     */
+    private static function draaiMigratieklasse(string $fullPath, mixed $result): mixed
+    {
+        if ($result !== 1) {
+            return $result;
+        }
+        $klasse = 'Migration_' . str_replace('.', '_', basename($fullPath, '.php'));
+        foreach (['\\CmaMigrations\\' . $klasse, '\\' . $klasse] as $naam) {
+            if (class_exists($naam, false) && is_callable([$naam, 'up'])) {
+                $uitkomst = $naam::up();
+                $tellers = [];
+                foreach ($uitkomst as $sleutel => $waarde) {
+                    if (is_int($waarde)) {
+                        $tellers[] = "$sleutel: $waarde";
+                    }
+                }
+                $fouten = $uitkomst['errors'] ?? [];
+                $uitkomst['message'] ??= implode(', ', array_merge($tellers, $fouten));
+                return $uitkomst;
+            }
+        }
+        return $result;
+    }
+
+    /**
      * Run PHP script directly with output buffering
      */
     private function runPhpScriptDirect(string $fullPath, string $scriptPath): array
@@ -1551,6 +1578,7 @@ class MigrationService
 
             // Include the script - it may return an array with success/message
             $result = include $fullPath;
+            $result = self::draaiMigratieklasse($fullPath, $result);
 
             $output = ob_get_clean();
 

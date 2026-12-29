@@ -1064,7 +1064,7 @@ class FormRenderer
      * so the list arrives with the record data as srtlst_{controlId} and is
      * populated client-side (form-controller populateSortlist -> cma-sortlist).
      * The hidden srtlst_{controlId}_info input carries the comma-separated id
-     * order that RecordService::saveSortlistValues reads on save.
+     * order that FormDataProvider::gekozenIds reads on save.
      */
     public static function renderSortlist(string $name, array $config): string
     {

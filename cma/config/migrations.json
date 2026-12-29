@@ -458,7 +458,7 @@
                     "requires": [
                         "rep"
                     ],
-                    "note": "Verwijdert alle bestaande JSON en exporteert alle formulieren opnieuw"
+                    "note": "Vervallen: 2.7.2 exporteert alle formulieren. Doet niets."
                 }
             ]
         },
@@ -867,17 +867,8 @@
         },
         {
             "version": "7.6.0",
-            "description": "Verbeterde listQuery export met display kolommen",
-            "changes": [
-                {
-                    "type": "runPhp",
-                    "script": "migrations/2.7.2_export_forms.php",
-                    "requires": [
-                        "rep"
-                    ],
-                    "note": "Re-exporteert formulieren met verbeterde listQuery die daadwerkelijke kolommen bevat ipv alleen ID"
-                }
-            ]
+            "description": "Verbeterde listQuery export met display kolommen (vervallen: 2.7.2 exporteert die al zo)",
+            "changes": []
         },
         {
             "version": "8.0.0",

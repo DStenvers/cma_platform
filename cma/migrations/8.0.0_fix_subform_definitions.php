@@ -2,7 +2,7 @@
 /**
  * Migration: Fix form definitions
  *
- * 1. Normalize database IDs to names (e.g., "6" -> "data")
+ * 1. Normalize database IDs to names (per site, from databases.json)
  * 2. Add missing parentField to subforms by querying database table schema
  */
 
@@ -14,12 +14,8 @@ if (strpos($basePath, 'migrations') !== false) {
 }
 require_once $basePath . '/bootstrap.inc';
 
-// Database ID to name mapping
-$dbMap = [
-    '4' => 'rep',
-    '5' => 'users',
-    '6' => 'data',
-];
+// Databasenummer naar naam, volgens databases.json: welk nummer bij welke database hoort verschilt per site
+$dbMap = \Cma\Services\OudeRepository::databaseNamen();
 
 $cmaDir = $basePath . '/assets/forms/definitions';
 $siteDir = dirname($basePath) . '/assets/forms';

@@ -117,11 +117,12 @@ class Migration_9_3_0_combo_filter_by_field
         $modified = false;
         $formDatabase = $data['database'] ?? '';
 
-        // Collect all field names on this form (potential parent fields)
+        // Mogelijke hoofdvelden: alleen andere keuzelijsten. Het filter vergelijkt een id; een gewone kolom die in beide tabellen voorkomt
+        // (ID, SortOrder, Intro) is geen koppeling en gaf een lege lijst of een databasefout.
         $formFieldNames = [];
         foreach ($data['fields'] as $field) {
             $name = $field['name'] ?? '';
-            if ($name !== '') {
+            if ($name !== '' && ($field['type'] ?? '') === 'combobox') {
                 $formFieldNames[strtolower($name)] = $name;
             }
         }
@@ -137,7 +138,8 @@ class Migration_9_3_0_combo_filter_by_field
             }
 
             $sourceTable = $field['sourceTable'] ?? '';
-            if ($sourceTable === '') {
+            // Een verwijzing naar de eigen tabel (bv. "volgende opleiding") heeft alle kolommen van het formulier: dat zegt niets
+            if ($sourceTable === '' || strcasecmp($sourceTable, $data['table'] ?? '') === 0) {
                 continue;
             }
 

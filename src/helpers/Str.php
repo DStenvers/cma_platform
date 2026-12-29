@@ -539,9 +539,17 @@ class Str
      */
     public static function dutchSingular(string $plural): string
     {
+        // Een opdracht als titel ("Toon bij nieuws", "Opl.code wijzigen") is geen meervoud
+        if (preg_match('/^Toon |\bwijzigen$/', $plural)) {
+            return $plural;
+        }
         // Special cases that don't follow standard rules
         $specialCases = [
             'Nieuws' => 'Nieuws', // Not a plural
+            'Marktplaats' => 'Marktplaats', // Not a plural
+            'Categorien' => 'Categorie',
+            'Materialen' => 'Materiaal',
+            'Nieuwsbrieven' => 'Nieuwsbrief',
             'Status' => 'Status', // Not a plural
             'RINO nieuws' => 'RINO nieuwsbericht', // Specific
             'Afspraken' => 'Afspraak', // en -> ak (irregular)

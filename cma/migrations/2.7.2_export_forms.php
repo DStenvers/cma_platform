@@ -17,6 +17,7 @@
 ini_set('display_errors', 1);
 error_reporting(E_ALL);
 
+use App\Library\CaseArray;
 use App\Library\Database;
 use App\Library\Response;
 use App\Library\Server;
@@ -267,46 +268,7 @@ function exportAllFormsToJson(bool $force = false): array
                 $isUpdate = true;
             }
 
-            // Handle subforms - update references and export them
-            if (isset($jsonData['subforms']) && !empty($jsonData['subforms'])) {
-                foreach ($jsonData['subforms'] as &$subform) {
-                    $subformId = (int)$subform['sourceFormId'];
-                    $subformTitle = $subform['title'] ?? 'subform';
-
-                    // Generate subform filename
-                    $subformJsonName = $jsonName . '_' . generateSafeFormName($subformTitle);
-
-                    // Subforms go to same directory as parent form
-                    $subformPath = $targetDir . '/' . $subformJsonName . '.json';
-                    $subformWrongPath = $wrongDir . '/' . $subformJsonName . '.json';
-
-                    // Rename wrongly placed subform file
-                    if (file_exists($subformWrongPath)) {
-                        $subformOldPath = $wrongDir . '/old_' . $subformJsonName . '.json';
-                        if (rename($subformWrongPath, $subformOldPath)) {
-                            $renamed++;
-                        }
-                    }
-
-                    // Add file reference
-                    $subform['form'] = $subformJsonName;
-
-                    // Export subform only if it doesn't exist (preserve customizations)
-                    // Only overwrite when force=true is explicitly set
-                    $exportSubform = $force || !file_exists($subformPath);
-
-                    if ($exportSubform) {
-                        $subformData = exportFormFromDatabase($subformId, $subformJsonName, $schemaVersion);
-                        if ($subformData) {
-                            $subformData['parentForm'] = $jsonName;
-                            if (saveJsonForm($subformPath, $subformData)) {
-                                $subformsGenerated++;
-                            }
-                        }
-                    }
-                }
-                unset($subform);
-            }
+            exporteerSubformulieren($jsonData, $jsonName, $targetDir, $wrongDir, $force, $schemaVersion, $subformsGenerated, $renamed);
 
             // Save main form
             if (saveJsonForm($jsonPath, $jsonData)) {
@@ -347,6 +309,36 @@ function exportAllFormsToJson(bool $force = false): array
 }
 
 /**
+ * De subformulieren van een formulier als eigen bestand wegschrijven en er in $jsonData naar verwijzen; ook subformulieren van subformulieren.
+ * Een bestaand bestand blijft staan, tenzij $force.
+ */
+function exporteerSubformulieren(array &$jsonData, string $jsonName, string $targetDir, string $wrongDir, bool $force, string $version, int &$aantal, int &$hernoemd): void
+{
+    foreach ($jsonData['subforms'] ?? [] as $i => $subform) {
+        $naam = $jsonName . '_' . generateSafeFormName($subform['title'] ?? 'subform');
+        $pad = $targetDir . '/' . $naam . '.json';
+        $jsonData['subforms'][$i]['form'] = $naam;
+
+        // Verkeerd geplaatst bestand opzij zetten
+        if (file_exists($wrongDir . '/' . $naam . '.json') && rename($wrongDir . '/' . $naam . '.json', $wrongDir . '/old_' . $naam . '.json')) {
+            $hernoemd++;
+        }
+        if (!$force && file_exists($pad)) {
+            continue;
+        }
+        $data = exportFormFromDatabase((int)$subform['sourceFormId'], $naam, $version);
+        if ($data === null) {
+            continue;
+        }
+        $data['parentForm'] = $jsonName;
+        exporteerSubformulieren($data, $naam, $targetDir, $wrongDir, $force, $version, $aantal, $hernoemd);
+        if (saveJsonForm($pad, $data)) {
+            $aantal++;
+        }
+    }
+}
+
+/**
  * Export a single form from database to JSON format
  * Queries database directly - does not use GetFormDef
  */
@@ -370,7 +362,8 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
     if ($formRs === null || $formRs->EOF) {
         return null;
     }
-    $formData = $formRs->fetchAssoc();
+    // CaseArray: de schrijfwijze van kolomnamen verschilt per repository (Fieldname of FieldName, menuCopy of MenuCopy)
+    $formData = new CaseArray($formRs->fetchAssoc());
 
     // Get SQL statement info if SqlID exists
     $sqlId = (int)($formData['SqlID'] ?? 0);
@@ -403,7 +396,7 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
     $controls = [];
     if ($controlRs !== null) {
         while (!$controlRs->EOF) {
-            $controls[] = $controlRs->fetchAssoc();
+            $controls[] = new CaseArray($controlRs->fetchAssoc());
             $controlRs->MoveNext();
         }
     }
@@ -415,7 +408,7 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
         'name' => $formName,
         'title' => $formData[OudeRepository::formNaamKolom($connrep)] ?? '',
         'table' => $formData['SqlTable'] ?? extractTableFromQuery($formData['NameQuery'] ?? ''),
-        'database' => (string)($formData['fkDatabase'] ?? ''),
+        'database' => OudeRepository::databaseNaam($formData['fkDatabase'] ?? ''),
         'idField' => $formData['IDField'] ?? 'ID',
         'listQuery' => $formData['NameQuery'] ?? '',
         'allowAdd' => (bool)($formData['MenuNew'] ?? true),
@@ -519,6 +512,9 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
                 $fieldName = '_label_' . $i;
             } elseif ($controlTypeId == 103) {
                 $fieldName = '_tip_' . $i;
+            } elseif (in_array($controlTypeId, [8, 13], true)) {
+                // Een aanvink- of volgordelijst hoort bij een koppeltabel, niet bij een kolom, en had vaak geen veldnaam
+                $fieldName = ($ctrl['SourceTable'] ?: 'lijst') . '_' . $ctrl['ID'];
             } else {
                 continue;
             }
@@ -593,7 +589,7 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
                     $field['sql'] = $ctrl['SqlList'];
                 }
                 if (!empty($ctrl['fkDatabase'])) {
-                    $field['database'] = (string)$ctrl['fkDatabase'];
+                    $field['database'] = OudeRepository::databaseNaam($ctrl['fkDatabase']);
                 }
                 break;
 
@@ -622,8 +618,15 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
                 break;
 
             case 8: // checklist
-                if (!empty($ctrl['SqlList'])) {
-                    $field['sql'] = $ctrl['SqlList'];
+            case 13: // sortlist
+                // koppeltabel, kolom van het record en kolom van de keuze (bij een volgordelijst: tabel en id-kolom)
+                foreach (['sourceTable' => 'SourceTable', 'idField' => 'IDField', 'displayField' => 'ForeignIDField', 'sql' => 'SqlList'] as $sleutel => $kolom) {
+                    if (!empty($ctrl[$kolom])) {
+                        $field[$sleutel] = $ctrl[$kolom];
+                    }
+                }
+                if (!empty($ctrl['fkDatabase'])) {
+                    $field['database'] = OudeRepository::databaseNaam($ctrl['fkDatabase']);
                 }
                 $width = (int)($ctrl['CheckListWidth'] ?? 200);
                 if ($width != 200) {
@@ -693,8 +696,7 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
 
     // Get subforms
     $naamKolom = OudeRepository::formNaamKolom($connrep);
-    $subformSql = "SELECT ID, [$naamKolom] AS FormName, blnSecurityByUser, MenuNew, isBeheer, SubFormSortorder
-                   FROM tblForms
+    $subformSql = "SELECT * FROM tblForms
                    WHERE fkParentForm = $formId AND Visible = True
                    ORDER BY SubFormSortorder, [$naamKolom]";
     $subformRs = Database::openRS($subformSql, $connrep);
@@ -708,13 +710,16 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
             $subformId = (int)$subformRs->fields['ID'];
             $sortOrder = (int)($subformRs->fields['SubFormSortorder'] ?? 0);
             $subformEntry = [
-                'title' => $subformRs->fields['FormName'],
+                'title' => $subformRs->fields[$naamKolom],
                 'sourceFormId' => $subformId,
                 'order' => $sortOrder,
             ];
 
-            // Try to find parentField - the FK field in subform that references parent table
-            if (!empty($parentTable)) {
+            // Het koppelveld staat in tblForms.ParentField; alleen als dat leeg is, afleiden uit de tabellen
+            $parentField = trim((string)($subformRs->fields['ParentField'] ?? ''));
+            if ($parentField !== '') {
+                $subformEntry['parentField'] = $parentField;
+            } elseif (!empty($parentTable)) {
                 $parentField = detectSubformParentField($subformId, $parentTable);
                 if (!empty($parentField)) {
                     $subformEntry['parentField'] = $parentField;

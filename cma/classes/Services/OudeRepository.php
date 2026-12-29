@@ -41,6 +41,28 @@ class OudeRepository
     }
 
     /**
+     * Databasenummer (tblDatabases.ID) naar de naam in databases.json. De uitgeschakelde repository doet niet mee.
+     *
+     * @return array<int|string, string>
+     */
+    public static function databaseNamen(): array
+    {
+        $namen = [];
+        foreach (\App\Library\Bootstrap::loadDatabasesConfig() as $db) {
+            if (isset($db['id'], $db['name']) && empty($db['deprecated'])) {
+                $namen[(string) $db['id']] = (string) $db['name'];
+            }
+        }
+        return $namen;
+    }
+
+    /** De naam bij een databasenummer. Onbekend blijft het nummer: dat geeft bij gebruik een duidelijke fout in plaats van de verkeerde database. */
+    public static function databaseNaam(int|string|null $nummer): string
+    {
+        return self::databaseNamen()[(string) $nummer] ?? (string) $nummer;
+    }
+
+    /**
      * Een menulink uit de ASP-tijd omzetten: naar een formulier (formName) of naar een adres (href).
      *
      * @return array{formName?: string, href?: string}

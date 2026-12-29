@@ -304,7 +304,7 @@ class CmaSortlist extends HTMLElement {
                         <button type="button" class="sortlist-tool" data-tool="za" title="Sorteer van Z naar A">Z&rarr;A</button>
                     </span>
                     <span>Sleep items, of Ctrl+pijltjes verplaatst het gekozen item</span>
-                    <span>${this._items.length} items</span>
+                    <span class="sortlist-aantal">${this._items.length} items</span>
                 </div>
                 <div class="sortlist-body">
                     <div class="sortlist-items">
@@ -570,6 +570,7 @@ class CmaSortlist extends HTMLElement {
         const itemsContainer = this.shadowRoot.querySelector('.sortlist-items');
         if (itemsContainer) {
             itemsContainer.innerHTML = this._renderItems();
+            this.shadowRoot.querySelector('.sortlist-aantal').textContent = `${this._items.length} items`;
         }
         this._updateHiddenInput();
     }
