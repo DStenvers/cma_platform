@@ -14,6 +14,8 @@ use App\Library\Server;
 
 define("CONST_FIELDNAMEACHTERNAAM", 'achternaam');
 define("LIB_FORM2XML_XMLOBJECT", 'MSXML2.FreeThreadedDOMDocument.4.0');
+// De bibliotheek wordt vanuit een functie geladen: zonder global zijn dit daar lokale variabelen, en zien de functies hieronder null.
+global $lib_formtext_sensitive_fields, $lib_formtext_ip_info, $lib_formtext_exclude_fields, $lib_formtext_skip_empty, $lib_formtext_skip_fields;
 // deze splitst de lijst op zodat de gegevens opgesplitst worden in mee te sturen gegevens en een tabel die weg kan worden gehaald tbv privacy.
 $lib_formtext_sensitive_fields = '';
 $lib_formtext_ip_info = false;
@@ -101,7 +103,7 @@ function internal_lib_FormText($fieldorder, $arrExclude, $bFirstPart)
             $strVeld = str_replace('_', ' ', $strVeld);
             if ($lib_formtext_skip_empty && $strValue == '') {
             } else {
-                $strHTMLBody .= '<tr valign=top><td style=padding-right:8px ' . ((is_null($strVeld) ? 0 : strlen($strVeld)) < 24 ? 'nowrap' : '') . '>' . $strVeld . '</td><td>' . (Application::get('infomailer_spaar_inkt', '') ? '' : '<b>') . HTMLCompile(str_ireplace(PHP_EOL, '<br>', Server::htmlEncode(HTMLDecompile(lib_HTML_CharacterCompile($strValue))))) . '</td></tr>';
+                $strHTMLBody .= '<tr valign=top><td style=padding-right:8px ' . ((is_null($strVeld) ? 0 : strlen($strVeld)) < 24 ? 'nowrap' : '') . '>' . $strVeld . '</td><td>' . (Application::get('infomailer_spaar_inkt', '') ? '' : '<b>') . str_replace(["\r\n", "\n"], '<br>', Server::htmlEncode(HTMLDecompile(lib_HTML_CharacterCompile($strValue)))) . '</td></tr>';
             }
         }
     }
@@ -114,6 +116,7 @@ function internal_lib_FormText($fieldorder, $arrExclude, $bFirstPart)
 */
 function lib_FormText_IP_information($blnInclude)
 {
+    global $lib_formtext_ip_info;
     $lib_formtext_ip_info = $blnInclude;
 }
 // This function will create a list of fields to exclude
@@ -123,6 +126,7 @@ function lib_FormText_IP_information($blnInclude)
 */
 function lib_FormText_Exclude($strExclude)
 {
+    global $lib_formtext_exclude_fields;
     $lib_formtext_exclude_fields = $strExclude;
 }
 // This function will create a list of fields to skip entirily
@@ -132,6 +136,7 @@ function lib_FormText_Exclude($strExclude)
 */
 function lib_FormText_Skip($strSkip)
 {
+    global $lib_formtext_skip_fields;
     $lib_formtext_skip_fields = $strSkip;
 }
 // This function will create a list of fields to exclude
@@ -141,6 +146,7 @@ function lib_FormText_Skip($strSkip)
 */
 function lib_FormText_Sensitive($strSensitive)
 {
+    global $lib_formtext_sensitive_fields;
     $lib_formtext_sensitive_fields = $strSensitive;
 }
 /**

@@ -178,6 +178,8 @@ class FsoFolder
         $u = strtoupper((string)$name);
         if ($u === 'NAME') { return basename($this->path); }
         if ($u === 'PATH') { return $this->path; }
+        if ($u === 'FILES') { return $this->Files(); }
+        if ($u === 'SUBFOLDERS') { return $this->SubFolders(); }
         return null;
     }
 }

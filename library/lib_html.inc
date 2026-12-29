@@ -105,7 +105,7 @@ function HTMLDecompile($strInput)
         $sResult = str_ireplace('&inodot;', 'ı', $sResult);
         $sResult = str_ireplace('&#350;', 'ı', $sResult);
         for ($i = 1; $i <= 255; $i++) {
-            $sResult = str_replace('&#' . $i . ';', chr($i), $sResult);
+            $sResult = str_replace('&#' . $i . ';', $i < 128 ? chr($i) : mb_convert_encoding(chr($i), 'UTF-8', 'Windows-1252'), $sResult);
         }
     }
     return $sResult;

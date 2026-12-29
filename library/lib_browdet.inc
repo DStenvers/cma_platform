@@ -8,6 +8,7 @@ if (defined('INC_LIB_BROWDET')) { return; }
 define('INC_LIB_BROWDET', 1);
 use App\Library\Request;
 
+global $strUserAgent;
 $strUserAgent = Request::server('HTTP_USER_AGENT', '');
 // Search engine detection
 /**
