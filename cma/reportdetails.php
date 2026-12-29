@@ -250,6 +250,10 @@ function main()
         'filterCaption' => $reportData['filterCaption'] ?? '',
     ];
 
+    // In het resultaat heet de kolom zonder tabelnaam ("tblAgenda.fkOpleiding" wordt "fkOpleiding"); met tabelnaam is hij alleen
+    // bruikbaar in de WHERE.
+    $sFilterKolom = trim((string) preg_replace('/^.*\./', '', $rsRep->fields['FilterIDField']), '[]');
+
     // Haal database connection string op via DatabasesService
     $databaseId = $reportData['databaseId'] ?? 6;
     $connectionString = CmaRepository::getResolvedConnectionString($databaseId);
@@ -348,7 +352,7 @@ function main()
     };
     $strTitle = Server::htmlEncode($rsRep->fields['Title'] . '');
     if ($sFilterID != '') {
-        $strTitle .= ' | ' . Arr::field($rs_current_row, $rsRep->fields['filterDisplayField']);
+        $strTitle .= ' | ' . Arr::field($rs_current_row, $rsRep->fields['FilterDisplayField']);
     }
     // A report with sub-reports cannot be exported: ExcelExportRS and
     // WordExportRS write the main rows only, so the file would silently miss
@@ -380,10 +384,10 @@ function main()
             $sOldFilterItem = '';
             while (!$rs->EOF) {
                 $rs_current_row = $rs->fields;
-                if (Arr::field($rs_current_row, $rsRep->fields['FilterIDField']) != $sOldFilterItem) {
-                    $sOldFilterItem = Arr::field($rs_current_row, $rsRep->fields['filterIDField']);
-                    echo '<OPTION VALUE="' . Arr::field($rs_current_row, $rsRep->fields['filterIDField']) . '">';
-                    echo Arr::field($rs_current_row, $rsRep->fields['filterDisplayField']);
+                if (Arr::field($rs_current_row, $sFilterKolom) != $sOldFilterItem) {
+                    $sOldFilterItem = Arr::field($rs_current_row, $sFilterKolom);
+                    echo '<OPTION VALUE="' . Server::htmlEncode((string) Arr::field($rs_current_row, $sFilterKolom)) . '">';
+                    echo Server::htmlEncode((string) Arr::field($rs_current_row, $rsRep->fields['FilterDisplayField']));
                 }
                 $rs->MoveNext();
             }
@@ -404,7 +408,7 @@ function main()
                 if ($blnWord) {
                     WordExportRS($rs, $rsSubs, $strTitle);
                 } else {
-                    DisplayRS($rsRep->fields['Title'], $rs, $rsSubs, $rsRep->fields['EditForm'], $rsRep->fields['EditURL'], $rsRep->fields['IDField'], $strGroupField1, $strGroupField2, $strGroupField3, $rsRep->fields['FilterIDField'], $rsRep->fields['FilterDisplayField']);
+                    DisplayRS($rsRep->fields['Title'], $rs, $rsSubs, $rsRep->fields['EditForm'], $rsRep->fields['EditURL'], $rsRep->fields['IDField'], $strGroupField1, $strGroupField2, $strGroupField3, $sFilterKolom, $rsRep->fields['FilterDisplayField']);
                 }
             }
         }
