@@ -9267,9 +9267,10 @@ class CmaFormController {
                     if (titleEl) {
                         // Use singular form name for action labels (e.g., "Opleiding toevoegen")
                         const formName = this.config.formNameSingular || this.config.formName || 'Record';
-                        titleEl.textContent = formName + ' ' + suffix;
+                        const titel = CMA.utils.titelMetActie(formName, suffix);
+                        titleEl.textContent = titel;
                         // Also update browser title
-                        topDoc.title = formName + ' ' + suffix + ' - CMA';
+                        topDoc.title = titel + ' - CMA';
                     }
                     break;
                 }

@@ -725,10 +725,23 @@ document.addEventListener('click', function(e) {
 
     <lib-dialog id="jsErrorDetailDialog" heading="JavaScript Error Details" size="large">
         <div id="jsErrorDetailContent"></div>
+        <div slot="footer">
+            <button type="button" class="btn btn-cancel" onclick="this.closest('lib-dialog').close()">Sluiten</button>
+            <button type="button" class="btn btn-primary" id="jsErrorKopieer"><span class="lnr lnr-copy"></span> Kopiëren</button>
+        </div>
     </lib-dialog>
     <script>
     (function() {
         var jsErrorData = <?= json_encode($jsErrorsData, LOGREADER_JSON_IN_SCRIPT) ?>;
+        var jsErrorTekst = '';
+
+        document.getElementById('jsErrorKopieer').addEventListener('click', function () {
+            cmaCopyToClipboard(jsErrorTekst).then(function () {
+                libToast.success('Foutgegevens gekopieerd');
+            }, function () {
+                libToast.error('Kopiëren is niet gelukt; selecteer de tekst en kopieer hem zelf.');
+            });
+        });
 
         document.getElementById('jsErrorsTable').addEventListener('click', function(e) {
             // Ignore clicks on resize handles
@@ -741,28 +754,28 @@ document.addEventListener('click', function(e) {
             var entry = jsErrorData[index];
             if (!entry) return;
 
+            // Eén knop kopieert alles (onderin): wat je met een JavaScript-fout doet, is hem in zijn geheel doorgeven of uitzoeken.
+            // Daarom hier geen knop per veld; het venster en de tekst komen uit dezelfde lijst.
+            var plek = entry.file ? logDetailRelatiefPad(entry.file) + (entry.line && String(entry.line) !== '0' ? ':' + entry.line : '') : '';
+            var velden = [
+                ['Datum/tijd', entry.datestamp, ''],
+                ['Foutmelding', entry.message, 'log-detail-fout'],
+                ['Pagina', entry.source, ''],
+                ['Bestand', plek, 'log-detail-mono'],
+                ['Stack trace', entry.stackTrace, 'trace'],
+                ['Browser', entry.userAgent, 'lr-klein']
+            ].filter(function (v) { return v[1] !== null && v[1] !== undefined && v[1] !== ''; });
+
             var html = '<table class="log-detail-table">';
-            html += '<tr><th>Datum/tijd</th><td>' + escapeHtml(entry.datestamp) + '</td></tr>';
-            // De foutmelding is wat je in de broncode of een zoekmachine plakt.
-            html += '<tr><th>Foutmelding</th><td>' + logDetailWaarde(entry.message, null, 'log-detail-fout') + '</td></tr>';
-            html += '<tr><th>Pagina</th><td>' + logDetailWaarde(entry.source, logDetailRelatiefPad(entry.source)) + '</td></tr>';
-            // Bestand + regelnummer als één brok: zo staat je cursor na plakken
-            // in de editor meteen op de juiste regel.
-            if (entry.file) {
-                var plek = logDetailRelatiefPad(entry.file) + (entry.line ? ':' + entry.line : '');
-                html += '<tr><th>Bestand</th><td>' + logDetailWaarde(plek, plek, 'log-detail-mono') + '</td></tr>';
-            }
-            if (entry.stackTrace) {
-                html += '<tr><th>Stack trace</th><td>' +
-                    '<div class="log-detail-value">' +
-                    '<pre class="log-detail-json log-detail-trace log-detail-value__text">' + escapeHtml(entry.stackTrace) + '</pre>' +
-                    '<button type="button" class="log-detail-copy" data-kopieer="' + escapeHtml(entry.stackTrace) + '" title="Kopieer naar klembord"><span class="lnr lnr-copy"></span></button>' +
-                    '</div></td></tr>';
-            }
-            if (entry.userAgent) {
-                html += '<tr><th>Browser</th><td class="lr-klein">' + escapeHtml(entry.userAgent) + '</td></tr>';
-            }
+            velden.forEach(function (v) {
+                html += '<tr><th>' + v[0] + '</th><td>' + (v[2] === 'trace'
+                    ? '<pre class="log-detail-json log-detail-trace">' + escapeHtml(v[1]) + '</pre>'
+                    : '<span class="' + v[2] + '">' + escapeHtml(v[1]) + '</span>') + '</td></tr>';
+            });
             html += '</table>';
+            jsErrorTekst = velden.map(function (v) {
+                return v[2] === 'trace' ? v[0] + ':\n' + v[1] : v[0] + ': ' + v[1];
+            }).join('\n');
 
             document.getElementById('jsErrorDetailContent').innerHTML = html;
             document.getElementById('jsErrorDetailDialog').open();

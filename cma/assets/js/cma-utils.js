@@ -418,7 +418,18 @@ CMA.utils.formActionTitle = function(name, opts) {
     else if (opts.isCopy) suffix = 'kopiëren';
     else if (!opts.canEdit) suffix = 'bekijken'; // matches inline-edit's !canEdit
     else suffix = 'wijzigen';
-    return name + ' ' + suffix;
+    return CMA.utils.titelMetActie(name, suffix);
+};
+
+/**
+ * De naam van een formulier met wat er gebeurt (Opleiding wijzigen), voor de titel van een venster of zijpaneel. Heet het formulier
+ * zelf al naar een handeling (Opleidingcode wijzigen), dan geen tweede werkwoord erachter: dat gaf "Opleidingcode wijzigen wijzigen".
+ */
+CMA.utils.titelMetActie = function(name, suffix) {
+    const naam = String(name || '').trim();
+    const laatste = naam.split(/\s+/).pop().toLowerCase();
+    if (['toevoegen', 'wijzigen', 'bekijken', 'kopiëren'].includes(laatste)) { return naam; }
+    return naam + ' ' + suffix;
 };
 
 /**

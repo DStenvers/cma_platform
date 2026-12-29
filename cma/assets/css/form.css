@@ -911,8 +911,12 @@ div.toolbar .tb-btn {
     font-weight: bold;
     color: var(--text-primary);
     font-size: var(--font-size);
-    text-transform: capitalize;
     margin-left: auto;
+}
+
+/* Alleen de eerste letter een hoofdletter, zoals in het Nederlands (capitalize gaf "Opleidingcode Wijzigen"). */
+.toolbar .form-title::first-letter {
+    text-transform: uppercase;
 }
 
 main.detail-panel .form-title {
