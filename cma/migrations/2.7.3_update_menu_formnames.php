@@ -11,6 +11,7 @@ use App\Library\Response;
 use Cma\JsonFormLoader;
 use Cma\SecurityHelper;
 use Cma\Services\MenuService;
+use Cma\Services\OudeRepository;
 
 require_once __DIR__ . '/../bootstrap.inc';
 
@@ -78,7 +79,6 @@ function updateMenuFormNames(): array
 
     $details = [];
     $menuPath = dirname(__DIR__, 2) . '/data/menu.json';
-    $definitionsDir = __DIR__ . '/../assets/forms/definitions';
 
     try {
         // Load current menu
@@ -93,24 +93,15 @@ function updateMenuFormNames(): array
             return ['success' => false, 'message' => 'Kan menu.json niet parsen: ' . json_last_error_msg()];
         }
 
-        // Build a map of formId to JSON filename by scanning all definition files
-        $formIdToName = [];
-        $jsonFiles = glob($definitionsDir . '/*.json');
-
-        foreach ($jsonFiles as $file) {
-            $content = file_get_contents($file);
-            $formDef = json_decode($content, true);
-            if ($formDef && isset($formDef['sourceFormId'])) {
-                $jsonName = basename($file, '.json');
-                $formIdToName[$formDef['sourceFormId']] = $jsonName;
-            }
-        }
+        // De formulieren van het CMA en die van de site (assets/forms); 2.7.2 heeft ze net geschreven, dus eerst de onthouden lijst weg.
+        JsonFormLoader::clearCache();
+        $formIdToName = JsonFormLoader::formNaamPerBronId();
 
         $details[] = "Gevonden: " . count($formIdToName) . " formulieren met sourceFormId";
 
         // Build a map of disabled/invisible forms from database
         $disabledForms = [];
-        $rs = Database::openRS("SELECT ID, FormName, Visible FROM tblForms WHERE Visible = False OR Visible IS NULL", $connrep);
+        $rs = Database::openRS("SELECT ID, [" . OudeRepository::formNaamKolom($connrep) . "] AS FormName, Visible FROM tblForms WHERE Visible = False OR Visible IS NULL", $connrep);
         if ($rs !== null) {
             while (!$rs->EOF) {
                 $disabledForms[(int)$rs->fields['ID']] = $rs->fields['FormName'] ?? '';
@@ -128,9 +119,8 @@ function updateMenuFormNames(): array
                 if (isset($item['formId'])) {
                     $formId = (int)$item['formId'];
                     if (isset($formIdToName[$formId])) {
-                        // Replace formId with formName
+                        // formName opent het formulier; formId blijft staan, want de rechten en meldingen per groep hangen eraan
                         $item['formName'] = $formIdToName[$formId];
-                        unset($item['formId']);
                         unset($item['form']); // Remove old display name
                         $updated++;
                     } elseif (isset($disabledForms[$formId])) {

@@ -86,4 +86,32 @@ class MenuRenameMigrationTest extends TestCase
 
         $this->rmtree(dirname($dataDir));
     }
+
+    /** De Installer zet een lege cma_menu.json klaar; de net geexporteerde menu.json mag daar niet voor wijken. */
+    public function testLegePlaatshouderWijktVoorDeExport(): void
+    {
+        $dataDir = $this->makeSandbox();
+        file_put_contents($dataDir . '/cma_menu.json', '{"version":"1.0.0","menus":[]}');
+        file_put_contents($dataDir . '/menu.json', '{"menus":[{"id":1,"name":"Opleidingen"}]}');
+
+        $this->runMigration($dataDir);
+
+        $this->assertEquals('{"menus":[{"id":1,"name":"Opleidingen"}]}', file_get_contents($dataDir . '/cma_menu.json'), 'de export blijft');
+        $this->assertFalse(file_exists($dataDir . '/menu.json'), 'de oude naam is weg');
+
+        $this->rmtree(dirname($dataDir));
+    }
+
+    public function testGevuldMenuWijktNietVoorEenOudMenu(): void
+    {
+        $dataDir = $this->makeSandbox();
+        file_put_contents($dataDir . '/cma_menu.json', '{"menus":[{"id":2,"name":"Eigen"}]}');
+        file_put_contents($dataDir . '/menu.json', '{"menus":[{"id":1,"name":"Oud"}]}');
+
+        $this->runMigration($dataDir);
+
+        $this->assertEquals('{"menus":[{"id":2,"name":"Eigen"}]}', file_get_contents($dataDir . '/cma_menu.json'));
+
+        $this->rmtree(dirname($dataDir));
+    }
 }

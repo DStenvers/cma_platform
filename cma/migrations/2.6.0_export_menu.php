@@ -12,6 +12,7 @@ use App\Library\Database;
 use App\Library\Response;
 use App\Library\Server;
 use Cma\SecurityHelper;
+use Cma\Services\OudeRepository;
 
 // Fix path when running as migration
 $basePath = defined('MIGRATION_RUNNING') ? dirname(__DIR__) : __DIR__;
@@ -117,6 +118,7 @@ function exportMenuToJson(): array
             return ['success' => false, 'message' => 'Kan tblMenu niet lezen: ' . Database::getLastError()];
         }
 
+        $naamKolom = OudeRepository::formNaamKolom();
         $menus = [];
         $menuCount = 0;
 
@@ -133,7 +135,7 @@ function exportMenuToJson(): array
 
             // Get menu items for this menu
             $itemSql = "SELECT mi.ID, mi.Name, mi.Href, mi.ExecutionOrder, mi.fkFormID, " .
-                       "f.FormName, f.ID as FormID " .
+                       "f.[" . $naamKolom . "] AS FormName, f.ID as FormID, f.Visible AS FormVisible " .
                        "FROM tblMenuItems mi " .
                        "LEFT JOIN tblForms f ON mi.fkFormID = f.ID " .
                        "WHERE mi.fkMenuID = " . $menuId . " " .
@@ -141,31 +143,36 @@ function exportMenuToJson(): array
 
             $itemRs = Database::openRS($itemSql, 'rep');
 
-            if ($itemRs !== null) {
-                while (!$itemRs->EOF) {
-                    $item = [
-                        'id' => (int)$itemRs->fields['ID'],
-                        'name' => $itemRs->fields['Name'] ?? '',
-                        'order' => (int)($itemRs->fields['ExecutionOrder'] ?? 0),
-                        'visible' => true
-                    ];
+            if ($itemRs === null) {
+                return ['success' => false, 'message' => "Kan de items van menu '{$menuName}' niet lezen: " . Database::getLastError()];
+            }
+            while (!$itemRs->EOF) {
+                $item = [
+                    'id' => (int)$itemRs->fields['ID'],
+                    'name' => $itemRs->fields['Name'] ?? '',
+                    'order' => (int)($itemRs->fields['ExecutionOrder'] ?? 0),
+                    'visible' => true
+                ];
 
-                    // Add form reference if available
-                    $formId = $itemRs->fields['fkFormID'];
-                    $formName = $itemRs->fields['FormName'];
-                    $href = $itemRs->fields['Href'] ?? '';
+                // Add form reference if available
+                $formId = $itemRs->fields['fkFormID'];
+                $formName = $itemRs->fields['FormName'];
+                $href = $itemRs->fields['Href'] ?? '';
 
-                    if ($formId && $formName) {
-                        $item['formId'] = (int)$formId;
-                        $item['form'] = $formName;
-                    } elseif ($href) {
-                        // Convert old href formats to new
-                        $item['href'] = convertHref($href);
+                if ($formId && $formName) {
+                    $item['formId'] = (int)$formId;
+                    $item['form'] = $formName;
+                    // Zoals het ASP-menu: zonder eigen naam de naam van het formulier, en een onzichtbaar formulier niet tonen.
+                    if (trim((string) $item['name']) === '') {
+                        $item['name'] = $formName;
                     }
-
-                    $menu['items'][] = $item;
-                    $itemRs->MoveNext();
+                    $item['visible'] = (bool) $itemRs->fields['FormVisible'];
+                } elseif ($href) {
+                    $item += OudeRepository::menuDoel($href);
                 }
+
+                $menu['items'][] = $item;
+                $itemRs->MoveNext();
             }
 
             $menus[] = $menu;
@@ -205,40 +212,4 @@ function exportMenuToJson(): array
     } catch (Exception $e) {
         return ['success' => false, 'message' => 'Fout: ' . $e->getMessage()];
     }
-}
-
-/**
- * Convert old href formats to new format
- */
-function convertHref(string $href): string
-{
-    // Remove target specifications
-    $href = preg_replace('/\s*target=\w+/i', '', $href);
-    $href = trim($href);
-
-    // Convert contentframe.php URLs
-    if (strpos($href, 'contentframe.php') !== false) {
-        // Extract pageL parameter
-        if (preg_match('/pageL=([^&\s]+)/', $href, $matches)) {
-            $pageL = $matches[1];
-
-            // Map known pages to JSON forms
-            $pageToForm = [
-                'url_list.php' => 'form.php?formname=marketing_urls',
-                'mod_list.php' => 'form.php?formname=modules',
-            ];
-
-            if (isset($pageToForm[$pageL])) {
-                return $pageToForm[$pageL];
-            }
-
-            // Return just the pageL for other pages
-            return $pageL;
-        }
-    }
-
-    // Convert .asp to .php
-    $href = str_ireplace('.asp', '.php', $href);
-
-    return $href;
 }

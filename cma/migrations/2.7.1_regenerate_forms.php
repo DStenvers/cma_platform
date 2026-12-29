@@ -1,13 +1,10 @@
 <?php
 /**
- * Regenerate All Forms - Migration Script
+ * Migratie 2.7.1: formulieren opnieuw genereren. Vervallen: 2.7.2 exporteert alle formulieren, ook de subformulieren.
  *
- * Forces regeneration of all form definitions from database to JSON.
- * Simply calls tools_export_forms.php with force=1 parameter.
+ * Deze migratie laadde het script van 2.7.2. Omdat 2.7.2 daarna zelf ook draait, in hetzelfde proces, werden de functies in dat script
+ * twee keer gedeclareerd, en dat breekt PHP af. Overschrijven doet de export nooit, dus een tweede keer voegde niets toe.
  */
 
-// Internal routing shim: Set force flag before including the export script
-$_GET['force'] = '1';
-
-// Include and run the export script
-require __DIR__ . '/2.7.2_export_forms.php';
+echo "Overgeslagen: 2.7.2 exporteert de formulieren.\n";
+return true;

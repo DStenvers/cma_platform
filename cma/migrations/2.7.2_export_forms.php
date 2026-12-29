@@ -22,6 +22,7 @@ use App\Library\Response;
 use App\Library\Server;
 use Cma\SecurityHelper;
 use Cma\Services\Logger;
+use Cma\Services\OudeRepository;
 
 // Wrap entire script in try-catch to prevent 500 errors
 try {
@@ -132,6 +133,9 @@ if ($isMigration) {
     $errorMsg = $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine();
     if ($isMigration) {
         echo '✗ Fout: ' . $errorMsg . "\n";
+        if (defined('MIGRATION_RUNNING')) {
+            return false;
+        }
         exit(1);
     } else {
         echo '<lib-message type="error"><span class="cma-migration__strong">Fout:</span> ' . htmlspecialchars($errorMsg) . '</lib-message>';
@@ -182,11 +186,12 @@ function exportAllFormsToJson(bool $force = false): array
         // Manual JSON-only forms (users.json, groups.json, marketingurl.json, etc.) are never touched
 
         // Get all visible main forms (no parent)
-        $sql = "SELECT f.ID, f.FormName, f.fkParentForm, m.Name as ModuleName
+        $naamKolom = OudeRepository::formNaamKolom($connrep);
+        $sql = "SELECT f.ID, f.[$naamKolom] AS FormName, f.fkParentForm, m.Name as ModuleName
                 FROM tblForms f
                 LEFT JOIN tblModules m ON f.fkModule = m.ID
                 WHERE f.Visible = True AND (f.fkParentForm IS NULL OR f.fkParentForm = 0)
-                ORDER BY m.Name, f.FormName";
+                ORDER BY m.Name, f.[$naamKolom]";
         $rs = Database::openRS($sql, $connrep);
 
         if ($rs === null) {
@@ -408,7 +413,7 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
         '$schema' => '../schema/form-definition.schema.json',
         'version' => $version,
         'name' => $formName,
-        'title' => $formData['FormName'] ?? '',
+        'title' => $formData[OudeRepository::formNaamKolom($connrep)] ?? '',
         'table' => $formData['SqlTable'] ?? extractTableFromQuery($formData['NameQuery'] ?? ''),
         'database' => (string)($formData['fkDatabase'] ?? ''),
         'idField' => $formData['IDField'] ?? 'ID',
@@ -687,10 +692,11 @@ function exportFormFromDatabase(int $formId, string $formName, string $version):
     $json['listQuery'] = improveListQuery($json['listQuery'], $json['table'], $json['idField'], $json['fields']);
 
     // Get subforms
-    $subformSql = "SELECT ID, FormName, blnSecurityByUser, MenuNew, isBeheer, SubFormSortorder
+    $naamKolom = OudeRepository::formNaamKolom($connrep);
+    $subformSql = "SELECT ID, [$naamKolom] AS FormName, blnSecurityByUser, MenuNew, isBeheer, SubFormSortorder
                    FROM tblForms
                    WHERE fkParentForm = $formId AND Visible = True
-                   ORDER BY SubFormSortorder, FormName";
+                   ORDER BY SubFormSortorder, [$naamKolom]";
     $subformRs = Database::openRS($subformSql, $connrep);
 
     // Parent table for determining FK fields in subforms

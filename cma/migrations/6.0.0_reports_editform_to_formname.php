@@ -43,18 +43,8 @@ try {
         }
     }
 
-    // Also check form definitions for sourceFormId mapping
-    $definitionsDir = dirname(__DIR__) . '/assets/forms/definitions/';
-    if (is_dir($definitionsDir)) {
-        $files = glob($definitionsDir . '*.json');
-        foreach ($files as $file) {
-            $formJson = file_get_contents($file);
-            $formDef = json_decode($formJson, true);
-            if ($formDef && !empty($formDef['sourceFormId']) && !empty($formDef['name'])) {
-                $formIdToNameMap[(string)$formDef['sourceFormId']] = $formDef['name'];
-            }
-        }
-    }
+    // De formulierdefinities zelf, van het CMA en van de site
+    $formIdToNameMap = \Cma\JsonFormLoader::formNaamPerBronId() + $formIdToNameMap;
 
     // Update each report's editForm field
     $updated = 0;
