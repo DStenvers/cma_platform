@@ -290,6 +290,24 @@ class AccessSchrijfpauzeTest extends TestCase
         }
     }
 
+    /** Lukt het vastleggen niet, dan noemt de regel de pagina en de query's die de verbinding bezet houden, niet de waarden of de querystring. */
+    public function testMeldingNoemtPaginaEnQuery(): void
+    {
+        $pdo = $this->sqlite();
+        $pdo->exec('CREATE TABLE t (a INT)');
+        $stmt = $pdo->prepare('SELECT a   FROM t WHERE a = ?');
+        $stmt->execute([4321]);
+        $vorige = $_SERVER['REQUEST_URI'] ?? null;
+        $_SERVER['REQUEST_URI'] = '/proef.php?email=geheim';
+        try {
+            $tekst = (new \ReflectionClass(AccessPdo::class))->getMethod('herkomst')->invoke($pdo);
+        } finally {
+            if ($vorige === null) { unset($_SERVER['REQUEST_URI']); } else { $_SERVER['REQUEST_URI'] = $vorige; }
+        }
+        $this->assertTrue(str_contains($tekst, 'pagina: /proef.php;') && str_contains($tekst, 'SELECT a FROM t WHERE a = ?'), $tekst);
+        $this->assertFalse(str_contains($tekst, 'geheim') || str_contains($tekst, '4321'), $tekst);
+    }
+
     public function testCommitZetDeStempelMeteen(): void
     {
         $stempel = Database::writeStampFile(self::DSN);

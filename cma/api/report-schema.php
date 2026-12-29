@@ -619,6 +619,7 @@ function handleBuildFieldCache(int $databaseId): void
         // PostgreSQL: alle kolommen in één query. Per tabel vragen kost bij een extern schema met honderden views (en een
         // netwerkverbinding) minuten; zo is het één antwoord.
         $kolommenPerTabel = [];
+        $overgeslagen = [];   // opgeslagen query's die in de database zelf kapot zijn (verwijzen naar een tabel die weg is): geen velden
         if (Database::getDatabaseType($connection) === 'postgresql') {
             $stmt = $connection->query("SELECT table_name, column_name, data_type, character_maximum_length, numeric_precision, numeric_scale, is_nullable FROM information_schema.columns WHERE table_schema = current_schema() ORDER BY table_name, ordinal_position");
             foreach ($stmt->fetchAll(\PDO::FETCH_ASSOC) as $rij) {
@@ -631,7 +632,10 @@ function handleBuildFieldCache(int $databaseId): void
 
         foreach ($tables as $table) {
             $tableName = $table['name'];
-            $columns = $kolommenPerTabel !== [] ? ($kolommenPerTabel[$tableName] ?? []) : SchemaHelper::getColumns($connection, $tableName);
+            $columns = $kolommenPerTabel !== [] ? ($kolommenPerTabel[$tableName] ?? [])
+                : SchemaHelper::getColumns($connection, $tableName, false, function (\Throwable $e) use (&$overgeslagen, $tableName): void {
+                    $overgeslagen[$tableName] = $e->getMessage();
+                });
 
             foreach ($columns as $col) {
                 $colName = $col['name'];
@@ -664,6 +668,7 @@ function handleBuildFieldCache(int $databaseId): void
             'generatedAt' => date('Y-m-d H:i:s'),
             'tableCount' => count($tables),
             'fieldCount' => $totalFields,
+            'overgeslagen' => $overgeslagen,
             'fields' => $fieldData
         ];
 
@@ -673,7 +678,8 @@ function handleBuildFieldCache(int $databaseId): void
             'success' => true,
             'cached' => true,
             'tableCount' => count($tables),
-            'fieldCount' => $totalFields
+            'fieldCount' => $totalFields,
+            'overgeslagen' => array_keys($overgeslagen)
         ]);
     } catch (\Exception $e) {
         Response::json([

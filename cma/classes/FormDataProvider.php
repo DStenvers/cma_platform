@@ -267,7 +267,7 @@ class FormDataProvider
             $rowData = $stmt ? $stmt->fetch(\PDO::FETCH_ASSOC) : false;
 
             if (!$rowData) {
-                return self::error('Record niet gevonden');
+                return self::error('Record ' . $recordId . ' niet gevonden in ' . $tableName . '. Misschien is het verwijderd; ververs de lijst.');
             }
 
             // "Alleen eigen records": another user's record is view-only

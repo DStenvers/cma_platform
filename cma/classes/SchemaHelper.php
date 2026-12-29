@@ -278,7 +278,13 @@ class SchemaHelper
         return null;
     }
 
-    public static function getColumns($connection, string $tableName, bool $includeHidden = false): array
+    /**
+     * De kolommen van een tabel of opgeslagen query. Een fout wordt gemeld, tenzij $bijFout meegegeven is: dan krijgt die hem. Voor een
+     * overzicht van een hele database, waar een kapotte opgeslagen query of een tabel die deze site niet heeft geen fout van het CMA is.
+     *
+     * @param (callable(\Throwable): void)|null $bijFout
+     */
+    public static function getColumns($connection, string $tableName, bool $includeHidden = false, ?callable $bijFout = null): array
     {
         $columns = [];
 
@@ -449,7 +455,11 @@ class SchemaHelper
             usort($columns, fn($a, $b) => $a['ordinal'] <=> $b['ordinal']);
 
         } catch (\Exception $e) {
-            \App\Library\ErrorHandler::report($e, 'Kolommen van ' . $tableName . ' niet gelezen');
+            if ($bijFout !== null) {
+                $bijFout($e);
+            } else {
+                \App\Library\ErrorHandler::report($e, 'Kolommen van ' . $tableName . ' niet gelezen');
+            }
         }
 
         return $columns;

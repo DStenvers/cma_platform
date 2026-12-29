@@ -212,11 +212,26 @@ class AccessPdo extends PDO
                 parent::commit();
             }
         } catch (\Throwable $e) {
-            error_log('[AccessPdo] vastleggen ' . ($sluitResultaten ? 'aan het eind van het request' : 'midden in het request') . ': ' . $e->getMessage());
+            error_log('[AccessPdo] vastleggen ' . ($sluitResultaten ? 'aan het eind van het request' : 'midden in het request') . ': ' . $e->getMessage()
+                . $this->herkomst());
         }
         Database::noteWrite($this->stempelDsn);
         $this->veranderd = false;
         $this->aantalGemeld = $this->aantalVoorbereid;
+    }
+
+    /** Waar het vastleggen misging: de pagina en de query's op deze DSN die nog bestaan (zonder de waarden), want een daarvan houdt de verbinding bezet. */
+    private function herkomst(): string
+    {
+        $querys = [];
+        foreach (self::$resultaten ?? [] as $stmt => $dsn) {
+            if ($dsn === $this->stempelDsn) {
+                $querys[] = mb_substr(trim((string) preg_replace('/\s+/', ' ', (string) $stmt->queryString)), 0, 120);
+            }
+        }
+        $url = (string) strtok((string) ($_SERVER['REQUEST_URI'] ?? $_SERVER['SCRIPT_NAME'] ?? ''), '?');
+        return ' (pagina: ' . ($url !== '' ? $url : 'onbekend') . '; ' . count($querys) . ' query\'s nog in gebruik'
+            . ($querys !== [] ? ': ' . implode(' | ', array_slice($querys, -5)) : '') . ')';
     }
 
     /**

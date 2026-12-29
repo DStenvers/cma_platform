@@ -276,6 +276,7 @@ $totalForms = count($formsWithTables);
 $formsOk = 0;
 $formsWithIssues = 0;
 $formsSkipped = 0;
+$tabellenNietGelezen = [];   // formulier => tabel die deze database niet heeft (of die niet te lezen is)
 $totalMissingFields = 0;
 $totalOrphanedFields = 0;
 $totalLengthMismatches = 0;
@@ -315,7 +316,9 @@ foreach ($formsWithTables as $formName => $formInfo) {
     // Get database columns via centralized SchemaHelper (include hidden columns for full comparison)
     $dbColumns = [];
     try {
-        $columns = SchemaHelper::getColumns($databaseName, $tableName, true);
+        $columns = SchemaHelper::getColumns($databaseName, $tableName, true, function (\Throwable $e) use (&$tabellenNietGelezen, $formName, $tableName): void {
+            $tabellenNietGelezen[$formName] = $tableName;
+        });
         foreach ($columns as $col) {
             $dbColumns[strtolower($col['name'])] = [
                 'name' => $col['name'],
@@ -589,6 +592,10 @@ echo '<span class="cma-tool__strong">Totaal overzicht:</span><br>';
 echo 'Formulieren OK: <span class="sync-groen">' . $formsOk . '</span> | ';
 echo 'Met problemen: <span class="sync-oranje">' . $formsWithIssues . '</span> | ';
 echo 'Overgeslagen: <span class="sync-grijs">' . $formsSkipped . '</span><br>';
+if ($tabellenNietGelezen !== []) {
+    echo 'Tabel niet gevonden: <span class="sync-grijs">' . htmlspecialchars(implode(', ', array_map(
+        static fn ($formulier, $tabel) => $tabel . ' (formulier ' . $formulier . ')', array_keys($tabellenNietGelezen), $tabellenNietGelezen))) . '</span><br>';
+}
 echo 'Ontbrekende velden: ' . $totalMissingFields . ' | ';
 echo 'Orphaned: <span' . ($totalOrphanedFields > 0 ? ' class="sync-rood"' : '') . '>' . $totalOrphanedFields . '</span> | ';
 echo 'Lengte: ' . $totalLengthMismatches . ' | ';
