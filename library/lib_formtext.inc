@@ -244,43 +244,26 @@ function lib_FormFieldList()
     }
     return $result;
 }
-// Haalt vooraf gedefinieerde tussenvoegsel uit een achternaamveld (wanneer deze voor EN na de naam staan!)
 /**
-* Lib Formsplitsachternaam
-*
-*/
-function lib_FormSplitsAchternaam($strCompletenaam, $strTussenvoegsel, $strAchternaam)
+ * Haalt het tussenvoegsel uit een achternaam, of het nu voor ("van der Berg") of achter ("Berg, van der") de naam staat, en geeft beide
+ * terug in $strTussenvoegsel en $strAchternaam. Het langste tussenvoegsel telt: "van der" gaat voor "van".
+ */
+function lib_FormSplitsAchternaam($strCompletenaam, &$strTussenvoegsel, &$strAchternaam)
 {
-    $voorvoeg_teller = null;
-    $arrTussenvoegsels = explode(',', "aan de,aan den,bij de,de,de la,de van de,den,du,el,het,in 't,in het,la,le,op 't,op de,op den,op het,'t,te,ten,ter,v.d,van den,van der,van het,van 't,van,vd,von,von der,der,de,di,al,ek");
-    $blnLeft = false;
-    $blnRight = false;
-    $strNaam = trim(str_replace(',', ' ', $strCompletenaam));
+    $naam = trim(str_replace(',', ' ', (string)$strCompletenaam));
     $strTussenvoegsel = '';
-    $strAchternaam = $strNaam;
-    for ($voorvoeg_teller = 0; $voorvoeg_teller <= (count($arrTussenvoegsels) - 1); $voorvoeg_teller++) {
-        // achtervoegsel staat voor de achternaam ingevuld
-        if ((is_null(substr($strNaam, 0, max(0, min((is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) + 1, strlen($strNaam))))) ? "" : strtolower(substr($strNaam, 0, max(0, min((is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) + 1, strlen($strNaam)))))) == (is_null($arrTussenvoegsels[$voorvoeg_teller]) ? "" : strtolower($arrTussenvoegsels[$voorvoeg_teller])) . ' ') {
-            if ((is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) > (is_null($strTussenvoegsel) ? 0 : strlen($strTussenvoegsel))) {
-                $strTussenvoegsel = $arrTussenvoegsels[$voorvoeg_teller];
-                $blnLeft = true;
-            }
-        }
-        // achtervoegsel staat achter de naam ingevuld
-        if ((is_null(substr($strNaam, max(0, strlen($strNaam) - (is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) + 1))) ? "" : strtolower(substr($strNaam, max(0, strlen($strNaam) - (is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) + 1)))) == (is_null(' ' . $arrTussenvoegsels[$voorvoeg_teller]) ? "" : strtolower(' ' . $arrTussenvoegsels[$voorvoeg_teller]))) {
-            if ((is_null($arrTussenvoegsels[$voorvoeg_teller]) ? 0 : strlen($arrTussenvoegsels[$voorvoeg_teller])) > (is_null($strTussenvoegsel) ? 0 : strlen($strTussenvoegsel))) {
-                $strTussenvoegsel = $arrTussenvoegsels[$voorvoeg_teller];
-                $blnRight = true;
-            }
+    $strAchternaam = $naam;
+    foreach (explode(',', "aan de,aan den,bij de,de,de la,de van de,den,du,el,het,in 't,in het,la,le,op 't,op de,op den,op het,'t,te,ten,ter,v.d,van den,van der,van het,van 't,van,vd,von,von der,der,de,di,al,ek") as $voegsel) {
+        $n = strlen($voegsel);
+        if ($n <= strlen($strTussenvoegsel)) { continue; }
+        if (stripos($naam, $voegsel . ' ') === 0) {
+            $strTussenvoegsel = $voegsel;
+            $strAchternaam = trim(substr($naam, $n));
+        } elseif (strcasecmp(substr($naam, -$n - 1), ' ' . $voegsel) === 0) {
+            $strTussenvoegsel = $voegsel;
+            $strAchternaam = trim(substr($naam, 0, -$n));
         }
     }
-    if ($strTussenvoegsel != '') {
-        if ($blnLeft) {
-            $strAchternaam = trim(substr($strNaam, max(0, (is_null($strTussenvoegsel) ? 0 : strlen($strTussenvoegsel)) + 1 - 1)));
-        } else {
-            $strAchternaam = trim(substr($strNaam, 0, max(0, min((is_null($strNaam) ? 0 : strlen($strNaam)) - (is_null($strTussenvoegsel) ? 0 : strlen($strTussenvoegsel)), strlen($strNaam)))));
-        }
-    }
-    $strAchternaam = \App\Library\Str::firstUpper($strAchternaam);
+    $strAchternaam = mb_strtoupper(mb_substr($strAchternaam, 0, 1)) . mb_substr($strAchternaam, 1);
 }
 ?>
