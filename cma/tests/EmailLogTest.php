@@ -360,6 +360,16 @@ class EmailLogServiceUnitTest extends TestCase
         $this->assertTrue($m['attachments'][1]['available']);
     }
 
+    public function testSenderIsTheCompanyWhateverTheCaseOrQuotes(): void
+    {
+        foreach (['Voorbeeld BV', 'voorbeeld  bv', "'Voorbeeld BV'", 'Voorbeeld&nbsp;BV'] as $name) {
+            $this->assertTrue(EmailLogService::isCompany($name, 'Voorbeeld BV'), $name);
+        }
+        $this->assertTrue(EmailLogService::isCompany('mijn • Site', 'mijn <b>&bull;</b> Site'), 'opmaak in de naam telt niet');
+        $this->assertFalse(EmailLogService::isCompany('Voorbeeld BV Sync', 'Voorbeeld BV'));
+        $this->assertFalse(EmailLogService::isCompany('', ''), 'niet ingesteld is geen treffer');
+    }
+
     public function testMessageIsNullWhenNotFound(): void
     {
         $this->conn->enqueueResult([]);

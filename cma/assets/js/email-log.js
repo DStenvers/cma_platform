@@ -120,6 +120,22 @@
         return ((words[0] || '?').charAt(0) + (words.length > 1 ? words[words.length - 1].charAt(0) : '')).toUpperCase();
     }
 
+    /** The favicon when the organisation itself is the sender, otherwise (or when the site has none) the initials of the sender. */
+    function avatar(message) {
+        const node = el('span', 'mail-window__avatar', initials(message.fromName || message.from));
+        node.setAttribute('aria-hidden', 'true');
+        if (message.fromCompany) {
+            const icon = el('img');
+            icon.alt = '';
+            icon.addEventListener('load', () => {
+                node.classList.add('mail-window__avatar--icon');
+                node.replaceChildren(icon);
+            });
+            icon.src = '/favicon.ico';
+        }
+        return node;
+    }
+
     function escapeHtml(text) {
         return String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     }
@@ -212,9 +228,7 @@
         const head = el('div', 'mail-window__head');
         head.appendChild(el('div', 'mail-window__subject', message.subject || '(geen onderwerp)'));
         const row = el('div', 'mail-window__sender');
-        const avatar = el('span', 'mail-window__avatar', initials(message.fromName || message.from));
-        avatar.setAttribute('aria-hidden', 'true');
-        row.appendChild(avatar);
+        row.appendChild(avatar(message));
         const names = el('div', 'mail-window__names');
         names.appendChild(el('div', 'mail-window__from', sender(message)));
         [['Aan', message.to], ['CC', message.cc], ['BCC', message.bcc]].forEach(([label, value]) => {

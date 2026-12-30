@@ -53,6 +53,20 @@ test('toont het bericht; gegevens uit de log zijn tekst en de mail kan geen scri
     assert.gelijk(['CC', 'BCC'].some((l) => q(w, '.mail-window__names').textContent.includes(l)), false);
 });
 
+test('is de organisatie zelf de afzender, dan staat het favicon in plaats van de initialen', async () => {
+    const w = pagina({ get: { success: true, message: Object.assign({}, MAIL, { fromName: 'Voorbeeld Site', fromCompany: true }) } });
+    const iconen = [];
+    const maak = w.document.createElement.bind(w.document);
+    w.document.createElement = (tag) => { const n = maak(tag); if (tag === 'img') iconen.push(n); return n; };
+    w.CMA.emailLog.open(7);
+    await wacht(w);
+    assert.gelijk(q(w, '.mail-window__avatar').textContent, 'VS');   // tot het icoon er is, en als het er niet is
+    assert.gelijk(iconen[0].getAttribute('src'), '/favicon.ico');
+    iconen[0].dispatchEvent(new w.Event('load'));
+    assert.gelijk(q(w, '.mail-window__avatar').textContent, '');
+    assert.gelijk(q(w, '.mail-window__avatar--icon img') === iconen[0], true);
+});
+
 test('een mail die niet te lezen is geeft een melding in het venster', async () => {
     const w = pagina({ get: { success: false, error: 'E-mail niet gevonden' } });
     w.CMA.emailLog.open(7);

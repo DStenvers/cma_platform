@@ -188,6 +188,7 @@ final class EmailLogService
             'date' => (string) $record['datestamp'],
             'from' => (string) $record['mail_from'],
             'fromName' => (string) $record['mail_from_name'],
+            'fromCompany' => self::isCompany((string) $record['mail_from_name'], (string) \App\Library\Settings::get('company')),
             'to' => self::displayAddresses((string) $record['mail_to']),
             'cc' => self::displayAddresses((string) $record['mail_cc']),
             'bcc' => self::displayAddresses((string) $record['mail_bcc']),
@@ -312,6 +313,14 @@ final class EmailLogService
     private static function fileName(string $path): string
     {
         return basename(str_replace('\\', '/', $path));
+    }
+
+    /** Is the sender's name the organisation itself (setting COMPANY)? The mail window then shows the favicon. Case, quotes and markup do not count. */
+    public static function isCompany(string $name, string $company): bool
+    {
+        $plain = static fn(string $text): string => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ',
+            html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8')), " \t\n\r'\""), 'UTF-8');
+        return $plain($name) !== '' && $plain($name) === $plain($company);
     }
 
     /** "a@b.nl <a@b.nl>" (Email uses the address as name when there is none) reads as "a@b.nl". */
