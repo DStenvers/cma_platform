@@ -2559,8 +2559,8 @@ SQL: " . $sql);
         if ($connStr === '') {
             return null;
         }
-        if (AccessPdo::heeftOpenSchrijfacties()) {
-            AccessPdo::legAllesVast();
+        // Lukt het vastleggen niet (er wordt nog een resultaat gelezen), dan ziet een nieuwe verbinding ook niets nieuws: de open laten staan.
+        if (AccessPdo::heeftOpenSchrijfacties() && AccessPdo::legAllesVast()) {
             self::closeNativeOdbc();
         }
         $key = strtolower($connStr);

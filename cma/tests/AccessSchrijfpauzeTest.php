@@ -276,6 +276,7 @@ class AccessSchrijfpauzeTest extends TestCase
             $pdo->exec('INSERT INTO proef_open (a) VALUES (2)');
             $open = $pdo->query('SELECT a FROM proef_open');
             $open->fetch();
+            AccessPdo::legAllesVast();   // midden in het request, met een open resultaat: geen regel, aan het eind opnieuw
             AccessPdo::legAllesVastAanHetEind();
             $this->assertFalse(is_file($log) && str_contains((string) file_get_contents($log), '[AccessPdo]'),
                 'geen "Attribute cannot be set now": ' . (is_file($log) ? (string) file_get_contents($log) : ''));
@@ -288,6 +289,77 @@ class AccessSchrijfpauzeTest extends TestCase
             @unlink($log);
             @unlink($kopie);
         }
+    }
+
+    /**
+     * Mislukt het vastleggen midden in het request (er staat een resultaat open), dan komt er geen regel in het log: het wordt aan het
+     * eind en bij het verdwijnen van het object herhaald. Alleen als alles mislukt één regel.
+     */
+    public function testMisluktVastleggenWordtLaterHerhaald(): void
+    {
+        $log = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'cma_accesspdo_herhaal_' . getmypid() . '.log';
+        @unlink($log);
+        $vorigeLog = ini_set('error_log', $log);
+        $regels = static fn(): int => is_file($log) ? substr_count((string) file_get_contents($log), '[AccessPdo]') : 0;
+        try {
+            $stempel = Database::writeStampFile(self::DSN);
+            $pdo = $this->weigerachtig(1);
+            $pdo->exec('CREATE TABLE t (a INT)');
+            @unlink($stempel);
+            $this->assertFalse(AccessPdo::legAllesVast(), 'eerste poging mislukt');
+            $this->assertTrue(is_file($stempel), 'de stempel staat er wel: de andere processen lezen vers');
+            $this->assertTrue(AccessPdo::heeftOpenSchrijfacties(), 'blijft open');
+            $this->assertTrue(AccessPdo::legAllesVast(true), 'tweede poging lukt');
+            $this->assertFalse(AccessPdo::heeftOpenSchrijfacties(), 'klaar');
+            $this->assertSame(0, $regels(), 'gelukt bij de herhaling: niets in het log');
+
+            $pdo = $this->weigerachtig(2);
+            $pdo->exec('CREATE TABLE t (a INT)');
+            AccessPdo::legAllesVast();
+            AccessPdo::legAllesVast(true);
+            unset($pdo);
+            $this->assertSame(0, $regels(), 'gelukt bij het verdwijnen: niets in het log');
+
+            $eerste = $this->weigerachtig(99);
+            $eerste->exec('CREATE TABLE t (a INT)');
+            $tweede = $this->weigerachtig(0);
+            unset($eerste);
+            $this->assertTrue(AccessPdo::heeftOpenSchrijfacties(), 'een andere verbinding op dezelfde DSN neemt het over');
+            $this->assertTrue(AccessPdo::legAllesVast(), 'en legt het vast');
+            $this->assertSame(0, $regels(), 'overgenomen: niets in het log');
+            unset($tweede);
+
+            $pdo = $this->weigerachtig(99);
+            $pdo->exec('CREATE TABLE t (a INT)');
+            AccessPdo::legAllesVast();
+            AccessPdo::legAllesVast(true);
+            unset($pdo);
+            $this->assertSame(1, $regels(), 'alles mislukt: één regel');
+            $this->assertStringContainsString('Attribute cannot be set now', (string) file_get_contents($log));
+            $this->assertFalse(AccessPdo::heeftOpenSchrijfacties(), 'niets blijft hangen');
+        } finally {
+            ini_set('error_log', (string) $vorigeLog);
+            @unlink($log);
+        }
+    }
+
+    /** Een verbinding waarop de eerste $keer pogingen om vast te leggen mislukken, zoals de ODBC-driver bij een open resultaat. */
+    private function weigerachtig(int $keer): AccessPdo
+    {
+        $pdo = new class ('sqlite::memory:') extends AccessPdo {
+            public int $keer = 0;
+            protected function legeTransactie(): void
+            {
+                if ($this->keer-- > 0) {
+                    throw new \PDOException('SQLSTATE[HY011]: Attribute cannot be set now');
+                }
+                parent::legeTransactie();
+            }
+        };
+        $pdo->keer = $keer;
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        $pdo->volgSchrijfacties(self::DSN);
+        return $pdo;
     }
 
     /** Lukt het vastleggen niet, dan noemt de regel de pagina en de query's die de verbinding bezet houden, niet de waarden of de querystring. */

@@ -27,7 +27,9 @@ use PDO;
  *    Database::closeAll() midden in het request vraagt de volgende query een nieuwe) krijgt dezelfde blijvende handle, dus een resultaat
  *    van het eerste object blokkeert ook het tweede. Aan het eind van het request leest niemand meer, dus dan gaan de resultaten van
  *    elk object op deze DSN eerst dicht (sluitResultaten()). Midden in een request (closeAll(), nativeOdbc()) niet: daar kan code een
- *    resultaat nog doorlopen.
+ *    resultaat nog doorlopen. Lukt het vastleggen daar niet, dan is er niets mis: de schrijfactie blijft staan en het wordt aan het eind
+ *    van het request nog eens gedaan, en daarna een laatste keer als het object verdwijnt (dan houden zijn eigen resultaten de verbinding
+ *    niet meer bezet). Alleen als ook dat niet lukt, komt er een regel in het log.
  */
 class AccessPdo extends PDO
 {
@@ -38,6 +40,12 @@ class AccessPdo extends PDO
     /** @var array<int,\WeakReference> verbindingen met schrijfacties die nog vastgelegd moeten worden; zwak, zodat closeAll() ze echt loslaat */
     private static array $open = [];
     private static bool $afsluiterGezet = false;
+    /** Loopt het einde van het request? Dan leest niemand meer en mogen open resultaten dicht. */
+    private static bool $einde = false;
+    /** @var \WeakMap<AccessPdo,string>|null de verbindingen die nog bestaan, met hun DSN: een ervan neemt het vastleggen over als een andere verdwijnt */
+    private static ?\WeakMap $verbindingen = null;
+    /** De laatste fout bij het vastleggen of sluiten, voor de regel in het log. */
+    private string $fout = '';
     /** @var \WeakMap<\PDOStatement,string>|null de statements die nog bestaan, met de DSN van hun verbinding (om hun resultaat aan het eind te sluiten) */
     private static ?\WeakMap $resultaten = null;
     /** @var \WeakMap<\PDOStatement,bool> voorbereide schrijfacties => al gemeld */
@@ -51,6 +59,8 @@ class AccessPdo extends PDO
         $this->stempelDsn = $dsn;
         $this->voorbereid = new \WeakMap();
         self::$resultaten ??= new \WeakMap();
+        self::$verbindingen ??= new \WeakMap();
+        self::$verbindingen[$this] = $dsn;
     }
 
     /** Is dit een statement die de database wijzigt? Een vals positief kost alleen een paar seconden zonder blijvende verbinding. */
@@ -166,58 +176,106 @@ class AccessPdo extends PDO
         return self::$open !== [];
     }
 
-    /** Bij Database::closeAll() en nativeOdbc(), midden in het request: de schrijfacties van elke open verbinding vastleggen. */
-    public static function legAllesVast(bool $sluitResultaten = false): void
+    /**
+     * Bij Database::closeAll() en nativeOdbc(), midden in het request: de schrijfacties van elke open verbinding vastleggen. Wat niet
+     * lukt, blijft open voor een volgende poging. True als er minstens één is vastgelegd.
+     */
+    public static function legAllesVast(bool $sluitResultaten = false): bool
     {
+        $vastgelegd = false;
         foreach (self::$open as $id => $ref) {
             unset(self::$open[$id]);
             $conn = $ref->get();
             if ($conn instanceof self) {
-                $conn->legVast($sluitResultaten);
+                $vastgelegd = $conn->legVast($sluitResultaten) || $vastgelegd;
             }
         }
+        return $vastgelegd;
     }
 
     /** Aan het eind van het request (shutdown): niemand leest nog, dus eerst de open resultaten dicht en dan vastleggen. */
     public static function legAllesVastAanHetEind(): void
     {
+        self::$einde = true;
         self::legAllesVast(true);
-    }
-
-    /** Losgelaten (Database::closeAll(), einde van een niet-persistente verbinding): eerst vastleggen. */
-    public function __destruct()
-    {
-        if ($this->ingeschreven) {
-            unset(self::$open[spl_object_id($this)]);
-            $this->legVast();
+        // Na een fatale fout ruimt PHP de objecten niet meer op: dan is dit de laatste kans om het te melden.
+        if (self::$open !== [] && in_array(error_get_last()['type'] ?? 0, [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            foreach (self::$open as $ref) {
+                $ref->get()?->meldMislukt();
+            }
+            self::$open = [];
         }
     }
 
     /**
-     * Als er iets veranderd is: de schrijfacties naar het bestand en de stempel zetten. Met $sluitResultaten (aan het eind van het
-     * request) eerst de resultaten die nog openstaan sluiten; anders weigert de driver de lege transactie (HY011).
+     * Losgelaten (Database::closeAll(), einde van een niet-persistente verbinding, einde van het request): eerst vastleggen. Lukt dat niet
+     * en is er nog een verbinding op dezelfde DSN (dezelfde blijvende handle), dan neemt die het over; anders in het log.
      */
-    public function legVast(bool $sluitResultaten = false): void
+    public function __destruct()
+    {
+        if (self::$verbindingen !== null) {
+            unset(self::$verbindingen[$this]);
+        }
+        if (!$this->ingeschreven) {
+            return;
+        }
+        $this->legVast(self::$einde);
+        unset(self::$open[spl_object_id($this)]);   // het id wordt hergebruikt
+        if (!$this->ingeschreven) {
+            return;
+        }
+        foreach (self::$verbindingen ?? [] as $conn => $dsn) {
+            if ($dsn === $this->stempelDsn) {
+                $conn->veranderd = true;
+                $conn->zetAfsluiter();
+                return;
+            }
+        }
+        $this->meldMislukt();
+    }
+
+    /**
+     * Als er iets veranderd is: de schrijfacties naar het bestand en de stempel zetten. Met $sluitResultaten (aan het eind van het
+     * request) eerst de resultaten die nog openstaan sluiten; anders weigert de driver de lege transactie (HY011). False als er niets
+     * vast te leggen was of als het niet lukte; in dat laatste geval blijft de verbinding ingeschreven voor een volgende poging.
+     */
+    public function legVast(bool $sluitResultaten = false): bool
     {
         $this->ingeschreven = false;
         if (!$this->volgt() || !$this->isVeranderd()) {
-            return;
+            return false;
         }
+        $this->fout = '';
         if ($sluitResultaten) {
             $this->sluitResultaten();
         }
         try {
             if (!$this->inTransaction()) {
-                parent::beginTransaction();
-                parent::commit();
+                $this->legeTransactie();
             }
         } catch (\Throwable $e) {
-            error_log('[AccessPdo] vastleggen ' . ($sluitResultaten ? 'aan het eind van het request' : 'midden in het request') . ': ' . $e->getMessage()
-                . $this->herkomst());
+            $this->fout = $e->getMessage() . $this->fout;
+            Database::noteWrite($this->stempelDsn);   // de andere processen nemen intussen een verse verbinding
+            $this->zetAfsluiter();
+            return false;
         }
         Database::noteWrite($this->stempelDsn);
         $this->veranderd = false;
         $this->aantalGemeld = $this->aantalVoorbereid;
+        return true;
+    }
+
+    /** Een commit is synchroon: wat er op deze verbinding geschreven is, staat daarna in het bestand. */
+    protected function legeTransactie(): void
+    {
+        parent::beginTransaction();
+        parent::commit();
+    }
+
+    /** Ook de laatste poging mislukte. */
+    private function meldMislukt(): void
+    {
+        error_log('[AccessPdo] vastleggen mislukt, ook aan het eind van het request: ' . $this->fout . $this->herkomst());
     }
 
     /** Waar het vastleggen misging: de pagina en de query's op deze DSN die nog bestaan (zonder de waarden), want een daarvan houdt de verbinding bezet. */
@@ -246,8 +304,10 @@ class AccessPdo extends PDO
             }
             try {
                 $stmt->closeCursor();
-            } catch (\Throwable) {
-                // een statement die nooit is uitgevoerd heeft geen resultaat: niets te sluiten
+            } catch (\Throwable $e) {
+                // een statement die nooit is uitgevoerd heeft geen resultaat: niets te sluiten. Alleen van belang als het vastleggen
+                // daarna mislukt; dan staat het in die regel.
+                $this->fout .= ' | resultaat niet te sluiten: ' . $e->getMessage();
             }
         }
     }
