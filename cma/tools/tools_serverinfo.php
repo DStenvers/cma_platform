@@ -312,7 +312,7 @@ function main(): void
         // Capture phpinfo output and embed it
         ob_start();
         phpinfo();
-        $phpinfo = ob_get_clean();
+        $phpinfo = \App\Library\SecretMask::phpinfo((string) ob_get_clean());
 
         // Extract just the body content from phpinfo and clean up styles
         if (preg_match('/<body[^>]*>(.*)<\/body>/is', $phpinfo, $matches)) {

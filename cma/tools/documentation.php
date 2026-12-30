@@ -5436,6 +5436,11 @@ Logger::exception($e, 'Wrapper message', ['ctx' =&gt; …]);
 
     <h2>Sensitive-data scrubbing</h2>
     <p>De Logger redacteert automatisch keys die matchen op <code>password</code>, <code>token</code>, <code>secret</code>, <code>api_key</code>, <code>credentials</code> in context-arrays, recursief. De redactie vervangt de waarde door <code>'[REDACTED]'</code> zodat je in het log nog ziet DAT er een password-key was, maar niet de waarde.</p>
+    <p>Een fout toont en logt nooit een hele sleutel, wachtwoord of token: <code>App\Library\SecretMask</code> laat alleen de eerste tekens staan
+       (<code>Afv[...]</code>). Dat geldt voor de hele foutpagina (melding, broncode, call stack, Request, Server, Cookies, Session, php.ini, PHP Info, <code>.env</code>, logs),
+       de JSON-fout, de foutmail, het PHP-log, de opdrachtregel en PHP Info op de pagina Serverinformatie. Gemaskeerd wordt op naam (<code>KEY</code>, <code>SECRET</code>, <code>PASS</code>,
+       <code>PWD</code>, <code>TOKEN</code>, <code>AUTH</code>, <code>COOKIE</code>, <code>SLEUTEL</code> &hellip;), en daarna op waarde: een geheim uit de omgeving, POST, cookies of sessie
+       wordt overal in de tekst vervangen. Een nieuwe plek die foutdetails toont, haalt zijn tekst door <code>SecretMask::text()</code>; de naampatronen staan alleen in die klasse.</p>
     <p>Voor custom keys: pas <code>Logger::$sensitivePatterns</code> aan in <code>bootstrap.inc</code> als je <code>credit_card</code>, <code>ssn</code>, etc. ook wilt blokken.</p>
 
     <h2>PerformanceLogger</h2>

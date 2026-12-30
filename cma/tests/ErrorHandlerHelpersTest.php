@@ -9,7 +9,7 @@
  * are `protected static` — through reflection.
  *
  * The most important coverage here is SECRET REDACTION
- * (getRedactedEnvContent + scrubEmbeddedSecrets): a miss there leaks a
+ * (getRedactedEnvContent + SecretMask::embedded): a miss there leaks a
  * credential into an error page. Those tests are intentionally thorough,
  * including keys that don't literally contain the word "password"
  * (SMTP_PASS) and credentials embedded inside otherwise-innocuous values
@@ -112,10 +112,10 @@ class ErrorHandlerHelpersTest extends TestCase
         $this->assertStringNotContainsString('sk-ant-123', $out, 'ANTHROPIC_API_KEY value leaked');
         $this->assertStringNotContainsString('whmac_x', $out, 'DEPLOY_SECRET value leaked');
 
-        // Key-name masking keeps only the first char + mask.
-        $this->assertStringContainsString('SMTP_PASS=s*****', $out);
-        $this->assertStringContainsString('ANTHROPIC_API_KEY=s*****', $out);
-        $this->assertStringContainsString('DEPLOY_SECRET=w*****', $out);
+        // Key-name masking keeps only the first characters + mask.
+        $this->assertStringContainsString('SMTP_PASS=s[...]', $out);
+        $this->assertStringContainsString('ANTHROPIC_API_KEY=s[...]', $out);
+        $this->assertStringContainsString('DEPLOY_SECRET=w[...]', $out);
     }
 
     public function testRedactCatchesSmtpPassEvenWithoutLiteralPassword(): void
@@ -124,17 +124,17 @@ class ErrorHandlerHelpersTest extends TestCase
         // pattern is what must catch it. This is the tricky-key case.
         $out = $this->invoke('getRedactedEnvContent', $this->tmpFile("SMTP_PASS=supersecret"));
         $this->assertStringNotContainsString('supersecret', $out);
-        $this->assertStringContainsString('*****', $out);
+        $this->assertStringContainsString('[...]', $out);
     }
 
     public function testRedactMasksEmbeddedCredentialInDatabaseUrl(): void
     {
         // DATABASE_URL is NOT a key-name match, so the embedded userinfo password
-        // must be caught by scrubEmbeddedSecrets on the value side.
+        // must be caught by SecretMask::embedded on the value side.
         $out = $this->invoke('getRedactedEnvContent', $this->tmpFile($this->sampleEnv()));
 
-        $this->assertStringContainsString('user:*****@', $out, 'Embedded URL password not masked');
-        $this->assertStringContainsString('DATABASE_URL=mysql://user:*****@host/db', $out);
+        $this->assertStringContainsString('user:p[...]@', $out, 'Embedded URL password not masked');
+        $this->assertStringContainsString('DATABASE_URL=mysql://user:p[...]@host/db', $out);
         // The word "user" (the username) stays visible; only the password is masked.
         $this->assertStringContainsString('mysql://user:', $out);
     }
@@ -146,55 +146,55 @@ class ErrorHandlerHelpersTest extends TestCase
         $out = $this->invoke('getRedactedEnvContent', $this->tmpFile($this->sampleEnv()));
 
         $this->assertStringNotContainsString('hunter2', $out, 'ODBC Pwd leaked in cleartext');
-        $this->assertStringContainsString('Pwd=*****', $out);
+        $this->assertStringContainsString('Pwd=h[...]', $out);
         // The non-secret bits of the DSN survive.
         $this->assertStringContainsString('Uid=sa', $out);
     }
 
     public function testRedactPreservesCommentsAndBlankLines(): void
     {
-        $env = "# a comment\n\nDB_HOST=localhost\n# SECRET_TOKEN=should-stay-commented";
+        $env = "# a comment\n\nDB_HOST=localhost\n# SECRET_TOKEN=oude-sleutel-123";
         $out = $this->invoke('getRedactedEnvContent', $this->tmpFile($env));
         $this->assertStringContainsString('# a comment', $out);
-        // A commented line is emitted verbatim (not parsed as a secret).
-        $this->assertStringContainsString('# SECRET_TOKEN=should-stay-commented', $out);
+        // Een uitgezette regel kan een echte sleutel bevatten: ook die wordt gemaskeerd.
+        $this->assertStringContainsString('# SECRET_TOKEN=oud[...]', $out);
     }
 
     // ------------------------------------------------------------------
-    // scrubEmbeddedSecrets — value-level credential masking
+    // SecretMask::embedded — value-level credential masking
     // ------------------------------------------------------------------
 
     public function testScrubUrlUserinfo(): void
     {
-        $out = $this->invoke('scrubEmbeddedSecrets', 'mysql://user:pass@host/db');
-        $this->assertEquals('mysql://user:*****@host/db', $out);
+        $out = \App\Library\SecretMask::embedded('mysql://user:pass@host/db');
+        $this->assertEquals('mysql://user:p[...]@host/db', $out);
     }
 
     public function testScrubOdbcPwd(): void
     {
-        $out = $this->invoke('scrubEmbeddedSecrets', 'Driver={x};Uid=sa;Pwd=hunter2');
+        $out = \App\Library\SecretMask::embedded('Driver={x};Uid=sa;Pwd=hunter2');
         $this->assertStringNotContainsString('hunter2', $out);
-        $this->assertStringContainsString('Pwd=*****', $out);
+        $this->assertStringContainsString('Pwd=h[...]', $out);
     }
 
     public function testScrubInlinePasswordAssignment(): void
     {
-        $out = $this->invoke('scrubEmbeddedSecrets', 'password=topsecret');
-        $this->assertEquals('password=*****', $out);
+        $out = \App\Library\SecretMask::embedded('password=topsecret');
+        $this->assertEquals('password=t[...]', $out);
     }
 
     public function testScrubInlineTokenAndApiKey(): void
     {
-        $this->assertStringContainsString('token=*****', $this->invoke('scrubEmbeddedSecrets', 'token=abc123'));
-        $this->assertStringContainsString('api_key=*****', $this->invoke('scrubEmbeddedSecrets', 'api_key=abc123'));
+        $this->assertStringContainsString('token=a[...]', \App\Library\SecretMask::embedded('token=abc123'));
+        $this->assertStringContainsString('api_key=a[...]', \App\Library\SecretMask::embedded('api_key=abc123'));
     }
 
     public function testScrubLeavesPlainValuesUnchanged(): void
     {
         // A plain URL with no userinfo and no inline secret assignment is untouched.
-        $this->assertEquals('https://example.com/p', $this->invoke('scrubEmbeddedSecrets', 'https://example.com/p'));
-        $this->assertEquals('localhost', $this->invoke('scrubEmbeddedSecrets', 'localhost'));
-        $this->assertEquals('', $this->invoke('scrubEmbeddedSecrets', ''));
+        $this->assertEquals('https://example.com/p', \App\Library\SecretMask::embedded('https://example.com/p'));
+        $this->assertEquals('localhost', \App\Library\SecretMask::embedded('localhost'));
+        $this->assertEquals('', \App\Library\SecretMask::embedded(''));
     }
 
     // ------------------------------------------------------------------

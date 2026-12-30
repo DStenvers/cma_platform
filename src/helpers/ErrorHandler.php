@@ -59,6 +59,7 @@ class ErrorHandler
         $file = $exception->getFile();
         $line = $exception->getLine();
 
+        $message = SecretMask::text($message);
         return "<!-- [PHP_ERROR] Type: {$type} | Message: {$message} | File: {$file} | Line: {$line} [/PHP_ERROR] -->\n";
     }
 
@@ -160,7 +161,7 @@ class ErrorHandler
      */
     public static function report(\Throwable $e, string $context = ''): void
     {
-        $message = ($context !== '' ? $context . ': ' : '') . $e->getMessage();
+        $message = SecretMask::text(($context !== '' ? $context . ': ' : '') . $e->getMessage());
         self::$reported[] = $message;
         try {
             if (self::$config['log_errors'] ?? true) {
@@ -372,10 +373,10 @@ class ErrorHandler
 
             // Basic error details for fallback
             $errorType = get_class($exception);
-            $errorMessage = $exception->getMessage();
+            $errorMessage = SecretMask::text($exception->getMessage());
             $errorFile = $exception->getFile();
             $errorLine = $exception->getLine();
-            $errorTrace = $exception->getTraceAsString();
+            $errorTrace = SecretMask::text($exception->getTraceAsString());
             
             // Register a fallback error handler that will execute if something goes wrong
             // De fout die er al was toen deze afhandeling begon (bij een fatale fout aan het eind van het script, via handleShutdown,
@@ -421,7 +422,7 @@ class ErrorHandler
                             <p class="error-message">The error handler encountered a problem while processing the original error.</p>
                             
                             <div class="handler-error">
-                                <span class="error-handler__strong">Error Handler Failed:</span> ' . htmlspecialchars($lastError['message']) . '<br>
+                                <span class="error-handler__strong">Error Handler Failed:</span> ' . htmlspecialchars(SecretMask::text($lastError['message'])) . '<br>
                                 <span class="error-handler__strong">In file:</span> ' . htmlspecialchars($lastError['file']) . '<br>
                                 <span class="error-handler__strong">On line:</span> ' . $lastError['line'] . '
                             </div>
@@ -516,23 +517,23 @@ class ErrorHandler
                     <p class="error-message">The error handler encountered a problem while processing an error.</p>
                     
                     <div class="handler-error">
-                        <span class="error-handler__strong">Error in Error Handler:</span> ' . htmlspecialchars($internalException->getMessage()) . '<br>
+                        <span class="error-handler__strong">Error in Error Handler:</span> ' . htmlspecialchars(SecretMask::text($internalException->getMessage())) . '<br>
                         <span class="error-handler__strong">In file:</span> ' . htmlspecialchars($internalException->getFile()) . '<br>
                         <span class="error-handler__strong">On line:</span> ' . $internalException->getLine() . '
                     </div>
                     
                     <h3>Original Error:</h3>
                     <div class="error-detail">
-                        <span class="error-handler__strong">' . htmlspecialchars(get_class($exception)) . ':</span> ' . htmlspecialchars($exception->getMessage()) . '<br>
+                        <span class="error-handler__strong">' . htmlspecialchars(get_class($exception)) . ':</span> ' . htmlspecialchars(SecretMask::text($exception->getMessage())) . '<br>
                         <span class="error-handler__strong">In file:</span> ' . htmlspecialchars($exception->getFile()) . '<br>
                         <span class="error-handler__strong">On line:</span> ' . $exception->getLine() . '
                     </div>
                     
                     <h3>Error Handler Stack Trace:</h3>
-                    <div class="error-trace">' . htmlspecialchars($internalException->getTraceAsString()) . '</div>
+                    <div class="error-trace">' . htmlspecialchars(SecretMask::text($internalException->getTraceAsString())) . '</div>
                     
                     <h3>Original Error Stack Trace:</h3>
-                    <div class="error-trace">' . htmlspecialchars($exception->getTraceAsString()) . '</div>
+                    <div class="error-trace">' . htmlspecialchars(SecretMask::text($exception->getTraceAsString())) . '</div>
                     
                     <div class="error-meta">
                         <span class="error-handler__strong">Time:</span> ' . date('Y-m-d H:i:s') . ' |
@@ -544,9 +545,9 @@ class ErrorHandler
             </html>';
             
             // Log the internal error
-            error_log("Error Handler Failed: " . $internalException->getMessage() . 
-                " in " . $internalException->getFile() . " on line " . $internalException->getLine() . 
-                "\nOriginal error: " . $exception->getMessage());
+            error_log(SecretMask::text("Error Handler Failed: " . $internalException->getMessage() .
+                " in " . $internalException->getFile() . " on line " . $internalException->getLine() .
+                "\nOriginal error: " . $exception->getMessage()));
             
             exit(1);
         }
@@ -672,8 +673,8 @@ class ErrorHandler
                    . htmlspecialchars($exception->getTraceAsString(), ENT_QUOTES, 'UTF-8') . '</pre>';
 
             $mail = new Email();
-            $mail->setSubject('Fout op ' . $server . ': ' . mb_strimwidth($exception->getMessage(), 0, 90, '…'));
-            $mail->setBody($body);
+            $mail->setSubject('Fout op ' . $server . ': ' . mb_strimwidth(SecretMask::text($exception->getMessage()), 0, 90, '…'));
+            $mail->setBody(SecretMask::text($body));
             foreach (array_filter(array_map('trim', explode(',', $to))) as $recipient) {
                 $mail->addRecipient($recipient);
             }
@@ -719,7 +720,7 @@ class ErrorHandler
      */
     protected static function logException(\Throwable $exception): void
     {
-        $message = self::formatExceptionForLog($exception);
+        $message = SecretMask::text(self::formatExceptionForLog($exception));
 
         // Log to custom file if specified, otherwise use error_log()
         if (self::$config['error_log_file']) {
@@ -907,6 +908,7 @@ class ErrorHandler
             $payload['debug'] = $debug;
         }
 
+        array_walk_recursive($payload, static function (&$v): void { $v = is_string($v) ? SecretMask::text($v) : $v; });
         echo json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     }
 
@@ -931,7 +933,7 @@ class ErrorHandler
         // Check if running in CLI
         if (PHP_SAPI === 'cli') {
             echo self::$colors['red'] . "Error: " . self::$colors['reset'] .
-                 $exception->getMessage() . PHP_EOL;
+                 SecretMask::text($exception->getMessage()) . PHP_EOL;
             exit(1);
         }
 
@@ -1264,7 +1266,9 @@ class ErrorHandler
 
         // Check if running in CLI
         if (PHP_SAPI === 'cli') {
+            ob_start(SecretMask::text(...));
             self::renderCliError($exception);
+            ob_end_flush();
             exit(1);
         }
 
@@ -1411,6 +1415,9 @@ class ErrorHandler
      */
     protected static function renderHtmlError(\Throwable $exception, bool $isLocalEnvironment = false): void
     {
+        // De hele pagina gaat door SecretMask::text(). Als callback van de buffer, zodat dat ook gebeurt als het opbouwen halverwege met een
+        // fatale fout stopt: PHP geeft de buffer dan zelf vrij, door dezelfde callback.
+        ob_start(SecretMask::text(...));
         $frames = self::getTraceFrames($exception);
         $type = get_class($exception);
         $code = $exception->getCode();
@@ -1420,7 +1427,7 @@ class ErrorHandler
 
         $fileContents = [];
         if (file_exists($file)) {
-            $fileContents = self::getFileLines($file, $line, 10);
+            $fileContents = array_map(SecretMask::code(...), self::getFileLines($file, $line, 10));
         }
 
         // Generate CSS class for severity
@@ -1471,6 +1478,8 @@ class ErrorHandler
         self::renderErrorDebugPanel($isLocalEnvironment, $exception);
 
         self::renderErrorPreviousAndFooter($exception);
+
+        ob_end_flush();
     }
 
     /** De HTML-kop van de foutpagina: stijlen, de header met type, bestand, regel en melding, en de kopieerknop. */
@@ -2138,6 +2147,7 @@ class ErrorHandler
                                         if (is_scalar($arg)) {
                                             // Format scalar arguments
                                             if (is_string($arg)) {
+                                                $arg = SecretMask::text($arg);   // vóór het afkappen: een halve sleutel is ook een lek
                                                 if (strlen($arg) > 50) {
                                                     $args[] = '"' . htmlspecialchars(substr($arg, 0, 47)) . '..."';
                                                 } else {
@@ -2206,7 +2216,7 @@ class ErrorHandler
 
             // Show GET parameters
             foreach ($_GET as $key => $value) {
-                $formattedValue = is_array($value) ? json_encode($value) : $value;
+                $formattedValue = SecretMask::named((string) $key, $value);
                 echo '<tr>
                         <td><span class="error-handler__strong">$_GET[\'' . htmlspecialchars($key) . '\']</span></td>
                         <td>' . htmlspecialchars((string)$formattedValue) . '</td>
@@ -2215,7 +2225,7 @@ class ErrorHandler
 
             // Show POST parameters
             foreach ($_POST as $key => $value) {
-                $formattedValue = is_array($value) ? json_encode($value) : $value;
+                $formattedValue = SecretMask::named((string) $key, $value);
                 echo '<tr>
                         <td><span class="error-handler__strong">$_POST[\'' . htmlspecialchars($key) . '\']</span></td>
                         <td>' . htmlspecialchars((string)$formattedValue) . '</td>
@@ -2241,7 +2251,7 @@ class ErrorHandler
                 if (!is_array($value) && !is_object($value)) {
                     echo '<tr>
                             <td><span class="error-handler__strong">$_SERVER[\'' . htmlspecialchars($key) . '\']</span></td>
-                            <td>' . htmlspecialchars((string)$value) . '</td>
+                            <td>' . htmlspecialchars(SecretMask::named((string) $key, $value)) . '</td>
                           </tr>';
                 }
             }
@@ -2263,7 +2273,7 @@ class ErrorHandler
             // Show COOKIE variables
             if (!empty($_COOKIE)) {
                 foreach ($_COOKIE as $key => $value) {
-                    $formattedValue = is_array($value) ? json_encode($value) : $value;
+                    $formattedValue = SecretMask::named((string) $key, $value);
                     echo '<tr>
                             <td><span class="error-handler__strong">$_COOKIE[\'' . htmlspecialchars($key) . '\']</span></td>
                             <td>' . htmlspecialchars((string)$formattedValue) . '</td>
@@ -2290,7 +2300,7 @@ class ErrorHandler
             // Show SESSION variables
             if (isset($_SESSION) && !empty($_SESSION)) {
                 foreach ($_SESSION as $key => $value) {
-                    $formattedValue = is_array($value) ? json_encode($value) : (is_object($value) ? get_class($value) : $value);
+                    $formattedValue = SecretMask::named((string) $key, $value);
                     echo '<tr>
                             <td><span class="error-handler__strong">$_SESSION[\'' . htmlspecialchars($key) . '\']</span></td>
                             <td>' . htmlspecialchars((string)$formattedValue) . '</td>
@@ -2697,7 +2707,7 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                     // Capture phpinfo output
                     ob_start();
                     phpinfo(INFO_GENERAL | INFO_CONFIGURATION | INFO_MODULES | INFO_ENVIRONMENT | INFO_VARIABLES);
-                    $phpinfo = ob_get_clean();
+                    $phpinfo = SecretMask::phpinfo((string) ob_get_clean());
                     
                     // Extract the body content
                     if (preg_match('/<body[^>]*>(.*)<\/body>/s', $phpinfo, $matches)) {
@@ -2830,7 +2840,7 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
                                 } elseif (strpos($line, '=') !== false) {
                                     list($key, $value) = explode('=', $line, 2);
                                     echo '<span class="eh-ini-directive">' . $key . '</span>=<span style="color: ' .
-                                        (strpos($value, '*****') !== false ? '#FF7B72' : '#CE9178') .
+                                        (strpos($value, '[...]') !== false ? '#FF7B72' : '#CE9178') .
                                         ';">' . $value . '</span>';
                                 } else {
                                     echo $line;
@@ -3473,85 +3483,9 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
             return "Unable to read .env file";
         }
         
-        $content = file_get_contents($envFilePath);
-        $lines = explode("\n", $content);
-        $redactedLines = [];
-        
-        // Sensitive KEY-name patterns — deliberately broad, because failing to
-        // redact leaks a secret while over-redacting only hides a value. Note
-        // '/pass/i' catches SMTP_PASS/passwd/passphrase, '/key/i' catches
-        // API_KEY/PRIVATE_KEY, '/conn|dsn/i' catch connection strings.
-        $sensitivePatterns = [
-            '/pass/i', '/pwd/i', '/secret/i', '/key/i', '/token/i',
-            '/auth/i', '/credential/i', '/apikey/i', '/client_id/i',
-            '/client_secret/i', '/username/i', '/salt/i', '/hash/i',
-            '/signature/i', '/private/i', '/cert/i', '/dsn/i', '/conn/i',
-            '/webhook/i', '/bearer/i', '/session/i', '/passphrase/i',
-        ];
-
-        foreach ($lines as $line) {
-            // Skip empty lines and comments
-            if (empty(trim($line)) || strpos(trim($line), '#') === 0) {
-                $redactedLines[] = $line;
-                continue;
-            }
-
-            // Check if the line contains a key-value pair
-            if (strpos($line, '=') !== false) {
-                list($key, $value) = explode('=', $line, 2);
-                $key = trim($key);
-                $value = trim($value);
-
-                // Check if the key contains any sensitive patterns
-                $isSensitive = false;
-                foreach ($sensitivePatterns as $pattern) {
-                    if (preg_match($pattern, $key)) {
-                        $isSensitive = true;
-                        break;
-                    }
-                }
-
-                if ($isSensitive && $value !== '') {
-                    // Keep first character if longer than 3 chars, else fully mask.
-                    $value = (strlen($value) > 3) ? (substr($value, 0, 1) . '*****') : '*****';
-                } else {
-                    // Even a "non-sensitive" key can carry embedded credentials in
-                    // its value (DSN/URL/ODBC connection strings) — scrub those too.
-                    $value = self::scrubEmbeddedSecrets($value);
-                }
-                $redactedLines[] = $key . '=' . $value;
-            } else {
-                $redactedLines[] = $line;
-            }
-        }
-
-        return implode("\n", $redactedLines);
+        return SecretMask::env((string) file_get_contents($envFilePath));
     }
 
-    /**
-     * Mask credentials embedded inside a value even when the KEY name gave no
-     * hint — the classic leak being a connection string / URL whose key is just
-     * "DATABASE_URL" or "conn". Two shapes are covered: userinfo in a URL
-     * (scheme://user:PASS@host) and inline secret assignments in an ODBC/PDO DSN
-     * (…;Pwd=PASS;…). Never throws; returns the value unchanged if nothing matches.
-     *
-     * @param string $value
-     * @return string
-     */
-    protected static function scrubEmbeddedSecrets(string $value): string
-    {
-        // scheme://user:password@host  ->  scheme://user:*****@host
-        $value = preg_replace('#(://[^:/@\s]+:)[^@/\s]+(@)#', '$1*****$2', $value) ?? $value;
-        // Inline secret assignments inside a connection string / DSN, e.g.
-        // "Driver={…};Uid=x;Pwd=secret;" or "password=secret".
-        $value = preg_replace(
-            '/((?:pwd|passwd|password|pass|secret|token|api[_-]?key|key|auth)\s*=\s*)[^;\s"\']+/i',
-            '${1}*****',
-            $value
-        ) ?? $value;
-        return $value;
-    }
-    
     /**
      * Test a database connection without exposing credentials
      * 
@@ -3565,7 +3499,7 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
         // Safety measure: truncate any overly long DSN for displaying in errors
         $displayDsn = strlen($dsn) > 50 ? substr($dsn, 0, 47) . '...' : $dsn;
         // Mask credentials from the displayed DSN
-        $displayDsn = preg_replace('/password=[^;]*/i', 'password=*****', $displayDsn);
+        $displayDsn = SecretMask::embedded($displayDsn);
         
         try {
             // Set a short timeout for connection
@@ -3593,7 +3527,7 @@ $pdo = new PDO($dsn, "username", "password");</code></pre>';
         } catch (\PDOException $e) {
             // Strip credentials from error message
             $errorMessage = $e->getMessage();
-            $errorMessage = preg_replace('/password=[^;]*/i', 'password=*****', $errorMessage);
+            $errorMessage = SecretMask::text($errorMessage);
             
             return [
                 'success' => false,
