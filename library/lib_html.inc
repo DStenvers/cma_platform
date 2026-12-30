@@ -118,8 +118,10 @@ function lib_html_CleanComments($sHTML)
 {
     // VBScript RegExp was never ported to PHP; use PCRE. /i = IgnoreCase;
     // global replace is preg_replace's default. Strips HTML comments (incl.
-    // newlines inside them).
-    return preg_replace('/<!--(.|\n)+?-->/i', '', $sHTML);
+    // newlines inside them). No (.|\n)+? here: on a long comment that exhausts the
+    // PCRE JIT stack, preg_replace returns null and the whole text is gone.
+    return preg_replace('/<!--.+?-->/s', '', (string) $sHTML)
+        ?? throw new \RuntimeException('HTML-commentaar verwijderen is mislukt: ' . preg_last_error_msg());
 }
 /**
 * Lib Html Fixunicode

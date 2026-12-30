@@ -173,7 +173,9 @@ function Lib_QueryString_IntAndGuid($sParam)
 function Lib_CleanUserInput($sInput)
 {
     // Completely remove all scripts
-    return preg_replace('/<script(.|\n)+?<\/script>/is', '', $sInput);
+    // (no (.|\n)+?: on a long script that exhausts the PCRE JIT stack and all input is lost)
+    return preg_replace('/<script.+?<\/script>/is', '', (string) $sInput)
+        ?? throw new \RuntimeException('Scripts uit de invoer verwijderen is mislukt: ' . preg_last_error_msg());
 }
 /**
 * Lib Random

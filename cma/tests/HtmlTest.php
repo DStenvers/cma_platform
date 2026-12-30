@@ -199,4 +199,24 @@ class HtmlTest extends TestCase
         // Entities are not tags — strip_tags leaves them, so no tag detected
         $this->assertFalse(Html::containsHtml('a &amp; b'));
     }
+
+    // ========================================================================
+    // lib_html_CleanComments / Lib_CleanUserInput: a long block exhausted the PCRE JIT stack, null came back and the text was gone
+    // ========================================================================
+
+    public function testCleanCommentsKeepsTheTextAroundALongComment(): void
+    {
+        require_once dirname(__DIR__, 2) . '/library/lib_html.inc';
+        $this->assertEquals('ab', lib_html_CleanComments("a<!-- x\ny -->b"));
+        $this->assertEquals('voor|na', lib_html_CleanComments('voor|<!--' . str_repeat("regel\r\n", 20000) . '-->na'));
+        $this->assertEquals('', lib_html_CleanComments(null));
+        $this->assertEquals('open <!-- zonder eind', lib_html_CleanComments('open <!-- zonder eind'));
+    }
+
+    public function testCleanUserInputKeepsTheTextAroundALongScript(): void
+    {
+        require_once dirname(__DIR__, 2) . '/library/lib_general.inc';
+        $this->assertEquals('voorna', Lib_CleanUserInput('voor<SCRIPT>' . str_repeat("x();\n", 20000) . '</script>na'));
+        $this->assertEquals('', Lib_CleanUserInput(null));
+    }
 }
