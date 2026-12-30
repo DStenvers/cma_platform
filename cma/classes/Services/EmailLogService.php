@@ -109,67 +109,215 @@ final class EmailLogService
     }
 
     /**
-     * Resend an email by ID
+     * Resend an email by ID, to the original To and CC. The BCC is left out: Email adds the administrator itself.
      *
      * @param int $id Email log record ID
-     * @return array ['success' => bool, 'error' => string]
+     * @return array{success: bool, error: string, mode?: string, warnings?: string[]} see deliver()
      */
     public function resend(int $id): array
     {
+        $record = $this->getById($id);
+        if (!$record) {
+            return ['success' => false, 'error' => 'E-mail niet gevonden'];
+        }
+
+        return $this->deliver(
+            $record,
+            self::parseAddresses((string) $record['mail_to']),
+            self::parseAddresses((string) $record['mail_cc']),
+            (string) $record['mail_subject'],
+            (string) $record['mail_body'],
+            (string) $record['mail_from'],
+            (string) $record['mail_from_name']
+        );
+    }
+
+    /**
+     * Forward a logged email to other recipients, with an optional note above it. Sent by the sender of the site, not the original one.
+     *
+     * @param int    $id   Email log record ID
+     * @param string $to   One or more addresses, separated by a comma or semicolon
+     * @param string $note Plain text
+     * @return array{success: bool, error: string, mode?: string, warnings?: string[]} see deliver()
+     */
+    public function forward(int $id, string $to, string $note = ''): array
+    {
+        $record = $this->getById($id);
+        if (!$record) {
+            return ['success' => false, 'error' => 'E-mail niet gevonden'];
+        }
+
+        // Every typed part has to be an address: a typo must not silently cost a recipient
+        $recipients = [];
+        foreach (preg_split('/[,;]+/', $to) ?: [] as $part) {
+            $part = trim($part);
+            if ($part === '') continue;
+            $found = self::parseAddresses($part);
+            $address = count($found) === 1 ? $found[0] : '';
+            if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                return ['success' => false, 'error' => 'Geen geldig e-mailadres: ' . $part];
+            }
+            $recipients[] = $address;
+        }
+        if ($recipients === []) {
+            return ['success' => false, 'error' => 'Vul een e-mailadres in om naar door te sturen'];
+        }
+
+        $subject = (string) $record['mail_subject'];
+        if (!preg_match('/^(fw|fwd|doorst):/i', $subject)) {
+            $subject = 'FW: ' . $subject;
+        }
+
+        return $this->deliver($record, array_values(array_unique($recipients)), [], $subject, self::forwardBody($record, $note));
+    }
+
+    /**
+     * One logged email as the mail window shows it (assets/js/email-log.js).
+     *
+     * @return array<string, mixed>|null null when it does not exist
+     */
+    public function message(int $id): ?array
+    {
+        $record = $this->getById($id);
+        if (!$record) {
+            return null;
+        }
+
+        return [
+            'id' => (int) $record['ID'],
+            'date' => (string) $record['datestamp'],
+            'from' => (string) $record['mail_from'],
+            'fromName' => (string) $record['mail_from_name'],
+            'to' => self::displayAddresses((string) $record['mail_to']),
+            'cc' => self::displayAddresses((string) $record['mail_cc']),
+            'bcc' => self::displayAddresses((string) $record['mail_bcc']),
+            'subject' => (string) $record['mail_subject'],
+            'body' => (string) $record['mail_body'],
+            'status' => (string) $record['mail_status'],
+            'error' => (string) $record['mail_error'],
+            'environment' => (string) $record['mail_environment'],
+            'user' => (string) $record['mail_user'],
+            'attachments' => array_map(static fn(string $path): array => [
+                'name' => self::fileName($path),
+                'size' => is_file($path) ? (int) filesize($path) : null,
+                'available' => is_file($path),
+            ], self::attachmentPaths($record)),
+        ];
+    }
+
+    /**
+     * Send a (new) mail based on a logged one, with its attachments. Says what really happened: 'mode' is 'live', 'test' (the mail goes
+     * to the administrator) or 'simulated' (nothing leaves the server), and 'warnings' names what could not be sent along.
+     *
+     * @param array<string, mixed> $record
+     * @param string[] $to
+     * @param string[] $cc
+     * @return array{success: bool, error: string, mode?: string, warnings?: string[]}
+     */
+    private function deliver(array $record, array $to, array $cc, string $subject, string $body, string $from = '', string $fromName = ''): array
+    {
+        if ($to === []) {
+            return ['success' => false, 'error' => 'Deze e-mail heeft geen geldig adres bij Aan'];
+        }
+        // Email::send() skips a mail without subject or content and still returns true
+        if (trim($subject) === '' || trim(str_replace(['<br>', '<br/>'], '', $body)) === '') {
+            return ['success' => false, 'error' => 'Een e-mail zonder onderwerp of inhoud wordt niet verzonden'];
+        }
+
         try {
-            $record = $this->getById($id);
-            if (!$record) {
-                return ['success' => false, 'error' => 'E-mail niet gevonden'];
-            }
-
             $email = new Email();
-            $email->setSubject($record['mail_subject'])
-                  ->setBody($record['mail_body'])
-                  ->setFrom($record['mail_from'], $record['mail_from_name'])
-                  ->setUseTemplate(false);
-
-            // Parse and add recipients
-            $recipients = self::parseAddresses($record['mail_to']);
-            foreach ($recipients as $addr) {
-                $email->addRecipient($addr);
+            $email->setSubject($subject)->setBody($body)->setUseTemplate(false);
+            if ($from !== '') {
+                $email->setFrom($from, $fromName);
+            }
+            foreach ($to as $address) {
+                $email->addRecipient($address);
+            }
+            foreach ($cc as $address) {
+                $email->addRecipientCC($address);
             }
 
-            // Parse and add CC
-            if (!empty($record['mail_cc'])) {
-                $ccRecipients = self::parseAddresses($record['mail_cc']);
-                foreach ($ccRecipients as $addr) {
-                    $email->addRecipientsCC($addr);
-                }
-            }
-
-            // Add attachments if they still exist
-            if (!empty($record['mail_attachments'])) {
-                $attachments = json_decode($record['mail_attachments'], true);
-                if (Arr::isArray($attachments)) {
-                    foreach ($attachments as $path) {
-                        if (file_exists((string) $path)) {
-                            $email->addAttachment($path);
-                        }
-                    }
+            $warnings = [];
+            foreach (self::attachmentPaths($record) as $path) {
+                if (is_file($path)) {
+                    $email->addAttachment($path);
+                } else {
+                    $warnings[] = 'Bijlage niet meer aanwezig: ' . self::fileName($path);
                 }
             }
 
             // Email::send() ECHOES a simulated-mail debug table on non-production
             // environments. This method feeds a JSON API (email-actions.php), so
             // any echoed HTML lands in front of the JSON body and the client's
-            // strict 'json' parse fails ("Kan de e-mail actie niet uitvoeren"
-            // while the mail was actually handled). Buffer and discard it.
+            // strict 'json' parse fails. Buffer and discard it.
             ob_start();
-            $sent = $email->send();
-            ob_end_clean();
+            try {
+                $sent = $email->send();
+            } finally {
+                ob_end_clean();
+            }
             if (!$sent) {
-                return ['success' => false, 'error' => $email->getError()];
+                return ['success' => false, 'error' => $email->getError() ?: 'De mailserver heeft de e-mail niet aangenomen'];
             }
 
-            return ['success' => true, 'error' => ''];
+            $mode = $this->context->application('local', false) ? 'simulated' : ($this->context->application('test', false) ? 'test' : 'live');
+            return ['success' => true, 'error' => '', 'mode' => $mode, 'warnings' => $warnings];
         } catch (\Exception $e) {
+            \App\Library\ErrorHandler::report($e, 'E-mail uit de e-mail log niet verzonden');
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * The body of a forwarded mail: the note, the original header lines and the original body. The original is often a complete
+     * HTML document, so the text goes inside its <body>. This is an email: mail clients need inline styles.
+     *
+     * @param array<string, mixed> $record
+     */
+    private static function forwardBody(array $record, string $note): string
+    {
+        $e = static fn(mixed $text): string => htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8');
+        $from = self::formatAddresses([[(string) $record['mail_from'], (string) $record['mail_from_name']]]);
+        $lines = ['Van' => $from, 'Verzonden' => date('d-m-Y H:i', (int) strtotime((string) $record['datestamp'])),
+            'Aan' => self::displayAddresses((string) $record['mail_to']), 'CC' => self::displayAddresses((string) $record['mail_cc']),
+            'Onderwerp' => $record['mail_subject']];
+
+        $head = trim($note) === '' ? '' : '<div>' . nl2br($e(trim($note))) . '</div><br>';
+        $head .= '<div style="border-top:1px solid #cccccc;padding:8px 0 12px 0;font-family:Arial,sans-serif;font-size:13px">';
+        foreach ($lines as $label => $value) {
+            if (trim((string) $value) !== '') {
+                $head .= '<span style="font-weight:600">' . $label . ':</span> ' . $e($value) . '<br>';
+            }
+        }
+        $head .= '</div>';
+
+        $body = (string) $record['mail_body'];
+        if (preg_match('/<body\b[^>]*>/i', $body, $m, PREG_OFFSET_CAPTURE)) {
+            return substr_replace($body, $head, $m[0][1] + strlen($m[0][0]), 0);
+        }
+        return $head . $body;
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @return string[]
+     */
+    private static function attachmentPaths(array $record): array
+    {
+        $paths = json_decode((string) $record['mail_attachments'], true);
+        return Arr::isArray($paths) ? array_values(array_map('strval', $paths)) : [];
+    }
+
+    /** The file name of a Windows or Unix path (basename() on Linux does not know the backslash). */
+    private static function fileName(string $path): string
+    {
+        return basename(str_replace('\\', '/', $path));
+    }
+
+    /** "a@b.nl <a@b.nl>" (Email uses the address as name when there is none) reads as "a@b.nl". */
+    private static function displayAddresses(string $addresses): string
+    {
+        return (string) preg_replace('/([^\s,;<>]+) <\1>/i', '$1', $addresses);
     }
 
     /**
@@ -257,23 +405,12 @@ final class EmailLogService
 
     /**
      * Parse formatted address string back to array of email addresses
-     * Input: "Name <email>, Name2 <email2>" or "email1, email2"
+     * Input: "Name <email>, Name2 <email2>" or "email1, email2"; a name may contain a comma ("Jansen, P <email>")
      * Output: ["email1", "email2"]
      */
     private static function parseAddresses(string $addressString): array
     {
-        $addresses = [];
-        $parts = explode(',', $addressString);
-        foreach ($parts as $part) {
-            $part = trim($part);
-            if (empty($part)) continue;
-            // Extract email from "Name <email>" format
-            if (preg_match('/<([^>]+)>/', $part, $m)) {
-                $addresses[] = $m[1];
-            } else {
-                $addresses[] = $part;
-            }
-        }
-        return $addresses;
+        preg_match_all('/<([^<>\s]+@[^<>\s]+)>|([^\s,;<>]+@[^\s,;<>]++)(?!\s*<)/', $addressString, $m);
+        return array_values(array_unique(array_map(static fn(string $a, string $b): string => $a !== '' ? $a : $b, $m[1], $m[2])));
     }
 }

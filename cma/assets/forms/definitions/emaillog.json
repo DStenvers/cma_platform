@@ -1,6 +1,6 @@
 {
     "$schema": "../../../config/schema/form-definition.schema.json",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "name": "emaillog",
     "title": "E-mail log",
     "titleSingular": "E-mail",
@@ -37,7 +37,6 @@
     ],
     "orderField": "ID",
     "orderDirection": "DESC",
-    "listLimit": 100,
     "allowAdd": false,
     "allowDelete": true,
     "allowCopy": false,

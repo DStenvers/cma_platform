@@ -2,7 +2,7 @@
 /**
  * Email Log Actions API
  *
- * Handles resend/delete actions for email log records.
+ * Handles get/resend/forward/delete actions for email log records (the mail window of assets/js/email-log.js).
  * Admin-only access.
  */
 
@@ -35,9 +35,22 @@ if ($id <= 0) {
 }
 
 switch ($action) {
+    case 'get':
+        $message = (new EmailLogService(Context::current()))->message($id);
+        // Een oude mail kan tekens bevatten die geen UTF-8 zijn; die mogen het antwoord niet leeg maken
+        echo json_encode($message === null
+            ? ['success' => false, 'error' => 'E-mail niet gevonden']
+            : ['success' => true, 'error' => '', 'message' => $message], JSON_INVALID_UTF8_SUBSTITUTE | JSON_UNESCAPED_UNICODE);
+        break;
+
+    case 'forward':
+        $result = (new EmailLogService(Context::current()))->forward($id, (string) Request::post('to', ''), (string) Request::post('note', ''));
+        echo json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
+        break;
+
     case 'resend':
         $result = (new EmailLogService(Context::current()))->resend($id);
-        echo json_encode($result);
+        echo json_encode($result, JSON_INVALID_UTF8_SUBSTITUTE);
         break;
 
     case 'delete':

@@ -463,7 +463,11 @@ window.ucfirst = CMA.utils.ucfirst;
  *   dataChanged: true (saved/deleted), false (only viewed) or null (unknown)
  * @param {boolean} [options.cascadeOffset] - Shrink size for stacked windows (default true)
  * @returns {string|null} The form.php URL that was opened, or null when deduped
+ *
+ * A form whose record is not a set of fields (a mail) registers its own window in CMA.recordWindows[formId] = function(recordId).
+ * An existing record then opens there; such a form always shows its list as a table (form-controller.js, loadDisplayMode).
  */
+CMA.recordWindows = CMA.recordWindows || {};
 CMA.utils.openFormPopup = null; // assigned below (IIFE keeps the watcher private)
 CMA.utils.cancelPopupWatch = null;
 (function() {
@@ -591,6 +595,12 @@ CMA.utils.cancelPopupWatch = null;
         const onClose = options.onClose || null;
         const cascadeOffset = options.cascadeOffset !== false;
         const hasRecordId = recordId !== null && recordId !== undefined && recordId !== '';
+
+        if (hasRecordId && !isCopy && CMA.recordWindows[formId]) {
+            syncUrl(formId, String(recordId), parentId);
+            CMA.recordWindows[formId](recordId);
+            return null;
+        }
 
         // Base URL via url-manager (single owner of the form.php query format),
         // then popup-specific extras

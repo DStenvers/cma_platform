@@ -678,6 +678,7 @@ function cma_js_bundle(): array {
         '../library/webcomponents/lib-table.js',
         'assets/js/cma.js',
         'assets/js/cma-users.js',  // User form actions (password reset, login as)
+        'assets/js/email-log.js',  // Mail window of the e-mail log (view, resend, forward)
         'webcomponents/cma-htmledit.js',  // Must be after cma.js (depends on CMA.editor)
         'assets/js/blockedit.js',
         // CMA Application (excluding form-controller.js - see cma_form_js_bundle)

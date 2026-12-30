@@ -1489,7 +1489,7 @@ class CmaFormController {
                 // Record URL with the list visible: show tree/table (from ?view= or the
                 // persisted cookie mode) and load the specific record.
                 this.directRecordMode = false;
-                const recordViewMode = hasExplicitView
+                const recordViewMode = hasExplicitView && !CMA.recordWindows?.[this.jsonForm]
                     ? (explicitView === 'table' ? 'table' : 'tree')
                     : (this.isTableMode() ? 'table' : 'tree');
                 this.setDisplayModeClass(recordViewMode);
@@ -2688,8 +2688,9 @@ class CmaFormController {
      * @returns {number} Display mode (DISPLAY_TREE=1 or DISPLAY_TABLE=2)
      */
     loadDisplayMode() {
-        // Mobile always defaults to table mode - tree is not suited for small screens
-        if (this.isMobileViewport()) {
+        // Mobile always defaults to table mode - tree is not suited for small screens. A form with its own record window
+        // (CMA.recordWindows) has no detail panel to show next to a tree.
+        if (this.isMobileViewport() || CMA.recordWindows?.[this.jsonForm]) {
             return this.LIST_MODE.DISPLAY_TABLE;
         }
 

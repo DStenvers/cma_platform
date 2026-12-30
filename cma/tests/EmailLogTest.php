@@ -144,10 +144,7 @@ class EmailLogTest extends TestCase
 
     public function testJsFunction(): void
     {
-        $path = dirname(__DIR__) . '/assets/js/cma.js';
-        $this->assertTrue(file_exists($path), 'cma.js niet gevonden');
-        $content = file_get_contents($path);
-        $this->assertStringContainsString('CMA.emailLog', $content, 'CMA.emailLog niet gevonden in cma.js');
+        $this->assertContains('assets/js/email-log.js', cma_form_js_bundle(), 'email-log.js zit niet in de bundel van de formulieren');
     }
 
     public function testMenuEntry(): void
@@ -312,6 +309,104 @@ class EmailLogServiceUnitTest extends TestCase
         $this->assertEquals('exec', $call['type']);
         $this->assertStringContainsString("DELETE FROM tblEmailLog", $call['sql']);
         $this->assertStringContainsString('-30', $call['sql'], 'cleanup deletes rows older than 30 days');
+    }
+
+    // ---- the mail window: message / resend / forward ------------------
+
+    /** A mail as the database returns it */
+    private static function row(array $fields = []): array
+    {
+        return $fields + ['ID' => 5, 'datestamp' => '2026-12-30 09:05:00', 'mail_from' => 'info@example.test', 'mail_from_name' => 'Site', 'mail_subject' => 'Hallo',
+            'mail_status' => 'sent', 'mail_environment' => 'P', 'mail_user' => null, 'mail_to' => 'Jansen, P <p@example.test>, b@example.test <b@example.test>',
+            'mail_cc' => null, 'mail_bcc' => '', 'mail_body' => '<p>Dag</p>', 'mail_attachments' => null, 'mail_error' => null];
+    }
+
+    /** Run $send in the local environment (Email simulates, nothing leaves the machine); returns [result, what Email reported to the hook] */
+    private function simulated(callable $send): array
+    {
+        $local = \App\Library\Application::get('local', false);
+        $hook = \App\Library\Email::$afterSend;
+        $sent = null;
+        \App\Library\Application::set('local', true);
+        \App\Library\Email::$afterSend = static function (array $data) use (&$sent): void { $sent = $data; };
+        $this->svc = new EmailLogService(\Cma\Context::forTest([
+            'connection' => fn(string $naam): \PDO => $this->conn,
+            'application' => static fn(string $k, mixed $d = null): mixed => $k === 'local' ? true : $d,
+        ]));
+        try {
+            return [$send(), $sent];
+        } finally {
+            \App\Library\Application::set('local', $local);
+            \App\Library\Email::$afterSend = $hook;
+        }
+    }
+
+    public function testParseAddressesKeepsNameWithCommaTogether(): void
+    {
+        $this->assertEquals(['p@example.test', 'b@example.test'],
+            $this->callPrivate('parseAddresses', ['Jansen, P <p@example.test>, b@example.test <b@example.test>']));
+        $this->assertEquals([], $this->callPrivate('parseAddresses', ['']));
+    }
+
+    public function testMessageHandlesEmptyFieldsAndMissingAttachment(): void
+    {
+        $this->conn->enqueueResult([self::row(['mail_attachments' => json_encode(['C:\\weg\\factuur.pdf', __FILE__])])]);
+        $m = $this->svc->message(5);
+        $this->assertEquals('Jansen, P <p@example.test>, b@example.test', $m['to'], 'een adres zonder naam staat er één keer');
+        $this->assertEquals('', $m['cc']);
+        $this->assertEquals('', $m['error']);
+        $this->assertEquals(['name' => 'factuur.pdf', 'size' => null, 'available' => false], $m['attachments'][0]);
+        $this->assertEquals('EmailLogTest.php', $m['attachments'][1]['name']);
+        $this->assertTrue($m['attachments'][1]['available']);
+    }
+
+    public function testMessageIsNullWhenNotFound(): void
+    {
+        $this->conn->enqueueResult([]);
+        $this->assertNull($this->svc->message(5));
+    }
+
+    public function testResendSaysThatItWasSimulatedAndNamesMissingAttachment(): void
+    {
+        $this->conn->enqueueResult([self::row(['mail_attachments' => json_encode(['/weg/factuur.pdf'])])]);
+        [$result, $sent] = $this->simulated(fn() => $this->svc->resend(5));
+        $this->assertTrue($result['success'], $result['error']);
+        $this->assertEquals('simulated', $result['mode']);
+        $this->assertEquals(['Bijlage niet meer aanwezig: factuur.pdf'], $result['warnings']);
+        $this->assertEquals(['p@example.test', 'b@example.test'], array_column($sent['to'], 0));
+        $this->assertEquals('info@example.test', $sent['from']);
+    }
+
+    public function testResendOfMailWithoutContentIsNotReportedAsSent(): void
+    {
+        $this->conn->enqueueResult([self::row(['mail_body' => '<br>'])]);
+        [$result, $sent] = $this->simulated(fn() => $this->svc->resend(5));
+        $this->assertFalse($result['success']);
+        $this->assertNull($sent);
+    }
+
+    public function testForwardSendsNoteAndOriginalInsideTheBody(): void
+    {
+        $this->conn->enqueueResult([self::row(['mail_body' => '<html><body class="x"><p>Dag</p></body></html>'])]);
+        [$result, $sent] = $this->simulated(fn() => $this->svc->forward(5, 'Piet <piet@example.test>; jan@example.test', "Zie <hier>\nonder"));
+        $this->assertTrue($result['success'], $result['error']);
+        $this->assertEquals(['piet@example.test', 'jan@example.test'], array_column($sent['to'], 0));
+        $this->assertEquals([], $sent['cc'], 'de oorspronkelijke ontvangers krijgen hem niet');
+        $this->assertEquals('FW: Hallo', $sent['subject']);
+        $this->assertTrue(str_starts_with($sent['body'], '<html><body class="x"><div>Zie &lt;hier&gt;'), $sent['body']);
+        $this->assertStringContainsString('30-12-2026 09:05', $sent['body']);
+        $this->assertStringContainsString('<p>Dag</p></body>', $sent['body']);
+    }
+
+    public function testForwardRefusesInvalidOrMissingAddress(): void
+    {
+        foreach (['', ' ; ', 'geenadres', 'goed@example.test, fout@', 'a@example.test b@example.test'] as $to) {
+            $this->conn->enqueueResult([self::row()]);
+            [$result, $sent] = $this->simulated(fn() => $this->svc->forward(5, $to));
+            $this->assertFalse($result['success'], 'geaccepteerd: ' . $to);
+            $this->assertNotEmpty($result['error']);
+            $this->assertNull($sent, 'verzonden: ' . $to);
+        }
     }
 
     public function testResendOfMissingIdFailsCleanly(): void

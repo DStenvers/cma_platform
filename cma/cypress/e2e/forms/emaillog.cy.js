@@ -4,10 +4,10 @@
  * The emaillog form is read-mostly: allowAdd=false, allowEdit=false,
  * allowDelete=true. Rows are inserted server-side as a side-effect of the
  * mail-send hook. Coverage focuses on:
- *   - Load (tree + table modes)
- *   - Toolbar shape: delete + resend extra button, NO add/edit
- *   - List management: sort, search, listLimit
- *   - Detail view: all fields read-only
+ *   - Load: always as a table (lib-table), also when the user prefers the tree
+ *   - Toolbar shape: NO add/copy
+ *   - List management: sort, search, lazy loading
+ *   - Mail window: opens on a click, commands, forward panel
  *   - Delete API end-to-end
  *
  * Identity tripwire (verifyIdentity → form_identity_mismatch) watched throughout.
@@ -26,9 +26,10 @@ describe('E-mail log form', () => {
     });
 
     describe('Form load', () => {
-        it('loads the emaillog form in tree mode', () => {
+        it('shows the table when the user prefers the tree, without view buttons', () => {
             cy.openFormTree(FORM);
-            cy.get('#listContent', { timeout: 10000 }).should('exist');
+            cy.get('lib-table #listTable', { timeout: 15000 }).should('be.visible');
+            cy.get('#btn_treeview').should('not.be.visible');
         });
 
         it('loads the emaillog form in table mode', () => {
@@ -49,13 +50,6 @@ describe('E-mail log form', () => {
     });
 
     describe('Toolbar shape (allowAdd:false, allowEdit:false, allowDelete:true)', () => {
-        it('shows the delete button and the redo (resend) extra button', () => {
-            cy.openFormTree(FORM);
-            cy.get('[data-action="delete"]').should('exist');
-            cy.get('.extra-button').should('exist');
-            cy.get('.extra-button .lnr-redo, .extra-button .lnr.lnr-redo').should('exist');
-        });
-
         it('does NOT show add/copy buttons', () => {
             cy.openFormTable(FORM);
             cy.get('[data-action="add"]:visible, [data-action="addInline"]:visible').should('not.exist');
@@ -64,10 +58,13 @@ describe('E-mail log form', () => {
     });
 
     describe('List management', () => {
-        it('respects listLimit=100 — list contains no more than 100 rows', () => {
-            cy.openFormTable(FORM);
-            cy.get('#listTable tbody tr, table.listtable tbody tr', { timeout: 15000 })
-                .should('have.length.at.most', 100);
+        it('loads a batch and says whether there is more (lazy loading)', () => {
+            cy.request('/form_api.php?action=tree&displayMode=2&limit=2&jsonForm=' + FORM).then(({ body }) => {
+                const first = typeof body === 'string' ? JSON.parse(body) : body;
+                expect(first.success).to.eq(true);
+                expect(first.count).to.be.at.most(2);
+                expect(!!first.hasMore).to.eq(first.totalCount > 2);
+            });
         });
 
         it('orders by ID DESC (newest first) — datestamp column non-increasing', () => {
@@ -111,26 +108,25 @@ describe('E-mail log form', () => {
         });
     });
 
-    describe('Detail view — read-only', () => {
-        it('opens a record and shows all fields as read-only', () => {
+    describe('Mail window', () => {
+        it('opens a record as a mail, with resend, forward, print and delete', () => {
             cy.openFormTable(FORM);
-            cy.get('#listTable, table.listtable', { timeout: 15000 }).then(($table) => {
-                const $rows = $table.find('tbody tr');
-                if ($rows.length === 0) {
-                    cy.log('Skipping detail — no rows');
+            cy.get('#listTable', { timeout: 15000 }).then(($table) => {
+                if ($table.find('tbody tr[data-id]').length === 0) {
+                    cy.log('Skipping mail window — no rows');
                     return;
                 }
-                cy.wrap($rows.first()).click();
-                cy.get('.detail-content, .form-layout, .lib_sidepanel_container', { timeout: 10000 })
-                    .should('be.visible');
-
-                // Every email field is readOnly: true per emaillog.json.
-                cy.get('[name="mail_to"], [name="mail_subject"], [name="mail_status"], [name="mail_from"]').each(($el) => {
-                    expect(
-                        $el.is('[readonly]') || $el.is('[disabled]') || $el.prop('readOnly') === true,
-                        `${$el.attr('name')} should be read-only`
-                    ).to.be.true;
+                cy.get('#listTable tbody tr[data-id]').first().find('td').eq(1).click();
+                cy.get('lib-dialog.mail-dialog .mail-window__subject', { timeout: 10000 }).should('be.visible');
+                ['Opnieuw verzenden', 'Doorsturen', 'Afdrukken', 'Verwijderen'].forEach((text) => {
+                    cy.contains('.mail-window__command', text).should('be.visible');
                 });
+
+                // An invalid address is refused by the server: nothing is sent
+                cy.contains('.mail-window__command', 'Doorsturen').click();
+                cy.get('.mail-window__forward input[name="to"]').type('geenadres');
+                cy.get('.mail-window__forward .btn-primary').click();
+                cy.get('.mail-window__forward-error').should('contain.text', 'Geen geldig e-mailadres');
             });
         });
     });

@@ -1538,30 +1538,6 @@
         };
     })();
 
-    // ========================================================================
-    // CMA.emailLog - Email log management actions
-    // ========================================================================
-    CMA.emailLog = {
-        resend: async function(id) {
-            var doResend = await libConfirm('Wil je deze e-mail opnieuw verzenden?', {
-                title: 'E-mail opnieuw verzenden',
-                confirmText: 'Verzenden',
-                cancelText: 'Annuleren',
-                type: 'info'
-            });
-            if (!doResend) return;
-            jQuery.post('/cma/api/email-actions.php', { action: 'resend', id: id }, function(resp) {
-                if (resp.success) {
-                    libToast.success('E-mail opnieuw verzonden');
-                } else {
-                    libToast.error('Fout bij opnieuw verzenden: ' + (resp.error || 'Onbekende fout'));
-                }
-            }, 'json').fail(function() {
-                libToast.error('Kan de e-mail actie niet uitvoeren');
-            });
-        }
-    };
-
 })();
 
 // ============================================================================
