@@ -483,6 +483,65 @@
     // Global Error Handlers
     // =========================================================================
 
+    // Waar de bezoeker het laatst op klikte: alleen het element (tag, id, klassen), nooit de tekst of een waarde.
+    let laatsteKlik = null;
+    document.addEventListener('click', function (e) {
+        const el = e.target;
+        if (el && el.tagName) {
+            const klassen = String((el.getAttribute && el.getAttribute('class')) || '').trim().split(/\s+/).filter(Boolean).slice(0, 3);
+            laatsteKlik = { element: el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + klassen.map(function (k) { return '.' + k; }).join(''), tijd: Date.now() };
+        }
+    }, true);
+
+    /**
+     * Wat er bekend is als de browser de fout zelf niet laat zien ("Script error.", een leeg object). Dat doet hij bij een script van
+     * een ander domein zonder crossorigin, en bij een browserextensie. Staat er geen zo'n script op de pagina, dan blijft de extensie over.
+     */
+    function omstandigheden() {
+        const uit = {};
+        const vreemd = {};
+        Array.prototype.forEach.call(document.scripts || [], function (s) {
+            if (!s.src) return;
+            try {
+                const u = new URL(s.src, window.location.href);
+                if (u.origin !== window.location.origin) vreemd[u.host + (s.crossOrigin === null ? ' (zonder crossorigin)' : '')] = true;
+            } catch (e) { /* geen geldig adres: zegt niets over de herkomst */ }
+        });
+        uit.scriptsAndereDomeinen = Object.keys(vreemd).join(', ') || 'geen';
+        if (window.performance && typeof window.performance.now === 'function') {
+            uit.secondenNaLaden = Math.round(window.performance.now() / 100) / 10;
+        }
+        if (laatsteKlik) {
+            uit.laatsteKlik = laatsteKlik.element + ', ' + Math.round((Date.now() - laatsteKlik.tijd) / 100) / 10 + ' s eerder';
+        }
+        return uit;
+    }
+
+    /** Een afgewezen promise als { message, stack, extra }. JSON.stringify van een foutobject uit een ander venster of een extensie geeft '{}'. */
+    function leesReden(reason) {
+        const extra = { type: 'unhandledrejection' };
+        if (typeof reason === 'string' && reason !== '') return { message: reason, stack: '', extra: extra };
+        if (reason === null || reason === undefined || typeof reason !== 'object') {
+            return { message: 'Promise afgewezen zonder foutmelding (' + (reason === '' ? 'lege tekst' : String(reason)) + ')', stack: '', extra: Object.assign(extra, omstandigheden()) };
+        }
+        let soort = '', message = '', stack = '';
+        try {
+            soort = String(reason.name || (reason.constructor && reason.constructor.name) || '');
+            message = typeof reason.message === 'string' ? reason.message : '';
+            stack = typeof reason.stack === 'string' ? reason.stack : '';
+        } catch (e) { /* een afgeschermd object: dan alleen de omstandigheden */ }
+        if (soort) extra.soort = soort;
+        if (message !== '') return { message: message, stack: stack, extra: extra };
+        let json = '';
+        try {
+            json = JSON.stringify(reason) || '';
+        } catch (e) {
+            json = '';
+        }
+        if (json !== '' && json !== '{}') return { message: json, stack: stack, extra: extra };
+        return { message: 'Promise afgewezen zonder foutmelding (' + (soort || 'object') + ')', stack: stack, extra: Object.assign(extra, omstandigheden()) };
+    }
+
     // Using addEventListener for better capture
     window.addEventListener('error', function(event) {
         // Ignore browser extension errors
@@ -515,27 +574,14 @@
             line: errorInfo.line,
             column: errorInfo.column,
             stack: errorInfo.stack,
-            extra: { type: 'window.error' }
+            extra: Object.assign({ type: 'window.error' }, event.error ? {} : omstandigheden())
         });
     });
 
     window.addEventListener('unhandledrejection', function(event) {
-        const reason = event.reason;
-        let message = 'Unhandled Promise Rejection';
-        let stack = '';
-
-        if (reason instanceof Error) {
-            message = reason.message;
-            stack = reason.stack || '';
-        } else if (typeof reason === 'string') {
-            message = reason;
-        } else if (reason) {
-            try {
-                message = JSON.stringify(reason);
-            } catch (e) {
-                message = String(reason);
-            }
-        }
+        const reden = leesReden(event.reason);
+        const message = reden.message;
+        const stack = reden.stack;
 
         const errorInfo = {
             type: 'promise',
@@ -551,7 +597,7 @@
             line: 0,
             column: 0,
             stack: stack,
-            extra: { type: 'unhandledrejection' }
+            extra: reden.extra
         });
     });
 

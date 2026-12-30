@@ -10,6 +10,7 @@
  */
 
 require_once __DIR__ . '/TestRunner.php';
+require_once __DIR__ . '/../classes/Services/JsFoutLog.php';
 
 class LogreaderJsFoutKopierenTest extends TestCase
 {
@@ -34,10 +35,21 @@ class LogreaderJsFoutKopierenTest extends TestCase
         $this->assertTrue(str_contains($blok, 'libToast.error('), 'ook als het mislukt');
     }
 
+    public function testOmstandighedenLeesbaar(): void
+    {
+        $f = [\Cma\Services\JsFoutLog::class, 'leesbareExtra'];
+        $this->assertSame('', $f(''));
+        $this->assertSame('', $f('{"type":"window.error"}'), 'alleen de soort gebeurtenis: niets te melden');
+        $this->assertSame('geen json', $f('geen json'));
+        $this->assertSame('scripts van andere domeinen: geen; seconden na het laden: 0; laatste klik: a.x, 1.2 s eerder',
+            $f('{"type":"window.error","scriptsAndereDomeinen":"geen","secondenNaLaden":0,"laatsteKlik":"a.x, 1.2 s eerder"}'), 'ook 0 telt');
+        $this->assertSame('element: script; context: {"a":"é"}', $f('{"element":"script","context":{"a":"é"}}'), 'een onbekende sleutel onder zijn eigen naam');
+    }
+
     public function testVensterEnTekstUitDezelfdeLijst(): void
     {
         $blok = $this->blok();
-        foreach (['Datum/tijd', 'Foutmelding', 'Pagina', 'Bestand', 'Stack trace', 'Browser'] as $veld) {
+        foreach (['Datum/tijd', 'Foutmelding', 'Pagina', 'Bestand', 'Stack trace', 'Omstandigheden', 'Browser'] as $veld) {
             $this->assertEquals(1, substr_count($blok, "['" . $veld . "'"), $veld . ' staat één keer in de lijst');
         }
         $this->assertTrue(str_contains($blok, "String(entry.line) !== '0'"), 'geen :0 achter het bestand zonder regelnummer');

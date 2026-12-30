@@ -70,6 +70,30 @@ final class JsFoutLog
     }
 
     /**
+     * De extra gegevens van error-handler.js (JSON) als leesbare tekst voor Logbestanden lezen. Leeg als er niets bij staat dat de
+     * melding niet al zegt; een waarde die geen JSON is, blijft zoals hij is.
+     */
+    public static function leesbareExtra(string $json): string
+    {
+        if (trim($json) === '') {
+            return '';
+        }
+        $extra = json_decode($json, true);
+        if (!is_array($extra)) {
+            return $json;
+        }
+        $labels = ['soort' => 'soort fout', 'scriptsAndereDomeinen' => 'scripts van andere domeinen', 'secondenNaLaden' => 'seconden na het laden', 'laatsteKlik' => 'laatste klik'];
+        $delen = [];
+        foreach ($extra as $sleutel => $waarde) {
+            if ($sleutel === 'type' || $waarde === null || $waarde === '') {
+                continue;
+            }
+            $delen[] = ($labels[$sleutel] ?? $sleutel) . ': ' . (is_scalar($waarde) ? (string) $waarde : (string) json_encode($waarde, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        }
+        return implode('; ', $delen);
+    }
+
+    /**
      * Schrijf één fout weg. Gooit bij een databasefout.
      *
      * @param array{message: string, url: string, line: int, column: int, stack: string, pageUrl: string, userAgent: string, extraInfo: string, user: string} $v

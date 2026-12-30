@@ -258,7 +258,7 @@ if ($selectedLog === 'jserrors') {
         // insert in form_api.php) maar werden hier niet opgehaald — juist de
         // plek waar de fout zit stond dus niet in het detailvenster.
         $sql = "SELECT TOP " . (int)$lines . " ID, error_message, error_stack, error_url, error_line,
-                       error_column, page_url, user_agent, datestamp
+                       error_column, page_url, user_agent, extra_info, datestamp
                 FROM tblCMAJavascriptErrors
                 WHERE datestamp >= DateAdd('d', -7, Now())
                 ORDER BY datestamp DESC";
@@ -282,6 +282,7 @@ if ($selectedLog === 'jserrors') {
                 'file' => $rs->fields['error_url'] ?? '',
                 'line' => $rs->fields['error_line'] ?? '',
                 'column' => $rs->fields['error_column'] ?? '',
+                'extra' => \Cma\Services\JsFoutLog::leesbareExtra((string) ($rs->fields['extra_info'] ?? '')),
             ];
             $rs->MoveNext();
         }
@@ -763,6 +764,7 @@ document.addEventListener('click', function(e) {
                 ['Pagina', entry.source, ''],
                 ['Bestand', plek, 'log-detail-mono'],
                 ['Stack trace', entry.stackTrace, 'trace'],
+                ['Omstandigheden', entry.extra, ''],
                 ['Browser', entry.userAgent, 'lr-klein']
             ].filter(function (v) { return v[1] !== null && v[1] !== undefined && v[1] !== ''; });
 
