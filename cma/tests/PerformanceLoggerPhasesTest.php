@@ -267,10 +267,17 @@ class PerformanceLoggerPhasesTest extends TestCase
             'cache' => ['backend' => 'file', 'hits' => 1, 'misses' => 0, 'geheugen' => ['hits' => 6, 'misses' => 1], 'pid' => 20]]]);
         $regels[] = json_encode(['ts' => '10:00:11', 'type' => 'phase', 'name' => 'c.php', 'ms' => 10, 'ctx' => ['phases' => ['handler' => 10],
             'cache' => ['backend' => 'geheugen', 'hits' => 0, 'misses' => 0, 'geheugen' => ['hits' => 2, 'misses' => 0], 'pid' => 21]]]);
+        // de opdrachtregel (cron.php) telt niet mee, een webverzoek met methode wel
+        foreach ([31, 32, 33] as $pid) {
+            $regels[] = json_encode(['ts' => '10:00:12', 'type' => 'phase', 'name' => 'cron.php', 'ms' => 10, 'url' => '', 'method' => '',
+                'ctx' => ['phases' => ['handler' => 10], 'cache' => ['backend' => 'file', 'hits' => 1, 'misses' => 1, 'geheugen' => ['hits' => 1, 'misses' => 0], 'pid' => $pid]]]);
+        }
+        $regels[] = json_encode(['ts' => '10:00:13', 'type' => 'phase', 'name' => 'd.php', 'ms' => 10, 'url' => '/d', 'method' => 'GET',
+            'ctx' => ['phases' => ['handler' => 10], 'cache' => ['backend' => 'redis', 'hits' => 1, 'misses' => 0, 'pid' => 40]]]);
         file_put_contents($this->dir . "/perf_$dag.log", implode("\n", $regels) . "\n");
         $this->assertEquals(['apcu' => ['requests' => 3, 'hits' => 3, 'misses' => 7, 'processen' => 2], 'file' => ['requests' => 2, 'hits' => 6, 'misses' => 1, 'processen' => 1],
-            'geheugen' => ['requests' => 2, 'hits' => 8, 'misses' => 1, 'processen' => 2]],
-            PerformanceLogger::phaseCache($dag), 'per opslag: requests, treffers, missers en processen; het geheugen een eigen regel; een regel zonder cache telt niet');
+            'geheugen' => ['requests' => 2, 'hits' => 8, 'misses' => 1, 'processen' => 2], 'redis' => ['requests' => 1, 'hits' => 1, 'misses' => 0, 'processen' => 1]],
+            PerformanceLogger::phaseCache($dag), 'per opslag: requests, treffers, missers en processen; het geheugen een eigen regel; een regel zonder cache en de opdrachtregel tellen niet');
         $s = PerformanceLogger::phaseSummary($dag);
         $this->assertSame([3, 7], [$s['a.php']['cache_hits'], $s['a.php']['cache_misses']], 'per pagina opgeteld');
         $this->assertSame('apcu', PerformanceLogger::phaseSlowest($dag, 1)[0]['cache']['backend'], 'de traagste requests tonen de cache');

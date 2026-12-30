@@ -7,6 +7,9 @@
  *
  * Deliberately no JIT advice: turning opcache.jit on led to black screens and other
  * hard-to-trace failures on these sites, so the dashboard must not nudge anyone to it.
+ *
+ * The dashboard only shows what needs action. How often a PHP process is reused (fastcgiSample()) is in the check table of the
+ * documentation, and the request limit of IIS on a workstation in Server informatie.
  */
 
 declare(strict_types=1);
@@ -80,11 +83,9 @@ class PhpAdvice
      * @param bool   $apcu         APCu available
      * @param int    $realpathKb   realpath_cache_size in KB
      * @param array|null $fastCgi  fastCgi(): null when not under IIS
-     * @param int    $fastcgiRequests   Requests measured on the day (0 = skip the reuse check)
-     * @param int    $fastcgiProcesses  Unique PHP processes handling those requests (0 = skip the reuse check)
      * @return string[] HTML fragments, one per warning; empty when all is well
      */
-    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb, ?array $fastCgi = null, int $fastcgiRequests = 0, int $fastcgiProcesses = 0): array
+    public static function warnings(string $phpVersion, bool $opcache, bool $apcu, int $realpathKb, ?array $fastCgi = null): array
     {
         $w = [];
         if (version_compare($phpVersion, self::MIN_PHP_VERSION, '<')) {
@@ -106,19 +107,6 @@ class PhpAdvice
                 $w[] = '<span class="cma-page__strong">FastCGI maxInstances</span> is ' . $max . ($max === self::FASTCGI_IIS_STANDAARD ? ' (de standaard van IIS)' : '')
                     . ': zoveel verzoeken verwerkt PHP tegelijk, de rest wacht in de rij. Zet hem op ' . self::FASTCGI_AANBEVOLEN
                     . ' met PowerShell als administrator: <code>' . htmlspecialchars(self::fastCgiCommando((string) ($fastCgi['php'] ?? 'php-cgi.exe'))) . '</code>';
-            }
-            if (!empty($fastCgi['werkstation'])) {
-                $w[] = '<span class="cma-page__strong">IIS op Windows zonder Server</span> verwerkt hoogstens 3 (Home) of 10 (Pro) verzoeken tegelijk, wat FastCGI ook toestaat. '
-                    . 'Geschikt om te ontwikkelen; belasting meet je op de server.';
-            }
-        }
-        if ($fastcgiRequests >= self::MIN_FASTCGI_REQUESTS && $fastcgiProcesses > 0) {
-            $ratio = $fastcgiRequests / $fastcgiProcesses;
-            if ($ratio < self::MIN_REQUESTS_PER_PROCESS) {
-                $ratioTxt = number_format($ratio, 1, ',', '.');
-                $w[] = '<span class="cma-page__strong">FastCGI-proceshergebruik</span> is laag ('
-                    . $fastcgiRequests . ' requests over ' . $fastcgiProcesses . ' PHP-processen, gem. ' . $ratioTxt
-                    . ' per proces). Verhoog IIS FastCGI <code>idleTimeout</code> (in seconden, bijv. <code>1800</code>) en houd App Pool Idle Time-out gelijk of hoger.';
             }
         }
         return $w;

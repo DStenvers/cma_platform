@@ -292,7 +292,8 @@ class PerformanceLogger
     /**
      * De cache over een dag, per opslag (apcu, file, redis, uit): het aantal requests dat hem gebruikte, de treffers en missers, en het
      * aantal verschillende php-processen. APCu is per proces: met veel processen (IIS FastCGI) en weinig treffers bewaart hij niets
-     * tussen requests.
+     * tussen requests. De opdrachtregel (geplande taken, cron.php elke minuut) telt niet mee: die start per keer een eigen proces, en
+     * is te herkennen aan een lege methode.
      *
      * @return array<string,array{requests:int,hits:int,misses:int,processen:int}>
      */
@@ -302,7 +303,7 @@ class PerformanceLogger
         $pids = [];
         foreach (self::eachLog($date, 'phase') as $r) {
             $c = $r['ctx']['cache'] ?? null;
-            if (!\App\Library\Arr::isArray($c)) {
+            if (!\App\Library\Arr::isArray($c) || ($r['method'] ?? null) === '') {
                 continue;
             }
             // De gekozen opslag, en daarnaast het geheugen (Cache::snel(), geheugenLees()) als een eigen regel.
