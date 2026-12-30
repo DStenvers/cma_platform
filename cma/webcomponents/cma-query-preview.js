@@ -584,22 +584,22 @@ class CmaQueryPreview extends HTMLElement {
                     <div class="preview-sql-content" id="sqlContent">
                         <div class="toolbar" id="sqlToolbar">
                             <span class="tb-btn" id="copyBtn" data-tooltip="SQL kopiëren naar klembord">
-                                <a href="javascript:void(0)"><span class="lnr lnr-copy"></span> Kopiëren</a>
+                                <a href="javascript:void(0)"><span class="lnr lnr-copy"></span><span class="tb-btn-text">Kopiëren</span></a>
                             </span>
                             <span class="tb-btn" id="executeBtn" data-tooltip="Query uitvoeren (Ctrl+Enter)">
-                                <a href="javascript:void(0)"><span class="lnr lnr-play"></span> Uitvoeren</a>
+                                <a href="javascript:void(0)"><span class="lnr lnr-play"></span><span class="tb-btn-text">Uitvoeren</span></a>
                             </span>
                             <span class="tb-btn" id="editBtn" data-tooltip="SQL bewerken">
-                                <a href="javascript:void(0)"><span class="lnr lnr-pencil"></span> Bewerken</a>
+                                <a href="javascript:void(0)"><span class="lnr lnr-pencil"></span><span class="tb-btn-text">Bewerken</span></a>
                             </span>
                             <span class="tb-btn" id="saveEditBtn" style="display: none;" data-tooltip="Wijzigingen opslaan">
-                                <a href="javascript:void(0)"><span class="lnr lnr-checkmark-circle"></span> Toepassen</a>
+                                <a href="javascript:void(0)"><span class="lnr lnr-checkmark-circle"></span><span class="tb-btn-text">Toepassen</span></a>
                             </span>
                             <span class="tb-btn" id="cancelEditBtn" style="display: none;" data-tooltip="Bewerken annuleren">
-                                <a href="javascript:void(0)"><span class="lnr lnr-cross-circle"></span> Annuleren</a>
+                                <a href="javascript:void(0)"><span class="lnr lnr-cross-circle"></span><span class="tb-btn-text">Annuleren</span></a>
                             </span>
-                            <span class="tb-btn" id="syncBtn" style="display: none;" data-tooltip="Probeer de SQL te synchroniseren naar de visuele editor">
-                                <a href="javascript:void(0)"><span class="lnr lnr-sync"></span> Sync naar editor</a>
+                            <span class="tb-btn tb-btn--tekst" id="syncBtn" style="display: none;" data-tooltip="Probeer de SQL te synchroniseren naar de visuele editor">
+                                <a href="javascript:void(0)"><span class="lnr lnr-sync"></span><span class="tb-btn-text">Sync naar editor</span></a>
                             </span>
                         </div>
                         <div class="sql-only-indicator" id="sqlOnlyIndicator">
@@ -952,7 +952,7 @@ class CmaQueryPreview extends HTMLElement {
             copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-checkmark-circle"></span> Gekopieerd!</a>';
             copyBtn.classList.add('copied');
             setTimeout(() => {
-                copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-copy"></span> Kopiëren</a>';
+                copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-copy"></span><span class="tb-btn-text">Kopiëren</span></a>';
                 copyBtn.classList.remove('copied');
             }, 2000);
         };
@@ -965,7 +965,7 @@ class CmaQueryPreview extends HTMLElement {
             // internally - both paths failed, so show failure instead of success
             copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-warning"></span> Kopiëren mislukt</a>';
             setTimeout(() => {
-                copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-copy"></span> Kopiëren</a>';
+                copyBtn.innerHTML = '<a href="javascript:void(0)"><span class="lnr lnr-copy"></span><span class="tb-btn-text">Kopiëren</span></a>';
             }, 2000);
         }
     }

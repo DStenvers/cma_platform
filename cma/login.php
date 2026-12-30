@@ -483,7 +483,9 @@ function main()
             echo    $lang_welcome . ' <span class="cma-page__strong">' . SecurityHelper::getCurrentUserName() . '</span>!';
             echo    '<div class="profile-links">';
             echo      '<a href="preferences.php" target="C">' . (\App\Library\Settings::get('cma_language') === 'UK' ? 'Preferences' : 'Voorkeuren') . '</a>';
-            echo      '<a href="password.php" target="C">' . $lang_password_change . '</a>';
+            if (!SsoService::loggedInViaSso()) {
+                echo  '<a href="password.php" target="C">' . $lang_password_change . '</a>';
+            }
             echo    '</div>';
             echo '</div>';
         }

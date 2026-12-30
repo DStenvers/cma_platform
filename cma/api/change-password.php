@@ -23,6 +23,11 @@ if (empty($userId)) {
     exit;
 }
 
+if (\Cma\Services\SsoService::loggedInViaSso()) {
+    echo json_encode(['success' => false, 'message' => 'Je bent ingelogd via Single Sign-On; de CMA heeft voor jou geen apart wachtwoord']);
+    exit;
+}
+
 $oldPwd = (string) Request::post('old_password', '');
 $newPwd = (string) Request::post('new_password', '');
 

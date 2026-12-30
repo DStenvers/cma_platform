@@ -47,6 +47,8 @@ class SecurityHelper
     public const COOKIE_USERNAME = 'CMAUNAME';
     public const COOKIE_SKIP_NOT = 'CMASK_NOT';
     public const COOKIE_LAST_LOGIN = 'CMAlast_login_name';
+    /** Deze sessie is via de SSO begonnen (startSession): dan is er geen wachtwoord om te wijzigen, zie SsoService::loggedInViaSso(). */
+    public const COOKIE_VIA_SSO = 'cma_via_sso';
 
     // User level constants
     public const LEVEL_USER = 0;
@@ -494,9 +496,15 @@ class SecurityHelper
     /**
      * Begin een sessie voor deze gebruiker: CMAU + CMAG. $lifetime in seconden, 0 = sessiecookie.
      * Leegt de cache, zodat isLoggedIn() in dezelfde request de nieuwe gebruiker ziet.
+     * $viaSso: ingelogd via de SSO; null = ongewijzigd laten ("Inloggen als": de beheerder erachter blijft dezelfde).
      */
-    public static function startSession(int $userId, string $guid, int $lifetime = 0): void
+    public static function startSession(int $userId, string $guid, int $lifetime = 0, ?bool $viaSso = false): void
     {
+        if ($viaSso === true) {
+            Cookie::set(self::COOKIE_VIA_SSO, '1', $lifetime);
+        } elseif ($viaSso === false) {
+            Cookie::delete(self::COOKIE_VIA_SSO);
+        }
         Cookie::set(self::COOKIE_USERID, (string) $userId, $lifetime);
         Cookie::set(self::COOKIE_USERGUID, $guid, $lifetime);
         self::clearUserCache();
@@ -522,6 +530,7 @@ class SecurityHelper
     {
         Cookie::delete(self::COOKIE_USERID);
         Cookie::delete(self::COOKIE_USERGUID);
+        Cookie::delete(self::COOKIE_VIA_SSO);
         self::clearUserCache();
     }
 

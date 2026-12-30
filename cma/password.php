@@ -17,6 +17,14 @@ if (!SecurityHelper::isLoggedIn()) {
 }
 
 $language = \App\Library\Settings::get('cma_language');
+// Via de SSO ingelogd: het wachtwoord hoort bij de SSO, hier valt niets te wijzigen.
+if (\Cma\Services\SsoService::loggedInViaSso()) {
+    cma_html_header($language === 'UK' ? 'Single Sign-On' : 'Ingelogd via Single Sign-On');
+    echo '<body class="contentbody"><lib-message type="info">' . ($language === 'UK'
+        ? 'You are signed in with Single Sign-On, so the CMA has no password for you.'
+        : 'Je bent ingelogd via Single Sign-On. De CMA heeft voor jou geen apart wachtwoord.') . '</lib-message></body></html>';
+    exit;
+}
 // Net ingelogd met een inlogcode (wachtwoord vergeten, nieuwe beheerder): geen oud wachtwoord, daarna naar de CMA.
 $codeRij = \Cma\Services\LoginCodeService::rijVoorId((int) SecurityHelper::getCurrentUserId());
 $zonderOud = $codeRij !== null && \Cma\Services\LoginCodeService::magWachtwoordZonderOud($codeRij, time());

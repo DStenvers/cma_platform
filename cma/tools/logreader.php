@@ -539,9 +539,9 @@ ToolbarHelper::button('javascript:location.reload()', 'lnr-sync', true, 'Vernieu
 
 // Per soort: de gekozen dag (alleen bij een soort met een bestand per dag), en altijd alles van die soort.
 if (cma_logreader_per_dag((string) $selectedLog) && in_array($selectedDate, $logDatums[$selectedLog] ?? [], true)) {
-    ToolbarHelper::button('javascript:logLeegmaken(false)', 'lnr-trash', true, 'Deze dag leegmaken', 'De log van ' . $selectedDate . ' leegmaken', 'logDagLeegmaken');
+    ToolbarHelper::button('javascript:logLeegmaken(false)', 'lnr-trash', true, 'Deze dag leegmaken', 'De log van ' . $selectedDate . ' leegmaken', 'logDagLeegmaken', keepText: true);
 }
-ToolbarHelper::button('javascript:logLeegmaken(true)', 'lnr-trash', true, 'Alles leegmaken', 'Alle logs van de soort ' . $currentLog['name'] . ' leegmaken', 'logAllesLeegmaken');
+ToolbarHelper::button('javascript:logLeegmaken(true)', 'lnr-trash', true, 'Alles leegmaken', 'Alle logs van de soort ' . $currentLog['name'] . ' leegmaken', 'logAllesLeegmaken', keepText: true);
 ToolbarHelper::button('javascript:toggleLogSettingsInfo()', 'lnr-cog', true, 'Instellingen');
 ToolbarHelper::end(true);
 

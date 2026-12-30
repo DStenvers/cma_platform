@@ -46,6 +46,15 @@ class SsoService
     }
 
     /**
+     * Is de huidige gebruiker via de SSO ingelogd? Dan toont de CMA nergens "Wachtwoord wijzigen": het wachtwoord hoort bij de IdP.
+     * Bij verplichte SSO geldt dat altijd, ook na een inlogcode tijdens een storing: er bestaan dan geen CMA-wachtwoorden.
+     */
+    public static function loggedInViaSso(): bool
+    {
+        return self::isEnabled() && (self::isForced() || Cookie::get(\Cma\SecurityHelper::COOKIE_VIA_SSO, '') === '1');
+    }
+
+    /**
      * Staat de SSO down? De site bewaakt de IdP (task_sso_check.php) en zet dan de vlag
      * <cache_directory>/sso_status.json; het CMA leest die alleen en beoordeelt hem nooit zelf op leeftijd.
      * Buiten productie simuleert ?sso_down=1 een storing.

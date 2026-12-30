@@ -290,6 +290,11 @@
           "default": false,
           "description": "Open URL in new browser tab instead of popup overlay"
         },
+        "mobileText": {
+          "type": "boolean",
+          "default": false,
+          "description": "Keep the title visible next to the icon on a phone (default: icon only)"
+        },
         "condition": {
           "$ref": "#/definitions/condition",
           "description": "Show button only when condition is met"

@@ -456,10 +456,10 @@ echo '<BODY class="contentbody tools tool-endpoint-tester">';
 ToolbarHelper::start(true);
 ToolbarHelper::title('Endpoint interactief testen');
 ToolbarHelper::separator();
-ToolbarHelper::button('javascript:testAllEndpoints()', 'lnr-rocket', true, 'Alle testen', 'Test alle endpoints op fouten', 'testAllBtn');
-ToolbarHelper::button('javascript:testVisibleEndpoints()', 'lnr-checkmark-circle', true, 'Zichtbare', 'Test alleen zichtbare endpoints', 'testVisibleBtn');
+ToolbarHelper::button('javascript:testAllEndpoints()', 'lnr-rocket', true, 'Alle testen', 'Test alle endpoints op fouten', 'testAllBtn', keepText: true);
+ToolbarHelper::button('javascript:testVisibleEndpoints()', 'lnr-checkmark-circle', true, 'Zichtbare', 'Test alleen zichtbare endpoints', 'testVisibleBtn', keepText: true);
 echo '<span class="tb-btn" id="stopBtn" title="Stop testen" hidden><a href="javascript:stopTesting()"><span class="lnr lnr-cross"></span><span class="tb-btn-text">Stop</span></a></span>' . PHP_EOL;
-ToolbarHelper::button('javascript:resetResults()', 'lnr-undo', true, 'Reset', 'Alle resultaten wissen', 'resetBtn');
+ToolbarHelper::button('javascript:resetResults()', 'lnr-eraser', true, 'Reset', 'Alle resultaten wissen', 'resetBtn');
 ToolbarHelper::startRight();
 echo '<lib-search-input id="filterInput" placeholder="Filter endpoints..."></lib-search-input> ';
 echo '<select id="statusFilter" onchange="filterEndpoints()" class="toolbar-select">';
@@ -473,8 +473,8 @@ foreach (array_keys($groupedEndpoints) as $cat) {
 echo '</select> ';
 echo '<label class="toolbar-checkbox"><input type="checkbox" id="errorsOnly" onchange="filterEndpoints()"> Alleen fouten</label> ';
 ToolbarHelper::separator();
-ToolbarHelper::button('?llm=Y', 'lnr-laptop-phone', true, 'LLM', 'LLM mode (alleen URLs)');
-ToolbarHelper::button('?format=json', 'lnr-code', true, 'JSON', 'JSON format');
+ToolbarHelper::button('?llm=Y', 'lnr-laptop-phone', true, 'LLM', 'LLM mode (alleen URLs)', keepText: true);
+ToolbarHelper::button('?format=json', 'lnr-code', true, 'JSON', 'JSON format', keepText: true);
 ToolbarHelper::end(false);
 echo '<div id="c" class="tools">';
 ?>

@@ -86,7 +86,7 @@
 
         // View modes
         'grouped': 'e930',
-        'table': 'e92b',
+        'table': 'e9df',
         'menu': 'e92b',
         'list': 'e92c',
         'frame-expand': 'e952',

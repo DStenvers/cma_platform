@@ -272,9 +272,9 @@ function main()
         echo '						<span class=spacer></span>';
         echo '						<span class="tb-btn" title="Linksom draaien" onclick="rotate(90)"><a><span class="lnr lnr-undo"></span></a></span>';
         echo '						<span class="tb-btn" title="Rechtsom draaien" onclick="rotate(-90)"><a><span class="lnr lnr-redo"></span></a></span>';
-        echo '						<span class="tb-btn" title="180 graden draaien" onclick="rotate(180)"><a><span class="lnr lnr-sync"></span></a></span>';
+        echo '						<span class="tb-btn" title="180 graden draaien" onclick="rotate(180)"><a><span class="tb-btn-text">180&deg;</span></a></span>';
         echo '						<span class=spacer></span>';
-        echo '						<span class="tb-btn" title="Donkerder maken" onclick="brightness(\'-\')"><a><span class="lnr lnr-circle-minus"></span></a></span>';
+        echo '						<span class="tb-btn" title="Donkerder maken" onclick="brightness(\'-\')"><a><span class="lnr lnr-moon"></span></a></span>';
         echo '						<span class="tb-btn" title="Lichter maken" onclick="brightness(\'+\')"><a><span class="lnr lnr-sun"></span></a></span>';
         echo '						<span class=spacer></span>';
         echo '						<span class="tb-btn" title="Scherper maken" onclick="sharpen()"><a><span class="lnr lnr-magic-wand"></span></a></span>';

@@ -220,6 +220,26 @@ class ExtraButtonRightsTest extends TestCase
         $this->assertStringNotContainsString('data-open-new-window', $this->toolbar($this->knoppen(), 0b001));
     }
 
+    public function testTekstOpTelefoonAlleenAlsHetIconDatVraagt(): void
+    {
+        $klasse = 'tb-btn--tekst';
+        $knop = ['title' => 'A', 'url' => '/a', 'icon' => 'lnr lnr-user'];
+        $this->assertStringNotContainsString($klasse, $this->toolbar([$knop], 1), 'standaard alleen het icoon');
+        $this->assertStringContainsString($klasse, $this->toolbar([$knop + ['mobileText' => true]], 1));
+        $this->assertStringContainsString($klasse, $this->toolbar([['title' => 'A', 'url' => '/a']], 1), 'zonder eigen icoon');
+        $oud = $_ENV['KNOPTEKST_MOBIEL'] ?? null;
+        $_ENV['KNOPTEKST_MOBIEL'] = 'eigen';
+        try {
+            $this->assertStringContainsString($klasse, $this->toolbar([$knop], 1), 'instelling KNOPTEKST_MOBIEL=eigen');
+        } finally {
+            if ($oud === null) {
+                unset($_ENV['KNOPTEKST_MOBIEL']);
+            } else {
+                $_ENV['KNOPTEKST_MOBIEL'] = $oud;
+            }
+        }
+    }
+
     public function testSjabloonZonderSlotOngewijzigd(): void
     {
         $html = $this->toolbar([['title' => 'A', 'url' => '/a'], ['title' => 'B', 'url' => '/b']], 0b10);

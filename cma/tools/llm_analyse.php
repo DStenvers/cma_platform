@@ -162,7 +162,7 @@ ToolbarHelper::title('LLM-status');
 ToolbarHelper::separator();
 ToolbarHelper::status('Configuratie, endpoint-probe en recente fouten van de LLM-pipeline');
 ToolbarHelper::startRight();
-ToolbarHelper::button($modelsRoute, 'lnr-brain', true, 'LLM management', 'Engine-status, installatie-stappen en aanbevolen modellen');
+ToolbarHelper::button($modelsRoute, 'lnr-brain', true, 'LLM management', 'Engine-status, installatie-stappen en aanbevolen modellen', keepText: true);
 ToolbarHelper::button('javascript:location.reload()', 'lnr-sync', true, 'Vernieuwen', 'Probe opnieuw uitvoeren');
 ToolbarHelper::end();
 echo '<div id="c" class="tools">';

@@ -29,7 +29,7 @@ $patronen = $lijsten->all()[NotFoundLists::HACK] ?? [];
 cma_html_header("Hack-URL's");
 echo '<body class="contentbody tools tool-hackurls">';
 ob_start();
-ToolbarHelper::button('tools_blockedips.php', 'lnr-lock', true, "Geblokkeerde IP's", "Naar de geblokkeerde IP's");
+ToolbarHelper::button('tools_blockedips.php', 'lnr-lock', true, "Geblokkeerde IP's", "Naar de geblokkeerde IP's", keepText: true);
 $zusterknop = ob_get_clean();
 ToolbarHelper::tool("Hack-URL's", 'Patronen waarvan een 404 als hackpoging telt', $zusterknop);
 echo '<div id="c" class="tools">';

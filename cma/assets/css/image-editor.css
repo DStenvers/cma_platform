@@ -25,7 +25,7 @@
 
 /* Standard cma-toolbar buttons (tb-btn responsive-btn), kept icon-only in this
    compact editor: hide the label and always show the data-tooltip on hover. */
-.image-editor-container .tb-btn .btn-text { display: none; }
+.image-editor-container .tb-btn:not(.tb-btn--tekst) .btn-text { display: none; }
 .image-editor-container .tb-btn[data-tooltip]:hover::after { display: block; }
 .ie-svg {
     width: 16px;

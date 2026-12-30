@@ -59,7 +59,7 @@ class IconConsistencyTest extends TestCase
      * regel weghalen is precies de handeling die er hoort te gebeuren zodra
      * iemand kiest welke glyph wint.
      */
-    private const KNOWN_DIVERGENCE = ['sun', 'eye', 'delete', 'refresh'];
+    private const KNOWN_DIVERGENCE = ['eye', 'delete', 'refresh'];
 
     public function testEveryIconNameResolvesToOneGlyph(): void
     {

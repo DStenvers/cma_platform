@@ -70,4 +70,36 @@ class CmaSsoForceTest extends TestCase
         $this->assertFalse(SsoService::needsInteractiveLogin('access_denied'));
         $this->assertTrue(str_contains($this->src('sso_callback.php'), "header('Location: sso_login.php?prompt=login');"));
     }
+
+    /** Via de SSO ingelogd: nergens "Wachtwoord wijzigen". */
+    public function testIngelogdViaSso(): void
+    {
+        $oud = [$_ENV, $_COOKIE];
+        $viaSso = function (string $enabled, string $force, ?string $cookie): bool {
+            $_ENV['SSO_ENABLED'] = $enabled;
+            $_ENV['CMA_SSO_FORCE'] = $force;
+            unset($_COOKIE['cma_via_sso']);
+            if ($cookie !== null) {
+                $_COOKIE['cma_via_sso'] = $cookie;
+            }
+            return SsoService::loggedInViaSso();
+        };
+        try {
+            $this->assertTrue($viaSso('true', 'false', '1'), 'SSO als keuze, via de SSO ingelogd');
+            $this->assertFalse($viaSso('true', 'false', null), 'SSO als keuze, met een wachtwoord ingelogd');
+            $this->assertFalse($viaSso('true', 'false', ''), 'lege cookie');
+            $this->assertTrue($viaSso('true', 'true', null), 'verplichte SSO: altijd');
+            $this->assertFalse($viaSso('false', 'true', '1'), 'SSO staat uit');
+        } finally {
+            [$_ENV, $_COOKIE] = $oud;
+        }
+    }
+
+    public function testElkeWachtwoordplekVraagtDatNa(): void
+    {
+        foreach (['main.php', 'login.php', 'password.php', 'api/change-password.php'] as $bestand) {
+            $this->assertStringContainsString('SsoService::loggedInViaSso()', $this->src($bestand), $bestand);
+        }
+        $this->assertStringContainsString('$userGUID, $authLifetime, true);', $this->src('sso_callback.php'));
+    }
 }

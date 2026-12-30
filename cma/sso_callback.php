@@ -104,7 +104,7 @@ if (empty($userGUID)) {
         \App\Library\Database::query("UPDATE tblUsers SET userGUID = ? WHERE ID = ?", [$userGUID, $user['id']], $conn);
     }
 }
-SecurityHelper::startSession((int)$user['id'], $userGUID, $authLifetime);
+SecurityHelper::startSession((int)$user['id'], $userGUID, $authLifetime, true);
 
 // Laatste login opslaan
 Cookie::set(SecurityHelper::COOKIE_LAST_LOGIN, $user['login'], $authLifetime);

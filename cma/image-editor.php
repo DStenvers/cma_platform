@@ -146,7 +146,6 @@ $ieJs = minify_asset('../library/assets/js/error-handler.js,../library/webcompon
         $svgRgb = '<svg class="ie-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="6"/><circle cx="15" cy="9" r="6"/><circle cx="12" cy="15" r="6"/></svg>';
         // Brightness: a sun. Lighter = white centre, darker = black centre. Rays and
         // outline use currentColor so each stays visible in both light and dark themes.
-        // (lnr-sun's glyph is missing from the built icon font, hence inline SVGs.)
         $svgSunRays = '<g stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.6" y1="4.6" x2="6.4" y2="6.4"/><line x1="17.6" y1="17.6" x2="19.4" y2="19.4"/><line x1="4.6" y1="19.4" x2="6.4" y2="17.6"/><line x1="17.6" y1="6.4" x2="19.4" y2="4.6"/></g>';
         $svgSunLight = '<svg class="ie-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#ffffff" stroke="currentColor" stroke-width="1.5"/>' . $svgSunRays . '</svg>';
         $svgSunDark = '<svg class="ie-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="#111111" stroke="currentColor" stroke-width="1.5"/>' . $svgSunRays . '</svg>';
@@ -155,10 +154,10 @@ $ieJs = minify_asset('../library/assets/js/error-handler.js,../library/webcompon
             <left>
                 <span class="tb-btn responsive-btn" data-tooltip="Linksom draaien"><a href="javascript:imgEditor.rotate(-90)"><span class="lnr lnr-undo"></span><span class="btn-text">90&deg; L</span></a></span>
                 <span class="tb-btn responsive-btn" data-tooltip="Rechtsom draaien"><a href="javascript:imgEditor.rotate(90)"><span class="lnr lnr-redo"></span><span class="btn-text">90&deg; R</span></a></span>
-                <span class="tb-btn responsive-btn" data-tooltip="180&deg; draaien"><a href="javascript:imgEditor.rotate(180)"><span class="lnr lnr-sync"></span><span class="btn-text">180&deg;</span></a></span>
-                <span class="tb-btn responsive-btn" data-tooltip="Draai eigen aantal graden linksom"><a href="javascript:imgEditor.rotateCustom('-')"><span class="lnr lnr-undo"></span><span class="btn-text">&deg; L</span></a></span>
+                <span class="tb-btn responsive-btn tb-btn--tekst" data-tooltip="180&deg; draaien"><a href="javascript:imgEditor.rotate(180)"><span class="btn-text">180&deg;</span></a></span>
+                <span class="tb-btn responsive-btn tb-btn--tekst" data-tooltip="Draai eigen aantal graden linksom"><a href="javascript:imgEditor.rotateCustom('-')"><span class="lnr lnr-undo"></span><span class="btn-text">&deg; L</span></a></span>
                 <label class="ie-rotate" data-tooltip="Aantal graden om te draaien (bijv. 5)"><input type="number" id="ieRotateDeg" min="0" max="359" step="1" value="5">&deg;</label>
-                <span class="tb-btn responsive-btn" data-tooltip="Draai eigen aantal graden rechtsom"><a href="javascript:imgEditor.rotateCustom('+')"><span class="lnr lnr-redo"></span><span class="btn-text">&deg; R</span></a></span>
+                <span class="tb-btn responsive-btn tb-btn--tekst" data-tooltip="Draai eigen aantal graden rechtsom"><a href="javascript:imgEditor.rotateCustom('+')"><span class="lnr lnr-redo"></span><span class="btn-text">&deg; R</span></a></span>
                 <span class="tb-btn responsive-btn" data-tooltip="Horizontaal spiegelen"><a href="javascript:imgEditor.flip('h')"><?= $svgFlipH ?><span class="btn-text">Spiegel H</span></a></span>
                 <span class="tb-btn responsive-btn" data-tooltip="Verticaal spiegelen"><a href="javascript:imgEditor.flip('v')"><?= $svgFlipV ?><span class="btn-text">Spiegel V</span></a></span>
                 <span class="tb-btn responsive-btn" data-tooltip="Lichter"><a href="javascript:imgEditor.filter('brightness','+')"><?= $svgSunLight ?><span class="btn-text">Lichter</span></a></span>

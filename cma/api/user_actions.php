@@ -180,7 +180,7 @@ function loginAsUser($conn, $targetUserId, $targetUser, $currentUserId, $current
         $targetGUID = \App\Library\Str::guid();
         Database::query("UPDATE tblUsers SET userGUID = ? WHERE ID = ?", [$targetGUID, $targetUserId], $conn);
     }
-    SecurityHelper::startSession((int) $targetUserId, $targetGUID);
+    SecurityHelper::startSession((int) $targetUserId, $targetGUID, 0, null);
 
     // Log the action
     Logger::info('Login as user', [
@@ -213,7 +213,7 @@ function returnToSelf($conn) {
     }
 
     // Restore original user cookies (userID + userGUID for dual validation)
-    SecurityHelper::startSession((int) $originalUserId, (string) ($originalUser['userGUID'] ?? ''));
+    SecurityHelper::startSession((int) $originalUserId, (string) ($originalUser['userGUID'] ?? ''), 0, null);
 
     // Clear the impersonation cookie
     SecurityHelper::setOriginalUserId('');

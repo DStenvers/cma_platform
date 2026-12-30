@@ -32,7 +32,9 @@
         const btn = el('button', css);
         btn.type = 'button';
         if (icon) btn.appendChild(el('span', 'lnr ' + icon));
-        btn.appendChild(el('span', '', text));
+        btn.title = text;   // the text is hidden on a phone
+        btn.setAttribute('aria-label', text);
+        btn.appendChild(el('span', 'btn-text', text));
         btn.addEventListener('click', onClick);
         return btn;
     }
@@ -217,7 +219,7 @@
         const forward = forwardPanel(message);
 
         const bar = el('div', 'mail-window__bar');
-        bar.appendChild(button('mail-window__command', 'lnr-redo', 'Opnieuw verzenden', () => resend(message.id, message)));
+        bar.appendChild(button('mail-window__command', 'lnr-paper-plane', 'Opnieuw verzenden', () => resend(message.id, message)));
         bar.appendChild(button('mail-window__command', 'lnr-arrow-right', 'Doorsturen', () => {
             forward.hidden = false;
             forward.elements.to.focus();

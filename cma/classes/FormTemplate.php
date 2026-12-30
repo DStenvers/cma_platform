@@ -1393,8 +1393,9 @@ class FormTemplate
      */
     public static function previewKnop(string $label, int $order): string
     {
-        $tekst = Server::htmlEncode(trim($label) !== '' ? trim($label) : 'Voorbeeld');
-        return '<span class="tb-btn responsive-btn requires-record" data-btn-order="' . $order . '" title="' . $tekst . '"><a href="#" data-action="preview"><span class="lnr lnr-preview"></span><span class="btn-text">' . $tekst . '</span></a></span>' . PHP_EOL;
+        $eigen = trim($label) !== '';   // het icoon hoort bij "Voorbeeld": een eigen tekst blijft daarom ook op een telefoon staan
+        $tekst = Server::htmlEncode($eigen ? trim($label) : 'Voorbeeld');
+        return '<span class="tb-btn responsive-btn' . ($eigen ? ' tb-btn--tekst' : '') . ' requires-record" data-btn-order="' . $order . '" title="' . $tekst . '"><a href="#" data-action="preview"><span class="lnr lnr-preview"></span><span class="btn-text">' . $tekst . '</span></a></span>' . PHP_EOL;
     }
 
     private function generateDetailToolbar(): string
@@ -1516,6 +1517,11 @@ class FormTemplate
                 $extraClass = ($hasPlaceholder ? ' requires-record' : '')
                             . ($needsFieldValues ? ' needs-record-values' : '');
                 $openNewWindow = !empty($jsonExtraButtons[$index + 1]['openInNewWindow']);
+                // Op een telefoon blijft de tekst staan als de knop geen eigen icoon heeft, als mobileText aan staat, of voor alle
+                // eigen knoppen met KNOPTEKST_MOBIEL=eigen
+                if ($res === '' || !empty($jsonExtraButtons[$index + 1]['mobileText']) || \App\Library\Settings::get('knoptekst_mobiel') === 'eigen') {
+                    $extraClass .= ' tb-btn--tekst';
+                }
                 $openNewWindowAttr = $openNewWindow ? ' data-open-new-window="true"' : '';
                 // Use same structure as standard toolbar buttons: responsive-btn class and data-btn-order
                 $html .= '<span class="tb-btn responsive-btn extra-button' . $extraClass . '" data-btn-order="' . ($btnOrder + $index) . '" data-extra-index="' . ($index + 1) . '">';

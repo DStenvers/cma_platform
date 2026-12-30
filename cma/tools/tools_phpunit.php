@@ -176,8 +176,8 @@ echo '<BODY class="contentbody tools tool-phpunit">';
 $canRun = !empty($testFiles);
 // Standaardtoolbar: titel en ondertitel, de acties van de pagina achter Print
 ob_start();
-ToolbarHelper::button('javascript:runAllTests()', 'lnr-rocket', $canRun, 'Alle tests', 'Alle tests uitvoeren', 'btnRunAll');
-ToolbarHelper::button('javascript:runSelectedTests()', 'lnr-play', $canRun, 'Selectie', 'Geselecteerde tests uitvoeren', 'btnRunSelected');
+ToolbarHelper::button('javascript:runAllTests()', 'lnr-rocket', $canRun, 'Alle tests', 'Alle tests uitvoeren', 'btnRunAll', keepText: true);
+ToolbarHelper::button('javascript:runSelectedTests()', 'lnr-play', $canRun, 'Selectie', 'Geselecteerde tests uitvoeren', 'btnRunSelected', keepText: true);
 $acties = ob_get_clean();
 ToolbarHelper::tool('PHP Unit Tests', 'Voer de PHP-tests van het platform uit', $acties);
 

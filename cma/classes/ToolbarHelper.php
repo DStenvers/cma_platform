@@ -87,8 +87,9 @@ class ToolbarHelper
      * @param string $id Optional element ID
      * @param string $dataAction Optional data-action attribute
      * @param bool $newWindow Open in a new window (downloads keep the page intact)
+     * @param bool $keepText Keep the text on a phone: the icon alone does not say enough
      */
-    public static function button(string $href, string $icon, bool $enabled, string $text = '', string $title = '', string $id = '', string $dataAction = '', bool $newWindow = false): void
+    public static function button(string $href, string $icon, bool $enabled, string $text = '', string $title = '', string $id = '', string $dataAction = '', bool $newWindow = false, bool $keepText = false): void
     {
         // Legacy compatibility: detect old-style HTML parameters
         if (strpos($href, '<a ') !== false || strpos($href, '<a>') !== false) {
@@ -140,7 +141,7 @@ class ToolbarHelper
             $href = str_ireplace('https://', 'http://', $href);
         }
 
-        $btnClass = 'tb-btn';
+        $btnClass = 'tb-btn' . ($keepText ? ' tb-btn--tekst' : '');
         if (!$enabled) {
             $btnClass .= ' disabled';
         }
@@ -431,7 +432,7 @@ class ToolbarHelper
             // window never paints — the browser hands the file to Excel/Word and
             // the report stays open behind it.
             self::button(Request::addToURL('', 'export', 'excel'), 'filetype_xls', true, 'Excel', 'Excel export', '', '', true);
-            self::button(Request::addToURL('', 'export', 'csv'), 'lnr-list', true, 'CSV', 'CSV export', '', '', true);
+            self::button(Request::addToURL('', 'export', 'csv'), 'lnr-list', true, 'CSV', 'CSV export', '', '', true, true);
             self::separator();
             self::button(Request::addToURL('', 'export', 'word'), 'filetype_doc', true, 'Word', 'Word export', '', '', true);
         }

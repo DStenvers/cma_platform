@@ -153,6 +153,7 @@ describe('Mobile Layout', () => {
             cy.get('#detailToolbar .extra-button .btn-text, #detailToolbar .tb-btn .btn-text').then($btnTexts => {
                 if ($btnTexts.length > 0) {
                     $btnTexts.each((i, el) => {
+                        if (Cypress.$(el).closest('.tb-btn--tekst').length) return;   // het icoon zegt niet genoeg: tekst blijft
                         expect(Cypress.$(el).css('display')).to.equal('none');
                     });
                 }

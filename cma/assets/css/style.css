@@ -41,7 +41,7 @@ table.tb_but:hover td.tb_but_txt a { color: var(--color-accent) }
 .lnr-expandall::before {content:"\e95b"}
 .lnr-collapseall::before {content:"\e95c"}
 .lnr-grouped::before {content:"\e930"}
-.lnr-table::before {content:"\e92b"}
+.lnr-table::before {content:"\e9df"}
 .lnr-excel::before {content:"\e914"; color:#217346}  /* file-spreadsheet icon */
 .lnr-csv::before {content:"\e913"; color:#666}        /* file-stats icon */
 .lnr-word::before {content:"\e6d8"; color:#2b579a}    /* document icon */
@@ -136,7 +136,7 @@ table.tb_but:hover td.tb_but_txt a { color: var(--color-accent) }
 .lnr-magic-wand::before {content:"\e62b"}
 .lnr-upload::before {content:"\e8f4"}
 .lnr-download::before {content:"\e8f3"}
-.lnr-sun::before {content:"\e657"}
+.lnr-sun::before {content:"\e647"}
 .lnr-undo::before {content:"\e8d5"}
 .lnr-redo::before {content:"\e8d6"}
 .lnr-play::before {content:"\e6f7"}
@@ -1459,7 +1459,7 @@ html.lib-tooltip-js [data-tooltip]:hover::after {
 
 /* Hide text labels on small screens */
 @media only screen and (max-width: 960px) {
-    .tb-btn .tb-btn-text {
+    html:not(.knoptekst-alles) .tb-btn:not(.tb-btn--tekst):has(.lnr, img, svg) .tb-btn-text {
         display: none;
     }
 }

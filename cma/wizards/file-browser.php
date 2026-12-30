@@ -1944,8 +1944,8 @@ $appBasePath = Application::get('base_path', '/');
                     <span class="tb-btn" title="Linksom draaien"><a href="javascript:imageEditor.rotate(-90)"><span class="lnr lnr-undo"></span><span class="tb-btn-text">90°</span></a></span>
                     <span class="tb-btn" title="Rechtsom draaien"><a href="javascript:imageEditor.rotate(90)"><span class="lnr lnr-redo"></span><span class="tb-btn-text">90°</span></a></span>
                     <span class="tb-btn" title="180° draaien"><a href="javascript:imageEditor.rotate(180)"><span class="tb-btn-text">180°</span></a></span>
-                    <span class="tb-btn" title="Selectie resetten"><a href="javascript:imageEditor.reset()"><span class="lnr lnr-sync"></span><span class="tb-btn-text">Herstel</span></a></span>
-                    <span class="tb-btn" title="Donkerder maken"><a href="javascript:imageEditor.brightness('-')"><span class="lnr lnr-circle-minus"></span></a></span>
+                    <span class="tb-btn" title="Selectie resetten"><a href="javascript:imageEditor.reset()"><span class="lnr lnr-history"></span><span class="tb-btn-text">Herstel</span></a></span>
+                    <span class="tb-btn" title="Donkerder maken"><a href="javascript:imageEditor.brightness('-')"><span class="lnr lnr-moon"></span></a></span>
                     <span class="tb-btn" title="Lichter maken"><a href="javascript:imageEditor.brightness('+')"><span class="lnr lnr-sun"></span></a></span>
                     <span class="tb-btn" title="Verscherpen"><a href="javascript:imageEditor.sharpen()"><span class="lnr lnr-magic-wand"></span><span class="tb-btn-text">Scherp</span></a></span>
                 </left>

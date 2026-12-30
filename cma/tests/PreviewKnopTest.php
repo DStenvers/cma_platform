@@ -29,6 +29,8 @@ class PreviewKnopTest extends TestCase
     {
         $html = FormTemplate::previewKnop(' Draaiboeken ', 1);
         $this->assertStringContainsString('<span class="btn-text">Draaiboeken</span>', $html);
+        $this->assertStringContainsString('tb-btn--tekst', $html, 'een eigen tekst blijft op een telefoon staan');
+        $this->assertStringNotContainsString('tb-btn--tekst', FormTemplate::previewKnop('', 1));
         $this->assertStringContainsString('title="Draaiboeken"', $html);
     }
 

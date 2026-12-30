@@ -27,6 +27,7 @@
 
             // Update groups field visibility based on userLevel
             this.updateGroupsFieldVisibility();
+            this.updatePasswordFieldVisibility(recordId);
 
             // Listen for userLevel changes to update groups field visibility
             var userLevelField = document.querySelector('[name="userLevel"]');
@@ -86,6 +87,18 @@
             } else {
                 formRow.style.display = '';
             }
+        },
+
+        /**
+         * Signed in with SSO: your own record has no password to change. For another user the field stays: that user may sign in with a password.
+         */
+        updatePasswordFieldVisibility: function(recordId) {
+            var field = document.querySelector('[name="userPassword"]');
+            var row = field && field.closest('.form-row, tr');
+            if (!row) return;
+            var viaSso = window.CMA_VIA_SSO || (window.top && window.top.CMA_VIA_SSO);
+            var ownId = window.CMA_CURRENT_USER_ID || (window.top && window.top.CMA_CURRENT_USER_ID) || '';
+            row.hidden = !!viaSso && ownId !== '' && String(recordId) === String(ownId);
         },
 
         /**

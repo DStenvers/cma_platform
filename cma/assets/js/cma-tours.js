@@ -349,9 +349,11 @@
         }
 
         // 8. Detail toolbar (save/cancel/delete) - only if visible
-        if (document.querySelector('#toolbar_save')) {
+        // On a phone only "Opslaan & sluiten" is shown in a window
+        const saveButton = ['#toolbar_save', '#toolbar_saveclose'].find((id) => document.querySelector(id)?.offsetParent);
+        if (saveButton) {
             steps.push({
-                target: '#toolbar_save',
+                target: saveButton,
                 title: 'Opslaan',
                 content: '<p>Sla je wijzigingen op.</p><p><span class="cma-js__strong">Sneltoets:</span> <kbd>Ctrl+S</kbd></p>',
                 position: 'bottom'

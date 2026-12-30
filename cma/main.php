@@ -168,6 +168,7 @@ $isDeveloper = SecurityHelper::isDeveloper();
 $isImpersonating = SecurityHelper::getOriginalUserId() !== '';
 // Net ingelogd met een inlogcode: het venster Wachtwoord wijzigen vraagt dan niet het oude wachtwoord (zoals password.php).
 $codeRij = \Cma\Services\LoginCodeService::rijVoorId((int) SecurityHelper::getCurrentUserId());
+$viaSso = \Cma\Services\SsoService::loggedInViaSso();
 $wachtwoordZonderOud = $codeRij !== null && \Cma\Services\LoginCodeService::magWachtwoordZonderOud($codeRij, time());
 
 // The classic (horizontal-tabs) layout has been retired — the sidebar shell is
@@ -394,7 +395,7 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
      * Any such changes will break error catching and form controllers.
      */
     ?>
-    <script>window.CMA_IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>; window.CMA_IS_DEVELOPER = <?= $isDeveloper ? 'true' : 'false' ?>; window.CMA_CURRENT_USER_ID = <?= json_encode(SecurityHelper::getCurrentUserId()) ?>; window.CMA_CACHE_VERSION = <?= json_encode(defined('CMA_APP_VERSION') ? CMA_APP_VERSION : '0') ?>;</script>
+    <script>window.CMA_IS_ADMIN = <?= $isAdmin ? 'true' : 'false' ?>; window.CMA_IS_DEVELOPER = <?= $isDeveloper ? 'true' : 'false' ?>; window.CMA_VIA_SSO = <?= $viaSso ? 'true' : 'false' ?>; window.CMA_CURRENT_USER_ID = <?= json_encode(SecurityHelper::getCurrentUserId()) ?>; window.CMA_CACHE_VERSION = <?= json_encode(defined('CMA_APP_VERSION') ? CMA_APP_VERSION : '0') ?>;</script>
     <?php cma_script('/cma/assets/js/cma-utils.js'); ?>
     <?php cma_script('/library/assets/js/error-handler.js'); ?>
     <script src="/library/jquery.min.js"></script>
@@ -548,9 +549,11 @@ $envPrefix = Application::get('omgeving', '') === 'T' ? 'TEST: ' : (Application:
                             <a href="/cma/preferences" class="cma-user-dropdown-item" id="menuPreferences" onclick="loadPage('preferences.php'); history.pushState(null, '', '/cma/preferences'); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-cog"></span>Voorkeuren
                             </a>
+                            <?php if (!$viaSso): ?>
                             <a href="#" class="cma-user-dropdown-item" id="menuPassword"<?= $wachtwoordZonderOud ? ' data-zonder-oud="1"' : '' ?> data-wachtwoord-min="<?= htmlspecialchars(\App\Library\WachtwoordSterkte::minimum()) ?>" onclick="openPasswordModal(); return false;">
                                 <span class="cma-dropdown-icon lnr lnr-lock"></span>Wachtwoord wijzigen
                             </a>
+                            <?php endif; ?>
                             <?php if ($isImpersonating): ?>
                             <div class="cma-user-dropdown-divider"></div>
                             <a href="#" class="cma-user-dropdown-item cma-return-to-self" id="menuReturnToSelf" onclick="returnToOwnLogin(); return false;">

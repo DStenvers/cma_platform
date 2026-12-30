@@ -114,7 +114,7 @@ ToolbarHelper::startRight();
     <?php endforeach; ?>
 </select>
 <?php
-ToolbarHelper::button('javascript:void(0)', 'lnr-file-empty', true, 'Nieuw', 'Nieuw rapport', 'newReportBtn');
+ToolbarHelper::button('javascript:void(0)', 'lnr-file-add', true, 'Nieuw', 'Nieuw rapport', 'newReportBtn');
 ToolbarHelper::button('javascript:void(0)', 'lnr-save', true, 'Opslaan', 'Rapport opslaan', 'saveReportBtn');
 // Uitvoeren button commented out - functionality duplicates Results tab behavior
 // ToolbarHelper::button('javascript:void(0)', 'lnr-play', true, 'Uitvoeren', 'Rapport uitvoeren', 'runReportBtn');

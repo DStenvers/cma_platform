@@ -971,13 +971,37 @@ main.detail-panel .form-title {
 }
 
 /* Auto-compact: JS-based overflow detection hides button text when toolbar is too narrow */
-#detailToolbar.compact .btn-text { display: none; }
+#detailToolbar.compact .tb-btn:not(.tb-btn--tekst) .btn-text { display: none; }
 
-/* Always show button text in popups (iframe overlays) */
+/* Always show button text in popups (iframe overlays), except on a phone (see "Knopteksten op een telefoon") */
 /* Popups are detected by body.popup class added by FormTemplate */
-body.popup #detailToolbar .responsive-btn .btn-text {
-    display: inline !important;
-    max-width: none;
+@media screen and (min-width: 769px) and (min-height: 501px), screen and (min-width: 769px) and (pointer: fine) {
+    body.popup #detailToolbar .responsive-btn .btn-text {
+        display: inline !important;
+        max-width: none;
+    }
+}
+
+/* Knopteksten op een telefoon (staand, of liggend: laag scherm met aanraakbediening): een knop toont alleen zijn icoon. De tekst
+   blijft staan bij een knop zonder icoon, een knop met tb-btn--tekst (het icoon zegt niet genoeg) en, met de instelling
+   KNOPTEKST_MOBIEL op "alles", overal (html.knoptekst-alles, gezet door cma.js). */
+@media screen and (max-width: 768px), screen and (max-height: 500px) and (pointer: coarse) {
+    html:not(.knoptekst-alles) .tb-btn:not(.tb-btn--tekst):has(.lnr, .btn-plus, img, svg) :is(.btn-text, .tb-btn-text),
+    html:not(.knoptekst-alles) .mail-window__command .btn-text {
+        display: none !important;
+    }
+    html.knoptekst-alles .tb-btn :is(.btn-text, .tb-btn-text),
+    .tb-btn.tb-btn--tekst :is(.btn-text, .tb-btn-text) {
+        display: inline !important;
+        max-width: none;
+    }
+}
+
+/* Op een telefoon een bewaarknop: staat "Opslaan & sluiten" ernaast (in een venster), dan vervalt "Opslaan". */
+@media screen and (max-width: 768px) and (pointer: coarse), screen and (max-height: 500px) and (pointer: coarse) {
+    body.popup #toolbar_save:has(~ #toolbar_saveclose) {
+        display: none !important;
+    }
 }
 
 .toolbar-right {
@@ -1123,10 +1147,6 @@ body.popup #detailToolbar .responsive-btn .btn-text {
 }
 
 /* Note: .tb-btn .lnr and .tb-btn img unified styling is defined at the top of the file */
-
-.tb-btn .lnr-table {
-    font-weight: 700;
-}
 
 /* Toolbar separator */
 .tb-sep {
@@ -3555,19 +3575,6 @@ body.mode-table .extra-button.requires-record {
         font-size: var(--font-size-sm);
     }
 
-    /* Hide button text, show icons only */
-    .toolbar .btn-text {
-        display: none;
-    }
-
-    /* Form action-toolbar (#detailToolbar) icon-only on mobile too — including in
-       popups, where body.popup otherwise forces the labels visible (display:inline
-       !important), so Toevoegen/Opslaan/Annuleren/Verwijderen/Info overflow the row. */
-    #detailToolbar .btn-text,
-    body.popup #detailToolbar .responsive-btn .btn-text {
-        display: none !important;
-    }
-
     /* Three-dot menu: more prominent */
     .three-dot-menu {
         font-size: var(--font-size-xl);
@@ -3859,6 +3866,7 @@ body.form-readonly .field-edit-btn {
 
 /* Hide save and cancel buttons in readonly mode */
 body.form-readonly #toolbar_save,
+body.form-readonly #toolbar_saveclose,
 body.form-readonly #toolbar_cancel {
     display: none !important;
 }
@@ -4121,5 +4129,9 @@ lib-dialog.mail-dialog::part(body) { padding: 0; overflow: hidden; display: flex
 @media (max-width: 600px) {
     .mail-window__sender { flex-wrap: wrap; }
     .mail-window__meta { max-width: none; width: 100%; text-align: left; }
-    .mail-window__command--delete { margin-left: 0; }
+}
+
+/* Vingerbreedte voor de opdrachten, die op een telefoon alleen een icoon tonen */
+@media screen and (max-width: 768px), screen and (max-height: 500px) and (pointer: coarse) {
+    .mail-window__command { min-width: 44px; min-height: 40px; justify-content: center; }
 }

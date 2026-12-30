@@ -64,7 +64,7 @@ $rij = static fn(string $label, string $waarde, string $veld = ''): string =>
         <?= $knop('toolbar_saveclose', 'lnr-save', 'Opslaan & sluiten', 'Opslaan en het paneel sluiten', 'muted') ?>
         <?= $knop('toolbar_cancel', 'lnr-undo', 'Annuleren', 'De wijzigingen ongedaan maken') ?>
         <span class="tb-sep"></span>
-        <?= $knop('cronStandaard', 'lnr-history', 'Standaard invullen', 'De standaard van de taak invullen; met Opslaan geldt die weer') ?>
+        <?= $knop('cronStandaard', 'lnr-history', 'Standaard invullen', 'De standaard van de taak invullen; met Opslaan geldt die weer', 'tb-btn--tekst') ?>
     </div></div>
     <div class="detail-content" id="detailContent">
 <?php

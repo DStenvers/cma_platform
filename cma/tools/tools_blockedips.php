@@ -28,7 +28,7 @@ $standaardMinuten = max(1, (int) Settings::get('hack_block_duration_minutes'));
 cma_html_header("Geblokkeerde IP's");
 echo '<body class="contentbody tools tool-blockedips">';
 ob_start();
-ToolbarHelper::button('tools_hackurls.php', 'lnr-warning', true, "Hack-URL's", "Naar de hack-URL's");
+ToolbarHelper::button('tools_hackurls.php', 'lnr-warning', true, "Hack-URL's", "Naar de hack-URL's", keepText: true);
 $zusterknop = ob_get_clean();
 ToolbarHelper::tool("Geblokkeerde IP's", 'IP-adressen die nu een 403 krijgen', $zusterknop);
 echo '<div id="c" class="tools">';

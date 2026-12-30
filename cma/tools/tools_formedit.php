@@ -1522,6 +1522,7 @@ $extraScript = '
                     \'<td><input type="text" class="eb-url" value="\' + self.escapeHtml(btn.url || "") + \'"></td>\' +
                     \'<td><select class="eb-target"><option value="_self">_self</option><option value="_blank">_blank</option><option value="_parent">_parent</option><option value="_top">_top</option></select></td>\' +
                     \'<td class="fe-midden"><input type="checkbox" class="eb-openInNewWindow"\' + (btn.openInNewWindow ? \' checked\' : \'\') + \'></td>\' +
+                    \'<td class="fe-midden"><input type="checkbox" class="eb-mobileText"\' + (btn.mobileText ? \' checked\' : \'\') + \'></td>\' +
                     \'<td><button class="btn btn-small btn-danger" data-action="deleteEB" data-idx="\' + idx + \'"><span class="lnr lnr-trash"></span></button></td>\';
 
                 var targetSelect = tr.querySelector(".eb-target");
@@ -1556,6 +1557,8 @@ $extraScript = '
                 if (target && target !== "_self") btn.target = target;
                 var openInNewWindow = tr.querySelector(".eb-openInNewWindow");
                 if (openInNewWindow && openInNewWindow.checked) btn.openInNewWindow = true;
+                var mobileText = tr.querySelector(".eb-mobileText");
+                if (mobileText && mobileText.checked) btn.mobileText = true;
                 btns.push(btn);
             });
             return btns;
@@ -1959,7 +1962,7 @@ ToolbarHelper::start(false);
 ToolbarHelper::button('javascript:void(0)', 'lnr-file-add', true, 'Toevoegen', 'Maak een nieuw formulier via de wizard', 'newBtn');
 ToolbarHelper::button('javascript:void(0)', 'lnr-save', true, 'Opslaan', 'Formulier opslaan', 'saveBtn');
 ToolbarHelper::separator();
-ToolbarHelper::button('javascript:void(0)', 'lnr-code', false, 'JSON', 'JSON bekijken', 'jsonBtn');
+ToolbarHelper::button('javascript:void(0)', 'lnr-code', false, 'JSON', 'JSON bekijken', 'jsonBtn', keepText: true);
 ToolbarHelper::startRight();
 // lib-loader in plaats van een draaiende lnr-sync: die glyph is een ellips (160x128),
 // dus draaien ziet er scheef uit. Zie FormTemplate voor dezelfde afweging.
@@ -2015,7 +2018,7 @@ echo '<left><span class="toolbar-title">Extra knoppen (max 5)</span></left>';
 echo '<right><span class="tb-btn" id="addExtraBtn"><a href="javascript:void(0)" title="Toevoegen"><span class="lnr lnr-file-add"></span><span class="tb-btn-text">Toevoegen</span></a></span></right>';
 echo '</cma-toolbar>';
 echo '<lib-table export="n"><table class="filtering">';
-echo '<thead><tr><th title="Knopnummer 1-5 = recht secButtonN in de groepsrechten">Knop</th><th>Icoon</th><th>Titel</th><th>URL</th><th>Target</th><th>Nieuw venster</th><th data-no-sort data-no-filter>Acties</th></tr></thead>';
+echo '<thead><tr><th title="Knopnummer 1-5 = recht secButtonN in de groepsrechten">Knop</th><th>Icoon</th><th>Titel</th><th>URL</th><th>Target</th><th>Nieuw venster</th><th title="Op een telefoon de titel naast het icoon laten staan">Tekst op mobiel</th><th data-no-sort data-no-filter>Acties</th></tr></thead>';
 echo '<tbody id="extraButtonsBody"></tbody>';
 echo '</table></lib-table>';
 echo '</div>';

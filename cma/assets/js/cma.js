@@ -11,6 +11,9 @@
     // Initialize CMA namespace
     window.CMA = window.CMA || {};
 
+    // Setting KNOPTEKST_MOBIEL: "alles" keeps the text of the toolbar buttons on a phone (form.css)
+    document.documentElement.classList.toggle('knoptekst-alles', !!CMA.settings && CMA.settings.knoptekstMobiel === 'alles');
+
     // ========================================================================
     // jQuery Ready Queue - handles async jQuery loading
     // ========================================================================
