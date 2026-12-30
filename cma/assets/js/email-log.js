@@ -228,21 +228,24 @@
         bar.appendChild(button('mail-window__command mail-window__command--delete', 'lnr-trash', 'Verwijderen', () => remove(message.id, dialog)));
 
         const head = el('div', 'mail-window__head');
-        head.appendChild(el('div', 'mail-window__subject', message.subject || '(geen onderwerp)'));
+        const top = el('div', 'mail-window__top');
+        top.appendChild(el('div', 'mail-window__subject', message.subject || '(geen onderwerp)'));
+        const meta = el('div', 'mail-window__meta');
+        if (message.user) meta.appendChild(el('span', 'mail-window__user', message.user));
+        meta.appendChild(el('span', 'mail-window__date', formatDate(message.date)));
+        meta.appendChild(el('span', 'mail-window__status mail-window__status--' + status.css, status.text));
+        top.appendChild(meta);
+        head.appendChild(top);
         const row = el('div', 'mail-window__sender');
         row.appendChild(avatar(message));
         const names = el('div', 'mail-window__names');
         names.appendChild(el('div', 'mail-window__from', sender(message)));
+        const to = el('div', 'mail-window__recipients');
         [['Aan', message.to], ['CC', message.cc], ['BCC', message.bcc]].forEach(([label, value]) => {
-            if (value) names.appendChild(addressLine(label, value));
+            if (value) to.appendChild(addressLine(label, value));
         });
+        names.appendChild(to);
         row.appendChild(names);
-        const meta = el('div', 'mail-window__meta');
-        meta.appendChild(el('div', 'mail-window__date', formatDate(message.date)));
-        meta.appendChild(el('span', 'mail-window__status mail-window__status--' + status.css, status.text));
-        const origin = [message.user, message.environment ? 'omgeving ' + message.environment : ''].filter(Boolean).join(', ');
-        if (origin) meta.appendChild(el('div', 'mail-window__origin', origin));
-        row.appendChild(meta);
         head.appendChild(row);
 
         if (message.error) head.appendChild(el('div', 'mail-window__error', message.error));

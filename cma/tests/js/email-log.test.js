@@ -53,6 +53,17 @@ test('toont het bericht; gegevens uit de log zijn tekst en de mail kan geen scri
     assert.gelijk(['CC', 'BCC'].some((l) => q(w, '.mail-window__names').textContent.includes(l)), false);
 });
 
+test('medewerker en datum staan naast het onderwerp, Aan/CC/BCC samen op een rij, zonder omgeving', async () => {
+    const w = pagina({ get: { success: true, message: Object.assign({}, MAIL, { user: 'Jan Jansen', cc: 'c@example.test', bcc: 'b@example.test' }) } });
+    w.CMA.recordWindows.emaillog(7);
+    await wacht(w);
+    const kop = q(w, '.mail-window__top');
+    assert.gelijk(['.mail-window__subject', '.mail-window__user', '.mail-window__date'].every((c) => kop.querySelector(c)), true);
+    assert.gelijk(kop.querySelector('.mail-window__user').textContent, 'Jan Jansen');
+    assert.gelijk(q(w, '.mail-window__recipients').textContent, 'Aana@example.testCCc@example.testBCCb@example.test');
+    assert.gelijk(q(w, '.mail-window__head').textContent.includes('omgeving'), false);
+});
+
 test('is de organisatie zelf de afzender, dan staat het favicon in plaats van de initialen', async () => {
     const w = pagina({ get: { success: true, message: Object.assign({}, MAIL, { fromName: 'Voorbeeld Site', fromCompany: true }) } });
     const iconen = [];

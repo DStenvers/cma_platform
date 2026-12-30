@@ -4085,21 +4085,21 @@ lib-dialog.mail-dialog::part(body) { padding: 0; overflow: hidden; display: flex
 .mail-window__command--delete .lnr { color: var(--color-danger); }
 
 .mail-window__head { padding: 16px 20px 14px; border-bottom: 1px solid var(--border-color); }
-.mail-window__subject { font-size: var(--font-size-xl); font-weight: 600; line-height: 1.3; margin-bottom: 12px; overflow-wrap: anywhere; }
+.mail-window__top { display: flex; gap: 4px 20px; align-items: baseline; margin-bottom: 12px; }
+.mail-window__subject { flex: 1; min-width: 0; font-size: var(--font-size-xl); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 .mail-window__sender { display: flex; gap: 12px; align-items: flex-start; }
 .mail-window__avatar { flex: 0 0 40px; height: 40px; line-height: 40px; border-radius: 50%; text-align: center; font-weight: 600; background: var(--color-primary); color: #fff; }
 .mail-window__avatar--icon { display: flex; align-items: center; justify-content: center; background: none; }
 .mail-window__avatar--icon img { width: 32px; height: 32px; object-fit: contain; }
 .mail-window__names { flex: 1; min-width: 0; line-height: 1.5; }
 .mail-window__from { font-weight: 600; overflow-wrap: anywhere; }
-.mail-window__line { display: flex; gap: 6px; max-height: 6em; overflow-y: auto; }
-.mail-window__label { flex: 0 0 auto; min-width: 28px; color: var(--text-secondary); }
+.mail-window__recipients { display: flex; flex-wrap: wrap; gap: 0 20px; max-height: 6em; overflow-y: auto; }
+.mail-window__line { display: flex; gap: 6px; min-width: 0; }
+.mail-window__label { flex: 0 0 auto; color: var(--text-secondary); }
 .mail-window__value { overflow-wrap: anywhere; }
-.mail-window__meta { flex: 0 0 auto; max-width: 45%; text-align: right; line-height: 1.5; }
-.mail-window__date,
-.mail-window__origin { color: var(--text-secondary); }
-.mail-window__origin { font-size: var(--font-size-sm); }
-.mail-window__status { display: inline-block; margin: 2px 0; padding: 1px 8px; border-radius: 10px; font-size: var(--font-size-sm); }
+.mail-window__meta { flex: 0 1 auto; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 2px 12px; line-height: 1.5; }
+.mail-window__date { color: var(--text-secondary); }
+.mail-window__status { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: var(--font-size-sm); }
 .mail-window__status--ok { background: var(--color-success-bg); color: var(--color-success-text); }
 .mail-window__status--warn { background: var(--color-warning-bg); color: var(--color-warning-text); }
 .mail-window__status--error { background: var(--color-error-bg); color: var(--color-error-text); }
@@ -4127,8 +4127,9 @@ lib-dialog.mail-dialog::part(body) { padding: 0; overflow: hidden; display: flex
 .mail-window__body { flex: 1; min-height: 120px; width: 100%; border: 0; background: #fff; }
 
 @media (max-width: 600px) {
-    .mail-window__sender { flex-wrap: wrap; }
-    .mail-window__meta { max-width: none; width: 100%; text-align: left; }
+    .mail-window__top { flex-wrap: wrap; }
+    .mail-window__subject { flex-basis: 100%; }
+    .mail-window__meta { justify-content: flex-start; }
 }
 
 /* Vingerbreedte voor de opdrachten, die op een telefoon alleen een icoon tonen */
