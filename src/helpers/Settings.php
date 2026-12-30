@@ -734,8 +734,8 @@ final class Settings
 
     /**
      * Would this .env value (the right-hand side of KEY=…, quoted or not) give the same as no line at all? Empty always does (get()
-     * treats it as unset); otherwise the typed value is compared with fallback(). Systeeminstellingen uses it to write only what
-     * deviates, so a later change of the default reaches every site that never chose otherwise.
+     * treats it as unset); otherwise the typed value is compared with fallback(). Not for deciding whether a line may go: where
+     * app.php reads the setting from the .env itself, the fallback is that very line (see isUnchanged()).
      */
     public static function isFallback(string $key, string $envValue): bool
     {
@@ -745,6 +745,24 @@ final class Settings
             return true;
         }
         return self::cast($def, $raw) == self::fallback($key);
+    }
+
+    /**
+     * Would writing this .env value (the right-hand side of KEY=…, quoted or not) leave the setting as it is now? Empty is unchanged
+     * only when there is no .env line (get() treats empty as unset); otherwise the typed value is compared with get().
+     * Systeeminstellingen uses it to leave every setting the admin did not change alone: the line stays as it is, or stays absent.
+     * Not compared with fallback(): for many settings app.php reads its value from that same .env line, so a filled-in value would
+     * always look like "the default" and its line would be removed.
+     */
+    public static function isUnchanged(string $key, string $envValue): bool
+    {
+        $def = self::definition($key);
+        $raw = EnvFile::parse($def['env'] . '=' . $envValue)[$def['env']] ?? '';
+        if (trim($raw) === '') {
+            $current = EnvFile::value($def['env']);
+            return $current === null || trim($current) === '';
+        }
+        return self::cast($def, $raw) == self::get($key);
     }
 
     /** Where the current value comes from: 'env', 'app' or 'default'. */

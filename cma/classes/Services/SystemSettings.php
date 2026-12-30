@@ -305,11 +305,15 @@ class SystemSettings
         if ($n['errors'] !== []) {
             return $n['errors'];
         }
-        // Only what deviates goes into the .env: a value equal to what applies without a line (app.php, else the default) removes the
-        // line, so a later change of the default is not held back by a copy the screen wrote out.
+        // Only what the admin changed touches the .env: an unchanged setting keeps its line (or its absence), a changed one is
+        // written, and a field that was emptied loses its line.
         foreach ($n['values'] as $key => $value) {
+            if (Settings::isUnchanged($key, $value)) {
+                continue;
+            }
             $env = self::definitions()[$key]['env'];
-            $ok = Settings::isFallback($key, $value) ? self::removeEnvSetting($env) : self::updateEnvSetting($env, $value);
+            $raw = EnvFile::parse($env . '=' . $value)[$env] ?? '';
+            $ok = trim($raw) === '' ? self::removeEnvSetting($env) : self::updateEnvSetting($env, $value);
             if (!$ok) {
                 return ['_file' => 'Kon ' . self::getEnvFileName() . ' niet schrijven.'];
             }

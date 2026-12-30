@@ -118,18 +118,50 @@ class SystemSettingsTest extends TestCase
         $this->assertSame([], $n['errors']);
     }
 
-    // ---- save(): only what deviates from the default goes into the .env ----
+    // ---- save(): only what the admin changed touches the .env ----
 
-    public function testIsFallbackComparesTypedValuesWithTheDefault(): void
+    public function testIsUnchangedComparesWithTheCurrentValue(): void
     {
-        $this->assertTrue(\App\Library\Settings::isFallback('cache_backend', 'auto'));
-        $this->assertFalse(\App\Library\Settings::isFallback('cache_backend', 'file'));
-        $this->assertTrue(\App\Library\Settings::isFallback('error_log_retention_days', '7'));
-        $this->assertFalse(\App\Library\Settings::isFallback('error_log_retention_days', '8'));
-        $this->assertTrue(\App\Library\Settings::isFallback('force_debug', '0'));
-        $this->assertFalse(\App\Library\Settings::isFallback('force_debug', '1'));
-        $this->assertTrue(\App\Library\Settings::isFallback('error_mail_to', ''), 'empty counts as unset');
-        $this->assertTrue(\App\Library\Settings::isFallback('cache_backend', "'auto'"), 'a quoted value is read as the reader reads it');
+        unset($_ENV['CACHE_BACKEND'], $_ENV['ERROR_MAIL_TO']);
+        putenv('CACHE_BACKEND');
+        putenv('ERROR_MAIL_TO');
+        $this->assertTrue(\App\Library\Settings::isUnchanged('cache_backend', 'auto'));
+        $this->assertFalse(\App\Library\Settings::isUnchanged('cache_backend', 'file'));
+        $this->assertTrue(\App\Library\Settings::isUnchanged('cache_backend', "'auto'"), 'a quoted value is read as the reader reads it');
+        $this->assertTrue(\App\Library\Settings::isUnchanged('error_mail_to', ''), 'empty without a line is unchanged');
+        $_ENV['CACHE_BACKEND'] = 'file';
+        $_ENV['ERROR_MAIL_TO'] = 'a@example.org';
+        try {
+            $this->assertTrue(\App\Library\Settings::isUnchanged('cache_backend', 'file'));
+            $this->assertFalse(\App\Library\Settings::isUnchanged('cache_backend', 'auto'), 'back to the default is a change');
+            $this->assertFalse(\App\Library\Settings::isUnchanged('error_mail_to', ''), 'emptying a set field is a change');
+        } finally {
+            unset($_ENV['CACHE_BACKEND'], $_ENV['ERROR_MAIL_TO']);
+        }
+    }
+
+    /**
+     * app.php reads SSO_CLIENT_ID from the .env into sso_client_id, which is also the fallback of that setting. Comparing a saved
+     * value with that fallback always found them equal and removed the line, which switched SSO off.
+     */
+    public function testSaveKeepsALineWhoseValueAppPhpReadsFromTheSameEnv(): void
+    {
+        $GLOBALS['Application'] = $GLOBALS['Application'] ?? [];
+        $vorige = $GLOBALS['Application']['sso_client_id'] ?? null;
+        $_ENV['SSO_CLIENT_ID'] = 'abc123';
+        $GLOBALS['Application']['sso_client_id'] = 'abc123';
+        try {
+            $in = "A=1\nSSO_CLIENT_ID=abc123\nB=2\n";
+            $this->assertSame($in, $this->saveInto($in, ['sso_client_id' => 'abc123']));
+        } finally {
+            unset($_ENV['SSO_CLIENT_ID']);
+            putenv('SSO_CLIENT_ID');
+            if ($vorige === null) {
+                unset($GLOBALS['Application']['sso_client_id']);
+            } else {
+                $GLOBALS['Application']['sso_client_id'] = $vorige;
+            }
+        }
     }
 
     /** save() against a temporary .env: the file SystemSettings writes is a private static, pointed elsewhere for the test. */
@@ -153,19 +185,32 @@ class SystemSettingsTest extends TestCase
         }
     }
 
-    public function testSaveDoesNotWriteOutADefault(): void
+    public function testSaveDoesNotWriteOutAnUnchangedDefault(): void
     {
         $this->assertSame("APP_ENVIRONMENT=T\n", $this->saveInto("APP_ENVIRONMENT=T\n", ['cache_backend' => 'auto', 'error_log_retention_days' => '7']));
     }
 
-    public function testSaveRemovesALineThatEqualsTheDefaultAndKeepsTheRest(): void
+    public function testSaveLeavesAnUnchangedLineAlone(): void
     {
-        $out = $this->saveInto("A=1\r\nCACHE_BACKEND=auto\r\nB=2\r\n", ['cache_backend' => 'auto']);
-        $this->assertSame("A=1\r\nB=2\r\n", $out);
+        $_ENV['CACHE_BACKEND'] = 'auto';
+        $in = "A=1\r\nCACHE_BACKEND=auto\r\nB=2\r\n";
+        $this->assertSame($in, $this->saveInto($in, ['cache_backend' => 'auto']));
     }
 
-    public function testSaveWritesADeviation(): void
+    public function testSaveRemovesTheLineOfAnEmptiedField(): void
     {
+        $_ENV['ERROR_MAIL_TO'] = 'a@example.org';
+        try {
+            $this->assertSame("A=1\n", $this->saveInto("A=1\nERROR_MAIL_TO=a@example.org\n", ['error_mail_to' => '']));
+        } finally {
+            unset($_ENV['ERROR_MAIL_TO']);
+            putenv('ERROR_MAIL_TO');
+        }
+    }
+
+    public function testSaveWritesAChange(): void
+    {
+        $_ENV['CACHE_BACKEND'] = 'auto';
         $out = $this->saveInto("A=1\nCACHE_BACKEND=auto\n", ['cache_backend' => 'file', 'error_log_retention_days' => '30']);
         $this->assertSame('file', \App\Library\EnvFile::parse($out)['CACHE_BACKEND'] ?? null);
         $this->assertSame('30', \App\Library\EnvFile::parse($out)['ERROR_LOG_RETENTION_DAYS'] ?? null);
