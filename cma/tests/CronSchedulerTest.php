@@ -265,6 +265,28 @@ class CronSchedulerTest extends TestCase
         $this->assertEquals('2 fouten, zie het rapport', $eigen['summary']);
     }
 
+    /** Een taak die een webpagina schrijft: de samenvatting is de tekst van de body, niet "<html><head>". */
+    public function testWebpaginaAlsUitvoer(): void
+    {
+        $kop = '<HTML><HEAD>	<STYLE>body{font-size:10px}</STYLE></HEAD><BODY>';
+        $this->taak('pagina', '* * * * *', $this->script('pagina', 'echo ' . var_export($kop . '<h1>Test is UIT</h1><script>var x = 1;</script>'
+            . '<div>Herinnering:&nbsp;<b>3 bericht(en)</b></div><hr>Klaar!<fieldset><legend>Mailrem</legend>Verstuurd: 3 adres(sen)</fieldset></BODY></HTML>', true) . ';'));
+        $this->taak('lang', '* * * * *', $this->script('lang', 'echo ' . var_export($kop . '<h1>Begin</h1>', true)
+            . ', str_repeat("<div>SELECT * FROM t WHERE a &lt; 4</div>", 200), "<hr>Klaar!</BODY></HTML>";'));
+        $this->taak('stuk', '* * * * *', $this->script('stuk', 'echo "<html><head><style>body{"; fwrite(STDERR, "Fatal error: mis\n"); exit(255);'));
+        $this->taak('leeg', '* * * * *', $this->script('leeg', 'echo "<html><head><title>x</title></head><body></body></html>";'));
+        $this->taak('tekst', '* * * * *', $this->script('tekst', 'echo "2 regels met <html> erin\ntweede\n";'));
+        $p = $this->planner();
+        $s = static fn(string $key): string => (string) $p->run($p->task($key), 'cli')['summary'];
+        $this->assertEquals('Test is UIT · Herinnering: 3 bericht(en) · Klaar! · Mailrem: Verstuurd: 3 adres(sen)', $s('pagina'));
+        $lang = $s('lang');
+        $this->assertTrue(str_starts_with($lang, 'Begin · SELECT * FROM t WHERE a < 4') && str_contains($lang, ' … ') && str_ends_with($lang, 'Klaar!'), $lang);
+        $this->assertTrue(mb_strlen($lang) <= Task::SUMMARY_MAX, 'niet langer dan het maximum');
+        $this->assertStringContainsString('Fatal error: mis', $s('stuk'), 'gestopt in de head: de foutuitvoer blijft zichtbaar');
+        $this->assertEquals('Klaar, zonder uitvoer', $s('leeg'));
+        $this->assertEquals('2 regels met <html> erin', $s('tekst'), 'gewone tekst blijft de eerste regel');
+    }
+
     public function testMaximaleLooptijd(): void
     {
         $this->taak('traag', '* * * * *', $this->script('traag', 'sleep(10); echo "OK\n";'), ['maxRuntime(): int' => 'return 1;']);

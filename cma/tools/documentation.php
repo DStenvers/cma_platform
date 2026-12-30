@@ -3803,7 +3803,7 @@ PHP) ?></code></pre>
             <tr><td><code>logRetentionDays()</code></td><td>Bewaartermijn van logs en historie, in dagen. Standaard 30.</td></tr>
             <tr><td colspan="2">Planning, looptijd en bewaartermijn zijn de standaard; wat het scherm per server wijzigt, gaat voor. Lees ze in code daarom via de planner (<code>Scheduler::schedule()</code>, <code>maxRuntime()</code>, <code>logRetentionDays()</code>), niet van de taak.</td></tr>
             <tr><td><code>enabledOn()</code></td><td>Aan op deze omgeving, zolang niemand hem in het scherm omzette. Standaard overal.</td></tr>
-            <tr><td><code>result()</code></td><td>Van exitcode en uitvoer naar een status (<code>self::OK</code>, <code>self::WARNING</code>, <code>self::ERROR</code>) en een samenvatting van één regel. Standaard: exitcode 0 is ok, en de eerste regel van de uitvoer is de samenvatting. <code>self::lines($output)</code> geeft de niet-lege regels.</td></tr>
+            <tr><td><code>result()</code></td><td>Van exitcode en uitvoer naar een status (<code>self::OK</code>, <code>self::WARNING</code>, <code>self::ERROR</code>) en een samenvatting van één regel. Standaard: exitcode 0 is ok, en de eerste regel van de uitvoer is de samenvatting; geeft het script een webpagina, dan de tekst van de body (past die niet, dan begin en eind). <code>self::lines($output)</code> geeft de niet-lege regels, van een webpagina zonder tags.</td></tr>
         </tbody>
     </table>
     <p>Een fout bestand (geen klasse met die naam, een ongeldige planning, een script dat niet bestaat, een sleutel die al bestaat) staat bovenaan het scherm en in de live check hierboven; de andere taken lopen gewoon.</p>

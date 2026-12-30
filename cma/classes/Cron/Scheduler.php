@@ -40,8 +40,6 @@ final class Scheduler
     /** Na zo veel minuten zonder tik tikt de klok niet meer. */
     public const CLOCK_STALE_MINUTES = 5;
 
-    /** Een samenvatting is één regel in het scherm. */
-    private const SUMMARY_MAX = 300;
 
     /** @var array<string, Task>|null */
     private ?array $tasks = null;
@@ -497,7 +495,7 @@ final class Scheduler
                     $result = ['status' => Task::ERROR, 'summary' => 'Onbekende status "' . (string) ($result['status'] ?? '') . '": ' . (string) ($result['summary'] ?? '')];
                 }
             }
-            $summary = mb_strimwidth(trim((string) $result['summary']), 0, self::SUMMARY_MAX, '…');
+            $summary = mb_strimwidth(trim((string) $result['summary']), 0, Task::SUMMARY_MAX, '…');
             $end = time();
             $schrijf('==== ' . date('Y-m-d H:i:s', $end) . ' klaar: ' . $result['status'] . ', exitcode ' . $exit . ', ' . ($end - $start) . " s\n");
 
