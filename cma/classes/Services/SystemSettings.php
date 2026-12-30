@@ -207,7 +207,7 @@ class SystemSettings
                         $values[$key] = '';
                         break;
                     }
-                    if ($s === '' || !preg_match('/^\d+$/', $s)) {
+                    if (!preg_match('/^-?\d+$/', $s)) {
                         $errors[$key] = 'Vul een geheel getal in.';
                     } elseif ((int) $s < $def['min'] || (int) $s > $def['max']) {
                         $errors[$key] = 'Vul een getal tussen ' . $def['min'] . ' en ' . $def['max'] . ' in.';

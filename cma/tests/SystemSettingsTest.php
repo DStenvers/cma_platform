@@ -111,6 +111,29 @@ class SystemSettingsTest extends TestCase
         $this->assertArrayHasKey('error_log_retention_days', $text['errors']);
     }
 
+    /** Wat het register als standaard en als grens noemt, moet het scherm ook accepteren (-1 = automatisch werd geweigerd). */
+    public function testNormalizeAcceptsTheDefaultAndBoundsOfEveryNumber(): void
+    {
+        $geweigerd = [];
+        foreach (SystemSettings::definitions() as $key => $def) {
+            if (!in_array($def['type'], ['int', 'float'], true)) {
+                continue;
+            }
+            foreach (['min', 'max'] + (empty($def['optional']) ? [2 => 'default'] : []) as $welke) {
+                $uit = SystemSettings::normalize([$key => (string) $def[$welke]]);
+                if ($uit['errors'] !== [] || (float) $uit['values'][$key] !== (float) $def[$welke]) {
+                    $geweigerd[] = $key . ' ' . $welke . '=' . $def[$welke];
+                }
+            }
+        }
+        $this->assertSame([], $geweigerd);
+        $this->assertSame('-1', SystemSettings::normalize(['opcache_revalidate_freq' => ' -1 '])['values']['opcache_revalidate_freq']);
+        foreach (['-2', '-', '--1', '1-', '1.5', ''] as $fout) {
+            $this->assertTrue(isset(SystemSettings::normalize(['opcache_revalidate_freq' => $fout])['errors']['opcache_revalidate_freq']), 'geweigerd: "' . $fout . '"');
+        }
+        $this->assertSame('Vul een getal tussen 1 en 365 in.', SystemSettings::normalize(['app_log_retention_days' => '-1'])['errors']['app_log_retention_days']);
+    }
+
     public function testNormalizeIgnoresUnknownKeys(): void
     {
         $n = SystemSettings::normalize(['iets_anders' => 'J']);
