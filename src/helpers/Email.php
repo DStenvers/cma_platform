@@ -428,6 +428,13 @@ class Email
         return $this;
     }
 
+    /** The name of a recipient; none when it is only the address again, otherwise the mail and the log say "a@b.nl <a@b.nl>". */
+    private static function recipientName(string $email, string $name): string
+    {
+        $name = trim($name);
+        return strcasecmp($name, $email) === 0 ? '' : $name;
+    }
+
     /**
      * Add single recipient (TO)
      *
@@ -443,7 +450,7 @@ class Email
             $key = '|' . $email . '|';
             if (!in_array($key, $this->recipientTracker)) {
                 try {
-                    $this->mailer->addAddress($email, $name ?: $email);
+                    $this->mailer->addAddress($email, self::recipientName($email, $name));
                     $this->recipientTracker[] = $key;
                 } catch (PHPMailerException $e) {
                     $this->error = 'Invalid recipient: ' . $e->getMessage();
@@ -485,7 +492,7 @@ class Email
             $key = '|' . $email . '|';
             if (!in_array($key, $this->recipientTracker)) {
                 try {
-                    $this->mailer->addCC($email, $name ?: $email);
+                    $this->mailer->addCC($email, self::recipientName($email, $name));
                     $this->recipientTracker[] = $key;
                 } catch (PHPMailerException $e) {
                     $this->error = 'Invalid CC recipient: ' . $e->getMessage();
@@ -527,7 +534,7 @@ class Email
             $key = '|' . $email . '|';
             if (!in_array($key, $this->recipientTracker)) {
                 try {
-                    $this->mailer->addBCC($email, $name ?: $email);
+                    $this->mailer->addBCC($email, self::recipientName($email, $name));
                     $this->recipientTracker[] = $key;
                 } catch (PHPMailerException $e) {
                     $this->error = 'Invalid BCC recipient: ' . $e->getMessage();

@@ -302,12 +302,16 @@ class EmailTest extends TestCase
         $this->assertEquals('user@example.com', $to[0][0]);
     }
 
-    public function testAddRecipientDefaultsNameToEmail(): void
+    /** Zonder naam blijft de naam leeg: het adres als naam gaf "a@b.nl <a@b.nl>" in de mail en in het e-maillog. */
+    public function testRecipientWithoutNameHasNoName(): void
     {
         $e = new Email();
-        $e->addRecipient('user@example.com');
-        $to = $this->mailer($e)->getToAddresses();
-        $this->assertEquals('user@example.com', $to[0][1]);
+        $e->addRecipient('user@example.com')->addRecipient('b@example.com', 'B@example.com')->addRecipient('c@example.com', 'Cor')
+            ->addRecipientCC('cc@example.com')->addRecipientBCC('bcc@example.com');
+        $m = $this->mailer($e);
+        $this->assertEquals(['', '', 'Cor'], array_column($m->getToAddresses(), 1));
+        $this->assertEquals('', $m->getCcAddresses()[0][1]);
+        $this->assertEquals('', $m->getBccAddresses()[0][1]);
     }
 
     public function testAddRecipientsSemicolonList(): void

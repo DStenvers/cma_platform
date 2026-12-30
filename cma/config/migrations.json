@@ -1364,6 +1364,17 @@
                     "note": "Een kopie van voor een wijziging stond naast het bestand, in de webroot (web.config.cma-routes-backup-*, web.config.bak-*, *.bak_retire_global, ook van .env) of in data/ (*.json.bak). File::bewaarKopie() zet ze nu in data/.backup/bestanden; dit script verhuist de bestaande. Overschrijft nooit; wat al bestaat blijft staan en wordt gemeld. Idempotent."
                 }
             ]
+        },
+        {
+            "version": "9.33.0",
+            "description": "E-maillog: het adres van een ontvanger zonder naam één keer",
+            "changes": [
+                {
+                    "type": "runPhp",
+                    "script": "migrations/9.33.0_emaillog_adres_een_keer.php",
+                    "note": "Een ontvanger zonder naam stond in tblEmailLog als 'a@b.nl <a@b.nl>'. De klasse Email gaf het adres door als naam en doet dat niet meer; dit script past de bestaande regels aan (Aan, CC, BCC). Idempotent."
+                }
+            ]
         }
     ]
 }

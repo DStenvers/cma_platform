@@ -241,6 +241,20 @@ class EmailLogServiceUnitTest extends TestCase
         $this->assertEquals('', $this->callPrivate('formatAddresses', [[]]));
     }
 
+    /** Voor de bestaande logregels (migratie 9.33.0). */
+    public function testAdresNietHerhaaldAlsNaam(): void
+    {
+        foreach ([
+            'a@example.test <a@example.test>' => 'a@example.test',
+            'a@example.test <a@example.test>, Bob <b@example.test>, c@example.test <C@example.test>' => 'a@example.test, Bob <b@example.test>, C@example.test',
+            'a@example.test <b@example.test>' => 'a@example.test <b@example.test>',
+            'Jansen, a@example.test' => 'Jansen, a@example.test',
+            '' => '',
+        ] as $in => $uit) {
+            $this->assertEquals($uit, EmailLogService::withoutRepeatedAddress($in));
+        }
+    }
+
     public function testParseAddressesExtractsFromAngleBrackets(): void
     {
         $out = $this->callPrivate('parseAddresses', ['Alice <alice@example.test>, bob@example.test']);

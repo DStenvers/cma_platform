@@ -411,6 +411,12 @@ final class EmailLogService
         return implode(', ', $parts);
     }
 
+    /** A stored address list in which an address is not repeated as its own name: "a@b.nl <a@b.nl>" becomes "a@b.nl". */
+    public static function withoutRepeatedAddress(string $addresses): string
+    {
+        return (string) preg_replace('/(^|, )([^\s<>,;]+@[^\s<>,;]+) <(\2)>(?=,|$)/i', '$1$3', $addresses);
+    }
+
     /**
      * Parse formatted address string back to array of email addresses
      * Input: "Name <email>, Name2 <email2>" or "email1, email2"; a name may contain a comma ("Jansen, P <email>")
