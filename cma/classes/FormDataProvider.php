@@ -2040,8 +2040,8 @@ class FormDataProvider
     private static function buildDeleteChangelog(array $formDef, array $fields): string
     {
         $html = '<table cellspacing="0" cellpadding="3">';
-        $html .= '<tr><th style="font-size:10pt;background-color:#8B0000;color:white;text-align:left">Veld</th>';
-        $html .= '<th style="font-size:10pt;background-color:#8B0000;color:white;text-align:left">Verwijderde waarde</th></tr>';
+        $html .= '<tr><th style="font-weight:normal;background-color:#8B0000;color:white;text-align:left">Veld</th>';
+        $html .= '<th style="font-weight:normal;background-color:#8B0000;color:white;text-align:left">Verwijderde waarde</th></tr>';
 
         $jsonData = $formDef['_json'] ?? $formDef;
         $fieldDefs = $jsonData['fields'] ?? [];
@@ -2180,9 +2180,9 @@ class FormDataProvider
         // header color so an audit reader can tell edit vs delete at a glance).
         $html  = '<table cellspacing="0" cellpadding="3">';
         $html .= '<tr>';
-        $html .= '<th style="font-size:10pt;background-color:#1a4d72;color:white;text-align:left">Veld</th>';
-        $html .= '<th style="font-size:10pt;background-color:#1a4d72;color:white;text-align:left">Oude waarde</th>';
-        $html .= '<th style="font-size:10pt;background-color:#1a4d72;color:white;text-align:left">Nieuwe waarde</th>';
+        $html .= '<th style="font-weight:normal;background-color:#1a4d72;color:white;text-align:left">Veld</th>';
+        $html .= '<th style="font-weight:normal;background-color:#1a4d72;color:white;text-align:left">Oude waarde</th>';
+        $html .= '<th style="font-weight:normal;background-color:#1a4d72;color:white;text-align:left">Nieuwe waarde</th>';
         $html .= '</tr>';
         foreach ($changes as $c) {
             $html .= '<tr>';
@@ -2273,7 +2273,7 @@ class FormDataProvider
             $appName = (string)(Application::get('appname_simple', '') ?: Application::get('appname', '') ?: 'CMA');
             $mail = new \App\Library\Email();
             $mail->setSubject($appName . ' | CMA notificatie (' . $formTitle . ')');
-            $mail->setBody('<html><head><style>body,p,td{font-family:verdana;font-size:10px}th{text-align:left;font-family:verdana;font-size:10px;color:white;background-color:#003366}</style></head><body>'
+            $mail->setBody('<html><head><style>body,p,td,th{font-family:verdana;font-size:10px;font-weight:normal}th{text-align:left;color:white;background-color:#003366}</style></head><body>'
                 . $notification . '</body></html>');
             $mail->setCMATemplate(false);
             foreach (array_unique($emails) as $email) {

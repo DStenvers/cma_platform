@@ -643,7 +643,7 @@
 
             const actionEl = document.getElementById('actie');
             const blnChange = changelogType && changelogType.value === 'edit' && actionEl && actionEl.value !== 'delete';
-            const thstyle = 'style=font-size:10pt;background-color:#002350;color:white;text-align:left';
+            const thstyle = 'style=font-weight:normal;background-color:#002350;color:white;text-align:left';
 
             if (changelogEl.value === '') {
                 let sHead = '<table cellspacing=0 cellpadding=3><tr><th ' + thstyle + '>Veld</th>';
@@ -662,11 +662,11 @@
                 sFld = oFld.name;
             }
 
-            let sLine = '\r\n<TR id="' + sFld + '" vAlign=Top><TD style="border-bottom:1px solid #003366;border-left:1px solid #003366;font-size:10pt">' + sFld + '</TD>';
+            let sLine = '\r\n<TR id="' + sFld + '" vAlign=Top><TD style="border-bottom:1px solid #003366;border-left:1px solid #003366">' + sFld + '</TD>';
             if (blnChange) {
                 sLine += '<TD style="border-bottom:1px solid #003366">' + sOld + '&nbsp;</TD>';
             }
-            sLine += '<TD style="border-bottom:1px solid #003366;border-right:1px solid #003366;font-size:10pt">' + sNew + '&nbsp;</TD></TR>';
+            sLine += '<TD style="border-bottom:1px solid #003366;border-right:1px solid #003366">' + sNew + '&nbsp;</TD></TR>';
             changelogEl.value += sLine;
             changelogFlds.value = (changelogFlds.value !== '' ? changelogFlds.value + ',' : '') + oFld.name;
         }

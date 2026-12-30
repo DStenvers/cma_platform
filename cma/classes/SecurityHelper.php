@@ -416,8 +416,8 @@ class SecurityHelper
                 }
                 $userData = [
                     'ID' => $row['ID'],
-                    'userLogin' => $row['userLogin'] ?? '',
-                    'userFullName' => $row['userFullName'] ?? '',
+                    'userLogin' => \App\Library\Database::fromOdbc((string) ($row['userLogin'] ?? '')),
+                    'userFullName' => \App\Library\Database::fromOdbc((string) ($row['userFullName'] ?? '')),   // Access: Windows-1252
                     'userLevel' => $userLevel,
                     'userEmail' => $row['userEMail'] ?? '',
                     'userSkipNotifyOwnRecords' => $row['userSkipNotifyOwnRecords'] ?? 0,

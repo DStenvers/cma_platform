@@ -274,9 +274,24 @@ class EmailLogServiceUnitTest extends TestCase
         $this->assertEquals('Hi', $row['mail_subject']);
 
         $call = $this->conn->getLastCall();
-        $this->assertStringContainsString('FROM tblEmailLog', $call['sql']);
+        $this->assertStringContainsString('FROM [tblEmailLog]', $call['sql']);
         $this->assertStringContainsString('mail_error', $call['sql'], 'memo columns (mail_body/mail_error) must be selected last');
         $this->assertEquals([5], $call['params'], 'ID must be bound as a parameter');
+    }
+
+    /** Access levert Windows-1252, en een teken daarbuiten als &#NNN;: het venster, opnieuw verzenden en doorsturen krijgen de echte tekens. */
+    public function testGetByIdZetTekensVanAccessOm(): void
+    {
+        $this->conn->setDriverName('odbc');
+        \App\Library\Database::setUnicodeCodes(true);
+        try {
+            $this->conn->enqueueResult([['ID' => 5, 'mail_subject' => 'mijn&#9679;RINO', 'mail_body' => "<p>E\xE9n caf\xE9 \x96 \x80 5 &#39;x&#39;</p>", 'mail_error' => null]]);
+            $row = $this->svc->getById(5);
+        } finally {
+            \App\Library\Database::setUnicodeCodes(null);
+        }
+        $this->assertEquals('mijn●RINO', $row['mail_subject']);
+        $this->assertEquals('<p>Eén café – € 5 &#39;x&#39;</p>', $row['mail_body']);
     }
 
     public function testGetByIdReturnsNullWhenNotFound(): void

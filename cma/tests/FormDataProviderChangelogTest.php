@@ -106,6 +106,9 @@ class FormDataProviderChangelogTest extends TestCase
         $this->assertStringContainsString('>Bob<', $html, 'New value must appear in the table');
         // Three columns means three <th> elements.
         $this->assertEquals(3, substr_count($html, '<th'), 'Expected three header columns');
+        // Koppen in hetzelfde lettertype als de inhoud: geen eigen grootte, niet vet
+        $this->assertEquals(3, substr_count($html, 'font-weight:normal'));
+        $this->assertStringNotContainsString('font-size', $html);
     }
 
     public function testMultipleFieldChangesProduceMultipleRows(): void

@@ -10316,7 +10316,7 @@ class CmaFormController {
         if (!frm_changelog) return;
 
         const blnChange = frm_changelog_type && (frm_changelog_type.value === 'edit') && (!frm_action || frm_action.value !== 'delete');
-        const thstyle = 'style="font-size:10pt;background-color:#002350;color:white;text-align:left"';
+        const thstyle = 'style="font-weight:normal;background-color:#002350;color:white;text-align:left"';
 
         // Initialize table header if empty
         if (frm_changelog.value === '') {

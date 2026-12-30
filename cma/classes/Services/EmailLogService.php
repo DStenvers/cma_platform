@@ -362,9 +362,8 @@ final class EmailLogService
             $conn = $this->context->connection('data');
             if ($conn === null) return null;
 
-            $stmt = $conn->prepare("SELECT ID, datestamp, mail_from, mail_from_name, mail_subject, mail_status, mail_environment, mail_user, mail_to, mail_cc, mail_bcc, mail_body, mail_attachments, mail_error FROM tblEmailLog WHERE ID = ?");
-            $stmt->execute([$id]);
-            $row = $stmt->fetch(\PDO::FETCH_ASSOC);
+            // Through Database, not $conn directly: Access returns Windows-1252, and characters outside it (●) as &#9679;
+            $row = Database::fetchOne("SELECT ID, datestamp, mail_from, mail_from_name, mail_subject, mail_status, mail_environment, mail_user, mail_to, mail_cc, mail_bcc, mail_body, mail_attachments, mail_error FROM tblEmailLog WHERE ID = ?", [$id], $conn);
             return $row ?: null;
         } catch (\Exception $e) {
             \App\Library\ErrorHandler::report($e, 'E-mail log record niet gelezen');
