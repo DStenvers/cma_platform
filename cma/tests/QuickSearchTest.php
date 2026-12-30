@@ -163,4 +163,20 @@ class QuickSearchTest extends TestCase
             "[tblAgendaReserveringen].[fkDocent] IN (SELECT [ID] FROM [tblDocenten] WHERE [VolledigeNaam] LIKE '%jan%')",
         ], $cond);
     }
+
+    /**
+     * De tabelweergave leest alleen de eigen tabel. Een sortering op een kolom van een gekoppelde tabel gaf daar "Te weinig parameters",
+     * maar pas als er een record gevonden werd (mijnRINO, aankondigingen: ORDER BY Code, Code is van tblOpleidingen).
+     */
+    public function testSorteringVanDeListQueryAlleenMetEigenKolommen(): void
+    {
+        $past = static fn(string $orderBy, bool $join): bool => ListServiceHelper::orderByFitsTable($orderBy, 'tblUitnodigingen', ['ID', 'vandatum', 'Naam'], $join);
+        $this->assertFalse($past('Code, tblUitnodigingen.VanDatum DESC', true), 'kale kolom van de andere tabel');
+        $this->assertFalse($past('[code] & "- " & [titel]', true), 'uitdrukking met kolommen van de andere tabel');
+        $this->assertFalse($past('tblOpleidingen.Code', true), 'met de naam van de andere tabel');
+        $this->assertFalse($past('tblOpleidingen.Code', false), 'ook zonder join');
+        $this->assertTrue($past('[tblUitnodigingen].[Volgorde], VanDatum DESC, id asc', true), 'eigen kolommen, hoofdletters maken niet uit');
+        $this->assertTrue($past('lcase([Naam]) & " Code"', true), 'een functie en een vaste tekst zijn geen kolom');
+        $this->assertTrue($past('Sortorder', false), 'zonder join is een kale kolom altijd van de eigen tabel');
+    }
 }

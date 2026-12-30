@@ -565,4 +565,32 @@ class ErrorHandlerHelpersTest extends TestCase
         $this->assertEquals('"proef"', $headers['etag'] ?? '', 'ETag blijft');
         $this->assertStringContainsString('max-age=86400', $headers['cache-control'] ?? '', 'max-age blijft');
     }
+
+    /**
+     * Een waarschuwing breekt een scherm alleen lokaal (L) af. Op productie gebeurde dat ook, maar alleen op een pagina die setVerbose(true) aanroept:
+     * één niet gezette variabele gaf daar een foutpagina, terwijl dezelfde pagina op test gewoon werkte (mijnRINO, gesprekstijden inroosteren).
+     */
+    public function testWaarschuwingBreektAlleenLokaalAf(): void
+    {
+        $prop = new \ReflectionProperty(\App\Library\ErrorHandler::class, 'config');
+        $was = $prop->getValue();
+        $niveau = error_reporting(E_ALL);
+        $log = ini_set('error_log', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null');
+        try {
+            foreach (['P' => false, 'T' => false, 'O' => false, 'L' => true] as $omgeving => $breektAf) {
+                $prop->setValue(null, ['environment' => $omgeving, 'debug' => true] + $was);   // zoals na setVerbose(true)
+                $afgebroken = false;
+                try {
+                    \App\Library\ErrorHandler::handleError(E_WARNING, 'Undefined variable $x', __FILE__, __LINE__);
+                } catch (\ErrorException $e) {
+                    $afgebroken = true;
+                }
+                $this->assertSame($breektAf, $afgebroken, 'omgeving ' . $omgeving);
+            }
+        } finally {
+            $prop->setValue(null, $was);
+            error_reporting($niveau);
+            if ($log !== false) { ini_set('error_log', $log); }
+        }
+    }
 }

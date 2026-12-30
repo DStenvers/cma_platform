@@ -158,17 +158,11 @@ class JsonFormService extends BaseFormService
             $definitionOrderBy = '';
             if (!empty($listQuery)) {
                 if (preg_match('/\s+ORDER\s+BY\s+(.+)$/is', $listQuery, $om)) {
-                    $definitionOrderBy = trim($om[1]);
                     // An ORDER BY over another (joined) table cannot be carried to the
-                    // single-table SELECT below ("Te weinig parameters"): keep it only
-                    // when every table prefix in it is the form's own table.
-                    if (preg_match_all('/\[?([A-Za-z_][A-Za-z0-9_]*)\]?\s*\.\s*\[?[A-Za-z_]/', $definitionOrderBy, $pm)) {
-                        foreach ($pm[1] as $prefix) {
-                            if (strcasecmp($prefix, (string)$tableName) !== 0) {
-                                $definitionOrderBy = '';
-                                break;
-                            }
-                        }
+                    // single-table SELECT below ("Te weinig parameters").
+                    $ownFields = array_merge([$idField], array_keys($fieldsByName));
+                    if (ListServiceHelper::orderByFitsTable($om[1], (string)$tableName, $ownFields, preg_match('/\sJOIN\s/i', $listQuery) === 1)) {
+                        $definitionOrderBy = trim($om[1]);
                     }
                 }
                 $withoutOrder = preg_replace('/\s+ORDER\s+BY\s+.+$/is', '', $listQuery);

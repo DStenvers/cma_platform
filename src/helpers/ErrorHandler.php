@@ -346,10 +346,12 @@ class ErrorHandler
         // On Dev/Test (O/T) — and production — a non-fatal warning/notice/
         // deprecation is LOGGED and execution CONTINUES, matching prod, instead
         // of being escalated to a 500. Only Local (L) keeps escalating.
+        // Production by name as well: a page that calls setVerbose(true) sets debug, and
+        // then one undefined variable took the whole page down, on production only.
         $nonFatal = E_WARNING | E_NOTICE | E_DEPRECATED | E_USER_WARNING
                   | E_USER_NOTICE | E_USER_DEPRECATED;
         if (($level & $nonFatal)
-                && (in_array((self::$config['environment'] ?? ''), ['O', 'T'], true)
+                && (in_array((self::$config['environment'] ?? ''), ['O', 'T', 'P'], true)
                     || empty(self::$config['debug']))) {
             error_log(sprintf('PHP %s: %s in %s on line %d', $level, $message, $file, $line));
             return true;

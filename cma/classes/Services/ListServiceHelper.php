@@ -157,6 +157,44 @@ class ListServiceHelper
     }
 
     /**
+     * Can this ORDER BY (from a form's listQuery) be used in a SELECT on the form's own table alone?
+     *
+     * Every "table.column" must be of that table. In a joined listQuery a bare column may belong to the other
+     * table (`ORDER BY Code, tblUitnodigingen.VanDatum`: Code is a column of tblOpleidingen), so there it only
+     * counts when the form has a field with that name; Access otherwise asks for a parameter and the whole list
+     * fails as soon as it finds a record. Without a join a bare column can only be the table's own.
+     *
+     * @param string[] $ownFields the id field and the names of the form's fields
+     */
+    public static function orderByFitsTable(string $orderBy, string $tableName, array $ownFields, bool $hasJoin): bool
+    {
+        $rest = preg_replace('/\'[^\']*\'|"[^"]*"/', ' ', $orderBy) ?? '';
+        if (preg_match_all('/\[?([A-Za-z_]\w*)\]?\s*\.\s*\[?[A-Za-z_]/', $rest, $m)) {
+            foreach ($m[1] as $prefix) {
+                if (strcasecmp($prefix, $tableName) !== 0) {
+                    return false;
+                }
+            }
+        }
+        if (!$hasJoin) {
+            return true;
+        }
+        $bare = preg_replace('/\[?[A-Za-z_]\w*\]?\s*\.\s*(?:\[[^\]]*\]|\w+)/', ' ', $rest) ?? '';
+        $own = array_map('strtolower', $ownFields);
+        preg_match_all('/\[([^\]]+)\]|\b([A-Za-z_]\w*)\b(?!\s*\()/', $bare, $m, PREG_SET_ORDER);
+        foreach ($m as $hit) {
+            $name = strtolower($hit[1] !== '' ? $hit[1] : $hit[2]);
+            if ($hit[1] === '' && in_array($name, ['asc', 'desc'], true)) {
+                continue;
+            }
+            if (!in_array($name, $own, true)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Split a quick-search entry on " en " / " and ": every part must match.
      */
     public static function quickSearchTerms(string $search): array
