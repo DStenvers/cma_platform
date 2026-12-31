@@ -90,6 +90,7 @@ regel komt hier, niet in een losse CLAUDE.md.
   Spaans of Engels. Ook agents (subagents, forks, workflows): de opdracht zegt dat de agent in het Nederlands werkt en terugmeldt.
 - **Kopieertekst plat.** Tekst die de gebruiker moet kopiëren (voor een andere sessie of een CLAUDE.md) als één stuk platte tekst, zonder
   codeblokken of losse fragmenten.
+- **Mail naar de gebruiker** gaat altijd naar diederik@stenversonline.nl (besloten 31 december 2026), niet naar een ander adres.
 - **Volledige links.** URL's als volledige, klikbare link.
 - **Elke vraag beantwoorden.** Bij meerdere vragen in een prompt geen enkele overslaan.
 - **Niet over committen beginnen.** Niet ongevraagd over minificeren of committen/pushen beginnen (afgesproken committen gaat gewoon door).
