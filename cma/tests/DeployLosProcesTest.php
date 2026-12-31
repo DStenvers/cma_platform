@@ -33,7 +33,7 @@ class DeployLosProcesTest extends TestCase
         $this->poort = (int) substr((string) strrchr((string) stream_socket_get_name($s, false), ':'), 1);
         fclose($s);
         $leeg = ['file', $this->map . '/server.txt', 'a'];
-        $this->server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $this->poort, '-t', $this->map], [['pipe', 'r'], $leeg, $leeg], $pijpen) ?: null;
+        $this->server = proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $this->poort, '-t', $this->map], [['pipe', 'r'], $leeg, $leeg], $pijpen, null, ['COMPOSER_HOME' => 'C:\\proefmap'] + getenv()) ?: null;
         for ($i = 0; $i < 50 && !($c = @fsockopen('127.0.0.1', $this->poort, $n, $t, 0.2)); $i++) {
             usleep(100000);
         }
@@ -85,7 +85,7 @@ class DeployLosProcesTest extends TestCase
             $this->assertTrue(true);
             return;
         }
-        $this->start('ping -n 7 127.0.0.1');
+        $this->start('ping -n 7 127.0.0.1;echo thuis=%COMPOSER_HOME%');
         try {
             $this->assertTrue(strpos($this->post(['ref' => 'refs/heads/main', 'after' => 'abcdef1234567890', 'pusher' => ['name' => 'test']]), 'Deploy started: abcdef123456') !== false, 'de webhook antwoordt niet');
             $log = $this->wachtOp('RUN: ping', 20);
@@ -94,6 +94,7 @@ class DeployLosProcesTest extends TestCase
             $this->stopServer();
             $log = $this->wachtOp('deploy ended', 30);
             $this->assertTrue((bool) preg_match('/deploy ended:.*\(commit abcdef123456, OK\)/', $log), 'de deploy haalde zijn einde niet: ' . $log);
+            $this->assertTrue(strpos($log, 'thuis=C:\\proefmap') !== false, 'de omgeving van de webserver komt niet mee: ' . $log);
             $this->assertTrue(strpos($log, 'OPCACHE: not refreshed') !== false, 'zonder webserver hoort het log te zeggen dat OPcache niet ververst is');
             $this->assertEquals([], glob($this->map . '/.logs/deploy/deploy_aanvraag_*') ?: [], 'er blijft een aanvraagbestand staan');
             clearstatcache();

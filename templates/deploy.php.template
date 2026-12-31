@@ -248,6 +248,10 @@ if (PHP_SAPI === 'cli') {
     }
     $forceRefresh = !empty($losseAanvraag['forcerefresh']);
     $noComposer   = !empty($losseAanvraag['nocomposer']);
+    // WMI starts the process with the bare system environment; composer and git need the variables the web request had (APPDATA, PATH …).
+    foreach ((array) ($losseAanvraag['omgeving'] ?? []) as $naam => $waarde) {
+        putenv($naam . '=' . $waarde);
+    }
     $_SERVER['HTTP_HOST'] = (string) parse_url((string) ($losseAanvraag['url'] ?? ''), PHP_URL_HOST);
 }
 
@@ -363,10 +367,17 @@ if ($isWin) {
     $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
     $schema = ($https !== '' && $https !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ? 'https' : 'http';
     $aanvraag = $LOG_DIR . '/deploy_aanvraag_' . bin2hex(random_bytes(8)) . '.json';
+    $omgeving = [];
+    foreach (['APPDATA', 'LOCALAPPDATA', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'HOME', 'PATH', 'TEMP', 'TMP', 'COMPOSER_HOME', 'COMPOSER_CACHE_DIR'] as $naam) {
+        if (is_string($waarde = getenv($naam)) && $waarde !== '') {
+            $omgeving[$naam] = $waarde;
+        }
+    }
     $geschreven = @file_put_contents($aanvraag, (string) json_encode([
+        'omgeving' => $omgeving,
         'commit' => $commit, 'pusher' => $pusher, 'forcerefresh' => $forceRefresh, 'nocomposer' => $noComposer,
         'url' => $schema . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok((string) ($_SERVER['REQUEST_URI'] ?? '/deploy.php'), '?'),
-    ])) !== false;
+    ], JSON_INVALID_UTF8_SUBSTITUTE)) !== false;
     $php = $phpCli();
     $reden = $geschreven ? 'php.exe not found' : 'cannot write ' . $aanvraag;
     if ($geschreven && $php !== null) {
