@@ -34,6 +34,39 @@ for (const bestand of ['error-handler.js', 'error-handler.min.js']) {
         assert.gelijk(v.extra.soort, 'TypeError');
     });
 
+    // Een verzoek dat de server niet bereikt; opties.vooraf krijgt het venster na de start van het verzoek
+    async function mislukt(melding, start, vooraf) {
+        const dom = new JSDOM('<!doctype html><body></body>', { runScripts: 'outside-only', url: 'http://localhost/cma/main.php' });
+        const w = dom.window, verstuurd = [];
+        w.navigator.sendBeacon = (url, fd) => { verstuurd.push({ message: fd.get('message'), extra: JSON.parse(fd.get('extraInfo')) }); return true; };
+        let breek;
+        w.fetch = () => new w.Promise((ok, nee) => { breek = () => nee(new w.TypeError(melding)); });
+        w.eval(fs.readFileSync(path.join(BRON, bestand), 'utf8'));
+        const p = start(w).then(() => null, (e) => e);
+        if (vooraf) vooraf(w);
+        breek();
+        const e = new w.Event('unhandledrejection');
+        e.reason = await p;
+        w.dispatchEvent(e);
+        return verstuurd;
+    }
+
+    test('een verzoek zonder antwoord zegt welk verzoek het was, in elke browser', async () => {
+        for (const melding of ['Load failed', 'Failed to fetch']) {
+            const v = await mislukt(melding, (w) => w.fetch('/cma/api/form_api.php?action=lijst', { method: 'post' }));
+            assert.gelijk(v.length, 1);
+            assert.gelijk(v[0].message, 'Geen antwoord van de server op POST /cma/api/form_api.php?action=lijst (' + melding + ')');
+            assert.waar('secondenOnderweg' in v[0].extra && 'internet' in v[0].extra, 'duur en verbinding mee');
+        }
+    });
+
+    test('ging de bezoeker zelf weg of naar een andere app, dan is het geen fout', async () => {
+        for (const naam of ['pagehide', 'beforeunload']) {
+            assert.gelijk((await mislukt('Load failed', (w) => w.fetch('/x'), (w) => w.dispatchEvent(new w.Event(naam)))).length, 0);
+        }
+        assert.gelijk((await mislukt('Load failed', (w) => w.fetch('/x'), (w) => w.document.dispatchEvent(new w.Event('visibilitychange')))).length, 0);
+    });
+
     test('een leeg object is geen "{}" meer', () => {
         const v = pagina(bestand).reden({});
         assert.gelijk(v.message, 'Promise afgewezen zonder foutmelding (Object)');

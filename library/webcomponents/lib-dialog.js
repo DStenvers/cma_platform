@@ -1652,6 +1652,8 @@ window.LibDialog = LibDialog;
 // =========================================================================
 // Global Functions for Backward Compatibility
 // =========================================================================
+// Assigned to window, and through window.LibDialog: Safari 16 loses the class of this block inside a function declaration in the
+// same block. The source then still finds window.LibDialog, but in the .min the class has another name ("Can't find variable: t").
 
 /**
  * Display a styled confirm dialog
@@ -1659,9 +1661,9 @@ window.LibDialog = LibDialog;
  * @param {Object} options - Configuration options
  * @returns {Promise<boolean>}
  */
-function libConfirm(message, options) {
-    return LibDialog.confirm(message, options);
-}
+window.libConfirm = function (message, options) {
+    return window.LibDialog.confirm(message, options);
+};
 
 /**
  * Display a styled alert dialog
@@ -1669,9 +1671,9 @@ function libConfirm(message, options) {
  * @param {Object} options - Configuration options
  * @returns {Promise<void>}
  */
-function libAlert(message, options) {
-    return LibDialog.alert(message, options);
-}
+window.libAlert = function (message, options) {
+    return window.LibDialog.alert(message, options);
+};
 
 /**
  * Display a styled prompt dialog with an input field
@@ -1688,16 +1690,16 @@ function libAlert(message, options) {
  * @param {boolean} [options.multiline=false] - Use textarea instead of input
  * @returns {Promise<string|null>} The input value, or null if cancelled
  */
-function libPrompt(message, options) {
-    return LibDialog.prompt(message, options);
-}
+window.libPrompt = function (message, options) {
+    return window.LibDialog.prompt(message, options);
+};
 
 /**
  * Een vraag met meer dan twee knoppen; zie LibDialog.choice().
  * @returns {Promise<*>} de value van de gekozen knop, of null
  */
-function libChoice(message, options) {
-    return LibDialog.choice(message, options);
-}
+window.libChoice = function (message, options) {
+    return window.LibDialog.choice(message, options);
+};
 
 } // End of LibDialog guard

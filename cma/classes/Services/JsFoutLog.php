@@ -82,7 +82,8 @@ final class JsFoutLog
         if (!is_array($extra)) {
             return $json;
         }
-        $labels = ['soort' => 'soort fout', 'scriptsAndereDomeinen' => 'scripts van andere domeinen', 'secondenNaLaden' => 'seconden na het laden', 'laatsteKlik' => 'laatste klik'];
+        $labels = ['soort' => 'soort fout', 'scriptsAndereDomeinen' => 'scripts van andere domeinen', 'secondenNaLaden' => 'seconden na het laden', 'laatsteKlik' => 'laatste klik',
+            'secondenOnderweg' => 'seconden onderweg', 'internet' => 'internet'];
         $delen = [];
         foreach ($extra as $sleutel => $waarde) {
             if ($sleutel === 'type' || $waarde === null || $waarde === '') {

@@ -517,6 +517,33 @@
         return uit;
     }
 
+    // Een verzoek dat de server niet bereikte: de browser zegt dan alleen "Load failed" (Safari), "Failed to fetch" (Chrome) of
+    // "NetworkError ..." (Firefox), zonder adres of stack. window.fetch (onderaan) onthoudt hier per foutobject welk verzoek het was.
+    const netwerkFouten = new WeakMap();
+    const VERLATEN_MS = 10000;
+    let laatstVerlaten = 0;   // de bezoeker verliet de pagina of zette hem op de achtergrond: dan breekt de browser verzoeken af
+    ['beforeunload', 'pagehide'].forEach(function (naam) {
+        window.addEventListener(naam, function () { laatstVerlaten = Date.now(); });
+    });
+    document.addEventListener('visibilitychange', function () {
+        laatstVerlaten = Date.now();   // ook bij terugkomen: een telefoon meldt het afgebroken verzoek pas dan
+    });
+
+    function onthoudNetwerkFout(fout, bron, opties, begin) {
+        if (!fout || typeof fout !== 'object' || fout.name !== 'TypeError') return;
+        const verzoek = bron && typeof bron === 'object' && typeof bron.url === 'string' ? bron : null;
+        let adres = verzoek ? verzoek.url : String(bron);
+        try {
+            const u = new URL(adres, window.location.href);
+            adres = (u.origin === window.location.origin ? '' : u.origin) + u.pathname + u.search;
+        } catch (e) { /* geen geldig adres: zoals het is */ }
+        netwerkFouten.set(fout, {
+            verzoek: String((opties && opties.method) || (verzoek && verzoek.method) || 'GET').toUpperCase() + ' ' + adres.slice(0, 300),
+            duur: Math.round((Date.now() - begin) / 100) / 10,
+            onderbroken: laatstVerlaten >= begin || (laatstVerlaten > 0 && Date.now() - laatstVerlaten < VERLATEN_MS)
+        });
+    }
+
     /** Een afgewezen promise als { message, stack, extra }. JSON.stringify van een foutobject uit een ander venster of een extensie geeft '{}'. */
     function leesReden(reason) {
         const extra = { type: 'unhandledrejection' };
@@ -531,6 +558,13 @@
             stack = typeof reason.stack === 'string' ? reason.stack : '';
         } catch (e) { /* een afgeschermd object: dan alleen de omstandigheden */ }
         if (soort) extra.soort = soort;
+        const netwerk = netwerkFouten.get(reason);
+        if (netwerk) {
+            extra.secondenOnderweg = netwerk.duur;
+            extra.internet = navigator.onLine === false ? 'geen verbinding' : 'verbinding volgens de browser';
+            return { message: 'Geen antwoord van de server op ' + netwerk.verzoek + ' (' + message + ')', stack: stack,
+                extra: Object.assign(extra, omstandigheden()), onderbroken: netwerk.onderbroken };
+        }
         if (message !== '') return { message: message, stack: stack, extra: extra };
         let json = '';
         try {
@@ -580,6 +614,7 @@
 
     window.addEventListener('unhandledrejection', function(event) {
         const reden = leesReden(event.reason);
+        if (reden.onderbroken) return;   // de bezoeker ging zelf weg van de pagina: geen fout
         const message = reden.message;
         const stack = reden.stack;
 
@@ -802,11 +837,15 @@
     if (origFetch) {
         window.fetch = function (bron, opties) {
             const zelf = !!(opties && opties.onderhoudZelf);
+            const begin = Date.now();
             return origFetch.apply(window, arguments).then(function (r) {
                 if (!zelf && r && isOnderhoudAntwoord(r.status, r.headers ? r.headers.get('Retry-After') : null)) {
                     onderhoudGemeld();
                 }
                 return r;
+            }, function (fout) {
+                onthoudNetwerkFout(fout, bron, opties, begin);
+                throw fout;
             });
         };
     }
