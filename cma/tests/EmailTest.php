@@ -107,6 +107,29 @@ class EmailTest extends TestCase
         $this->assertTrue(!in_array('beheer@example.com', $bcc, true), 'beheerder staat (ook) in BCC');
     }
 
+    /** Zonder beheerdersadres gaat er buiten productie niets weg, en de fout zegt waarom (ook in het e-maillog). */
+    public function testTestmailZonderBeheerderMeldtWaarom(): void
+    {
+        $GLOBALS['Application']['test'] = true;
+        unset($_ENV['ADMIN_EMAIL']);
+        \App\Library\Settings::reset();
+        $haak = Email::$afterSend;
+        $log = [];
+        Email::$afterSend = static function (array $d) use (&$log): void { $log[] = $d; };
+        try {
+            $e = new Email();
+            $e->setSubject('Proef')->setBody('<p>x</p>')->addRecipient('deelnemer@example.com');
+            $this->assertFalse($e->send());
+        } finally {
+            Email::$afterSend = $haak;
+        }
+        $this->assertEquals(Email::NO_TEST_RECIPIENT, $e->getError());
+        $this->assertCount(1, $log);
+        $this->assertFalse($log[0]['success']);
+        $this->assertEquals(Email::NO_TEST_RECIPIENT, $log[0]['error']);
+        $this->assertEquals('deelnemer@example.com', $log[0]['to'][0][0]);
+    }
+
     // ========================================================================
     // Constructor + defaults
     // ========================================================================
@@ -312,6 +335,18 @@ class EmailTest extends TestCase
         $this->assertEquals(['', '', 'Cor'], array_column($m->getToAddresses(), 1));
         $this->assertEquals('', $m->getCcAddresses()[0][1]);
         $this->assertEquals('', $m->getBccAddresses()[0][1]);
+    }
+
+    /** De instellingen vragen komma's, oudere code geeft puntkomma's: beide werken, voor Aan, CC en BCC. */
+    public function testAdressenlijstMetKommasOfPuntkommas(): void
+    {
+        $e = new Email();
+        $e->addRecipients('a@x.com, b@x.com;c@x.com')->addRecipientsCC('d@x.com,e@x.com')->addRecipientsBCC('f@x.com, g@x.com,')->addRecipientsBCC('');
+        $m = $this->mailer($e);
+        $this->assertEquals(['a@x.com', 'b@x.com', 'c@x.com'], array_column($m->getToAddresses(), 0));
+        $this->assertEquals(['d@x.com', 'e@x.com'], array_column($m->getCcAddresses(), 0));
+        $this->assertEquals(['f@x.com', 'g@x.com'], array_column($m->getBccAddresses(), 0));
+        $this->assertEquals('', $e->getError());
     }
 
     public function testAddRecipientsSemicolonList(): void

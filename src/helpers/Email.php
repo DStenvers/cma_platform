@@ -180,7 +180,7 @@ class Email
         $this->simulation = Application::get('local', false);
 
         // Default BCC to admin in all environments
-        foreach (array_filter(array_map('trim', explode(',', (string) Settings::get('admin_email')))) as $adminEmail) {
+        foreach (self::testRecipients() as $adminEmail) {
             $this->addRecipientBCC($adminEmail);
         }
     }
@@ -428,6 +428,25 @@ class Email
         return $this;
     }
 
+    /** What a mail outside production reports when there is nobody it may go to. */
+    public const NO_TEST_RECIPIENT = 'Niet verstuurd: buiten productie gaat mail alleen naar de beheerder, en er is geen beheerdersadres ingesteld (ADMIN_EMAIL, Systeeminstellingen).';
+
+    /**
+     * ADMIN_EMAIL as a list: the only recipients of mail outside production.
+     *
+     * @return string[]
+     */
+    public static function testRecipients(): array
+    {
+        return self::splitAddresses((string) Settings::get('admin_email'));
+    }
+
+    /** @return string[] The addresses in a list separated by semicolons or commas. */
+    private static function splitAddresses(string $emails): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/[;,]/', $emails) ?: []), 'strlen'));
+    }
+
     /** The name of a recipient; none when it is only the address again, otherwise the mail and the log say "a@b.nl <a@b.nl>". */
     private static function recipientName(string $email, string $name): string
     {
@@ -462,14 +481,14 @@ class Email
     }
 
     /**
-     * Add multiple recipients (TO) - semicolon delimited
+     * Add multiple recipients (TO)
      *
-     * @param string $emails Semicolon-separated email addresses
+     * @param string $emails Email addresses separated by semicolons or commas
      * @return Email
      */
     public function addRecipients(string $emails): Email
     {
-        $recipients = explode(';', $emails);
+        $recipients = self::splitAddresses($emails);
         foreach ($recipients as $email) {
             $this->addRecipient(trim($email));
         }
@@ -504,14 +523,14 @@ class Email
     }
 
     /**
-     * Add multiple CC recipients - semicolon delimited
+     * Add multiple CC recipients, separated by semicolons or commas
      *
      * @param string $emails
      * @return Email
      */
     public function addRecipientsCC(string $emails): Email
     {
-        $recipients = explode(';', $emails);
+        $recipients = self::splitAddresses($emails);
         foreach ($recipients as $email) {
             $this->addRecipientCC(trim($email));
         }
@@ -546,14 +565,14 @@ class Email
     }
 
     /**
-     * Add multiple BCC recipients - semicolon delimited
+     * Add multiple BCC recipients, separated by semicolons or commas
      *
      * @param string $emails
      * @return Email
      */
     public function addRecipientsBCC(string $emails): Email
     {
-        $recipients = explode(';', $emails);
+        $recipients = self::splitAddresses($emails);
         foreach ($recipients as $email) {
             $this->addRecipientBCC(trim($email));
         }
@@ -589,6 +608,11 @@ class Email
         // Handle test environment
         if (Application::get('test', false)) {
             $finalBody = $this->wrapTestEnvironmentWarning($finalBody);
+            if (!$this->simulation && $this->mailer->getToAddresses() === []) {
+                $this->error = self::NO_TEST_RECIPIENT;
+                $this->invokeAfterSend(false, $this->cleanHeaderText($this->fromName), $originalTo, $originalCc, $originalBcc);
+                return false;
+            }
         }
 
         // Nothing configured as sender: the fallback address, and the mail says so.
@@ -801,7 +825,7 @@ class Email
         // De beheerder komt in To, niet in BCC: een bericht zónder To-header wordt
         // door spamfilters geweigerd, dus buiten productie kwam de opgevangen mail
         // regelmatig helemaal niet aan — en dan lijkt het of er niets verstuurd is.
-        foreach (array_filter(array_map('trim', explode(',', (string) Settings::get('admin_email')))) as $adminEmail) {
+        foreach (self::testRecipients() as $adminEmail) {
             $this->mailer->addAddress($adminEmail);
         }
 

@@ -296,16 +296,14 @@ final class ErrorDigest
             $m = new Email();
             $m->setSubject($mail['onderwerp']);
             $m->setBody($mail['html']);
-            foreach (array_filter(array_map('trim', explode(',', $aan))) as $ontvanger) {
-                $m->addRecipient($ontvanger);
-            }
+            $m->addRecipients($aan);
             $bcc = trim((string) Settings::get('error_mail_bcc'));
             if ($bcc !== '') {
                 $m->addRecipientsBCC($bcc);
             }
             if (!$m->send()) {
                 $vrijgeven();
-                return ['status' => 'mislukt', 'tekst' => 'De mail is niet verstuurd (zie de e-maillog).'];
+                return ['status' => 'mislukt', 'tekst' => 'De mail is niet verstuurd: ' . ($m->getError() ?: 'zie de e-maillog')];
             }
         } catch (\Throwable $e) {
             $vrijgeven();
