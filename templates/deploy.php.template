@@ -83,6 +83,12 @@
  *   DEPLOY_ALERT_EMAIL       if set, a FAILED deploy also tries mail() to this
  *                            address (best-effort; no MTA required to succeed).
  *
+ * On Windows the webhook only accepts the push and starts the deploy as a separate process
+ * (`php deploy.php --uitvoeren=<request file>`, created through WMI so it is not a child of the
+ * IIS worker). The deploy itself recycles the app pool; inside a web request it would be killed
+ * by that recycle (shutdownTimeLimit) or by the FastCGI requestTimeout as soon as it takes
+ * longer than usual. If the process cannot be started, the deploy runs in the request.
+ *
  * SCREAM LOUD on failure — every reliable, dependency-free channel fires:
  *   1. a FAILED footer banner in the log (surfaced remotely by deploy_status.php),
  *   2. a PHP error_log() line (php_errors.log / diag.php),
@@ -219,6 +225,49 @@ foreach ($_GET as $gk => $gv) {
     }
 }
 
+// The separate process: the request was accepted (HMAC + branch) by the webhook that wrote this file. Taking the file (rename) is
+// what tells the webhook that the process runs; only one of the two can take it.
+$losseAanvraag = null;
+if (PHP_SAPI === 'cli') {
+    $aanvraagPad = '';
+    foreach (array_slice($argv ?? [], 1) as $arg) {
+        if (strpos($arg, '--uitvoeren=') === 0) {
+            $aanvraagPad = substr($arg, strlen('--uitvoeren='));
+        }
+    }
+    $genomen = $aanvraagPad . '.bezig';
+    if ($aanvraagPad === '' || !@rename($aanvraagPad, $genomen)) {
+        fwrite(STDERR, "Gebruik: php deploy.php --uitvoeren=<aanvraagbestand van de webhook>\n");
+        exit(2);
+    }
+    $losseAanvraag = json_decode((string) @file_get_contents($genomen), true);
+    @unlink($genomen);
+    if (!is_array($losseAanvraag)) {
+        $log('REJECT: deploy request file is not valid JSON');
+        exit(2);
+    }
+    $forceRefresh = !empty($losseAanvraag['forcerefresh']);
+    $noComposer   = !empty($losseAanvraag['nocomposer']);
+    $_SERVER['HTTP_HOST'] = (string) parse_url((string) ($losseAanvraag['url'] ?? ''), PHP_URL_HOST);
+}
+
+// OPcache lives in the web processes, so only a web request can refresh it: the scripts that changed on disk, for every php process
+// at once (Opcache::ververs(), no opcache_reset() and no restart). Loads only that one class file, so the hatch stays self-sufficient.
+$ververOpcache = static function () use ($ROOT): string {
+    $opcacheFile = $ROOT . '/vendor/stenversonline/platform/src/helpers/Opcache.php';
+    if (!class_exists(\App\Library\Opcache::class, false) && is_file($opcacheFile)) {
+        @require_once $opcacheFile;
+    }
+    if (!class_exists(\App\Library\Opcache::class, false)) {
+        return 'OPCACHE: not refreshed (helper not found)';
+    }
+    $ververs = \App\Library\Opcache::ververs();
+    return 'OPCACHE: ' . ($ververs['aan']
+        ? $ververs['ververst'] . ' of ' . $ververs['scripts'] . ' cached scripts refreshed' . ($ververs['mislukt'] > 0 ? ', ' . $ververs['mislukt'] . ' failed' : '')
+        : 'not refreshed (' . $ververs['reden'] . ')');
+};
+
+if ($losseAanvraag === null) {
 // Log which .env was actually read (first-existing of the candidates next to
 // this file) so a missing DEPLOY_SECRET is easy to diagnose.
 $log('config: env-file=' . ($envLoadedFrom !== '' ? $envLoadedFrom : 'NONE found in ' . $SCRIPT_DIR)
@@ -273,6 +322,12 @@ if (!is_array($body) && str_starts_with($payload, 'payload=')) {
             . 'application/json to send raw JSON instead');
     }
 }
+// The separate deploy process asks the web server to refresh OPcache (see $ververOpcache); signed like the webhook, valid for 5 minutes.
+if (is_array($body) && ($body['actie'] ?? '') === 'opcache') {
+    header('Content-Type: text/plain; charset=utf-8');
+    echo abs(time() - (int) ($body['tijd'] ?? 0)) <= 300 ? $ververOpcache() : 'OPCACHE: request expired';
+    return;
+}
 $ref    = is_array($body) ? (string)($body['ref'] ?? '') : '';
 $commit = is_array($body) ? substr((string)($body['after'] ?? 'unknown'), 0, 12) : 'unknown';
 $pusher = is_array($body) ? (string)($body['pusher']['name'] ?? ($body['sender']['login'] ?? '?')) : '?';
@@ -300,7 +355,50 @@ if (function_exists('fastcgi_finish_request')) {
     @flush();
 }
 ignore_user_abort(true);
-@set_time_limit(600);
+
+// 3b. Hand the deploy over to a separate process. WMI (Win32_Process.Create) starts it outside the job object of the IIS worker; a child
+//     of this request (exec, popen, `start /B`) ends together with the worker. The process takes the request file within a few seconds;
+//     if it does not, this request takes the file back and runs the deploy itself.
+if ($isWin) {
+    $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+    $schema = ($https !== '' && $https !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' ? 'https' : 'http';
+    $aanvraag = $LOG_DIR . '/deploy_aanvraag_' . bin2hex(random_bytes(8)) . '.json';
+    $geschreven = @file_put_contents($aanvraag, (string) json_encode([
+        'commit' => $commit, 'pusher' => $pusher, 'forcerefresh' => $forceRefresh, 'nocomposer' => $noComposer,
+        'url' => $schema . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . strtok((string) ($_SERVER['REQUEST_URI'] ?? '/deploy.php'), '?'),
+    ])) !== false;
+    $php = $phpCli();
+    $reden = $geschreven ? 'php.exe not found' : 'cannot write ' . $aanvraag;
+    if ($geschreven && $php !== null) {
+        $ps = static fn(string $t): string => "'" . str_replace("'", "''", $t) . "'";
+        $opdracht = $php . ' "' . str_replace('/', '\\', __FILE__) . '" "--uitvoeren=' . str_replace('/', '\\', $aanvraag) . '"';
+        $script = '$ErrorActionPreference="Stop"; $ProgressPreference="SilentlyContinue"; $r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{CommandLine='
+            . $ps($opdracht) . '; CurrentDirectory=' . $ps(str_replace('/', '\\', $ROOT)) . '}; exit $r.ReturnValue';
+        $utf16 = function_exists('iconv') ? (string) @iconv('UTF-8', 'UTF-16LE', $script) : (string) preg_replace('/(.)/s', "$1\0", $script);
+        $uit = [];
+        $code = 1;
+        @exec('powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand ' . base64_encode($utf16) . ' 2>&1', $uit, $code);
+        $reden = 'WMI exit ' . $code . ($uit ? ': ' . substr(trim(implode(' ', $uit)), 0, 300) : '');
+        for ($i = 0; $code === 0 && $i < 75; $i++) {
+            clearstatcache(true, $aanvraag);
+            if (!is_file($aanvraag)) {
+                return;   // the separate process has it
+            }
+            usleep(200000);
+            $reden = 'the process did not take the request within 15 s';
+        }
+    }
+    if ($geschreven && !@rename($aanvraag, $aanvraag . '.terug')) {
+        return;   // taken after all
+    }
+    @unlink($aanvraag . '.terug');
+    $log('WARN: separate deploy process not started (' . $reden . ') — deploy runs in the web request');
+}
+} else {
+    $commit = (string) ($losseAanvraag['commit'] ?? 'unknown');
+    $pusher = (string) ($losseAanvraag['pusher'] ?? '?');
+}
+@set_time_limit(1200);
 
 // Welke platformversie staat er NU in vendor/? Puur uit bestanden, geen autoloader:
 // deze hatch moet ook werken als vendor/ half stuk is. Wordt vóór én na de composer-stap
@@ -337,6 +435,18 @@ $bannerLine = str_repeat('-', 60) . "\n";
 $logRaw("\n" . $bannerLine
     . 'deploy started: ' . date('Y-m-d H:i:s') . ' ' . $branch
     . " (commit $commit by $pusher)\n" . $bannerLine);
+$log($losseAanvraag !== null ? 'runs as a separate process (pid ' . getmypid() . ')' : 'runs in the web request');
+
+// A deploy that stops halfway (fatal error, time limit) still logs an end, so deploy_status.php reports FAILED instead of RUNNING.
+$deployKlaar = false;
+register_shutdown_function(static function () use (&$deployKlaar, $logRaw, $scream, $bannerLine, $branch, $commit): void {
+    if ($deployKlaar) {
+        return;
+    }
+    $fout = error_get_last();
+    $scream("deploy $commit on $branch stopped halfway" . ($fout !== null ? ': ' . $fout['message'] : ''));
+    $logRaw($bannerLine . 'deploy ended:   ' . date('Y-m-d H:i:s') . ' ' . $branch . " (commit $commit, FAILED)\n" . $bannerLine . "\n");
+});
 
 // ---------------------------------------------------------------------------
 // 4. Command runner. Each command runs in $ROOT; no chdir() side effects.
@@ -636,20 +746,27 @@ if (!$failed && $migrate !== '0' && $migrate !== '-' && $migrate !== '') {
     }
 }
 
-// 4e2. Refresh OPcache on success: the scripts this deploy changed on disk, for every php process at once (Opcache::ververs(),
-//      no opcache_reset() and no restart). The new code then runs straight away, also when OPcache checks files rarely
-//      (Opcache::stelControleIn()) and when the recycle below does not restart the php processes. Loads only that one class file,
-//      so the hatch stays self-sufficient; best effort.
+// 4e2. Refresh OPcache on success ($ververOpcache), so the new code runs straight away, also when OPcache checks files rarely
+//      (Opcache::stelControleIn()) and when the recycle below does not restart the php processes. The separate process has no access to
+//      the OPcache of the web server and asks for it with a signed request. Best effort.
 if (!$failed) {
-    $opcacheFile = $ROOT . '/vendor/stenversonline/platform/src/helpers/Opcache.php';
-    if (!class_exists(\App\Library\Opcache::class, false) && is_file($opcacheFile)) {
-        @require_once $opcacheFile;
-    }
-    if (class_exists(\App\Library\Opcache::class, false)) {
-        $ververs = \App\Library\Opcache::ververs();
-        $log('OPCACHE: ' . ($ververs['aan']
-            ? $ververs['ververst'] . ' of ' . $ververs['scripts'] . ' cached scripts refreshed' . ($ververs['mislukt'] > 0 ? ', ' . $ververs['mislukt'] . ' failed' : '')
-            : 'not refreshed (' . $ververs['reden'] . ')'));
+    if ($losseAanvraag === null) {
+        $log($ververOpcache());
+    } else {
+        $vraag = (string) json_encode(['actie' => 'opcache', 'tijd' => time()]);
+        $antwoord = false;
+        $fout = 'curl not loaded';
+        if (function_exists('curl_init')) {
+            $c = curl_init((string) ($losseAanvraag['url'] ?? ''));
+            curl_setopt_array($c, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $vraag, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20,
+                CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Hub-Signature-256: sha256=' . hash_hmac('sha256', $vraag, $secret)]]);
+            if (defined('CURLSSLOPT_NATIVE_CA')) {
+                curl_setopt($c, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);   // the Windows certificate store
+            }
+            $antwoord = curl_exec($c);
+            $fout = curl_error($c) !== '' ? curl_error($c) : 'HTTP ' . curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+        }
+        $log(is_string($antwoord) && strpos($antwoord, 'OPCACHE:') === 0 ? substr($antwoord, 0, 300) : 'OPCACHE: not refreshed (' . $fout . '); the recycle does it');
     }
 }
 
@@ -658,10 +775,11 @@ if (!$failed) {
 //     ends) and surfaces as a 500. So on Windows, fire a short-delayed *detached*
 //     touch and let this request return cleanly first; the pool recycles a few
 //     seconds later. Falls back to a synchronous touch if the detached launch
-//     fails, so the recycle always happens.
+//     fails, so the recycle always happens. The separate process is not killed by
+//     the recycle and touches the file itself.
 if (!$failed && $recycleFile !== '-' && $recycleFile !== '' && is_file($recycleFile)) {
     $recycled = false;
-    if ($isWin) {
+    if ($isWin && $losseAanvraag === null) {
         $psPath = str_replace("'", "''", str_replace('/', '\\', $recycleFile));
         $cmd = 'start "" /B powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass'
              . ' -Command "Start-Sleep -Seconds 3; (Get-Item -LiteralPath \'' . $psPath . '\').LastWriteTime = Get-Date"';
@@ -674,7 +792,7 @@ if (!$failed && $recycleFile !== '-' && $recycleFile !== '' && is_file($recycleF
     }
     if (!$recycled) {
         @touch($recycleFile);
-        $log('RECYCLE: touched ' . $recycleFile . ($isWin ? ' (detached launch failed, synchronous)' : ''));
+        $log('RECYCLE: touched ' . $recycleFile . ($isWin && $losseAanvraag === null ? ' (detached launch failed, synchronous)' : ''));
     }
 }
 
@@ -713,6 +831,7 @@ if (!$failed) {
 // ---------------------------------------------------------------------------
 // 5. Status + footer banner + scream-loud on failure.
 // ---------------------------------------------------------------------------
+$deployKlaar = true;
 $status = $failed ? 'FAILED' : 'OK';
 $log("$status: deploy $commit");
 $logRaw($bannerLine

@@ -279,6 +279,19 @@ if ($startedAt !== null) {
     }
 }
 
+// A deploy stops by itself after 20 minutes (deploy.php: set_time_limit). Longer without an end in the log: its process was killed.
+if ($isRunning && $now - (strtotime((string) $startedAt) ?: $now) > 1800) {
+    $result['ok']          = false;
+    $result['status']      = 'FAILED';
+    $result['branch']      = $startedBranch;
+    $result['commit']      = $startedCommit;
+    $result['started_at']  = $startedAt;
+    $result['reason']      = 'stopped halfway: no end in the log after 30 minutes';
+    $result['running']     = false;
+    deploy_status_out($result);
+    return;
+}
+
 if ($isRunning) {
     $result['status']      = 'RUNNING';
     $result['branch']      = $startedBranch;
