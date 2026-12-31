@@ -18,18 +18,22 @@ class InstallerNotFoundUpgradeTest extends TestCase
         return (string) file_get_contents(dirname(__DIR__, 2) . '/templates/404.php.template');
     }
 
-    /** The previous template: the current one without the hack-attempts block. */
-    private function previousTemplate(): string
+    /** The previous template: the current one without the lookup block ($hackguard false: the one before that, without the hack-attempts block too). */
+    private function previousTemplate(bool $hackguard = true): string
     {
-        $current = str_replace("\r\n", "\n", $this->template());
-        $previous = preg_replace("#// ---- Hack attempts -.*?\n}\n\n#s", '', $current, 1, $count);
-        $this->assertSame(1, $count, 'het hackguard-blok staat niet (meer) in het sjabloon');
+        $previous = str_replace("\r\n", "\n", $this->template());
+        foreach ($hackguard ? ['Marketing URLs'] : ['Marketing URLs', 'Hack attempts'] as $blok) {
+            $previous = preg_replace("#// ---- $blok .*?\n}\n\n#s", '', $previous, 1, $count);
+            $this->assertSame(1, $count, "het blok $blok staat niet (meer) in het sjabloon");
+        }
         return $previous;
     }
 
     public function testUntouchedPreviousTemplateIsUpgraded(): void
     {
-        $this->assertSame($this->template(), Installer::upgradeNotFoundHandler($this->previousTemplate(), $this->template()));
+        foreach ([true, false] as $hackguard) {
+            $this->assertSame($this->template(), Installer::upgradeNotFoundHandler($this->previousTemplate($hackguard), $this->template()));
+        }
     }
 
     public function testCrlfCopyCountsAsUntouched(): void

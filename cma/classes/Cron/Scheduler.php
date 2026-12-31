@@ -635,7 +635,7 @@ final class Scheduler
         return '$a = New-ScheduledTaskAction -Execute ' . $ps($php) . ' -Argument ' . $ps('"' . $root . '\\cma\\cron.php"') . ' -WorkingDirectory ' . $ps($root) . '; '
             . '$t = New-ScheduledTaskTrigger -Once -At (Get-Date).Date -RepetitionInterval (New-TimeSpan -Minutes 1); '
             . '$s = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -StartWhenAvailable -ExecutionTimeLimit ([TimeSpan]::Zero); '
-            . 'Register-ScheduledTask -TaskName ' . $ps('CMA cron ' . basename($root)) . ' -Action $a -Trigger $t -Settings $s -User SYSTEM -RunLevel Highest';
+            . 'Register-ScheduledTask -TaskName ' . $ps('CMA cron ' . basename(str_replace('\\', '/', $root))) . ' -Action $a -Trigger $t -Settings $s -User SYSTEM -RunLevel Highest';
     }
 
     private static function ensureDir(string $dir): void

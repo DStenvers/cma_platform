@@ -29,6 +29,13 @@ if (is_file(__DIR__ . '/cma/hackguard.inc')) {
     require __DIR__ . '/cma/hackguard.inc';
 }
 
+// ---- Marketing URLs and directory codes ----------------------------------------
+// An address the CMA knows (form marketingurl, or the value of a "directory" field)
+// is answered here and is no miss.
+if (is_file(__DIR__ . '/cma/notfound_lookup.inc')) {
+    require __DIR__ . '/cma/notfound_lookup.inc';
+}
+
 $requestUri    = $_SERVER['REQUEST_URI'] ?? '/unknown';
 $requestedPath = parse_url($requestUri, PHP_URL_PATH) ?: $requestUri;
 

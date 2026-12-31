@@ -748,6 +748,7 @@ class Installer
      */
     private const OUDE_404_SJABLONEN = [
         '903ce8dc9c5fa86e7e39286fd960bc94e2a9519c', // zonder hackguard.inc
+        '1ee163470561a918610c4f02341c8ea95d24fe24', // zonder notfound_lookup.inc
     ];
 
     /**

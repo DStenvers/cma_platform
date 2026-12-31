@@ -18,10 +18,8 @@ use Cma\JsonFormLoader;
  * by the record) at that URL from the 404 handler; `dirFilename` names the
  * file the template stands for (e.g. index.php), informational only.
  *
- * Usage from a 404 handler, after the platform bootstrap:
- *
- *   $content = \Cma\Services\DirectoryUrlService::resolve($requestedPath);
- *   if ($content !== null) { http_response_code(200); echo $content; exit; }
+ * A dirTemplate that is only an address (/opleiding/[ID]) is a redirect. A 404
+ * handler asks for it through cma/notfound_lookup.inc (NotFoundLookup).
  */
 class DirectoryUrlService
 {
