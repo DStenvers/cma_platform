@@ -23,6 +23,19 @@ class NotFoundLookupTest extends TestCase
         $this->assertSame('', NotFoundLookup::target('   '));
     }
 
+    public function testEigenDomeinWordtEenPadOpDezeSite(): void
+    {
+        foreach (['http://www.site.nl/pagina/39', 'https://site.nl/pagina/39', 'HTTPS://WWW.Site.nl/pagina/39', 'www.site.nl/pagina/39', 'https://www.site.nl//pagina/39'] as $adres) {
+            $this->assertSame('/pagina/39', NotFoundLookup::target($adres, 'site.nl'), $adres);
+        }
+        $this->assertSame('/', NotFoundLookup::target('https://www.site.nl', 'www.site.nl'));
+        $this->assertSame('/?ID=4', NotFoundLookup::target('https://www.site.nl?ID=4', 'site.nl'));
+        foreach (['https://www.youtube.com/watch?v=1', 'http://big.site.nl/x', 'https://www.site.nl.ander.nl/x', 'https://mijnsite.nl/x'] as $adres) {
+            $this->assertSame($adres, NotFoundLookup::target($adres, 'site.nl'), $adres);
+        }
+        $this->assertSame('https://www.site.nl/x', NotFoundLookup::target('https://www.site.nl/x', ''));
+    }
+
     public function testAdresOfPagina(): void
     {
         $this->assertTrue(NotFoundLookup::isUrl('/opleiding/12'));

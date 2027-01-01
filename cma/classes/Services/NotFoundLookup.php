@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cma\Services;
 
+use App\Library\Application;
 use App\Library\Database;
 use App\Library\SQL;
 
@@ -52,11 +53,19 @@ class NotFoundLookup
         return null;
     }
 
-    /** What the user typed as target, as a usable address: without a scheme it is a path on this site. */
-    public static function target(string $page): string
+    /**
+     * What the user typed as target, as a usable address: without a scheme it is a path on this site.
+     * The site's own domain ($domein, default Application 'site_domein'; with or without www.) goes, so a
+     * test copy of the site stays on itself. Other domains and subdomains are left alone.
+     */
+    public static function target(string $page, ?string $domein = null): string
     {
         $page = trim((string) preg_replace('/[\x00-\x1f]/', '', $page));
         $page = str_replace(' ', '%20', $page);
+        $domein = (string) preg_replace('~^www\.~i', '', trim($domein ?? (string) Application::get('site_domein', '')));
+        if ($domein !== '' && preg_match('~^(?:https?://)?(?:www\.)?' . preg_quote($domein, '~') . '(?=[/?#]|$)/*(.*)$~i', $page, $m)) {
+            return '/' . $m[1];
+        }
         if ($page === '' || self::isUrl($page)) {
             return $page;
         }

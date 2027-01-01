@@ -34,6 +34,7 @@ $GLOBALS['Application']['email_cc'] = $GLOBALS['Application']['email_from'];
 $GLOBALS['Application']['appname'] = 'My Project';
 $GLOBALS['Application']['company'] = $GLOBALS['Application']['appname'];
 $GLOBALS['Application']['name'] = $GLOBALS['Application']['company'];
+$GLOBALS['Application']['site_domein'] = ''; // eigen domein zonder www., bv. 'voorbeeld.nl': Marketing URLs daarheen blijven op de huidige site (test, lokaal)
 
 // CMA
 $GLOBALS['Application']['cma_language'] = 'NL';
