@@ -91,6 +91,7 @@ class ProcessRunner
                 @unlink($outFile);
                 @unlink($errFile);
             }
+            set_time_limit((int) $previousLimit);
             throw new \Exception('Failed to start process: ' . (is_array($command) ? implode(' ', $command) : $command));
         }
 
@@ -189,6 +190,7 @@ class ProcessRunner
                     @unlink($outFile);
                     @unlink($errFile);
                 }
+                set_time_limit((int) $previousLimit);
                 throw new \Exception("Process timed out after {$this->timeout} seconds");
             }
 

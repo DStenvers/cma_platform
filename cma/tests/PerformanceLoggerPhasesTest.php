@@ -432,6 +432,16 @@ class PerformanceLoggerPhasesTest extends TestCase
         $this->assertSame(['api_traag', 'js_traag', 'api_heel_traag'], $alles(), 'een onbekende waarde: de standaard');
     }
 
+    public function testHetDashboardMeldtDeLogAlleenBijAlles(): void
+    {
+        foreach ([['1', '0', true], ['1', '200', false], ['1', '1000', false], ['1', null, false], ['0', '0', false]] as [$aan, $ms, $verwacht]) {
+            putenv('PERF_LOG_ENABLED=' . $aan);
+            putenv($ms === null ? 'PERF_LOG_MIN_MS' : 'PERF_LOG_MIN_MS=' . $ms);
+            $this->reset();
+            $this->assertSame($verwacht, \Cma\Services\SystemSettings::perfLogsEverything(), "aan=$aan, drempel=" . ($ms ?? 'standaard'));
+        }
+    }
+
     public function testDeDrempelGeldtOokVoorDeFaseregel(): void
     {
         putenv('PERF_LOG_MIN_MS=200');

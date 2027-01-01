@@ -146,6 +146,12 @@ class SystemSettings
         return (bool) self::get('perf_log_enabled');
     }
 
+    /** Logt de performancelog alles (geen drempel)? Alleen dan meldt het dashboard dat hij aan staat; met een drempel blijft hij klein. */
+    public static function perfLogsEverything(): bool
+    {
+        return self::isPerfLogEnabled() && (int) self::get('perf_log_min_ms') === 0;
+    }
+
     /** Check if cache logging is enabled */
     public static function isCacheLogEnabled(): bool
     {

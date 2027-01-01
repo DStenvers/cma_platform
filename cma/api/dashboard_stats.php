@@ -915,6 +915,7 @@ function getLogSettings(): array
     // Performance log
     $perfEnabled = $sysSettings['perf_log_enabled'] ?? false;
     $settings['perf_log']['enabled'] = $perfEnabled;
+    $settings['perf_log']['notice'] = \Cma\Services\SystemSettings::perfLogsEverything();   // de melding op het dashboard
     if ($perfEnabled) {
         $perfLogDir = dirname(__DIR__, 2) . '/.logs/perf';
         $perfLogFile = $perfLogDir . '/perf_' . date('Y-m-d') . '.log';

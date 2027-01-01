@@ -157,6 +157,21 @@ class ProcessRunnerTest extends TestCase
         $this->assertFalse(is_file($vlag), 'het proces is echt gedood en maakte zijn werk niet af');
     }
 
+    public function testNaEenTimeOutGeldtDeTijdslimietVanDeAanroeperWeer(): void
+    {
+        $voor = ini_get('max_execution_time');
+        set_time_limit(777);
+        try {
+            $this->runner(1)->runSync([PHP_BINARY, '-r', 'sleep(5);']);
+            $this->fail('geen timeout');
+        } catch (\Exception $e) {
+            $this->assertStringContainsString('timed out', $e->getMessage());
+            $this->assertSame('777', (string) ini_get('max_execution_time'));
+        } finally {
+            set_time_limit((int) $voor);
+        }
+    }
+
     public function testEenOpdrachtAlsLijstStoptBijEenTimeOutOokOpWindows(): void
     {
         // Zonder shell is het proces zelf het kind van proc_open: proc_terminate() stopt het (zo draait cma/cron.php zijn taken)

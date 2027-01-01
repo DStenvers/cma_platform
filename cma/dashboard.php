@@ -2049,7 +2049,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
 
             // Check which logs are enabled (exclude php_error_log as that's always needed)
             ['perf_log', 'cache_log', 'debug_log'].forEach(function(key) {
-                if (settings[key] && settings[key].enabled) {
+                if (settings[key] && settings[key].enabled && settings[key].notice !== false) {
                     enabledLogs.push(logLabels[key]);
                 }
             });
