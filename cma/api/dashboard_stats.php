@@ -358,6 +358,7 @@ function getCacheStats(): array
         'opcache' => $status['opcache'] ?? null,
         'apcu' => $apcu,
         'recent_misses' => $recentMisses,
+        'missers_per_soort' => Cache::apcuMissers(),
     ];
 }
 

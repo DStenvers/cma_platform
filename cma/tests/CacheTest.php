@@ -492,6 +492,44 @@ class CacheTest extends TestCase
         $this->assertTrue($na['sinds'] > 0 && $na['sinds'] <= time(), 'sinds wanneer er geteld is');
     }
 
+    /** De lijst naast de grafiek op de kaart Cache prestaties: per soort geteld, zonder zelf treffers of missers te maken. */
+    public function testMissersPerSoort(): void
+    {
+        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+            $this->assertSame([], Cache::apcuMissers(), 'zonder APCu geen lijst');
+            return;   // geen APCu in deze PHP (op de opdrachtregel: apc.enable_cli=1)
+        }
+        $this->zetApcu(true);
+        Cache::apcuMissers();   // wat eerdere tests lazen, is nu opgeteld
+        $voor = Cache::getStatus()['apcu'];
+        foreach ([1, 2, 3] as $id) {
+            Cache::geheugenLees('proefvaak_' . $id);
+        }
+        Cache::geheugenLees('proefeens_1');
+        Cache::geheugenBewaar('proefraak_1', 'x', 60);
+        Cache::geheugenLees('proefraak_1');
+        $lijst = array_column(Cache::apcuMissers(1000), null, 'naam');
+        $na = Cache::getStatus()['apcu'];
+        $this->assertEquals(['naam' => 'proefvaak', 'hits' => 0, 'misses' => 3], $lijst['proefvaak'] ?? null, 'drie sleutels, één soort');
+        $this->assertEquals(['naam' => 'proefeens', 'hits' => 0, 'misses' => 1], $lijst['proefeens'] ?? null);
+        $this->assertFalse(isset($lijst['proefraak']), 'een soort zonder misser staat er niet in');
+        $this->assertEquals([1, 4], [$na['hits'] - $voor['hits'], $na['misses'] - $voor['misses']], 'het tellen zelf telt niet mee');
+        $namen = array_keys($lijst);
+        $this->assertTrue(array_search('proefvaak', $namen, true) < array_search('proefeens', $namen, true), 'de meeste missers eerst');
+        Cache::geheugenLees('proefvaak_4');
+        $this->assertSame(4, array_column(Cache::apcuMissers(1000), null, 'naam')['proefvaak']['misses'], 'een volgend request telt door');
+        $this->assertSame(1, count(Cache::apcuMissers(1)));
+        $per = static fn(): array => array_column(Cache::apcuMissers(1000), 'misses', 'naam');
+        $eerst = $per();
+        Cache::geheugenLees('jfl_proef_a_raw');
+        Cache::geheugenLees('jfl_proefb_raw');
+        $this->assertSame(($eerst['jfl_raw'] ?? 0) + 2, $per()['jfl_raw'] ?? null, 'alle formulieren samen zijn één soort');
+        Cache::geheugenWeg('proefraak_1');
+        foreach (new \APCUIterator('/^cachetel:.*:proef(vaak|eens|raak)$/') as $teller) {
+            apcu_delete($teller['key']);
+        }
+    }
+
     // ---------------------------------------------------------------------
     // error handling — corrupt / unwritable
     // ---------------------------------------------------------------------

@@ -795,6 +795,24 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             color: var(--text-muted, #999);
             white-space: nowrap;
         }
+        .cache-misses-kinds {
+            flex: 1 1 240px;
+        }
+        .cache-misses-kinds .cache-miss-item {
+            max-width: 480px;
+        }
+        .cache-miss-kind {
+            flex: 1;
+            min-width: 0;
+            color: var(--text-primary, #333);
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .cache-miss-count {
+            white-space: nowrap;
+            font-variant-numeric: tabular-nums;
+        }
         .cache-miss-key {
             color: var(--color-error, #dc3545);
             overflow: hidden;
@@ -2149,6 +2167,22 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             // Create conic gradient for donut chart
             var gradient = 'conic-gradient(var(--color-success, #28a745) 0% ' + ratio + '%, var(--color-error, #dc3545) ' + ratio + '% 100%)';
 
+            // The kinds of cache entry that were most often not there
+            var soortenHtml = '';
+            if (cache.missers_per_soort && cache.missers_per_soort.length > 0) {
+                soortenHtml = '<div class="cache-misses-list cache-misses-kinds">' +
+                    '<div class="cache-misses-title">Meeste misses per soort</div>' +
+                    cache.missers_per_soort.map(function(s) {
+                        var gelezen = s.hits + s.misses;
+                        return '<div class="cache-miss-item" title="' + escapeHtml(s.naam) + '">' +
+                            '<span class="cache-miss-kind">' + escapeHtml(s.naam) + '</span>' +
+                            '<span class="cache-miss-count">' + s.misses.toLocaleString('nl-NL') + ' van ' + gelezen.toLocaleString('nl-NL') +
+                                ' (' + Math.round(s.misses / gelezen * 100) + '%)</span>' +
+                        '</div>';
+                    }).join('') +
+                '</div>';
+            }
+
             // Build misses list
             var missesHtml = '';
             if (cache.recent_misses && cache.recent_misses.length > 0) {
@@ -2166,7 +2200,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
             }
 
             cacheStats.innerHTML =
-                '<div style="display: flex; align-items: flex-start; gap: 20px;">' +
+                '<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px;">' +
                     '<div style="flex: 0 1 200px; min-width: 0;">' +
                         '<div style="display: flex; align-items: flex-start; gap: 15px;">' +
                             '<div>' +
@@ -2189,6 +2223,7 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                             '</div>' +
                         '</div>' +
                     '</div>' +
+                    soortenHtml +
                     missesHtml +
                 '</div>' +
                 '<div class="stat-label">APCu, geteld in het php-proces dat deze kaart vulde' + (cache.sinds ? ', sinds ' + escapeHtml(cache.sinds) : '') + '. Elk proces telt apart.</div>';

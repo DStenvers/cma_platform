@@ -141,6 +141,22 @@ class Cache
     private static $geheugenHits = 0;
     private static $geheugenMisses = 0;
 
+    /** @var array<string, array{hits: int, misses: int}> Lezen uit APCu in dit request, per soort; naar APCu aan het eind (soortTellersBewaren()) */
+    private static $apcuPerSoort = [];
+
+    /** @var bool Is soortTellersBewaren() aangemeld voor het einde van dit request? */
+    private static $soortTellersAangemeld = false;
+
+    /** Voor het tellen per soort: het voorvoegsel van snelSleutel() eraf, en alle formulieren samen in plaats van elk formulier een eigen soort. */
+    private const SOORT_VAN_SLEUTEL = [
+        '/^snel:[0-9a-f]{8}:/' => '',
+        '/^CMA_form_template_json_.+/' => 'CMA_form_template',
+        '/^jfl_.+_(raw|legacy)$/' => 'jfl_$1',
+    ];
+
+    /** Het begin van de APCu-sleutels met de tellers per soort: <begin><site>:<hits|misses>:<soort> */
+    private const SOORT_TELLER = 'cachetel:';
+
     /** @var bool|null Staat APCu aan in dit proces (apcuAan()); null = nog niet gekeken */
     private static $apcuAan = null;
 
@@ -884,6 +900,64 @@ class Cache
         return rtrim(str_replace('\\', '/', (string) Settings::get('cache_directory') ?: sys_get_temp_dir() . '/cma_cache'), '/');
     }
 
+    /**
+     * Eén keer lezen uit APCu tellen bij de soort van de sleutel (SOORT_VAN_SLEUTEL, sleutelVoorvoegsel()).
+     * In het request zelf alleen optellen in een array; APCu wordt pas aan het eind bijgewerkt.
+     */
+    private static function telSoort(string $sleutel, bool $gevonden): void
+    {
+        $soort = self::sleutelVoorvoegsel((string) preg_replace(array_keys(self::SOORT_VAN_SLEUTEL), array_values(self::SOORT_VAN_SLEUTEL), $sleutel));
+        self::$apcuPerSoort[$soort] ??= ['hits' => 0, 'misses' => 0];
+        self::$apcuPerSoort[$soort][$gevonden ? 'hits' : 'misses']++;
+        if (!self::$soortTellersAangemeld) {
+            self::$soortTellersAangemeld = true;
+            register_shutdown_function([self::class, 'soortTellersBewaren']);
+        }
+    }
+
+    /** De tellers per soort van dit request optellen bij de doorlopende tellers in APCu. apcu_inc() telt zelf niet als treffer of misser. */
+    public static function soortTellersBewaren(): void
+    {
+        if (self::apcuAan()) {
+            foreach (self::$apcuPerSoort as $soort => $aantallen) {
+                foreach (array_filter($aantallen) as $wat => $aantal) {
+                    apcu_inc(self::soortTellerBegin() . $wat . ':' . $soort, $aantal);
+                }
+            }
+        }
+        self::$apcuPerSoort = [];
+    }
+
+    /** Met de map van deze installatie erin, zoals snelSleutel(): sites kunnen een APCu delen. */
+    private static function soortTellerBegin(): string
+    {
+        return self::SOORT_TELLER . substr(md5(__DIR__), 0, 8) . ':';
+    }
+
+    /**
+     * De soorten die het vaakst niet in APCu stonden, de meeste missers eerst: van dit php-proces, over dezelfde tijd als
+     * getStatus()['apcu'] (wie APCu leegt, zet ook deze tellers op nul). Leeg zonder APCu.
+     *
+     * @return list<array{naam: string, hits: int, misses: int}>
+     */
+    public static function apcuMissers(int $max = 5): array
+    {
+        if (!self::apcuAan()) {
+            return [];
+        }
+        self::soortTellersBewaren();   // dit request telt mee
+        $begin = self::soortTellerBegin();
+        $soorten = [];
+        foreach (new \APCUIterator('/^' . preg_quote($begin, '/') . '/', APC_ITER_KEY | APC_ITER_VALUE) as $teller) {
+            [$wat, $naam] = explode(':', substr((string) $teller['key'], strlen($begin)), 2);
+            $soorten[$naam] ??= ['naam' => $naam, 'hits' => 0, 'misses' => 0];
+            $soorten[$naam][$wat] = (int) $teller['value'];
+        }
+        $lijst = array_values(array_filter($soorten, static fn(array $s): bool => $s['misses'] > 0));
+        usort($lijst, static fn(array $a, array $b): int => [$b['misses'], $a['naam']] <=> [$a['misses'], $b['naam']]);
+        return array_slice($lijst, 0, $max);
+    }
+
     private static function legenApcu(string $naam): int
     {
         $weg = 0;
@@ -1107,6 +1181,7 @@ class Cache
     private static function getApcu(string $key, $default)
     {
         $value = apcu_fetch($key, $success);
+        self::telSoort($key, (bool) $success);
 
         return $success ? $value : $default;
     }
@@ -1422,6 +1497,7 @@ class Cache
         $item = apcu_fetch(self::geheugenSleutel($key), $ok);
         $gevonden = $ok && is_array($item) && array_key_exists('v', $item);
         $gevonden ? self::$geheugenHits++ : self::$geheugenMisses++;
+        self::telSoort($key, $gevonden);
         return $gevonden ? $item['v'] : null;
     }
 
