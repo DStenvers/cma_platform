@@ -169,6 +169,9 @@ class EnvFileTest extends TestCase
                     || str_contains($regel, '$env[$key] ?? getenv($key)')) {        // eigen .env-lezer met terugval (deploy)
                     continue;
                 }
+                if ($rel === 'templates/deploy.php.template' && str_contains($regel, 'is_string($waarde = getenv($naam))')) {
+                    continue; // de Windows-omgeving (APPDATA, PATH) voor het losse deployproces; geen instellingen uit .env
+                }
                 if (str_ends_with($pad, 'cma/tools/tools_testrunner.php') && str_contains($regel, '$env = getenv();')) {
                     continue; // de omgeving voor een kindproces; $_ENV wordt er direct daarna bij gezet
                 }

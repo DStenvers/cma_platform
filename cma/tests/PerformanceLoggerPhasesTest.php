@@ -22,11 +22,12 @@ class PerformanceLoggerPhasesTest extends TestCase
     {
         $this->dir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'perfphase_' . bin2hex(random_bytes(4));
         mkdir($this->dir);
-        foreach (['PERF_LOG_ENABLED', 'PERF_PHASE_LOG'] as $k) {
+        foreach (['PERF_LOG_ENABLED', 'PERF_PHASE_LOG', 'PERF_LOG_MIN_MS'] as $k) {
             $this->oud[$k] = getenv($k) === false ? null : (string) getenv($k);
         }
         putenv('PERF_LOG_ENABLED=1');
         putenv('PERF_PHASE_LOG=1');
+        putenv('PERF_LOG_MIN_MS=0');
         $this->zet('logDir', $this->dir);
         $this->reset();
     }
@@ -393,6 +394,66 @@ class PerformanceLoggerPhasesTest extends TestCase
         PerformanceLogger::flushPhases();
         $this->assertSame([], $this->regels());
         $this->assertFalse(PerformanceLogger::phasesEnabled());
+    }
+
+    /** @return list<string> de namen van alle regels in de log */
+    private function namen(): array
+    {
+        $uit = [];
+        foreach (glob($this->dir . '/perf_*.log') ?: [] as $f) {
+            foreach (file($f, FILE_IGNORE_NEW_LINES) as $l) {
+                $uit[] = json_decode($l, true)['name'];
+            }
+            unlink($f);
+        }
+        return $uit;
+    }
+
+    public function testDeDrempelLogtAlleenWatLangerDuurt(): void
+    {
+        $alles = function (): array {
+            PerformanceLogger::logApi('api_snel', 200.0);
+            PerformanceLogger::logApi('api_traag', 200.1);
+            PerformanceLogger::logFromJs([['type' => 'fetch', 'name' => 'js_snel', 'duration' => 12], ['type' => 'fetch', 'name' => 'js_traag', 'duration' => 501]]);
+            PerformanceLogger::logMemory('geheugen');
+            PerformanceLogger::logApi('api_heel_traag', 1500.0);
+            return $this->namen();
+        };
+        putenv('PERF_LOG_MIN_MS');
+        $this->reset();
+        $this->assertSame(['api_traag', 'js_traag', 'api_heel_traag'], $alles(), 'standaard: alleen langer dan 0,2 seconde');
+        foreach (['0' => ['api_snel', 'api_traag', 'js_snel', 'js_traag', 'geheugen', 'api_heel_traag'], '500' => ['js_traag', 'api_heel_traag'], '1000' => ['api_heel_traag']] as $ms => $verwacht) {
+            putenv('PERF_LOG_MIN_MS=' . $ms);
+            $this->reset();
+            $this->assertSame($verwacht, $alles(), "drempel $ms ms");
+        }
+        putenv('PERF_LOG_MIN_MS=niets');
+        $this->reset();
+        $this->assertSame(['api_traag', 'js_traag', 'api_heel_traag'], $alles(), 'een onbekende waarde: de standaard');
+    }
+
+    public function testDeDrempelGeldtOokVoorDeFaseregel(): void
+    {
+        putenv('PERF_LOG_MIN_MS=200');
+        foreach ([[0.0, 0], [0.3, 1]] as [$geleden, $aantal]) {
+            $this->reset();
+            $oud = $_SERVER['REQUEST_TIME_FLOAT'];
+            $_SERVER['REQUEST_TIME_FLOAT'] = microtime(true) - $geleden;
+            PerformanceLogger::beginPhases(microtime(true));
+            PerformanceLogger::flushPhases();
+            $_SERVER['REQUEST_TIME_FLOAT'] = $oud;
+            $this->assertCount($aantal, $this->namen(), "een request van $geleden s");
+        }
+    }
+
+    public function testBrowserregelsVolgenDeSchakelaarEnStaanErEenKeer(): void
+    {
+        $s = (string) file_get_contents(dirname(__DIR__) . '/api/log.php');
+        $this->assertStringNotContainsString('writePerfLog', $s, 'een schrijfroute: PerformanceLogger');
+        putenv('PERF_LOG_ENABLED=0');
+        $this->reset();
+        PerformanceLogger::logFromJs([['type' => 'fetch', 'name' => 'js', 'duration' => 900]]);
+        $this->assertSame([], $this->namen(), 'performancelog uit: ook geen browserregels');
     }
 
     public function testDeFaseregelStaatLosVanDePerformancelog(): void

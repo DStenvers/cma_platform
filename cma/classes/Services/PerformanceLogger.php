@@ -214,7 +214,8 @@ class PerformanceLogger
 
     /**
      * De fase-regels van één dag per pagina/actie: aantal, mediaan en p90 van het totaal, en de mediaan van elke fase en van de database
-     * (verbinden, queries). Zo zie je welke fase de vaste kost per request is.
+     * (verbinden, queries). Zo zie je welke fase de vaste kost per request is. Met een drempel (perf_log_min_ms) staan alleen de trage
+     * requests in de log en gaan de aantallen en medianen alleen daarover.
      *
      * Met $perRol telt elke rol apart ("naam [rol]"), voor een site die de rol meegeeft (phaseContext(['rol' => …])).
      *
@@ -548,6 +549,12 @@ class PerformanceLogger
     {
         // Skip if logging is disabled (de faseregel heeft een eigen schakelaar: phasesEnabled())
         if (!self::isEnabled() && !($type === 'phase' && self::phasesEnabled())) {
+            return;
+        }
+
+        // Alleen wat langer duurt dan de drempel (0 = alles)
+        $minMs = (int) \App\Library\Settings::get('perf_log_min_ms');
+        if ($minMs > 0 && $durationMs <= $minMs) {
             return;
         }
 

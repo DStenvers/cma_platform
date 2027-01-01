@@ -25,6 +25,8 @@
     const BATCH_SIZE = parseInt(settings.perfBatchSize, 10) || 20;
     const BATCH_INTERVAL = parseInt(settings.perfBatchInterval, 10) || 5000;
     const MAX_QUEUE_SIZE = parseInt(settings.perfMaxQueue, 10) || 200; // Prevent unbounded queue growth
+    // Alleen metingen die langer duren (PERF_LOG_MIN_MS); 0 = alles. De server houdt dezelfde drempel aan.
+    const MIN_MS = parseInt(settings.perfMinMs, 10) || 0;
     // Only enable when explicitly requested via CMA_PERF_LOG flag
     const ENABLED = !!window.CMA_PERF_LOG;
 
@@ -56,7 +58,7 @@
      * Add entry to queue
      */
     function addEntry(type, name, duration, context) {
-        if (!ENABLED) return;
+        if (!ENABLED || (MIN_MS > 0 && duration <= MIN_MS)) return;
 
         // Prevent unbounded queue growth - drop oldest entries if at max
         if (queue.length >= MAX_QUEUE_SIZE) {

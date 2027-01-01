@@ -4,7 +4,7 @@
  *
  * Gebruik (vanuit de siteroot):  php vendor/stenversonline/platform/scripts/perf_phases.php [JJJJ-MM-DD] [min-aantal]
  * Per pagina/actie: aantal, mediaan en p90 van het totaal, de mediaan per fase (startup, bootstrap, login, migrations, handler) en van de
- * database (verbinden, queries). De fasen lopen na elkaar; "db" en "rechten" vallen binnen die fasen.
+ * database (verbinden, queries). Met een drempel (PERF_LOG_MIN_MS, standaard 200 ms) staan alleen de trage requests in de log. De fasen lopen na elkaar; "db" en "rechten" vallen binnen die fasen.
  */
 $root = getcwd();
 $dag = $argv[1] ?? date('Y-m-d');
@@ -22,6 +22,10 @@ foreach (file($file, FILE_IGNORE_NEW_LINES) as $l) {
     }
 }
 $med = static function (array $v): float { sort($v); return $v ? (float) $v[intdiv(count($v) - 1, 2)] : 0.0; };
+if ($rows) {
+    $kortste = min(array_map(static fn($r) => min(array_map(static fn($x) => (float) $x['ms'], $r)), $rows));
+    printf("Kortste request in de log: %.0f ms. Met een drempel (PERF_LOG_MIN_MS) gaan aantallen en medianen alleen over de trage requests.\n", $kortste);
+}
 uasort($rows, static fn($a, $b) => count($b) <=> count($a));
 printf("%-34s %5s %7s %7s | %6s %6s %6s %6s %7s | %6s %6s %4s\n", 'pagina/actie', 'n', 'tot med', 'tot p90', 'start', 'boot', 'login', 'migr', 'handler', 'connect', 'query', '#q');
 foreach ($rows as $name => $r) {

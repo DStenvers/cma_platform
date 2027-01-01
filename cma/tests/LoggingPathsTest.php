@@ -38,7 +38,7 @@ class LoggingPathsTest extends TestCase
         $s = $this->src('api/log.php');
         $this->assertStringContainsString("/.logs", $s);
         $this->assertStringContainsString("/debug/debug_", $s, 'debug logs under .logs/debug');
-        $this->assertStringContainsString("/perf/perf_", $s, 'perf logs under .logs/perf');
+        $this->assertStringContainsString("/.logs/perf'", $this->src('classes/Services/PerformanceLogger.php'), 'perf logs under .logs/perf');
         $this->assertStringNotContainsString("/data/logs", $s);
     }
 

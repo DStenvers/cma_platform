@@ -79,31 +79,6 @@ function writeDebugLog(string $source, $info, ?string $level = 'debug', ?string 
 }
 
 /**
- * Write performance log entry to file
- */
-function writePerfLog(array $entries): bool
-{
-    global $logsDir;
-
-    $date = date('Y-m-d');
-    $logFile = $logsDir . "/perf/perf_{$date}.log";
-    if (!is_dir(dirname($logFile))) {
-        @mkdir(dirname($logFile), 0755, true);
-    }
-
-    $output = '';
-    foreach ($entries as $entry) {
-        $timestamp = $entry['timestamp'] ?? date('Y-m-d H:i:s');
-        $type = $entry['type'] ?? 'unknown';
-        $data = $entry['data'] ?? $entry;
-        $dataStr = Arr::isArray($data) || is_object($data) ? json_encode($data, JSON_UNESCAPED_UNICODE) : $data;
-        $output .= sprintf("[%s] [%s] %s\n", $timestamp, strtoupper($type), $dataStr);
-    }
-
-    return file_put_contents($logFile, $output, FILE_APPEND | LOCK_EX) !== false;
-}
-
-/**
  * Read log file entries efficiently using streaming
  * Uses SplFileObject to avoid loading entire file into memory
  */
@@ -114,7 +89,7 @@ function readLogFile(string $type, string $date, int $limit = 1000): array
     if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
         return [];
     }
-    $logFile = $logsDir . "/{$type}/{$type}_{$date}.log";   // zoals writeDebugLog/writePerfLog schrijven
+    $logFile = $logsDir . "/{$type}/{$type}_{$date}.log";   // zoals writeDebugLog en PerformanceLogger schrijven
     if (!file_exists($logFile) || !is_readable($logFile)) {
         return [];
     }
@@ -256,10 +231,7 @@ try {
 
         // Performance logging
         if (isset($data['entries']) && Arr::isArray($data['entries'])) {
-            // Write to file
-            writePerfLog($data['entries']);
-
-            // Also send to PerformanceLogger for in-memory analysis
+            // PerformanceLogger beslist: de schakelaar perf_log_enabled en de drempel perf_log_min_ms
             PerformanceLogger::logFromJs($data['entries']);
 
             echo json_encode([
@@ -273,7 +245,7 @@ try {
 
         // Single entry
         if (isset($data['type'])) {
-            writePerfLog([$data]);
+            PerformanceLogger::logFromJs([$data]);
 
             echo json_encode([
                 'success' => true,

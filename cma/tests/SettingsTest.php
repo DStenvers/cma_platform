@@ -88,6 +88,7 @@ class SettingsTest extends TestCase
         // Phase 4: retention, dashboard and client caps
         $this->assertSame(30, Settings::get('app_log_retention_days'));
         $this->assertSame(7, Settings::get('perf_log_retention_days'));
+        $this->assertSame('200', (string) Settings::get('perf_log_min_ms'));
         $this->assertSame(7, Settings::get('debug_log_retention_days'));
         $this->assertSame(60, Settings::get('notfound_log_retention_days'));
         $this->assertSame(30, Settings::get('email_log_retention_days'));
