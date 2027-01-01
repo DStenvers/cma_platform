@@ -83,4 +83,18 @@ class FormPostVeldnamenTest extends TestCase
         $this->assertStringContainsString('name="a" value="1"', $html);
         $this->assertStringContainsString('name="b" value="2"', $html);
     }
+
+    public function testPassOnGeeftElkeWaardeVanEenRijVinkjesDoor(): void
+    {
+        $oud = $_POST;
+        $_POST = ['kopieertype' => ['basis', 'rooster', '', ['genest']], 'leeg' => [], 'doel' => '12'];
+        ob_start();
+        try {
+            lib_FormPassOn('');
+        } finally {
+            $html = (string) ob_get_clean();
+            $_POST = $oud;
+        }
+        $this->assertSame('<input type=hidden name="kopieertype[]" value="basis"><input type=hidden name="kopieertype[]" value="rooster"><input type=hidden name="doel" value="12">', $html);
+    }
 }

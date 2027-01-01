@@ -411,10 +411,15 @@ function lib_FormPassOn($strSkipFlds)
     foreach (array_keys(Request::postAll()) as $fld) {
         $fld = (string) $fld;
         if (!(Arr::findTrimmed($arrSkip, $fld) > -1)) {
-            $sVal = Str::trim(Request::post($fld, ''));
-            if ($sVal!= '') {
-                $sVal = str_ireplace("'", '&apos;', str_ireplace(chr(34), '&quot;', lib_HTML_CharacterCompile($sVal)));
-                echo '<input type=hidden name="' . $fld . '" value="' . $sVal . '">';
+            // Een veld met meer waarden (naam[], zoals een rij vinkjes) komt als array binnen: elke waarde een eigen veld, met [] in de naam
+            $waarde = Request::post($fld, '');
+            $naam = Arr::isArray($waarde) ? $fld . '[]' : $fld;
+            foreach (Arr::isArray($waarde) ? array_filter($waarde, 'is_scalar') : [$waarde] as $sVal) {
+                $sVal = Str::trim((string) $sVal);
+                if ($sVal != '') {
+                    $sVal = str_ireplace("'", '&apos;', str_ireplace(chr(34), '&quot;', lib_HTML_CharacterCompile($sVal)));
+                    echo '<input type=hidden name="' . $naam . '" value="' . $sVal . '">';
+                }
             }
         }
     }
