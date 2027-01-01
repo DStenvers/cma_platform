@@ -53,6 +53,15 @@ test('toont het bericht; gegevens uit de log zijn tekst en de mail kan geen scri
     assert.gelijk(['CC', 'BCC'].some((l) => q(w, '.mail-window__names').textContent.includes(l)), false);
 });
 
+test('een door de mailserver geweigerde mail (bounced) zegt dat, met de reden eronder', async () => {
+    const w = pagina({ get: { success: true, message: Object.assign({}, MAIL, { status: 'bounced', error: 'Niet afgeleverd bij a@example.test: het adres bestaat niet' }) } });
+    w.CMA.recordWindows.emaillog(7);
+    await wacht(w);
+    assert.gelijk(q(w, '.mail-window__status').textContent, 'Geweigerd door de mailserver');
+    assert.gelijk(q(w, '.mail-window__status').className.includes('--error'), true);
+    assert.gelijk(q(w, '.mail-window__error').textContent, 'Niet afgeleverd bij a@example.test: het adres bestaat niet');
+});
+
 test('medewerker en datum staan naast het onderwerp, Aan/CC/BCC samen op een rij, zonder omgeving', async () => {
     const w = pagina({ get: { success: true, message: Object.assign({}, MAIL, { user: 'Jan Jansen', cc: 'c@example.test', bcc: 'b@example.test' }) } });
     w.CMA.recordWindows.emaillog(7);

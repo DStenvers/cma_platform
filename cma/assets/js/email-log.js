@@ -17,7 +17,8 @@
     const STATUS = {
         sent: { text: 'Verzonden', css: 'ok' },
         simulated: { text: 'Gesimuleerd, niet echt verzonden', css: 'warn' },
-        error: { text: 'Niet verzonden', css: 'error' }
+        error: { text: 'Niet verzonden', css: 'error' },
+        bounced: { text: 'Geweigerd door de mailserver', css: 'error' }   // set by the site, from its mail provider
     };
 
     /** Create an element; text always goes in as text, never as HTML. */
