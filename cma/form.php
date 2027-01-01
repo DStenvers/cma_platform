@@ -161,19 +161,17 @@ if (!empty($defProblems)) {
 $extraButtonMask = SecurityHelper::currentUserExtraButtonMask($formName);
 
 // HTTP Cache optimization with ETag: built like the server's template cache key (FormTemplate::etag)
-$formDefPath = __DIR__ . '/assets/forms/definitions/' . $formName . '.json';
-if (file_exists($formDefPath)) {
-    $etag = FormTemplate::etag($formName, $accessLevel, $extraButtonMask);
+// plus what this page itself adds for the user and the stored list mode. For every form, also those of the site (assets/forms).
+// no-cache: the browser keeps the page but asks each time whether it still holds, so a changed form is never kept for a fixed time.
+$etag = FormTemplate::etag($formName, $accessLevel, $extraButtonMask);
+$etag = '"' . md5($etag . '|' . (SecurityHelper::getCurrentUserData()['ID'] ?? '') . '|' . Cookie::get('cma_listMode_' . $formName, '') . '|' . Cookie::get('cma_lastViewMode', '')
+    . '|' . (defined('CMA_NOMENU_MODE') && CMA_NOMENU_MODE ? '1' : '0')) . '"';
 
-    // Check If-None-Match header - return 304 if unchanged
-    if (Request::server('HTTP_IF_NONE_MATCH') === $etag) {
-        http_response_code(304);
-        exit;
-    }
-
-    header('ETag: ' . $etag);
-    $ttl = (int) \App\Library\Settings::get('cache_default_ttl');
-    header('Cache-Control: public, max-age=' . $ttl . ', stale-while-revalidate=' . ($ttl * 7));
+header('ETag: ' . $etag);
+header('Cache-Control: private, no-cache');
+if (Request::server('HTTP_IF_NONE_MATCH') === $etag) {
+    http_response_code(304);
+    exit;
 }
 
 // Get template (from cache or generate)
@@ -321,7 +319,6 @@ try {
         }
     } else {
         // Output full template
-        Response::cacheExpires(1440); // Cache for 24 hours (template is static, data is loaded via AJAX)
         echo $template;
     }
 } catch (Exception $e) {

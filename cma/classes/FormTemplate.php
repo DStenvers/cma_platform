@@ -137,18 +137,17 @@ class FormTemplate
                 return $cached;
             }
 
-            // Try file cache (validate against JSON definition mtime)
+            // Try file cache (valid only for the same cache key: definition, asset version, settings)
             $filePath = self::jsonTemplateFile($formName, $accessLevel, $extraButtonMask);
             if (file_exists($filePath)) {
-                $jsonDefPath = JsonFormLoader::getFilePath($formName);
                 // The template embeds the bundle URLs (v=cma_asset_version()), which
                 // live in bootstrap.inc: a file older than that is from an older
                 // release and would load the old JS from the browser cache.
-                $cacheValid = (!$jsonDefPath || !file_exists($jsonDefPath) || filemtime($filePath) >= filemtime($jsonDefPath))
-                    && filemtime($filePath) >= (int) @filemtime(__DIR__ . '/../bootstrap.inc');
-                // The template has the settings baked in (CMA.settings, the editor config): made with other settings, make it again
+                $cacheValid = filemtime($filePath) >= (int) @filemtime(__DIR__ . '/../bootstrap.inc');
+                // The mark at the end is the cache key it was made with. A definition put in place by FTP keeps its own, older time,
+                // so "the template is newer than the definition" says nothing.
                 $template = $cacheValid ? (string) file_get_contents($filePath) : '';
-                $cacheValid = $cacheValid && str_ends_with(rtrim($template), self::settingsMark());
+                $cacheValid = $cacheValid && str_ends_with(rtrim($template), self::sleutelmerk($cacheKey));
                 if ($cacheValid) {
                     // Store in APCu for faster subsequent access
                     Cache::setWithInvalidation($cacheKey, $template, self::CACHE_GROUP, 86400);
@@ -163,7 +162,7 @@ class FormTemplate
         $filePath = self::jsonTemplateFile($formName, $accessLevel, $extraButtonMask);
         $generator = new self();
         $generator->extraButtonMask = $extraButtonMask;
-        $template = $generator->generateFromJson($formName, $accessLevel) . PHP_EOL . self::settingsMark();
+        $template = $generator->generateFromJson($formName, $accessLevel) . PHP_EOL . self::sleutelmerk($cacheKey);
         PerformanceLogger::endTimer('jsonFormTemplate_generate', ['formName' => $formName, 'size' => strlen($template)]);
 
         // Cache in APCu with invalidation support (also updates if nocache was used)
@@ -507,10 +506,10 @@ class FormTemplate
         return '"' . md5(self::jsonCacheKey($formName, $accessLevel, $extraButtonMask & SecurityHelper::EXTRA_BUTTONS_ALL)) . '"';
     }
 
-    /** The comment at the end of a saved form template: the settings it was made with (Settings::fingerprint). */
-    private static function settingsMark(): string
+    /** The comment at the end of a saved form template: the cache key it was made with (jsonCacheKey). */
+    private static function sleutelmerk(string $cacheKey): string
     {
-        return '<!-- cma-instellingen ' . \App\Library\Settings::fingerprint() . ' -->';
+        return '<!-- cma-sjabloon ' . md5($cacheKey) . ' -->';
     }
 
     /** Sjabloonbestand voor formulier + toegangsniveau + zichtbare extra knoppen. */

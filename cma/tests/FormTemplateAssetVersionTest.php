@@ -78,10 +78,10 @@ class FormTemplateAssetVersionTest extends TestCase
         } finally {
             if ($was === null) { unset($_ENV['EDITOR_TABLES']); } else { $_ENV['EDITOR_TABLES'] = $was; }
         }
-        // Het bestand draagt de vingerafdruk aan het eind en telt alleen als die klopt
+        // Het bestand draagt de sleutel aan het eind en telt alleen als die klopt (gedrag: FormulierUitBestandscacheTest)
         $bron = $this->bron();
-        $this->assertStringContainsString("str_ends_with(rtrim(\$template), self::settingsMark())", $bron);
-        $this->assertStringContainsString("generateFromJson(\$formName, \$accessLevel) . PHP_EOL . self::settingsMark()", $bron);
+        $this->assertStringContainsString("str_ends_with(rtrim(\$template), self::sleutelmerk(\$cacheKey))", $bron);
+        $this->assertStringContainsString("generateFromJson(\$formName, \$accessLevel) . PHP_EOL . self::sleutelmerk(\$cacheKey)", $bron);
     }
 
     public function testSjabloonbestandOuderDanBootstrapTeltNiet(): void
@@ -112,5 +112,9 @@ class FormTemplateAssetVersionTest extends TestCase
         $form = (string) file_get_contents(dirname(__DIR__) . '/form.php');
         $this->assertStringContainsString('$etag = FormTemplate::etag($formName, $accessLevel, $extraButtonMask);', $form);
         $this->assertStringNotContainsString('md5(filemtime($formDefPath)', $form, 'geen tweede, eigen ETag in form.php');
+        // Ook een formulier van de site (assets/forms) krijgt de ETag, en de browser vraagt elke keer of het scherm nog klopt
+        $this->assertStringNotContainsString('/assets/forms/definitions/', $form, 'niet alleen de formulieren van het platform');
+        $this->assertStringNotContainsString('max-age', $form, 'geen max-age op het formulierscherm');
+        $this->assertStringNotContainsString('cacheExpires', $form, 'geen vaste bewaartijd op het formulierscherm');
     }
 }

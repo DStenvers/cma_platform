@@ -186,15 +186,6 @@ class JsonFormLoader
             return false;
         }
 
-        // Check if source file is newer than cache
-        $sourceFile = self::getFilePath($formName);
-        if (file_exists($sourceFile)) {
-            $sourceTime = self::getFileMtime($sourceFile);
-            if ($sourceTime !== false && $sourceTime > $cacheTime) {
-                return false;
-            }
-        }
-
         return true;
     }
 
@@ -211,7 +202,15 @@ class JsonFormLoader
      */
     private static function apcuFetchCurrent(string $apcuKey, string $formName): ?array
     {
-        $entry = \App\Library\Cache::geheugenLees($apcuKey);
+        return self::dataVanBron(\App\Library\Cache::geheugenLees($apcuKey), $formName);
+    }
+
+    /**
+     * The definition from a cache entry, or null when the source now has another mtime. Equal, not "older than the cache": a file put
+     * in place by FTP or from a backup keeps its own time, which can be before the moment the cache was written.
+     */
+    private static function dataVanBron(mixed $entry, string $formName): ?array
+    {
         if (!Arr::isArray($entry) || !array_key_exists('__sourceMtime', $entry) || !Arr::isArray($entry['__data'] ?? null)) {
             return null;
         }
@@ -230,10 +229,13 @@ class JsonFormLoader
      */
     private static function apcuStoreCurrent(string $apcuKey, string $formName, array $data): void
     {
-        \App\Library\Cache::geheugenBewaar($apcuKey, [
-            '__sourceMtime' => self::getFileMtime(self::getFilePath($formName)),
-            '__data' => $data,
-        ], 3600);
+        \App\Library\Cache::geheugenBewaar($apcuKey, self::metBron($formName, $data), 3600);
+    }
+
+    /** A cache entry: the definition with the mtime of its source (see dataVanBron). */
+    private static function metBron(string $formName, array $data): array
+    {
+        return ['__sourceMtime' => self::getFileMtime(self::getFilePath($formName)), '__data' => $data];
     }
 
     /**
@@ -255,8 +257,7 @@ class JsonFormLoader
             return null;
         }
 
-        $data = @unserialize($content);
-        return Arr::isArray($data) ? $data : null;
+        return self::dataVanBron(@unserialize($content), $formName);
     }
 
     /**
@@ -278,7 +279,7 @@ class JsonFormLoader
         }
 
         $cacheFile = self::getCacheFilePath($formName, $type);
-        $content = serialize($data);
+        $content = serialize(self::metBron($formName, $data));
 
         return @file_put_contents($cacheFile, $content) !== false;
     }

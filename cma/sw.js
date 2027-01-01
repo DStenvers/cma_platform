@@ -7,11 +7,12 @@
  * Cache invalidation:
  * - Automatic: Version bump clears all caches
  * - Manual: CMA.clearFormCache() from JavaScript
- * - ETag: Server-side form definition changes trigger revalidation
+ * - Loading the CMA (or F5) empties the cache, so the first opening of each form comes from the server
+ * - After that every opening asks the server in the background (ETag), so a change shows at the next opening
  */
 
 // Version for cache busting - increment to clear all cached templates
-const CACHE_VERSION = 'cma-v1';
+const CACHE_VERSION = 'cma-v2';
 const FORM_CACHE = `cma-forms-${CACHE_VERSION}`;
 
 // Simple logging helper for Service Worker context
@@ -46,8 +47,15 @@ self.addEventListener('activate', (event) => {
 });
 
 // Fetch: Cache form templates with stale-while-revalidate strategy
+let geleegd = Promise.resolve();
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
+
+    // The CMA itself is loaded (not a panel or popup, those are iframes): start with an empty cache
+    if (event.request.mode === 'navigate' && event.request.destination === 'document') {
+        geleegd = caches.delete(FORM_CACHE).catch((error) => swLog.error('Clearing failed:', error.message));
+        event.waitUntil(geleegd);
+    }
 
     // Only cache form.php requests (empty templates)
     // Must have 'form' parameter to identify it as a form template request
@@ -74,6 +82,7 @@ self.addEventListener('fetch', (event) => {
  * 4. If network fails, fall back to cache
  */
 async function staleWhileRevalidate(request, formName) {
+    await geleegd;
     const cache = await caches.open(FORM_CACHE);
     const cached = await cache.match(request);
 
@@ -84,7 +93,8 @@ async function staleWhileRevalidate(request, formName) {
     }
 
     // Create a fetch promise that updates the cache
-    const fetchPromise = fetch(request)
+    // no-cache: always ask the server; the HTTP cache of the browser could answer with the old form for its whole max-age
+    const fetchPromise = fetch(request, { cache: 'no-cache' })
         .then(response => {
             // Only cache successful responses
             if (response.ok) {
