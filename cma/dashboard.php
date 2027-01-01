@@ -2179,18 +2179,19 @@ if ($isAdmin && isset($menuGroups['Systeem'])) {
                             '</div>' +
                             '<div style="flex: 1;">' +
                                 '<div class="stat-item" style="margin-bottom: 8px;">' +
-                                    '<div class="stat-value success">' + cache.hits + '</div>' +
+                                    '<div class="stat-value success">' + Number(cache.hits).toLocaleString('nl-NL') + '</div>' +
                                     '<div class="stat-label">Hits</div>' +
                                 '</div>' +
                                 '<div class="stat-item">' +
-                                    '<div class="stat-value error">' + cache.misses + '</div>' +
+                                    '<div class="stat-value error">' + Number(cache.misses).toLocaleString('nl-NL') + '</div>' +
                                     '<div class="stat-label">Misses</div>' +
                                 '</div>' +
                             '</div>' +
                         '</div>' +
                     '</div>' +
                     missesHtml +
-                '</div>';
+                '</div>' +
+                '<div class="stat-label">APCu, geteld in het php-proces dat deze kaart vulde' + (cache.sinds ? ', sinds ' + escapeHtml(cache.sinds) : '') + '. Elk proces telt apart.</div>';
         }
 
         function renderActivityStats(activity) {

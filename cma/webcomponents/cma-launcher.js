@@ -288,7 +288,9 @@
                         (ext ? ' target="_blank" rel="noopener" data-external="1"' : '') +
                         ' data-src="' + self._esc(ext ? '' : nav.src) + '"' +
                         ' data-url="' + self._esc(nav.url || '') + '"' +
-                        ' data-search="' + self._esc((it.label || '').toLowerCase()) + '">' +
+                        ' data-search="' + self._esc((it.label || '').toLowerCase()) + '"' +
+                        // een lange naam wordt in het menu afgekapt: de hele naam staat in de title
+                        ' title="' + self._esc(it.label || '') + '">' +
                         icon + '<span class="cma-launcher__item-label">' + self._esc(it.label) + '</span>' + badge +
                         '</a>';
                 }).join('');

@@ -584,7 +584,7 @@ class Cache
             'enabled' => self::$enabled,
             'backend' => self::$backend,
             'opcache_enabled' => function_exists('opcache_get_status'),
-            'apcu_enabled' => function_exists('apcu_cache_info'),
+            'apcu_enabled' => self::apcuAan(),
         ];
 
         // Add OPcache statistics if available
@@ -604,6 +604,10 @@ class Cache
                 $status['apcu'] = [
                     'num_entries' => $apcu_info['num_entries'] ?? 0,
                     'memory_usage' => $apcu_info['mem_size'] ?? 0,
+                    // De tellers van APCu zelf: van dit php-proces, sinds de start ervan of de laatste keer legen (sinds: unix-tijd).
+                    'hits' => (int) ($apcu_info['num_hits'] ?? 0),
+                    'misses' => (int) ($apcu_info['num_misses'] ?? 0),
+                    'sinds' => (int) ($apcu_info['start_time'] ?? 0),
                 ];
             } catch (\Exception $e) {
                 $status['apcu'] = ['error' => $e->getMessage()];
@@ -909,7 +913,7 @@ class Cache
     }
 
     /**
-     * Get cache hit/miss statistics
+     * Cache hits and misses of the current request only; for the running totals see getStatus()['apcu'].
      *
      * @return array Cache statistics with hits, misses, and hit ratio
      */

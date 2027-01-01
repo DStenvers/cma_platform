@@ -333,25 +333,30 @@ function getNotFoundStats(): array
 }
 
 /**
- * Get cache statistics
+ * De cijfers voor de kaart Cache prestaties: de doorlopende tellers van APCu (dit php-proces), niet die van dit ene verzoek.
  */
 function getCacheStats(): array
 {
-    $stats = Cache::getStats();
     $status = Cache::getStatus();
+    $apcu = $status['apcu'] ?? null;
+    $hits = (int) ($apcu['hits'] ?? 0);
+    $misses = (int) ($apcu['misses'] ?? 0);
+    $total = $hits + $misses;
+    $sinds = (int) ($apcu['sinds'] ?? 0);
 
     // Get recent cache misses from log
     $recentMisses = getRecentCacheMisses();
 
     return [
-        'hits' => $stats['hits'],
-        'misses' => $stats['misses'],
-        'total' => $stats['total'],
-        'hit_ratio' => $stats['hit_ratio'],
+        'hits' => $hits,
+        'misses' => $misses,
+        'total' => $total,
+        'hit_ratio' => $total > 0 ? round($hits / $total * 100, 2) : 0,
+        'sinds' => $sinds > 0 ? date(date('Y-m-d', $sinds) === date('Y-m-d') ? 'H:i' : 'd-m-Y H:i', $sinds) : '',
         'backend' => $status['backend'],
         'enabled' => $status['enabled'],
         'opcache' => $status['opcache'] ?? null,
-        'apcu' => $status['apcu'] ?? null,
+        'apcu' => $apcu,
         'recent_misses' => $recentMisses,
     ];
 }

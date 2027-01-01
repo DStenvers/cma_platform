@@ -472,6 +472,26 @@ class CacheTest extends TestCase
         $this->assertEquals(2, $stats['total']);
     }
 
+    /** De kaart Cache prestaties: de tellers van APCu lopen door, ook als de tellers van het verzoek op nul beginnen. */
+    public function testStatusGeeftDeDoorlopendeTellersVanApcu(): void
+    {
+        $this->assertFalse(isset(Cache::getStatus()['apcu']), 'zonder APCu geen cijfers');
+        if (!function_exists('apcu_enabled') || !apcu_enabled()) {
+            return;   // geen APCu in deze PHP (op de opdrachtregel: apc.enable_cli=1)
+        }
+        (new \ReflectionProperty(Cache::class, 'apcuAan'))->setValue(null, true);
+        $voor = Cache::getStatus()['apcu'];
+        $sleutel = 'proef_' . bin2hex(random_bytes(6));
+        apcu_store($sleutel, 1);
+        apcu_fetch($sleutel);
+        apcu_fetch($sleutel . '_niet');
+        apcu_delete($sleutel);
+        Cache::resetStats();   // een nieuw verzoek
+        $na = Cache::getStatus()['apcu'];
+        $this->assertEquals([$voor['hits'] + 1, $voor['misses'] + 1], [$na['hits'], $na['misses']], 'treffers en missers lopen door');
+        $this->assertTrue($na['sinds'] > 0 && $na['sinds'] <= time(), 'sinds wanneer er geteld is');
+    }
+
     // ---------------------------------------------------------------------
     // error handling — corrupt / unwritable
     // ---------------------------------------------------------------------

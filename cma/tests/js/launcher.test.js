@@ -64,6 +64,13 @@ test('open() haalt de catalogus op en toont groepen, submappen als eigen sectie'
     assert.diepgelijk(titels, ['Beheer', 'Beheer · Testen']);
 });
 
+test('een item heeft zijn hele naam als title: een lange naam wordt in het menu afgekapt', async () => {
+    const m = maakMenu();
+    await m.el.open();
+    assert.diepgelijk(Array.from(m.el.querySelectorAll('.cma-launcher__item')).map((a) => a.getAttribute('title')),
+        ['Cache leegmaken', 'Gebruikers', 'Site-tool', 'Rapport 7']);
+});
+
 test('geen overlay: geen backdrop en geen scroll-lock op body', async () => {
     const m = maakMenu();
     await m.el.open();
